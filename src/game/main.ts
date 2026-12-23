@@ -208,7 +208,8 @@ function tick(now: number) {
   $('aim').toggleAttribute('hidden', over > 0); if (over) $('breath').classList.remove('on');
   if (!demo && !paused && !over) { reticle(); const st = world.fighters[0].stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`; }
   if (!paused && playing) sound.frame(world.fighters.map((f) => ({ p: f.weapon?.p ?? f.pos, v: f.weapon ? f.tipVel.length() : 0 })), world.fighters[0].stamina, time); else sound.hush();
-  view.render(); stats.frame += (raw * 1000 - stats.frame) * 0.05; view.adapt(raw * 1000);
+  stats.frame += (raw * 1000 - stats.frame) * 0.05;
+  view.adapt(raw * 1000); view.render(); // in this order: changing resolution wipes the picture, so draw after it
 }
 
 async function boot() {
