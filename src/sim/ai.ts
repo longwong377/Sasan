@@ -26,7 +26,7 @@ export interface Skill {
 }
 
 export const SKILLS: Record<'novice' | 'swordsman' | 'master', Skill> = {
-  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 2.1, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0 },
+  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0 },
   swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4 },
   master: { name: 'Master', reaction: 0.19, read: 0.95, slop: 0.1, tempo: 1.15, feint: 0.28, riposte: 0.92, punish: 0.9, kick: 0.35, turnIn: 0.8 },
 };
@@ -138,15 +138,16 @@ export class Swordsman implements Mind {
       if (this.rng() < 0.55) this.circle = -this.circle;
       this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0);
     }
-    const target = this.plan ? reach - 0.22 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
+    const target = this.plan ? reach - 0.1 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
     i.moveZ = Math.max(-1, Math.min(1, err * 3.2));
     i.moveX = this.plan ? this.circle * 0.25 : this.circle * 0.75;
+    if (!this.plan && d < reach - 0.05) { i.moveZ = -1; i.moveX *= 0.5; } // too close to see a blow coming: give ground
     i.run = d > 4;
 
     if (!this.plan && this.kickCd <= 0 && d < 1.12 && me.stamina > 0.2) {
       this.kickCd = 1.6;
-      if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8)) { if (d < 0.85) i.shove = true; else i.kick = true; return i; }
+      if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8)) { if (d < 1) i.shove = true; else i.kick = true; return i; }
     }
 
     // --- carry out the attack
@@ -165,7 +166,7 @@ export class Swordsman implements Mind {
         if (p.thrust) i.thrust = hold; else i.attack = hold;
       } else if (me.phase === 'release') {
         if (s.turnIn && !p.thrust) i.yaw = face - p.dx * 0.35 * s.turnIn;
-        i.moveZ = Math.max(0.4, i.moveZ);
+        i.moveZ = d > reach - 0.1 ? Math.max(0.4, i.moveZ) : 0;
       } else if (me.phase === 'ready') {
         if (p.thrust) i.thrust = true; else i.attack = true;
       } else if (me.phase !== 'recover') this.plan = null;

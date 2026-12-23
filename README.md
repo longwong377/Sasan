@@ -19,6 +19,8 @@ npm run dev
 | F, E | Kick, shove. E also picks up a weapon |
 | C, R, Esc | Free the camera, restart, pause |
 
+**Practise on a dummy** (in the menu): nobody can be hurt. Keys 1 to 4 choose what the dummy does, T slows time, B turns tiredness on, R starts over. The panel on the right gives the last swing on each side in numbers.
+
 If the picture is blank or broken, turn on "Compatibility graphics" in Settings, or add `?webgl` to the address.
 
 ## How it is built

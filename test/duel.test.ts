@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { World, HZ } from '../src/sim/world';
 import { idleIntent } from '../src/sim/types';
 import { playBout } from '../src/sim/bout';
+import { Dummy, ATTACK_LINES } from '../src/sim/dummy';
+import { Measure } from '../src/sim/measure';
+import { makeMind } from '../src/sim/bout';
+import { makeRng } from '../src/sim/rng';
 import { MACE, SASANIAN_SWORD, weaponStats } from '../src/sim/weapons';
 
 type D = [number, number];
@@ -67,6 +71,51 @@ describe('defence', () => {
     expect(right).toBeGreaterThanOrEqual(12); expect(wrong).toBeLessThanOrEqual(7);
   });
   it('an unguarded thrust lands', async () => { expect((await exchange({ thrust: true })).wounds).toBeGreaterThan(0); });
+});
+
+describe('practice', () => {
+  const yard = async (gap: number) => {
+    const w = await World.create([{ name: 'P', weapon: 'sasanian-sword' }, { name: 'D', weapon: 'spathion' }], gap);
+    for (const f of w.fighters) f.safe = f.tireless = true;
+    return { w, dummy: new Dummy(makeRng(3)), m: new Measure(w), a: w.fighters[0], b: w.fighters[1] };
+  };
+  it('a struck dummy reports the blow, takes no wound and keeps its spot', async () => {
+    const { w, dummy, m, a, b } = await yard(1.36); const home = b.pos.z; let hits = 0;
+    for (let n = 0; n < HZ * 6; n++) {
+      a.intent = idleIntent(0); a.intent.dirY = -1; a.intent.dirX = 0; a.intent.attack = n % 300 > 100 && n % 300 < 130;
+      b.intent = dummy.think(b, a); m.before(); w.step(); const ev = w.drain(); m.after(ev); hits += ev.filter((e) => e.type === 'hit').length;
+    }
+    expect(hits).toBeGreaterThan(2); expect(m.last[0]!.hits[0].harm).toBeGreaterThan(0.1); expect(m.last[0]!.top).toBeGreaterThan(10);
+    expect(Math.max(...Object.values(b.wounds))).toBe(0); expect(b.able).toBe(true); expect(Math.abs(b.pos.z - home)).toBeLessThan(0.3); w.dispose();
+  });
+  it('it only attacks when you are in reach, and the right guard stops it', async () => {
+    const far = await yard(2.6); let swings = 0;
+    for (let n = 0; n < HZ * 4; n++) { far.dummy.drill = 'attack'; far.a.intent = idleIntent(0); far.b.intent = far.dummy.think(far.b, far.a); far.w.step(); swings += far.w.drain().filter((e) => e.type === 'swing').length; }
+    expect(swings).toBe(0); far.w.dispose();
+    for (const line of [0, 1, 2]) {
+      const { w, dummy, a, b } = await yard(1.36); dummy.drill = 'attack'; dummy.line = line; let parries = 0, wounds = 0; const [x, y] = ATTACK_LINES[line].dir;
+      for (let n = 0; n < HZ * 4; n++) {
+        a.intent = { ...idleIntent(0), guard: true, guardX: x, guardY: -y }; b.intent = dummy.think(b, a); w.step();
+        for (const e of w.drain()) { if (e.type === 'clash' && (e.result === 'parry' || e.result === 'perfect')) parries++; if (e.type === 'hit' && e.severity !== 'graze') wounds++; }
+      }
+      expect(parries).toBeGreaterThan(0); expect(wounds).toBe(0); w.dispose();
+    }
+  });
+});
+
+describe('spacing', () => {
+  it('walking cannot put two men chest to chest, and opponents keep sword distance', async () => {
+    const w = await World.create([{ name: 'P', weapon: 'sasanian-sword' }, { name: 'D', weapon: 'spathion' }], 3), [a, b] = w.fighters;
+    const d = () => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+    for (let n = 0; n < HZ * 3; n++) { a.intent = { ...idleIntent(0), moveZ: 1 }; b.intent = idleIntent(Math.PI); w.step(); }
+    expect(d()).toBeGreaterThan(0.85); w.dispose();
+    const v = await World.create([{ name: 'P', weapon: 'sasanian-sword' }, { name: 'R', weapon: 'spathion' }], 3), [p, r] = v.fighters, mind = makeMind('swordsman', 11); p.safe = true; let near = 0;
+    for (let n = 0; n < HZ * 12; n++) {
+      p.intent = idleIntent(Math.atan2(-(r.pos.x - p.pos.x), -(r.pos.z - p.pos.z))); r.intent = mind.think(r, p, v.weapons); v.step(); v.drain();
+      if (Math.hypot(p.pos.x - r.pos.x, p.pos.z - r.pos.z) < 1.2) near++;
+    }
+    expect(near / (HZ * 12)).toBeLessThan(0.25); v.dispose();
+  });
 });
 
 describe('whole fights', () => {

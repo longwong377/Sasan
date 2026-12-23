@@ -68,6 +68,10 @@ export class Fighter {
   cover = 0;
   kickDone = false;
   yielded = false;
+  /** Practice switches. Blows still land and push, but `safe` takes no wounds and never falls, */
+  safe = false;
+  /** `steady` is not even staggered, `tireless` never loses breath, `atEase` lowers the weapon out of the way. */
+  steady = false; tireless = false; atEase = false;
   readonly tipVel = new Vector3();
   peakTip = 0;
   private feet: [Foot, Foot];
@@ -126,13 +130,15 @@ export class Fighter {
   setPhase(p: Phase) { this.phase = p; this.phaseT = 0; if (p !== 'ready' && p !== 'recover') this.guarding = false; }
 
   stun(t: number) {
-    if (!this.able) return;
+    if (!this.able || this.steady) return;
     if (this.phase === 'stunned') { this.recoverDur = Math.max(this.recoverDur - this.phaseT, t); this.phaseT = 0; return; }
     this.setPhase('stunned'); this.recoverDur = t;
   }
   /** Knock the fighter's poise. Below zero, they go down. */
   shake(amount: number) {
+    if (this.steady) return;
     this.balance -= amount;
+    if (this.safe) { this.balance = Math.max(0.15, this.balance); return; }
     if (this.balance < 0 && this.able) this.fall();
   }
   fall() {
@@ -185,6 +191,7 @@ export class Fighter {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.breath += dt * (1.6 + 5 * (1 - this.stamina));
 
+    if (this.tireless) this.stamina = 1;
     // Bleeding and breath.
     if (this.alive) {
       this.blood = Math.max(0, this.blood - this.bleed * dt);
@@ -343,6 +350,13 @@ export class Fighter {
       if (l > 0.05) wish.set(i.moveX * 0.88, 0, -i.moveZ).multiplyScalar(sp / Math.max(1, l));
       if (this.phase === 'release' && this.phaseT < 0.24 && i.moveZ >= 0 && !this.lameLegs) wish.z -= i.moveZ > 0.3 ? 1.2 : 0.6;
       wish.applyQuaternion(this.frameQ);
+      // Nobody strolls chest to chest with an armed man: steps toward him fade out inside sword's length.
+      // Running, or a shove, still closes the last of it.
+      const o = this.foe;
+      if (o && o.able && !(i.run && this.phase === 'ready') && this.phase !== 'shove') {
+        const dx = o.pos.x - pel.p.x, dz = o.pos.z - pel.p.z, d = Math.hypot(dx, dz) || 1, toward = (wish.x * dx + wish.z * dz) / d;
+        if (toward > 0) { const cut = toward * (1 - smooth(0.92, 1.2, d)) / d; wish.x -= dx * cut; wish.z -= dz * cut; }
+      }
       if (this.dodgeT > 0) { this.dodgeT -= dt; wish.copy(this.dodgeDir).multiplyScalar(4.6); }
     }
     const grip = (this.dodgeT > 0 ? 34 : 13) * dt * (0.25 + 0.75 * this.balance) * sup;
@@ -499,6 +513,10 @@ export class Fighter {
       this.meet(hand, blade);
       edge.set(gx >= 0 ? 1 : -1, 0, -0.6); if (hi > 0.5) edge.set(0, 1, -0.4);
       return { ...TUNE.guard, stiff: 21 };
+    }
+    if (this.atEase && this.phase === 'ready') {
+      hand.set(s * 0.3, 0.86, 0.02); blade.set(s * 0.25, -0.95, 0.3).normalize(); edge.set(0, -0.3, -0.95);
+      return { ...TUNE.hold, stiff: 9 };
     }
     // At rest: point toward the enemy, sinking as the arm tires.
     hand.set(s * 0.24, 1.06 - 0.12 * tired, -0.34);

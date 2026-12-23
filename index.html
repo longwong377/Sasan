@@ -20,6 +20,8 @@
   </svg>
   <div id="breath"><i></i></div>
   <ol id="log" aria-live="polite"></ol>
+  <section id="drills" aria-label="Practice" hidden></section>
+  <section id="numbers" aria-label="Last swings" hidden></section>
   <div id="call"></div>
   <div id="hint"></div>
 </div>
@@ -32,6 +34,7 @@
       <fieldset><legend>Your weapon</legend><div class="row" id="weapons"></div></fieldset>
       <fieldset><legend>The Roman</legend><div class="row" id="foes"></div></fieldset>
       <button id="go" type="button" disabled>Loading physics</button>
+      <button id="drill" class="quiet" type="button" disabled>Practise on a dummy</button>
     </div>
     <details id="settings"><summary>Settings</summary>
       <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>

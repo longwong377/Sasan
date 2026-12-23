@@ -15,7 +15,10 @@ export function describe(e: SimEvent, me: number, foe: string): Line | null {
     const verb = { cut: 'slash', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind];
     const whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
     const did = e.kind === 'thrust' ? { cut: 'pierced', deep: 'sank deep into' } : e.kind === 'cut' ? { cut: 'cut', deep: 'cut deep into' } : { cut: 'bruised', deep: 'crushed into' };
-    const text = e.severity === 'graze' ? `${by} ${verb} only grazed ${whose} ${part}`
+    // In practice nobody is hurt, so say what the blow would have done.
+    const text = e.safe && e.severity === 'fatal' ? `${by} ${verb} to the ${part} would have killed`
+      : e.safe && e.severity === 'ruined' ? `${by} ${verb} would have ruined ${whose} ${part}`
+      : e.severity === 'graze' ? `${by} ${verb} only grazed ${whose} ${part}`
       : e.severity === 'ruined' ? `${by} ${verb} ruined ${whose} ${part}`
       : e.severity === 'fatal' ? `${by} ${verb} to the ${part} was fatal`
       : `${by} ${verb} ${did[e.severity]} ${whose} ${part}`;

@@ -38,6 +38,10 @@ export type SimEvent =
       speed: number; energy: number; edgeAngle: number; weapon: string; pos: Vec; dir: Vec; why: string;
       /** Contact point in the struck part's own frame, for drawing the wound. */
       local: Vec; bodyTurn: number;
+      /** Share of the damage needed to kill (head, chest, belly) or to ruin the limb. */
+      harm: number;
+      /** True when the victim is practising, so the wound is only reported. */
+      safe: boolean;
     }
   | {
       type: 'clash'; a: number; b: number; defender: number; speed: number; energy: number; pos: Vec; heavy: boolean;

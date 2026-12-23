@@ -244,9 +244,10 @@ export class World {
     const before = vic.wounds[part];
     const why = explain(att, vic, t);
     const wasOpen = vic.phase === 'windup' || vic.phase === 'recover' || vic.phase === 'release';
-    vic.wounds[part] = before + sev;
-    const total = vic.wounds[part];
-    if (kind === 'cut' || kind === 'thrust') vic.bleed += Math.min(0.07, 0.022 * sev * (kind === 'thrust' ? 1.4 : 1) + (total >= 1 ? 0.035 : 0));
+    const total = before + sev;
+    if (!vic.safe) vic.wounds[part] = total;
+    if (vic.safe) { /* reported, not suffered */ }
+    else if (kind === 'cut' || kind === 'thrust') vic.bleed += Math.min(0.07, 0.022 * sev * (kind === 'thrust' ? 1.4 : 1) + (total >= 1 ? 0.035 : 0));
     else if (kind === 'blunt') vic.bleed += Math.min(0.01, 0.004 * sev);
 
     let severity: Severity = sev < 0.12 ? 'graze' : sev < 0.4 ? 'cut' : 'deep';
@@ -258,16 +259,18 @@ export class World {
     this.events.push({
       type: 'hit', attacker: att.id, victim: vic.id, kind, part, severity, speed, energy, edgeAngle: edge, weapon: w.def.name,
       pos: vec(t.pos), dir: vec(dir), why, bodyTurn: striking ? att.bodyTurn : 0,
+      harm: sev, safe: vic.safe,
       local: vec(tA.copy(t.pos).sub(t.b.rigid.p).applyQuaternion(tq.copy(t.b.rigid.q).conjugate())),
     });
     if (!vic.alive) return;
     const poise = sev * (kind === 'blunt' ? 0.75 : 0.42) * (part === 'head' ? 1.7 : 1) * (wasOpen ? 1.2 : 1);
-    if (fatal) { vic.die(part === 'head' ? `struck in the head (${kind})` : `${kind} to the ${part === 'chest' ? 'chest' : 'belly'}`); return; }
+    if (fatal && !vic.safe) { vic.die(part === 'head' ? `struck in the head (${kind})` : `${kind} to the ${part === 'chest' ? 'chest' : 'belly'}`); return; }
     // Scratches sting; real wounds stagger, and losing a limb is a shock the whole body feels.
     const ruined = severity === 'ruined';
     if (sev > 0.18) vic.stun((0.12 + 0.5 * Math.min(1, sev)) * (kind === 'blunt' ? 1.35 : 1) + (ruined ? 0.35 : 0));
     vic.stamina -= 0.12 * Math.min(1, sev) + (ruined ? 0.25 : 0);
     if (vic.weapon && vic.armDamage() >= 1) vic.drop();
+    if (vic.safe) { vic.shake(poise); return; }
     vic.shake(poise + (total >= 1 && /thigh|shin/.test(part) ? 0.35 : 0));
     if (vic.able && vic.armDamage(1) >= 1 && vic.armDamage(-1) >= 1) vic.giveUp();
     else if (vic.able && vic.lameLegs === 2) vic.giveUp();
@@ -284,7 +287,7 @@ export class World {
       const to = tA.copy(o.pos).sub(f.pos); to.y = 0;
       const d = to.length(); to.normalize();
       const fwd = tB.set(-Math.sin(f.heading), 0, -Math.cos(f.heading));
-      const landed = d < (shove ? 0.95 : 1.28) && to.dot(fwd) > 0.65 && o.alive;
+      const landed = d < (shove ? 1.1 : 1.28) && to.dot(fwd) > 0.65 && o.alive;
       this.events.push({ type: 'kick', who: f.id, landed, shove });
       if (!landed) { f.shake(shove ? 0.06 : 0.18); f.stamina -= 0.03; continue; }
       const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.2;
@@ -292,7 +295,7 @@ export class World {
       const chest = o.rig.parts.chest, pel = o.rig.parts.pelvis;
       chest.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.75 : 0.35)));
       pel.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.25 : 0.65)));
-      o.guarding = false;
+      if (!o.steady) o.guarding = false;
       o.stamina -= 0.08;
       o.shake((shove ? 0.4 : 0.3) + (open ? 0.3 : 0));
       o.stun(shove ? 0.42 : 0.5);

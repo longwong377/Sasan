@@ -12,6 +12,7 @@ const V = THREE.Vector3;
 
 export interface Look { body: number; joint: number; sash: number; cap: 'dome' | 'crest' }
 export const PERSIAN: Look = { body: 0xa08a64, joint: 0x4a3f2f, sash: 0x2f5f73, cap: 'dome' };
+export const DUMMY: Look = { body: 0x8a6f4a, joint: 0x3b2d1e, sash: 0xb08a3c, cap: 'dome' };
 export const ROMAN: Look = { body: 0x83868d, joint: 0x3c3e44, sash: 0x8c3a33, cap: 'crest' };
 
 function lathe(profile: [number, number][], sx = 1, sz = 1, seg = 20) {

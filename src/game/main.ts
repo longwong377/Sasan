@@ -4,7 +4,11 @@ import { makeMind, type BotName } from '../sim/bout';
 import type { Mind } from '../sim/ai';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import type { SimEvent } from '../sim/types';
-import { View, PERSIAN, ROMAN, gore } from './view';
+import { Dummy } from '../sim/dummy';
+import { Measure } from '../sim/measure';
+import { makeRng } from '../sim/rng';
+import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
+import { View, PERSIAN, ROMAN, DUMMY, gore } from './view';
 import { Input } from './input';
 import { Sound } from './audio';
 import { describe, describeClash, type Line } from './words';
@@ -16,7 +20,7 @@ const plainGl = params.has('webgl') || store.get('compat') === '1';
 const stage = $('stage'), view = new View(stage, plainGl), sound = new Sound();
 const canvas = view.renderer.domElement; canvas.tabIndex = 0;
 const input = new Input(canvas);
-const FOE = 'the Roman';
+let FOE = 'the Roman';
 
 // ---- choices
 const pick = (box: string, name: string, items: [string, string, string][], first: string) => {
@@ -29,7 +33,7 @@ pick('foes', 'foe', [['novice', 'Novice', 'Slow to read you'], ['swordsman', 'Sw
 const chosen = (n: string) => (document.querySelector(`input[name=${n}]:checked`) as HTMLInputElement).value;
 const KEYS: [string, string][] = [
   ['Hold left mouse', 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust.'],
-  ['Hold right mouse', 'Guard. Move the mouse to the side the blow is coming from.'],
+  ['Hold right mouse', 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
   ['Mouse', 'Turn. Turning into a swing makes it hit harder; turning away delays it.'],
   ['W A S D', 'Step. Shift runs, Space dodges.'], ['Q', 'Feint: call off a swing. Raising your guard does too.'],
   ['F, E', 'Kick, shove. E also picks up a weapon.'], ['C, R, Esc', 'Free the camera, restart, pause.'],
@@ -45,20 +49,31 @@ const camAt = new THREE.Vector3(0, 3, 6), camLook = new THREE.Vector3(0, 1.2, 0)
 
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu.
 let queue: Promise<void> = Promise.resolve();
-const begin = (asDemo: boolean) => { busy = true; return (queue = queue.then(() => build(asDemo))); };
-async function build(asDemo: boolean) {
+const begin = (asDemo: boolean, asDrill = false) => { busy = true; return (queue = queue.then(() => build(asDemo, asDrill))); };
+// Practice: a dummy, nobody can be hurt, and time can be slowed.
+let dummy: Dummy | null = null, measure: Measure | null = null, seenNumbers = -1, pace = 1, tiring = false;
+const redraw = () => { if (dummy) drawDrills($('drills'), dummy, pace, tiring); };
+async function build(asDemo: boolean, asDrill: boolean) {
   busy = true;
   demo = asDemo; seed++;
   for (const n of ['weapon', 'foe']) store.set(n, chosen(n));
-  const next = await World.create([{ name: 'Persian', weapon: asDemo ? 'sasanian-sword' : chosen('weapon') }, { name: 'Roman', weapon: 'spathion' }], 4.4);
-  world?.dispose(); world = next; view.populate(world, [PERSIAN, ROMAN]);
+  const next = await World.create([{ name: 'Persian', weapon: asDemo ? 'sasanian-sword' : chosen('weapon') }, { name: asDrill ? 'Dummy' : 'Roman', weapon: 'spathion' }], asDrill ? 2.6 : 4.4);
+  world?.dispose(); world = next; view.populate(world, [PERSIAN, asDrill ? DUMMY : ROMAN]);
   minds = [asDemo ? makeMind('swordsman', seed * 2 + 1) : null, makeMind(asDemo ? 'swordsman' : (chosen('foe') as BotName), seed * 2 + 2)];
+  const was = dummy; dummy = null; measure = null; FOE = asDrill ? 'the dummy' : 'the Roman';
+  if (asDrill) {
+    dummy = new Dummy(makeRng(seed)); if (was) { dummy.drill = was.drill; dummy.line = was.line; }
+    minds[1] = dummy; measure = new Measure(world); seenNumbers = -1;
+    for (const f of world.fighters) f.safe = f.tireless = true; world.fighters[0].tireless = !tiring; redraw();
+  }
+  $('drills').hidden = $('numbers').hidden = !asDrill;
   over = 0; winner = -1; how = ''; yielded = false; ledger = []; $('log').innerHTML = ''; acc = 0; slow = 1; slowT = 0; input.reset(0); camYaw = 0;
   busy = false;
 }
-function play() {
-  void begin(false).then(() => { playing = input.active = true; paused = false; $('menu').hidden = true; $('hud').hidden = false; $('result').hidden = true; call('Circle. Watch his blade.', 2200); canvas.focus(); });
+function play(drill = false) {
+  void begin(false, drill).then(() => { playing = input.active = true; paused = false; $('menu').hidden = true; $('hud').hidden = false; $('result').hidden = true; call(drill ? 'Nobody can be hurt here' : 'Circle. Watch his blade.', 2200); canvas.focus(); });
 }
+function resume() { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); }
 /** The one way out of a finished bout: show the result, then a demo behind the menu. */
 function leave() { openMenu(true); over = 0; demo = true; void begin(true); }
 function openMenu(result: boolean) {
@@ -70,16 +85,26 @@ function openMenu(result: boolean) {
     p.textContent = `${how ? how[0].toUpperCase() + how.slice(1) + '. ' : ''}The last exchanges:`;
     ol.append(...ledger.slice(-4).map(row)); r.append(h, p, ol);
   }
-  $<HTMLButtonElement>('go').textContent = paused ? 'Resume' : result ? 'Fight again' : 'Fight';
-  setTimeout(() => $('go').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
+  labels(result);
+  setTimeout(() => $(paused && dummy ? 'drill' : 'go').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }
 // A plain click, not a form: sandboxed pages may refuse form submission.
-$('go').addEventListener('click', () => { sound.start(); input.capture(); if (paused) { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); } else play(); });
-for (const id of ['weapons', 'foes']) $(id).addEventListener('change', () => { if (paused) { paused = false; $<HTMLButtonElement>('go').textContent = 'Fight'; } });
+const labels = (result = false) => {
+  $('go').textContent = paused && !dummy ? 'Resume' : result ? 'Fight again' : 'Fight';
+  $('drill').textContent = paused && dummy ? 'Back to practice' : 'Practise on a dummy';
+};
+$('go').addEventListener('click', () => { sound.start(); input.capture(); if (paused && !dummy) resume(); else play(); });
+$('drill').addEventListener('click', () => { sound.start(); input.capture(); if (paused && dummy) resume(); else play(true); });
+for (const id of ['weapons', 'foes']) $(id).addEventListener('change', () => { if (paused) { paused = false; labels(); } });
 input.onPause = () => { if (playing && !over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
   if (!playing) return;
-  if (k === 'KeyR') play(); else if (k === 'KeyC') { input.lockOn = !input.lockOn; call(input.lockOn ? 'Facing him' : 'Free camera', 900); }
+  if (dummy) {
+    if (MODE_KEYS[k]) { dummy.choose(MODE_KEYS[k]); redraw(); return; }
+    if (k === 'KeyT') { pace = PACES[(PACES.indexOf(pace) + 1) % PACES.length]; redraw(); return; }
+    if (k === 'KeyB') { tiring = !tiring; world!.fighters[0].tireless = !tiring; redraw(); return; }
+  }
+  if (k === 'KeyR') play(!!dummy); else if (k === 'KeyC') { input.lockOn = !input.lockOn; call(input.lockOn ? 'Facing him' : 'Free camera', 900); }
   else if (k === 'Escape') { if (over) leave(); else input.onPause(); } else if (k === 'Enter' && over) leave();
 };
 bind('sens', (e) => (input.sensitivity = +e.value)); bind('vol', (e) => sound.setVolume(+e.value)); bind('gore', (e) => (gore.on = e.checked));
@@ -116,7 +141,7 @@ function hear(e: SimEvent) {
   }
 }
 function finish(w: number, why: string) { over = 0.001; winner = w; how = why; }
-function hit(rate: number, t: number) { if (opt.slow && (rate < slow || slowT <= 0)) { slow = rate; slowT = t; } }
+function hit(rate: number, t: number) { if (opt.slow && !dummy && (rate < slow || slowT <= 0)) { slow = rate; slowT = t; } }
 
 const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
 let shown = ''; const aim = $('aim'), at = new THREE.Vector3(); let ax = 0, ay = 0;
@@ -165,20 +190,21 @@ function tick(now: number) {
   const dt = raw; time += dt;
   if (!paused) {
     slowT -= dt; if (slowT <= 0) slow += (1 - slow) * Math.min(1, dt * 7);
-    acc = Math.min(acc + dt * slow, DT * 16);
+    acc = Math.min(acc + dt * slow * (dummy ? pace : 1), DT * 16);
     const t0 = performance.now(); let n = 0; const [a, b] = world.fighters;
     if (!demo) { const i = input.read(a, b, dt); if (acc >= DT) { a.intent = i; } }
     while (acc >= DT) {
       if (minds[0]) a.intent = minds[0].think(a, b, world.weapons);
       b.intent = minds[1]!.think(b, a, world.weapons);
-      world.step(); acc -= DT; n++;
+      measure?.before(); world.step(); acc -= DT; n++;
       if (n === 1 && !demo) { input.consume(); a.intent.feint = a.intent.kick = a.intent.shove = a.intent.dodge = false; }
-      for (const e of world.drain()) hear(e);
+      const events = world.drain(); measure?.after(events); for (const e of events) hear(e);
     }
     stats.sim += (performance.now() - t0 - stats.sim) * 0.05; stats.steps = n;
     if (over) { over += dt; if (demo && over > 5) { void begin(true); return; } if (!demo && over > (yielded && winner === 0 ? 9 : 4.2)) { leave(); return; } }
   }
-  view.sync(acc / DT, paused ? 0 : dt * slow); camera(dt, time);
+  view.sync(acc / DT, paused ? 0 : dt * slow * (dummy ? pace : 1));
+  if (measure && measure.version !== seenNumbers) { seenNumbers = measure.version; drawNumbers($('numbers'), measure.last); } camera(dt, time);
   $('aim').toggleAttribute('hidden', over > 0); if (over) $('breath').classList.remove('on');
   if (!demo && !paused && !over) { reticle(); const st = world.fighters[0].stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`; }
   if (!paused && playing) sound.frame(world.fighters.map((f) => ({ p: f.weapon?.p ?? f.pos, v: f.weapon ? f.tipVel.length() : 0 })), world.fighters[0].stamina, time); else sound.hush();
@@ -188,7 +214,7 @@ function tick(now: number) {
 async function boot() {
   const go = $<HTMLButtonElement>('go');
   try {
-    await view.init(); await begin(true); go.disabled = false; go.textContent = 'Fight'; view.renderer.setAnimationLoop(tick);
+    await view.init(); await begin(true); go.disabled = $<HTMLButtonElement>('drill').disabled = false; go.textContent = 'Fight'; view.renderer.setAnimationLoop(tick);
     $('hint').textContent = 'Esc pauses';
     // Small window into the running game, for automated checks.
     Object.assign(window, { duel: { get world() { return world; }, view, stats, input, state: () => ({ playing, over, winner, how, demo, paused, backend: view.backend }) } });
