@@ -73,7 +73,8 @@ function openMenu(result: boolean) {
   $<HTMLButtonElement>('go').textContent = paused ? 'Resume' : result ? 'Fight again' : 'Fight';
   setTimeout(() => $('go').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }
-$('setup').addEventListener('submit', (e) => { e.preventDefault(); sound.start(); input.capture(); if (paused) { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); } else play(); });
+// A plain click, not a form: sandboxed pages may refuse form submission.
+$('go').addEventListener('click', () => { sound.start(); input.capture(); if (paused) { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); } else play(); });
 for (const id of ['weapons', 'foes']) $(id).addEventListener('change', () => { if (paused) { paused = false; $<HTMLButtonElement>('go').textContent = 'Fight'; } });
 input.onPause = () => { if (playing && !over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
