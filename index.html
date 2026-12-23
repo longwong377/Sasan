@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sasan duel prototype</title>
+<meta name="claude:search" content="A playable third-person sword duel in a plain grey courtyard, Persian against Roman. Mouse-directed cuts, thrusts and guards with physics-driven weapons, wounds instead of health bars, ragdolls and three opponent skill levels. An early combat test for a historical melee action game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<link rel="stylesheet" href="/src/game/style.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud" hidden>
+  <svg id="aim" viewBox="-60 -60 120 120" aria-hidden="true">
+    <path id="warn" d="" fill="none"/>
+    <circle r="2.2" id="dot"/>
+    <path id="arc" d="" fill="none"/>
+    <path id="arrow" d="" fill="none"/>
+  </svg>
+  <div id="breath"><i></i></div>
+  <ol id="log" aria-live="polite"></ol>
+  <div id="call"></div>
+  <div id="hint"></div>
+</div>
+<main id="menu">
+  <section class="panel">
+    <h1>Sasan</h1>
+    <p id="lede">One duel in a plain grey yard. No art yet. The only question is whether the fighting is good.</p>
+    <div id="result" hidden></div>
+    <form id="setup">
+      <fieldset><legend>Your weapon</legend><div class="row" id="weapons"></div></fieldset>
+      <fieldset><legend>The Roman</legend><div class="row" id="foes"></div></fieldset>
+      <button id="go" type="submit" disabled>Loading physics</button>
+    </form>
+    <details id="settings"><summary>Settings</summary>
+      <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+      <label class="check"><input id="gore" type="checkbox" checked> Blood</label>
+      <label class="check"><input id="slow" type="checkbox" checked> Slow motion on decisive blows</label>
+      <label class="check"><input id="tell" type="checkbox" checked> Show where a blow is coming from</label>
+      <label class="check"><input id="high" type="checkbox" checked> High quality</label>
+      <label class="check"><input id="compat" type="checkbox"> Compatibility graphics (reloads)</label>
+    </details>
+  </section>
+  <section class="keys" id="how" aria-label="Controls">
+    <h2>How to fight</h2>
+    <dl id="keys"></dl>
+  </section>
+</main>
+<script type="module" src="/src/game/main.ts"></script>
+</body>
+</html>

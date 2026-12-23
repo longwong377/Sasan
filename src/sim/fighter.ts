@@ -71,7 +71,7 @@ export class Fighter {
   readonly tipVel = new Vector3();
   peakTip = 0;
   private feet: [Foot, Foot];
-  private stepClock = 0;
+  private urge = [0, 0];
   private breath = 0;
   time = 0;
 
@@ -137,14 +137,20 @@ export class Fighter {
   }
   fall() {
     this.setPhase('down'); this.downT = 0; this.balance = 0.35;
-    this.rig.setLimp(true);
+    this.rig.setLimp(true); this.buckle();
     this.emit({ type: 'fall', who: this.id, dead: false });
+  }
+  /** The legs stop holding: knees give first, so nobody dies standing up. */
+  private buckle() {
+    const right = new Vector3(1, 0, 0).applyQuaternion(yawQuat(this.heading)), p = this.rig.parts;
+    const turn = (r: Rigid, k: number) => { r.readVel(); r.w.addScaledVector(right, k); r.writeVel(); };
+    turn(p.thighR, 3.2); turn(p.thighL, 2.4); turn(p.shinR, -3.6); turn(p.shinL, -2.6); turn(p.chest, -0.8);
   }
   die(cause: string) {
     if (!this.alive) return;
     this.cause = cause;
     this.drop();
-    this.setPhase('dead'); this.rig.setLimp(true);
+    this.setPhase('dead'); this.rig.setLimp(true); this.buckle();
     this.emit({ type: 'fall', who: this.id, dead: true });
     this.emit({ type: 'death', who: this.id, cause });
   }
@@ -223,8 +229,12 @@ export class Fighter {
         else if (i.pickup && !this.weapon && this.nearest(loose)) this.setPhase('pickup');
         break;
       case 'windup': {
-        const held = this.thrust ? i.thrust || i.attack : i.attack;
-        if (held && !this.thrust) this.setDir(i.dirX, i.dirY);
+        const held = i.thrust || i.attack;
+        if (held) {
+          // You can change your mind between cut and thrust while the blow is still gathering.
+          if (i.thrust !== this.thrust && this.weapon?.def.canThrust) { this.thrust = i.thrust; this.phaseT = Math.min(this.phaseT, this.windupTime * 0.45); }
+          this.setDir(i.dirX, i.dirY);
+        }
         if (i.feint || i.guard) {
           this.stamina -= 0.045; this.setPhase('ready'); this.emit({ type: 'feint', who: this.id });
           break;
@@ -318,7 +328,7 @@ export class Fighter {
     const yielding = this.phase === 'yield';
     const kneel = yielding ? 1 : this.lameLegs ? 0.85 : 0;
     const crouch = this.phase === 'pickup' ? 0.3 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI) : 0;
-    const height = DIM.pelvisY - 0.035 - 0.38 * kneel - crouch - (this.phase === 'release' ? 0.03 : 0) - 0.03 * (1 - this.stamina);
+    const height = DIM.pelvisY - 0.07 - 0.02 * Math.min(1, Math.hypot(i.moveX, i.moveZ)) - 0.36 * kneel - crouch - (this.phase === 'release' ? 0.03 : 0) - 0.03 * (1 - this.stamina);
     yawQuat(this.heading, this.frameQ);
 
     // --- pelvis: walking, balance, height
@@ -380,34 +390,40 @@ export class Fighter {
   private driveLegs(dt: number, tone: number, kneel: number) {
     const parts = this.rig.parts, pel = parts.pelvis;
     const speed = Math.hypot(pel.v.x, pel.v.z);
-    this.stepClock += dt;
     for (let k = 0; k < 2; k++) {
       const s = k === 0 ? 1 : -1, f = this.feet[k], other = this.feet[1 - k];
       const lame = this.legDamage(k === 0) >= 1 || (this.phase === 'yield' && k === 0);
       // The sword-side foot leads; the other braces behind.
-      const lead = s === this.side ? -0.16 : 0.2;
+      const lead = (s === this.side ? -0.16 : 0.18) * (1 - 0.6 * Math.min(1, speed / 2));
       tmp1.set(s * 0.13, 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
-      tmp1.x += pel.p.x + pel.v.x * 0.16; tmp1.z += pel.p.z + pel.v.z * 0.16; tmp1.y = 0;
+      tmp1.x += pel.p.x + pel.v.x * 0.115; tmp1.z += pel.p.z + pel.v.z * 0.115; tmp1.y = 0;
       const off = Math.hypot(tmp1.x - f.pos.x, tmp1.z - f.pos.z), turn = Math.abs(wrap(this.heading - f.yaw));
       if (f.t >= 1) {
-        const urge = off / (0.17 + 0.05 * speed) + turn / 0.7;
-        const otherUrge = Math.hypot(other.pos.x - pel.p.x, other.pos.z - pel.p.z);
-        if (urge > 1 && (other.t >= 0.75 || otherUrge > 0.9)) {
-          f.t = 0; f.dur = clamp(0.27 - 0.035 * speed, 0.13, 0.27); f.from.copy(f.pos); f.fromYaw = f.yaw;
+        const urge = off / (0.17 + 0.035 * speed) + turn / 0.7;
+        // One foot stays planted; only a run or a lunge lets them overlap.
+        if (urge > 1 && other.t >= (speed > 3 ? 0.8 : 1) && urge >= this.urge[1 - k] * 0.9) {
+          f.t = 0; f.dur = clamp(0.25 - 0.045 * speed, 0.11, 0.25); f.from.copy(f.pos); f.fromYaw = f.yaw;
         }
       }
+      this.urge[k] = f.t >= 1 ? off / (0.17 + 0.035 * speed) + turn / 0.7 : 0;
       if (f.t < 1) {
         f.to.copy(tmp1); f.toYaw = this.heading - s * 0.18;
         f.t = Math.min(1, f.t + dt / f.dur);
         const e = smooth(0, 1, f.t);
         f.pos.lerpVectors(f.from, f.to, e); f.yaw = f.fromYaw + wrap(f.toYaw - f.fromYaw) * e;
-        f.pos.y = Math.sin(Math.PI * f.t) * (0.06 + 0.02 * speed);
+        f.pos.y = Math.sin(Math.PI * f.t) * (0.045 + 0.012 * speed);
         if (f.t >= 1) { f.pos.y = 0; this.emit({ type: 'step', who: this.id, pos: { x: f.pos.x, y: 0, z: f.pos.z } }); }
       }
       const names = k === 0 ? LEG_R : LEG_L;
       const hip = tmp2.set(s * DIM.hipX, DIM.hipY - DIM.pelvisY, 0).applyQuaternion(pel.q).add(pel.p);
       const ankle = tmp3.copy(f.pos); ankle.y += DIM.ankleY;
-      let footPitch = f.t < 1 ? -0.5 * Math.sin(Math.PI * f.t) : 0, strong = 1;
+      let footPitch = 0, strong = 1;
+      if (f.t < 1) footPitch = -0.3 * Math.sin(Math.PI * f.t);
+      else if (!kneel) {
+        // A trailing foot rolls onto its ball instead of leaving the ground.
+        const roll = clamp((Math.hypot(ankle.x - hip.x, ankle.z - hip.z) - 0.24) * 3, 0, 0.8);
+        footPitch = -roll; ankle.y += 0.1 * Math.sin(roll);
+      }
       if (this.phase === 'kick' && s === -this.side) {
         const t = this.phaseT, c = smooth(0, 0.18, t) * (1 - smooth(0.42, 0.62, t)), x = smooth(0.17, 0.28, t);
         tmp4.set(s * 0.05, 0.62 + 0.33 * x, -0.28 - 0.5 * x).applyQuaternion(this.frameQ);
@@ -418,10 +434,10 @@ export class Fighter {
       const bend = tmp5.set(s * 0.25, 0.15, -1).applyQuaternion(this.frameQ);
       twoBone(hip, ankle, DIM.thigh, DIM.shin, bend, true, qa, qb);
       const t = (lame ? 0.6 : 1) * tone * strong;
-      drive(parts[names[0]], qa, 30, 0.5, 700 * t * dt, 0);
-      drive(parts[names[1]], qb, 32, 0.5, 800 * t * dt, 0);
+      drive(parts[names[0]], qa, 45, 0.7, 1500 * t * dt, 0);
+      drive(parts[names[1]], qb, 48, 0.7, 1700 * t * dt, 0);
       yawQuat(f.yaw, qc); qd.setFromAxisAngle(X, footPitch); qc.multiply(qd);
-      drive(parts[names[2]], qc, 30, 0.5, 900 * t * dt, 0);
+      drive(parts[names[2]], qc, 45, 0.7, 1800 * t * dt, 0);
     }
   }
 
@@ -464,7 +480,7 @@ export class Fighter {
         // The body's own turn adds to or steals from the blow.
         const into = clamp(1 + this.bodyTurn * 0.14, 0.6, 1.4), power = (1 + 0.14 * this.charge) * into * (this.landed ? 0.35 : 1);
         const ease = 1 - smooth(TUNE.endAngle - 0.6, TUNE.endAngle, this.swingAngle);
-        const w = TUNE.strike.spin * into * ease;
+        const w = TUNE.strike.spin * into * ease * (0.45 + 0.55 * this.strength);
         spin.crossVectors(fwd, T).multiplyScalar(w);
         handV.copy(fwd).multiplyScalar(-Math.sin(hp)).addScaledVector(T, Math.cos(hp)).multiplyScalar(w * 0.82 * r);
         return { torque: TUNE.strike.torque * power, force: TUNE.strike.force * power, stiff: 13 };

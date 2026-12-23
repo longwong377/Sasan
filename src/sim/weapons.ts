@@ -2,8 +2,8 @@
 // from the pieces, so changing a piece changes how the weapon handles.
 // Local frame: origin at the hand, +Y toward the tip, +/-X the edges, Z the flat.
 //
-// Dimensions are plausible round figures for the period, NOT measurements of a
-// surviving piece yet. See docs/SOURCES.md.
+// Overall sword length follows a surviving piece; weights and the mace are guesses.
+// docs/SOURCES.md says which is which.
 
 export type Zone = 'blade' | 'tip' | 'head' | 'haft' | 'guard' | 'pommel';
 
@@ -51,11 +51,11 @@ export const SPATHION: WeaponDef = {
 };
 
 export const MACE: WeaponDef = {
-  id: 'mace', name: 'Iron mace', length: 0.7, sharp: false, canThrust: false,
+  id: 'mace', name: 'Iron mace', length: 0.8, sharp: false, canThrust: false,
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.06 },
-    { zone: 'haft', kind: 'cylinder', half: [0.015, 0.35, 0.015], y: 0.23, mass: 0.5 },
-    { zone: 'head', kind: 'cylinder', half: [0.045, 0.06, 0.045], y: 0.64, mass: 1.05 },
+    { zone: 'haft', kind: 'cylinder', half: [0.015, 0.4, 0.015], y: 0.28, mass: 0.45 },
+    { zone: 'head', kind: 'cylinder', half: [0.042, 0.055, 0.042], y: 0.745, mass: 0.8 },
   ],
 };
 

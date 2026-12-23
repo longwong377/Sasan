@@ -40,7 +40,7 @@ export type SimEvent =
       local: Vec; bodyTurn: number;
     }
   | {
-      type: 'clash'; a: number; b: number; speed: number; energy: number; pos: Vec; heavy: boolean;
+      type: 'clash'; a: number; b: number; defender: number; speed: number; energy: number; pos: Vec; heavy: boolean;
       result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch';
     }
   | { type: 'kick'; who: number; landed: boolean; shove: boolean }

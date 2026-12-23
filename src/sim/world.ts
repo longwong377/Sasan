@@ -157,7 +157,7 @@ export class World {
     this.bindT += DT; this.bindGap = 0;
     if (this.bindT > 0.22 && this.clashCd <= 0 && (a.phase === 'release' || b.phase === 'release' || a.guarding && b.guarding)) {
       this.clashCd = 0.5;
-      this.events.push({ type: 'clash', a: a.id, b: b.id, speed: 0, energy: 0, pos: vec(t.pos), heavy: false, result: 'bind' });
+      this.events.push({ type: 'clash', a: a.id, b: b.id, defender: -1, speed: 0, energy: 0, pos: vec(t.pos), heavy: false, result: 'bind' });
     }
     const speed = t.vel.length();
     if (speed < 2.2) return;
@@ -173,7 +173,7 @@ export class World {
     const pos = vec(t.pos);
     const heavy = energy > 14;
     const push = (result: Extract<SimEvent, { type: 'clash' }>['result']) =>
-      this.events.push({ type: 'clash', a: a.id, b: b.id, speed, energy, pos, heavy, result });
+      this.events.push({ type: 'clash', a: a.id, b: b.id, defender: a.guarding ? a.id : b.guarding ? b.id : -1, speed, energy, pos, heavy, result });
 
     const aStrikes = a.phase === 'release', bStrikes = b.phase === 'release';
     if (aStrikes && bStrikes) {
@@ -192,7 +192,7 @@ export class World {
         const force = momentumAt(att, t.pos);
         // A tired or late arm lets a heavy blow through: the physics decides, this only tires it further.
         def.stamina -= (fresh ? 0.02 : 0.045) + force * (fresh ? 0.004 : 0.009);
-        const weak = force * (1.35 - 0.75 * def.stamina) > 9.5;
+        const weak = force * (1.35 - 0.75 * def.stamina) > 8.6;
         def.shake(weak ? 0.24 : fresh ? 0 : 0.05);
         if (weak) { push('weak'); def.stun(fresh ? 0.16 : 0.3); att.recover(0.34); return; }
         push(fresh ? 'perfect' : 'parry');
@@ -234,7 +234,7 @@ export class World {
       else { kind = 'cut'; factor = 1.25 - 0.85 * (edge / 1.0) ** 1.5; }
     } else {
       kind = 'blunt'; energy = 0.5 * m * speed * speed;
-      factor = zone === 'head' ? 1.4 : 0.35;
+      factor = zone === 'head' ? 1.65 : 0.35;
     }
     if (energy < 5) return;
     att.struck.add(part);
@@ -339,6 +339,8 @@ function explain(att: Fighter, vic: Fighter, t: Touch): string {
     const from = att.thrust ? 'a thrust' : side(-attLocalX(att), -att.dir.y);
     if (vic.guardT < 0.12) return `guard came up too late against ${att.thrust ? from : 'the blow from ' + from}`;
     if (att.thrust) return 'the thrust slipped past the guard';
+    const l = Math.hypot(vic.gx, vic.gy), right = l > 0.25 && (vic.gx * att.dir.x - vic.gy * att.dir.y) / l > 0.6;
+    if (right) return Math.hypot(att.pos.x - vic.pos.x, att.pos.z - vic.pos.z) < 1.2 ? 'right guard, but too close for the blade to cover it' : 'right guard, but the blow got around the blade';
     return `guard was ${side(vic.gx, vic.gy)}, blow came from ${from}${local.y < -0.15 ? ', aimed low' : ''}`;
   }
   return 'no guard up';
