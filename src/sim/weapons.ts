@@ -1,0 +1,91 @@
+// Weapons are lists of physical pieces. Mass, balance point and inertia all come
+// from the pieces, so changing a piece changes how the weapon handles.
+// Local frame: origin at the hand, +Y toward the tip, +/-X the edges, Z the flat.
+//
+// Dimensions are plausible round figures for the period, NOT measurements of a
+// surviving piece yet. See docs/SOURCES.md.
+
+export type Zone = 'blade' | 'tip' | 'head' | 'haft' | 'guard' | 'pommel';
+
+export interface Piece {
+  zone: Zone;
+  kind: 'box' | 'cylinder' | 'sphere';
+  /** Half extents (box), or [radius, halfHeight, radius] for a cylinder/sphere. Collision size. */
+  half: [number, number, number];
+  y: number;
+  mass: number;
+}
+
+export interface WeaponDef {
+  id: string;
+  name: string;
+  pieces: Piece[];
+  /** Distance from the hand to the far end. */
+  length: number;
+  sharp: boolean;
+  canThrust: boolean;
+}
+
+export const SASANIAN_SWORD: WeaponDef = {
+  id: 'sasanian-sword', name: 'Long sword', length: 0.92, sharp: true, canThrust: true,
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.022, 0.02, 0.014], y: -0.1, mass: 0.12 },
+    { zone: 'haft', kind: 'box', half: [0.016, 0.08, 0.012], y: 0, mass: 0.12 },
+    { zone: 'guard', kind: 'box', half: [0.055, 0.012, 0.014], y: 0.085, mass: 0.12 },
+    { zone: 'blade', kind: 'box', half: [0.024, 0.2, 0.009], y: 0.297, mass: 0.38 },
+    { zone: 'blade', kind: 'box', half: [0.021, 0.16, 0.009], y: 0.657, mass: 0.24 },
+    { zone: 'tip', kind: 'box', half: [0.014, 0.05, 0.008], y: 0.867, mass: 0.05 },
+  ],
+};
+
+export const SPATHION: WeaponDef = {
+  id: 'spathion', name: 'Spathion', length: 0.84, sharp: true, canThrust: true,
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.024, 0.022, 0.016], y: -0.1, mass: 0.15 },
+    { zone: 'haft', kind: 'box', half: [0.016, 0.08, 0.012], y: 0, mass: 0.11 },
+    { zone: 'guard', kind: 'box', half: [0.05, 0.012, 0.014], y: 0.085, mass: 0.1 },
+    { zone: 'blade', kind: 'box', half: [0.026, 0.18, 0.009], y: 0.277, mass: 0.36 },
+    { zone: 'blade', kind: 'box', half: [0.023, 0.145, 0.009], y: 0.6, mass: 0.23 },
+    { zone: 'tip', kind: 'box', half: [0.015, 0.0475, 0.008], y: 0.7925, mass: 0.05 },
+  ],
+};
+
+export const MACE: WeaponDef = {
+  id: 'mace', name: 'Iron mace', length: 0.7, sharp: false, canThrust: false,
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.06 },
+    { zone: 'haft', kind: 'cylinder', half: [0.015, 0.35, 0.015], y: 0.23, mass: 0.5 },
+    { zone: 'head', kind: 'cylinder', half: [0.045, 0.06, 0.045], y: 0.64, mass: 1.05 },
+  ],
+};
+
+export const WEAPONS: Record<string, WeaponDef> = {
+  [SASANIAN_SWORD.id]: SASANIAN_SWORD, [SPATHION.id]: SPATHION, [MACE.id]: MACE,
+};
+
+export interface WeaponStats {
+  mass: number;
+  /** Balance point: distance of the centre of mass from the hand. */
+  balance: number;
+  /** Inertia about the hand: how hard the weapon is to swing. */
+  swingInertia: number;
+}
+
+export function weaponStats(d: WeaponDef): WeaponStats {
+  let mass = 0, my = 0, i = 0;
+  for (const p of d.pieces) {
+    mass += p.mass;
+    my += p.mass * p.y;
+    i += p.mass * (p.y * p.y + (4 * p.half[1] * p.half[1]) / 12);
+  }
+  return { mass, balance: my / mass, swingInertia: i };
+}
+
+export function zoneAt(d: WeaponDef, y: number): Zone {
+  let best: Zone = 'haft', bd = Infinity;
+  for (const p of d.pieces) {
+    const dist = Math.max(0, Math.abs(y - p.y) - p.half[1]);
+    if (dist < bd) { bd = dist; best = p.zone; }
+  }
+  return best;
+}
