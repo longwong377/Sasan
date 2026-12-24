@@ -94,6 +94,7 @@ export class Match {
       case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;
       case 'ward': { const f = w.fighters[e.who]; sound.blaze(f.pos); eye.jolt(1); this.slow(0.2, 0.5); if (!this.demo) { hud.call(e.who ? 'He will not die' : 'The fire does not burn you', 2200); hud.say({ tone: e.who ? 'bad' : 'good', text: e.who ? `${cap(this.name(e.who))} stands up again` : 'Siyavash’s fire', detail: `That should have been the end: ${e.cause}` }); } break; }
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
+      case 'escape': { hud.call(e.who === 0 ? 'You throw him off' : 'He throws you off', 1100); sound.effort(w.fighters[e.who].pos, e.who); sound.thud(w.fighters[e.foe].pos, 0.7); eye.drop(); break; }
       case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
       case 'kick': if (e.landed) { sound.thud((w.fighters[e.who].foe ?? w.fighters[e.who]).pos, 0.7); if (e.who === 0) eye.jolt(0.4); } line(describe(e, 0, this.name)); break;
       case 'draw': sound.creak(w.fighters[e.who].pos); break;

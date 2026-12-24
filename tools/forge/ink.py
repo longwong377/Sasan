@@ -8,7 +8,7 @@ from skimage import color
 from skimage.restoration import denoise_bilateral
 SEED = 4
 def load(base):
-    c = np.asarray(Image.open(base + '_c.png').convert('RGB'), 'f4') / 255; n = np.asarray(Image.open(base + '_n.png').convert('RGB'), 'f4') / 255; bg = n[2, 2]; m = np.abs(n - bg).sum(-1) > .03; m = nd.binary_opening(m, iterations=1) | nd.binary_erosion(m); e = nd.binary_dilation(~m, iterations=4) & (c[..., 1] > np.maximum(c[..., 0], c[..., 2])); c[..., 1] = np.where(e, np.maximum(c[..., 0], c[..., 2]), c[..., 1]); return c, n, m
+    c = np.asarray(Image.open(base + '_c.png').convert('RGB'), 'f4') / 255; n = np.asarray(Image.open(base + '_n.png').convert('RGB'), 'f4') / 255; bg = n[2, 2]; m = np.abs(n - bg).sum(-1) > .03; m &= ~((c[..., 1] > .97) & (c[..., 0] < .03) & (c[..., 2] < .03)); m = nd.binary_opening(m, iterations=1) | nd.binary_erosion(m); e = nd.binary_dilation(~m, iterations=4) & (c[..., 1] > np.maximum(c[..., 0], c[..., 2])); c[..., 1] = np.where(e, np.maximum(c[..., 0], c[..., 2]), c[..., 1]); return c, n, m
 def lines(n, m, s=1.):
     """Ink where the surface turns away or one thing passes in front of another."""
     q = np.where(m[..., None], n, .5); e = sum(np.hypot(nd.gaussian_gradient_magnitude(q[..., k], .9 * s), 0) for k in range(3)); return np.clip((e - .055) * 8, 0, 1) * nd.binary_dilation(m, iterations=1)

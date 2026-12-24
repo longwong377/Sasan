@@ -89,11 +89,11 @@ export class Swordsman implements Mind {
   private readonly delay: number;
   private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number } | null = null;
   private planT = 0;
-  private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
+  private after = 0; private friends = 0; private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
   private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
   constructor(readonly skill: Skill, private rng: Rng) {
-    this.delay = Math.max(1, Math.round(skill.reaction * HZ));
+    this.delay = Math.max(1, Math.round(skill.reaction * HZ)); this.cool = 1.7 + rng() * 1.1; // nobody swings before he has had a look
   }
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
 
@@ -115,7 +115,7 @@ export class Swordsman implements Mind {
       i.moveZ = foe.alive && this.begs !== 99 && s.finish > 0 ? (d > 1.3 ? 0.7 : 0) : d < 2.4 ? -0.6 : 0; return i;
     }
     const fear = foe.gifts.dread; if (me.blood < 0.3 * fear || me.vit.shock > 1 / fear || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields * fear ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
-    if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && this.rng() < 0.03 * s.finish) { i.finish = true; return i; }
+    if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && s.finish >= 0.7 && (foe.blood < 0.55 || foe.vit.shock > 0.6 || foe.lameLegs > 0) && this.rng() < 0.012 * s.finish) { i.finish = true; return i; }
     if (me.heldBy && this.rng() < 0.02) { i.shove = true; return i; }
     if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
     // On fire: throw yourself about until it is out. In someone else's fire: get out of it.
@@ -131,7 +131,7 @@ export class Swordsman implements Mind {
     // Where is he weakest? Looked at again whenever his armour changes.
     const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0; this.boards = foe.shield ? foe.side : 0;
     // Several against one take turns: the rest spread out and wait.
-    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), busy = mates.some((o) => o.phase === 'windup' || o.phase === 'release');
+    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), going = mates.some((o) => o.phase === 'windup' || o.phase === 'release'); if (going) this.after = this.t + 1.5 * (1 - s.punish); /* A friend going down gives the rest something to think about. */ if (mates.length < this.friends) this.after = Math.max(this.after, this.t + 3.4 * (1 - s.punish)); this.friends = mates.length; const busy = going || this.t < this.after;
     // One comes forward while the others circle out of reach; every few seconds the front man changes.
     const line = [me, ...mates].sort((a, b) => a.id - b.id), mine = line[Math.floor(this.t / 4.2) % line.length] === me, waits = mates.length > 0 && !mine;
     if (this.duck) { if (this.t > this.duck.until) this.duck = null; else { i.crouch = this.duck.low; i.leanZ = this.duck.lean; i.jump = this.duck.jump; i.moveZ = this.duck.lean ? -0.5 : 0; return i; } }
@@ -185,8 +185,8 @@ export class Swordsman implements Mind {
       const open = (see.phase === 'recover' && see.t < 0.14) || see.phase === 'stunned';
       // Do not start a slow attack into a quick one: wait until they have settled. Beginners do not know this.
       const settled = see.phase === 'ready' && see.t > 0.12 + s.punish * 0.25;
-      if (open && d < reach + 0.5 && this.rng() < s.punish * (waits ? 0.012 : 0.05)) { this.choose(see, false); this.plan!.commit = see.phase === 'stunned' && see.t < 0.3; }
-      else if (this.cool <= 0 && !busy && (!waits || d < reach - 0.15) && (settled || this.cool < -2.5) && me.stamina > 0.3 && d < reach + 0.35) this.choose(see, this.rng() < s.feint);
+      if (open && !(busy && s.punish < 0.5) && d < reach + 0.5 && this.rng() < s.punish * (waits ? 0.006 : 0.05)) { this.choose(see, false); this.plan!.commit = see.phase === 'stunned' && see.t < 0.3; }
+      else if (this.cool <= 0 && !busy && (!waits || d < reach - 0.35) && (settled || this.cool < -2.5) && me.stamina > 0.3 && d < reach + 0.35) this.choose(see, this.rng() < s.feint);
     }
 
     // --- distance: hang just outside reach, step in to strike
@@ -196,7 +196,7 @@ export class Swordsman implements Mind {
       if (this.rng() < 0.55) this.circle = -this.circle;
       this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0);
     }
-    const target = this.plan ? reach - 0.06 : waits ? reach + 1.05 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
+    const target = this.plan ? reach - 0.06 : waits ? reach + 1.3 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
     i.moveZ = Math.max(-1, Math.min(1, err * 3.2));
     i.moveX = this.plan ? this.circle * 0.25 : this.circle * 0.75;

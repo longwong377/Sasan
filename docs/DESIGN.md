@@ -19,35 +19,40 @@ One rule above the rest: **the blade decides**. What a blow does follows from wh
 
 Crouch, jump, lean, run, dodge, kick, shove, grab, throw a man, throw a weapon, pick up anything, hit a man who is down.
 
+## Horses, lines and beasts
+
+- A horse is a body with legs, weight and wounds. The rider sits on it; both can be hurt, and either can fall.
+- A battle is lines of men who hold, push, tire, lose heart and run. The few nearest you are full physical fighters; a man changes from one to the other without being seen to.
+- You can order your own men: hold, forward, charge, follow me.
+- Every battle has its own aim: break them, hold a place, reach a place, kill the captain, stop the beast.
+
 ## Places
 
-Lit in advance with real bounced light, so an ordinary laptop can show them.
+Lit in advance with real bounced light, so an ordinary laptop can show them: the family yard, a fire temple in snow, the vault of Ctesiphon, a garden, a great house, a mountain pass, a burning town, a river bridge, open plain.
 
-1. The yard of your house
-2. A fire temple in the snow, at night
-3. The great vault of Ctesiphon, with the hanging crown
+## The campaign
 
-## The run
+A house, not a hero. Sixty years, four parts: the revolt of Bahram Chobin (591), the long war with Rome (to 627), four years of six rulers (628 to 632), and the end (633 to 651). Each part is a map with a road through it. You choose the stops: duels, small fights, battles, meetings, markets, nights at home. When you fall, an heir takes your name on, and the man who killed you is still out there with your weapon.
 
-A house, not a hero. When you fall, your heir takes up the road, and the man who killed you is still on it.
-Waking world: Sasanian. Dreams and menus: the painted book of later centuries. The two never mix.
+- What you decide stays decided: an oath in part one changes who meets you in part three.
+- Three heirs. Three endings on foot of history, and one legend that must be earned.
+- Beaten men who were spared may come back as friends or worse.
+- A finished house starts again, older and harder.
+
+Waking world: Sasanian. Dreams, maps, meetings and menus: the painted book of later centuries. The two never mix in one picture.
+
+## The pictures in the book
+
+Figures in the book are the game's own men, posed and photographed in the game, then flattened to a few colours and inked (`tools/mini.cjs`, `tools/forge/ink.py`), and set on painted grounds (`tools/forge/plates.py`).
 
 ## Layout
 
 - `src/sim`: the fight. No graphics. Same seed, same fight.
-- `src/game`: picture, sound, input, words, menus.
-- `tools/forge`: Python and Blender scripts that make the bodies, armour and places in `public/assets`.
+- `src/game`: picture, sound, input, words, menus, story.
+- `tools/forge`: Python and Blender scripts that make everything in `public/assets`.
+- `desktop`: the shell for a downloadable build.
 - `docs/SOURCES.md`: evidence and guesswork.
 
-## Progress
+## Not in the game
 
-- [x] Body, clothing, armour models
-- [x] Anatomy, armour and wounds in the fight
-- [x] Cutting, severing, spilling, blood
-- [x] Crouch, jump, lean, grab, throw
-- [x] Executions
-- [x] More than one enemy
-- [x] Places
-- [x] The run, heirs, menus, music
-- [ ] On horseback, elephants, bigger battles
-- [ ] Friends, online
+Playing with friends online. The fight is one deterministic simulation, which is the right start for it, but none of it is built.

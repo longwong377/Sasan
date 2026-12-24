@@ -43,7 +43,7 @@ export const WORKS: Record<string, { name: string; text: string; price: number }
 };
 const NAMES = ['Mihrdad', 'Narseh', 'Adurbad', 'Farrukh', 'Peroz', 'Mardan', 'Yazdin', 'Rashn', 'Dadmihr', 'Zurvandad', 'Gushnasp', 'Ohrmazd', 'Artabaz', 'Shahpur', 'Vahram', 'Kavad'];
 const MARES = ['Shabdiz', 'Golgun', 'Rakhshan', 'Simin', 'Tundar', 'Zarrin', 'Shabrang', 'Behzad'];
-export const HEIRS = 3, FIRST_HARNESS = ['quilted', 'helm_persian'];
+export const HEIRS = 3, FIRST_HARNESS = ['quilted', 'helm_persian', 'mail'];
 export const ARMOUR_NAMES: Record<string, [string, string, number]> = {
   mail: ['Mail coat', 'Stops most cuts. Points can still burst the rings.', 70], cuirass: ['Lamellar cuirass', 'Laced iron plates over the chest and belly.', 80], shoulders: ['Lamellar shoulders', 'Cover the upper arms.', 45],
   vambraces: ['Splint vambraces', 'Iron bands to the wrist. Most men lose a hand first.', 45], greaves: ['Splint greaves', 'Iron bands from knee to ankle.', 40], aventail: ['Mail aventail', 'A curtain of rings around the neck.', 50],
@@ -107,11 +107,11 @@ export const sceneOf = (s: Saga): Scene => (s.scene === 'rival' ? RIVAL(s.rivals
 export const sceneById = scene;
 /** The men of a scene, named, armed, and as strong as the times require. */
 export function opponents(s: Saga): Opponent[] {
-  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = 1 + 0.02 * s.act + 0.05 * up;
+  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = (1 + 0.02 * s.act + 0.05 * up) * [1, 1, 0.95, 0.91, 0.89][Math.min(4, q.men?.length ?? 1)];
   return (q.men ?? []).map((id) => {
     const f = FOES[id]; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], might: (f.might ?? 1) * hard * 1.05, bot: f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : f.bot }; }
     let name = from(f.names, g); for (let k = 0; used.has(name) && k < 9; k++) name = f.names[(f.names.indexOf(name) + 1) % f.names.length]; used.add(name);
-    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : s.act > 1 && f.bot === 'novice' ? 'soldier' : f.bot; return { ...f, id, name, bot, might: (f.might ?? 1) * hard };
+    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : s.act > 1 && f.bot === 'novice' ? 'soldier' : s.act < 2 && !up && f.bot === 'novice' && q.men!.length > 1 ? 'levy' : f.bot; return { ...f, id, name, bot, might: (f.might ?? 1) * hard };
   });
 }
 /** Everything the hero's dreams, house and name add up to. */

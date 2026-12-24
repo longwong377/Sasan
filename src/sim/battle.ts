@@ -200,8 +200,8 @@ export class Battle {
       if (s.st === 'real') { if (d > (f.mount ? FAR + 8 : FAR) && f.able && f.phase !== 'release') { this.lay(s); this.pause = 4; return; } if (s.team) foes++; else mates++; }
     }
     if (dead && nd > 6) { this.lay(dead); this.pause = 6; return; }
-    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 13 : NEAR; const maxF = Math.ceil(cap * 0.5), maxM = cap - maxF;
-    this.near(cx, cz, bd, (s) => { if (s.f || s.st === 'gone' || s.st === 'down' || s.st === 'flee' || s.riderless || (s.team ? foes >= maxF : mates >= maxM || mates >= foes)) return; const d = Math.hypot(s.x - cx, s.z - cz) + (s.team ? 0 : 2) - (s.chief ? 4 : 0) + (s.st === 'swing' ? 1 : 0); if (d < bd) { bd = d; best = s; } }); if (best) { this.raise(best); this.pause = 5; }
+    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 13 : NEAR; const maxF = Math.round(cap * 0.42), maxM = cap - maxF;
+    this.near(cx, cz, bd, (s) => { if (s.f || s.st === 'gone' || s.st === 'down' || s.st === 'flee' || s.riderless || (s.team ? foes >= maxF : mates >= maxM || mates > foes)) return; const d = Math.hypot(s.x - cx, s.z - cz) + (s.team ? 0 : 2) - (s.chief ? 4 : 0) + (s.st === 'swing' ? 1 : 0); if (d < bd) { bd = d; best = s; } }); if (best) { this.raise(best); this.pause = 5; }
   }
   /** Give him a body. */
   private raise(s: Soldier) {

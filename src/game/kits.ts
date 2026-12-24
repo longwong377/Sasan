@@ -1,7 +1,7 @@
 // Who wears what. Pieces are shared; colour, metal and cut change with the man.
 import type { ShellLook } from './materials';
 
-export interface Piece { id: string; look?: ShellLook; tint?: number }
+export interface Piece { id: string; look?: ShellLook; tint?: number; /** Worn beneath something that hides it. */ under?: boolean }
 export interface Kit { name: string; skin?: number; pieces: Piece[] }
 
 const iron = 0xd8d4cc, gilt = 0xffd28a, dark = 0x8d8a86;
@@ -96,7 +96,7 @@ function harness(name: string, d: Dress, only?: string[]): Kit {
   ], base = ['trousers', 'boots', 'tunic', 'belt_war', 'scabbard'];
   if (!only) return { name, pieces: all.filter((p) => p.id !== 'quilted' && p.id !== 'beard') };
   const has = (id: string) => base.includes(id) || only.includes(id) || id === d.helm && only.includes('helm_persian');
-  return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'quilted' ? has('quilted') && !only.includes('mail') : has(p.id))) };
+  return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'quilted' ? has('quilted') : has(p.id))).map((p) => (p.id === 'quilted' && only.includes('mail') ? { ...p, under: true } : p)) };
 }
 /** The hero in what he owns so far. */
 export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned);

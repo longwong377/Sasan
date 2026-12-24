@@ -4,7 +4,7 @@ import { WEAPONS, weaponStats } from '../sim/weapons';
 import { Sound } from './audio';
 import { Book, WEAPON_PICKS, type House } from './book';
 import { Eye } from './camera';
-import { planFor, reportOf, single } from './campaign';
+import { planFor, reportOf, single, seasoned } from './campaign';
 import { Hud, row } from './hud';
 import { Input, keyName } from './input';
 import { heroKit } from './kits';
@@ -23,7 +23,10 @@ import { cap } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-export const store = { get(k: string) { try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('sasan:' + k, v); } catch { /* private window */ } } };
+/** Only in the desktop build: saves in a plain file, a way out, and full screen without asking. */
+const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void } }).desktop;
+const kept: Record<string, string> = { ...desk?.saves };
+export const store = { get(k: string) { if (desk) return kept[k] ?? null; try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { if (desk) { kept[k] = v; desk.save(k, v); return; } try { localStorage.setItem('sasan:' + k, v); } catch { /* private window */ } } };
 // WebGL 2 is the path that has been looked at.
 const view = new View($('stage'), !params.has('webgpu')), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
 const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true, fps: false };
@@ -52,8 +55,8 @@ const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v
 const LADDER: BotName[] = ['novice', 'soldier', 'swordsman', 'master']; let fierce = 1;
 /** Gentle foes think a step slower and you are a little tougher; merciless ones the other way about. */
 function temper(p: Plan): Plan {
-  if (p.mode !== 'fight' || fierce === 1) return p; const up = fierce - 1;
-  return { ...p, men: p.men.map((m, i) => (i === 0 ? (up < 0 ? { ...m, gifts: { ...m.gifts, skin: (m.gifts?.skin ?? 1) * 1.25, clot: (m.gifts?.clot ?? 1) * 1.4, poise: (m.gifts?.poise ?? 1) * 1.15 } } : m) : m.team === 0 || !LADDER.includes(m.bot ?? 'swordsman') ? m : { ...m, bot: LADDER[Math.max(0, Math.min(3, LADDER.indexOf(m.bot ?? 'swordsman') + up))], might: (m.might ?? 1) * (1 + 0.06 * up) })) };
+  if (p.mode !== 'fight') return p; const up = fierce - 1, q = seasoned(p, fierce);
+  return { ...q, men: q.men.map((m, i) => (i === 0 || !up || m.team === 0 || !LADDER.includes(m.bot ?? 'swordsman') ? m : { ...m, bot: LADDER[Math.max(0, Math.min(3, LADDER.indexOf(m.bot ?? 'swordsman') + up))], might: (m.might ?? 1) * (1 + 0.06 * up) })) };
 }
 let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null;
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu. Of several asked for at once only the last is built.
@@ -162,7 +165,8 @@ buildSettings($('sets'), store, {
 });
 const drawKeys = buildKeys($('binds'), store, input); void drawKeys; void keyName;
 view.onSlow = () => { if (asks !== 'auto' || view.quality === 'low') return; const q: Quality = view.quality === 'high' ? 'medium' : 'low'; store.set('auto', q); view.setQuality(q); };
-$('full').addEventListener('click', () => { const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else d.documentElement.requestFullscreen?.().catch(() => {}); });
+$('leave').hidden = !desk; $('leave').addEventListener('click', () => desk?.quit());
+$('full').addEventListener('click', () => { if (desk) return desk.full(); const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else d.documentElement.requestFullscreen?.().catch(() => {}); });
 view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); };
 eye.onJolt = (k) => { if (playing && k > 0.15) input.pad.shake(k, 90 + 140 * Math.min(1, k)); };
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();

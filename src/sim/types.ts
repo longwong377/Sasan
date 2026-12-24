@@ -50,6 +50,8 @@ export type SimEvent =
   | { type: 'ward'; who: number; cause: string }
   | { type: 'swing'; who: number; thrust: boolean }
   | { type: 'whiff'; who: number }
+  /** Fought off a killing blow. */
+  | { type: 'escape'; who: number; foe: number }
   | {
       type: 'hit'; attacker: number; victim: number; kind: HitKind; part: PartName; severity: Severity;
       speed: number; energy: number; edgeAngle: number; weapon: string; pos: Vec; dir: Vec; why: string;

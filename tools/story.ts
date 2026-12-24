@@ -1,28 +1,46 @@
-// Plays whole campaigns with stand-ins for the player, real fights and all. Usage: tsx tools/story.ts [runs] [bot,bot] ; prints how often each scene is won.
+// Plays whole campaigns with stand-ins for the player, real fights and all. Usage: tsx tools/story.ts [runs] [bot,bot] [scene,scene ...], the last to play only those scenes; prints how often each scene is won.
 import { fileURLToPath } from 'node:url';
 import { jobId, pool } from './pool';
 import { World, HZ } from '../src/sim/world';
 import { Battle } from '../src/sim/battle';
 import { makeMind, type BotName } from '../src/sim/bout';
 import { KITS } from '../src/game/kits';
-import { planFor, reportOf } from '../src/game/campaign';
+import { seasoned, planFor, reportOf } from '../src/game/campaign';
+import { BOONS } from '../src/game/legends';
 import * as G from '../src/game/saga';
-import { ACTS, TALES } from '../src/game/scenes';
+import { ACTS, SCENES, TALES } from '../src/game/scenes';
+import type { Fighter } from '../src/sim/fighter';
+import type { Intent } from '../src/sim/types';
 import { makeRng } from '../src/sim/rng';
 import type { PartName } from '../src/sim/rig';
 
 interface Leg { act: number; id: string; row: string; won: boolean; time: number; blood: number; how: string; armour: number; boons: number; end?: string }
+/** What any player does without being told: give ground to a second man, and stay near his own line. */
+function wary(f: Fighter, i: Intent, w: World, b: Battle | null) {
+  const near: { x: number; z: number; d: number; up: boolean }[] = [], see = (x: number, z: number, up: boolean) => { const dx = x - f.pos.x, dz = z - f.pos.z, d = Math.hypot(dx, dz); if (d < 6 && d > 0.05) near.push({ x: dx / d, z: dz / d, d, up }); }; let own = 0;
+  for (const o of w.here) if (o !== f && o.able) { if (o.team === f.team) { if (Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 5) own++; } else if (o !== f.foe) see(o.pos.x, o.pos.z, o.phase === 'windup'); }
+  if (b) for (const s of b.men) if (!s.f && s.st !== 'gone' && s.st !== 'down' && s.st !== 'flee') { if (s.team !== f.team) see(s.x, s.z, false); else if (Math.hypot(s.x - f.pos.x, s.z - f.pos.z) < 5) own++; }
+  const close = near.filter((n) => n.d < 2.7), many = near.length + 1 > own + 2; if (!close.length && !many) return i; if (f.phase === 'release') return i;
+  let x = 0, z = 0; for (const n of many ? near : close) { const k = 1 / n.d; x -= n.x * k; z -= n.z * k; } if (b && many) { const v = b.me; void v; z += 0.6; } const h = Math.hypot(x, z); if (h < 0.05) return i; x /= h; z /= h; const c = Math.cos(i.yaw), q = Math.sin(i.yaw), t = b && many ? 0.9 : 0.55;
+  i.moveX = i.moveX * (1 - t) + (x * c - z * q) * t; i.moveZ = i.moveZ * (1 - t) + (-x * q - z * c) * t; return i;
+}
 async function fight(s: G.Saga, bot: BotName, seed: number) {
-  const q = G.sceneOf(s), plan = planFor(s, false), w = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: (m.dress ?? KITS[m.kit]).pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap, plan.place);
+  const q = G.sceneOf(s), plan = seasoned(planFor(s, false), 1), w = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: (m.dress ?? KITS[m.kit]).pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap, plan.place);
   const b = plan.battle ? new Battle(w, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, me = plan.men[0].mount ? (plan.men[0].weapon === 'bow' ? 'horsebow' : 'knight') : plan.men[0].weapon === 'bow' ? 'archer' : bot, minds = plan.men.map((m, i) => makeMind(i ? m.bot ?? 'swordsman' : (me as BotName), seed * 7 + i + 1)); w.fighters.forEach((f, i) => { f.linen = i ? 0 : plan.linen ?? 0; });
   let won: boolean | null = null, killer = 1, how = '', yielded = false; const max = (b ? 200 : 120) * HZ;
   for (let n = 0; n < max && won === null; n++) {
-    if (b && n % 4 === 0) b.step(1 / 60); b?.think(); minds.forEach((m, i) => { const f = w.fighters[i]; if (f.foe) f.intent = m.think(f, f.foe, w.weapons, w.here); else if (b) f.intent = b.stray(f); }); w.step();
+    if (b && n % 4 === 0) b.step(1 / 60); b?.think(); minds.forEach((m, i) => { const f = w.fighters[i]; if (!i) { f.intent.shove = false; look(f, w); if (f.pinned > 0) return; } if (f.foe) { f.intent = m.think(f, f.foe, w.weapons, w.here); if (!i && !f.mount && !process.env.BOLD) wary(f, f.intent, w, b); } else if (b) { f.intent = b.stray(f); if (!i && !f.mount && !process.env.BOLD) wary(f, f.intent, w, b); } }); w.step();
     for (const e of w.drain()) { if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) killer = e.attacker; if (e.type === 'death' || e.type === 'collapse' || e.type === 'yield') { const c = 'cause' in e ? e.cause : 'could fight no more'; if (e.who === 0) { won = false; how = c; } else if (!b && !w.enemies(w.fighters[0]).some((o) => o.able && !o.dying)) { won = true; how = c; yielded = e.type === 'yield'; killer = e.who; } } }
     if (b?.over && won === null) { won = true; how = 'the field'; }
   }
   const f = w.fighters[0], timed = won === null; won ??= false; const lost = (['foreArmR', 'foreArmL', 'shinR', 'shinL'] as const).some((p) => !f.rig.has(p) || (p.startsWith('fore') && !f.rig.hasHand(p.endsWith('R')))), toll = { wounds: Object.fromEntries(Object.entries(f.wounds).filter(([, v]) => (v as number) > 0.05)) as Partial<Record<PartName, number>>, blood: f.blood, maimed: lost ? 'a limb' : null };
   const rep = reportOf(s, plan, w, b, { won, by: killer, how, yielded, spared: true, time: w.time }, toll, (i) => `man ${i}`), time = w.time; w.dispose(); return { rep, time, how: timed ? 'ran out of time' : how, q };
+}
+/** One scene on its own, met by a hero as well found as most are by then. */
+async function alone(id: string, seed: number, bot: BotName): Promise<Leg[]> {
+  const q = G.sceneById(id), s = G.newSaga(seed, 'burzen'), g = makeRng(seed * 7 + 1); s.act = q.acts[0] ?? 3; s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.scene = id; s.stage = 'ready'; s.hero.harness = [...G.FIRST_HARNESS, ...['cuirass', 'vambraces', 'greaves', 'shoulders', 'aventail'].slice(0, 1 + s.act * 2)];
+  for (let i = 0; i < 1 + s.act * 3; i++) { const b = BOONS[Math.floor(g() * BOONS.length)].id; s.hero.boons[b] = (s.hero.boons[b] ?? 0) + 1; }
+  const { rep, time, how } = await fight(s, bot, seed * 31); return [{ act: s.act, id, row: q.row, won: rep.won, time, blood: rep.blood, how, armour: s.hero.harness.length, boons: 0 }, { act: s.act, id: '', row: '', won: rep.won, time: 0, blood: 0, how: '', armour: 0, boons: 0 }];
 }
 async function travel(seed: number, bot: BotName): Promise<Leg[]> {
   const g = makeRng(seed * 13 + 5), any = <T>(a: T[]) => a[Math.floor(g() * a.length)], s = G.newSaga(seed, G.HOUSES[seed % 3].id), legs: Leg[] = [];
@@ -35,12 +53,14 @@ async function travel(seed: number, bot: BotName): Promise<Leg[]> {
   }
   legs.push({ act: s.act, id: s.stage, row: '', won: s.stage === 'crowned', time: 0, blood: 0, how: '', armour: s.gone.length, boons: 0, end: s.end ?? '' }); return legs;
 }
+/** Eyes for more than one man: turn to whoever is swinging, else to the nearest. */
+const look = (f: any, w: any) => { if (f.pinned > 0 && f.slayer?.fin?.slow) { if (Math.floor(f.time * 6.5) !== Math.floor((f.time - 1 / 240) * 6.5)) f.intent.shove = true; return; } let best = f.foe, bs = -1e9; if (f.phase === 'windup' || f.phase === 'release') return; for (const o of w.here) { if (o.team === f.team || !o.able) continue; const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); if (d > 7) continue; const v = (o.phase === 'windup' && d < 2.7 ? 3 : o.phase === 'release' && d < 2.7 ? 1 : 0) - d + (o === f.foe ? 0.7 : 0); if (v > bs) { bs = v; best = o; } } f.auto = false; f.foe = best; };
 async function main() {
-  const N = Number(process.argv[2] ?? 6), bots = (process.argv[3] ?? 'swordsman,master').split(',') as BotName[], jobs = bots.flatMap((bot) => Array.from({ length: N }, (_, i) => ({ seed: i + 1, bot })));
-  if (jobId !== null) { console.log(JSON.stringify(await travel(jobs[jobId].seed, jobs[jobId].bot))); return; }
+  const N = Number(process.argv[2] ?? 6), bots = (process.argv[3] ?? 'swordsman,master').split(',') as BotName[], only = process.argv[4] === 'all' ? SCENES.map((q) => q.id) : process.argv[4]?.split(','), jobs = bots.flatMap((bot) => (only ?? ['']).flatMap((id) => Array.from({ length: N }, (_, i) => ({ seed: i + 1, bot, id }))));
+  if (jobId !== null) { console.log(JSON.stringify(jobs[jobId].id ? await alone(jobs[jobId].id, jobs[jobId].seed, jobs[jobId].bot) : await travel(jobs[jobId].seed, jobs[jobId].bot))); return; }
   const t0 = Date.now(), out = await pool(fileURLToPath(import.meta.url), jobs.map((_, i) => i), process.argv.slice(2), true);
   bots.forEach((bot, b) => {
-    const runs: Leg[][] = [], bad: string[] = []; for (const o of out.slice(b * N, b * N + N)) try { runs.push(JSON.parse(o)); } catch { bad.push(o.slice(0, 300)); }
+    const runs: Leg[][] = [], bad: string[] = []; for (const o of out.filter((_, i) => jobs[i].bot === bots[b])) try { runs.push(JSON.parse(o)); } catch { bad.push(o.slice(0, 300)); }
     const ends = runs.map((r) => r[r.length - 1]), legs = runs.flat().filter((l) => l.time > 0), avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
     console.log(`\n${bot}: ${runs.length} houses, ${ends.filter((e) => e.won).length} reached an ending, ended in part ${ends.map((e) => e.act + 1).join(' ')}; ${legs.length} fights, ${Math.round(avg(legs.map((l) => +l.won)) * 100)}% won`);
     for (let a = 0; a < ACTS.length; a++) { const l = legs.filter((x) => x.act === a); if (l.length) console.log(`  part ${a + 1}: ${l.length} fights, ${Math.round(avg(l.map((x) => +x.won)) * 100)}% won, ${avg(l.map((x) => x.time)).toFixed(0)} s, armour ${avg(l.map((x) => x.armour)).toFixed(1)}, dreams ${avg(l.map((x) => x.boons)).toFixed(1)}`); }

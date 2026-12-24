@@ -1,6 +1,6 @@
 # Sasan
 
-A third-person melee game in the browser, set in Sasanian Persia during the civil war of 628 to 632. Weapons are physical objects: how fast, how heavy and at what angle they land decides what happens.
+A third-person melee game in the browser, set in the last sixty years of Sasanian Persia. Weapons are physical objects: how fast, how heavy and at what angle they land decides what happens.
 
 ## Play
 
@@ -12,9 +12,9 @@ npm install
 npm run dev
 ```
 
-- **Take the road**: seven stops from the family yard to the empty throne. After each win you take one thing, then one gift in a dream. Wounds come with you. If you die, someone of your house goes after you, and whoever killed you has your weapon.
-- **A single fight**: pick a weapon and one of eight men.
-- **Practise on a dummy**: nobody can be hurt, and every swing is measured.
+- **The story**: one house, four parts, from the revolt of 591 to the death of the last king in 651. Pick your road across a painted map: duels, battles with your own men, meetings, markets, home. Wounds come with you. If you die, someone of your house goes after you.
+- **Learn to fight**: eleven short steps, then a gentle fight.
+- **A single fight**, **A battle**, **Practise on a dummy**: no story, nothing kept.
 
 | Control | Does |
 |---|---|
@@ -29,13 +29,16 @@ npm run dev
 | G, R | Seize him, throw your weapon |
 | Tab, V, H, Esc | Next foe, free camera, look through the helmet, pause |
 
-The picture uses WebGL 2. WebGPU can be tried in Settings or with `?webgpu`, but has not been checked. Blood can be turned off there too, and foes made gentler.
+Keys can be changed, and gamepads work, from the title screen. Settings hold difficulty, guard help, slow motion, blood, text size, brightness and picture quality.
+
+The picture uses WebGL 2. WebGPU can be tried with `?webgpu`, but has not been checked.
 
 ## How it is built
 
 - `src/sim`: the fight itself, 240 steps a second, no graphics or browser code. The same seed gives the same fight. Player and computer both act through one small `Intent`.
-- `src/game`: picture, sound, music, input, the book, and `run.ts`, the rules of the road.
+- `src/game`: picture, sound, music, input, the book, and the story (`saga.ts`, `scenes.ts`, `people.ts`, `legends.ts`).
 - `tools/forge`: the Python scripts that sculpt, paint and light everything in `public/assets`.
 - `tools/arena.ts`, `tools/story.ts`: the computer plays itself, one bout or whole campaigns, and prints who wins and why.
 - `test`: `npm test`.
 - `docs/SOURCES.md`: what is evidence and what is guesswork. `docs/DESIGN.md`: the plan.
+- `desktop`: a downloadable build. `npm run build`, then `npm install` and `npm run pack:win` (or `pack:linux`, `pack:mac`) in that folder.

@@ -1,0 +1,8 @@
+"AppBuild"
+{
+  "AppID" "0"
+  "Desc" "Sasan"
+  "ContentRoot" "../out/Sasan-win32-x64/"
+  "BuildOutput" "../out/steam/"
+  "Depots" { "0" { "FileMapping" { "LocalPath" "*" "DepotPath" "." "recursive" "1" } } }
+}

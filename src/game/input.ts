@@ -95,7 +95,7 @@ export class Input {
     i.swap = t('KeyZ') || (!this.orders && t('Digit1')); i.pot = t('KeyT'); i.tend = k('KeyB');
     i.ride = t('KeyE') && !me.prey && (rides || (this.steed && !me.holding));
     if (rides) this.assist(me, i, x);
-    i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && !me.prey && !i.ride && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon && !i.ride;
+    i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && (me.pinned > 0 || !me.prey) && !i.ride && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon && !i.ride;
     return i;
   }
   /** From the saddle: a blow finds the height of the man it is meant for, and a couched lance is steadied a little toward him. */

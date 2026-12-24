@@ -5,6 +5,7 @@ import type { Battle } from '../sim/battle';
 import { heroKit } from './kits';
 import type { Man, Outcome, Plan } from './match';
 import { FOES } from './people';
+import type { Gifts } from '../sim/fighter';
 import * as G from './saga';
 import type { Opponent, Report, Saga } from './saga';
 import { WEAPONS } from '../sim/weapons';
@@ -41,4 +42,10 @@ export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | nul
 /** A fight from the story by itself, for anyone who wants only that. */
 export function single(id: string, hard: number, seed: number, weapon: string, shield: string): { s: Saga; foes: Opponent[] } {
   const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? 3; s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'mail', 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };
+}
+
+/** A knight has trained since he was seven and the men on the road have not. How much that is worth, by how hard the player wants it: 0 gentle, 1 fair, 2 merciless. */
+export function seasoned<P extends { men: { gifts?: Partial<Gifts> }[] }>(p: P, level: number): P {
+  const k = [1.6, 1.28, 1][level]; if (k === 1) return p; const g = p.men[0].gifts ?? {}, up = (v = 1, by = k) => v * by;
+  return { ...p, men: [{ ...p.men[0], gifts: { ...g, skin: up(g.skin), coat: up(g.coat), clot: up(g.clot), poise: up(g.poise, 1 + (k - 1) * 0.6), breath: up(g.breath, 1 + (k - 1) * 0.5) } }, ...p.men.slice(1)] };
 }

@@ -7,8 +7,8 @@ export interface Stuff { cut: number; stab: number; pass: number; crush: number;
 export const STUFF: Record<string, Stuff> = {
   cloth: { cut: 60, stab: 0.8, pass: 1, crush: 0.97, hard: 0, word: 'cloth' },
   leather: { cut: 260, stab: 9, pass: 0.95, crush: 0.92, hard: 0.1, word: 'leather' },
-  quilt: { cut: 620, stab: 15, pass: 0.6, crush: 0.62, hard: 0.05, word: 'padding' },
-  mail: { cut: 1900, stab: 38, pass: 0.5, crush: 0.78, hard: 0.2, word: 'mail' },
+  quilt: { cut: 620, stab: 20, pass: 0.6, crush: 0.62, hard: 0.05, word: 'padding' },
+  mail: { cut: 1900, stab: 48, pass: 0.5, crush: 0.78, hard: 0.2, word: 'mail' },
   lamellar: { cut: 3000, stab: 85, pass: 0.32, crush: 0.6, hard: 0.6, word: 'lamellae' },
   bands: { cut: 3200, stab: 90, pass: 0.35, crush: 0.6, hard: 0.65, word: 'iron bands' },
   plate: { cut: 4200, stab: 120, pass: 0.34, crush: 0.62, hard: 0.85, word: 'helmet' },

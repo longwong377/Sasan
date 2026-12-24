@@ -273,7 +273,7 @@ export class World {
     const def = f.weapon!.def, sharp = def.sharp;
     if (o.heldBy === f) return sharp ? 'throat' : 'crush';
     if (o.phase === 'yield' || (o.lameLegs > 0 && o.phase === 'stunned')) return sharp ? 'behead' : 'crush';
-    if (o.phase === 'down') return def.canThrust && sharp ? 'impale' : 'cleave';
+    if (o.phase === 'down' && !o.auto && o.phaseT < 0.8 && !o.dying) return null; if (o.phase === 'down') return def.canThrust && sharp ? 'impale' : 'cleave';
     if (o.phase === 'stunned' && (o.blood < 0.55 || o.vit.shock > 0.6 || o.balance < 0.3 || o.stamina < 0.12)) return sharp ? (def.canThrust ? 'open' : 'behead') : 'crush';
     return null;
   }
@@ -308,6 +308,8 @@ export class World {
     let done = att.struck; if (thrown) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); }
     const key = `${vic.id}${part}`; if (done.has(key) || done.size >= 3) return !!inside;
     const speed = vel.length(); if (speed < 2.5) return !!inside;
+    // One swing has one purse: what the first wound cost is not there for the second.
+    const purse = done.size && [...done].some((q) => q.startsWith(`${vic.id}`)) ? 0.42 : 1;
 
     const inv = tq.copy(w.q).conjugate(), lp = tA.copy(pos).sub(w.p).applyQuaternion(inv), lv = tB.copy(vel).applyQuaternion(inv), def = w.def;
     const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin;
@@ -316,18 +318,20 @@ export class World {
     if (zone === 'tip' && def.sharp && along > 0.6) {
       kind = 'thrust';
       // Arm and shoulder follow a thrust in, so more than the blade's own weight is behind it.
-      energy = 0.5 * (w.mass + (lance ? 7 : held ? 2.2 : 0)) * lv.y ** 2 * might;
+      energy = 0.5 * (w.mass + (lance ? 7 : held ? 1.9 : 0)) * lv.y ** 2 * might * purse;
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
       slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true, tough });
     } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {
       const flat = Math.hypot(lv.x, lv.z); edge = Math.acos(Math.min(1, Math.abs(lv.x) / Math.max(flat, 1e-3)));
-      energy = (0.5 * m * flat * flat + 16 * arm * Math.min(1, flat / 9)) * might * (def.bite ?? 1);
+      energy = (0.5 * m * flat * flat + 16 * arm * Math.min(1, flat / 9)) * might * (def.bite ?? 1) * purse;
+      // A blow that slides off a guard in the right place has spent most of itself on the way.
+      if (held && !lance && vic.guarding && vic.guardT >= 0.12 && vic.able && vic.weapon && covers(att, vic)) energy *= part.startsWith('fore') ? 0.28 : 0.7;
       if (edge > 1.0) { kind = 'flat'; hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), (energy * 0.35) / tough); }
       else {
         kind = 'cut'; yc = Math.min(def.length, Math.max(def.edge[0], lp.y));
         const draw = Math.min(1, Math.abs(lv.y) / Math.max(flat, 1)), d = dir.clone().addScaledVector(blade, -dir.dot(blade)).normalize();
         w.toWorld(c.set(def.edgeX ?? 0, yc, 0), c);
-        slice = drive({ part, keep: r.keep, armour: vic.armour, c: r.toLocal(c, new Vector3()), u: blade.clone().applyQuaternion(toR), d: d.applyQuaternion(toR), lo: def.edge[0] - yc, hi: def.edge[1] - yc, joules: energy * (1 + 0.25 * draw), drag: 1 + 3.2 * Math.sin(edge) ** 2, tough });
+        slice = drive({ part, keep: r.keep, armour: vic.armour, c: r.toLocal(c, new Vector3()), u: blade.clone().applyQuaternion(toR), d: d.applyQuaternion(toR), lo: def.edge[0] - yc, /* The arm goes on reaching as the blade goes through. */ hi: def.edge[1] - yc + (held ? 0.05 : 0), joules: energy * (1 + 0.25 * draw), drag: 1 + 3.2 * Math.sin(edge) ** 2, tough });
       }
     } else {
       kind = 'blunt'; energy = (0.5 * m * speed * speed + 9 * arm) * (zone === 'head' ? 1.15 : 0.35) * blunt;
@@ -695,6 +699,8 @@ function pieceName(part: PartName, at: Vector3, cut: Split): string {
 }
 export { PARTS };
 
+/** The guard is on the side the blow comes from. */
+const covers = (att: Fighter, vic: Fighter) => { const l = Math.hypot(vic.gx, vic.gy); return l > 0.25 && (vic.gx * att.dir.x - vic.gy * att.dir.y) / l > 0.6; };
 /** Say why the blow got through, in terms the loser can act on. */
 function explain(att: Fighter, vic: Fighter, pos: Vector3): string {
   if (!vic.able) return 'already beaten';
@@ -711,7 +717,7 @@ function explain(att: Fighter, vic: Fighter, pos: Vector3): string {
     const from = att.thrust ? 'a thrust' : side(-attLocalX(att), -att.dir.y);
     if (vic.guardT < 0.12) return `guard came up too late against ${att.thrust ? from : 'the blow from ' + from}`;
     if (att.thrust) return 'the thrust slipped past the guard';
-    const l = Math.hypot(vic.gx, vic.gy), right = l > 0.25 && (vic.gx * att.dir.x - vic.gy * att.dir.y) / l > 0.6;
+    const right = covers(att, vic);
     if (right) return Math.hypot(att.pos.x - vic.pos.x, att.pos.z - vic.pos.z) < 1.2 ? 'right guard, but too close for the blade to cover it' : 'right guard, but the blow got around the blade';
     return `guard was ${side(vic.gx, vic.gy)}, blow came from ${from}${local.y < -0.15 ? ', aimed low' : ''}`;
   }

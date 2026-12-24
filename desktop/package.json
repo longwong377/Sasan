@@ -1,0 +1,10 @@
+{
+  "name": "sasan-desktop",
+  "productName": "Sasan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Persian knight's house, from Bahram Chobin to the last king",
+  "main": "main.cjs",
+  "scripts": { "start": "electron .", "pack:win": "node pack.cjs win32", "pack:linux": "node pack.cjs linux", "pack:mac": "node pack.cjs darwin" },
+  "devDependencies": { "@electron/packager": "^20.3.1", "electron": "^45.8.2" }
+}

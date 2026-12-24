@@ -8,15 +8,42 @@ What in the game rests on evidence, and what is made up. Grades:
 
 ## Time and story
 
+The campaign has four parts. Most links here are to open encyclopaedias, so most grades are **Weak** until someone reads the scholarship behind them.
+
 | Thing | In the game | Evidence | Grade |
 |---|---|---|---|
-| Civil war, 628 to 632 | The road runs through it | [Sasanian civil war of 628–632](https://en.wikipedia.org/wiki/Sasanian_civil_war_of_628-632) | Weak |
-| Yazdgerd crowned at Istakhr | The ending | He was crowned in the Anahid fire temple at Istakhr, where he had been hiding ([article](https://en.wikipedia.org/wiki/Yazdegerd_III)) | Weak |
-| Yazdgerd's age | "A boy" | Disputed. Often given as eight; [Encyclopaedia Iranica](https://iranicaonline.org/articles/arab-ii) gives sixteen or twenty-one | Checked, disputed |
-| Siyavakhsh of Mihran | A foe at Rayy | A real man, grandson of Bahram Chobin, later holding Rayy ([article](https://en.wikipedia.org/wiki/Siyavakhsh)). His fight, looks and words are invented | Weak |
-| Gyan-avspar | Masked guards | Named as the best of the royal guard ([article](https://en.wikipedia.org/wiki/Pushtigban)). Their gilding, masks and loyalty to an empty throne are invented | Weak |
-| Hazarmard | The last man | The title "worth a thousand men" is attested ([article](https://iranchamber.com/history/sassanids/sassanian_army.php)). This man is invented | Weak |
-| House of Burzen, all other named people | Everywhere | Invented | Guess |
+| Bahram Chobin's revolt and Blarathon, 591 | Part one, on either side | Fought near Ganzak; Khosrow II won with Roman help and Bahram fled to the Turks, where he was killed soon after ([article](https://en.wikipedia.org/wiki/Battle_of_Blarathon)). Army sizes in the sources disagree; ours are what a laptop can draw | Weak |
+| Nineveh, December 627 | End of part two, in fog, against a mounted emperor | The battle, its date and the Roman victory ([article](https://en.wikipedia.org/wiki/Battle_of_Nineveh_(627))). **Heraclius did not die there**, and in the game he does not: beaten, he is carried off by his guard. That he fought hand to hand is reported and [doubted](https://karwansaraypublishers.com/mwblog/single-combat-the-duel-between-heraclius-and-razhadh-at-the-battle-of-nineveh). You standing where Rhahzadh stood is invented | Weak |
+| Plague of 627 to 628 | The red doors | Named after Kavad II, who died in it. "Half the people" is repeated without a source we could check ([article](https://en.wikipedia.org/wiki/Plague_of_Sheroe)). Painted red hands on doors are invented | Weak |
+| Queen Boran | Part three | Repaired bridges and forgave tax arrears, by [al-Tabari's account](https://sites.uci.edu/sasanika/files/2020/01/al-Tabari-Buran.pdf). Her audience with you is invented. Tabari also credits her with returning the True Cross; Iranica says Kavad II had already done so, so the game leaves it out | Checked |
+| Civil war, 628 to 632 | Part three | [Sasanian civil war of 628–632](https://en.wikipedia.org/wiki/Sasanian_civil_war_of_628-632) | Weak |
+| Yazdgerd as a hidden boy | A meeting in part three | Crowned in the Anahid fire temple at Istakhr, where he had been hiding ([article](https://en.wikipedia.org/wiki/Yazdegerd_III)). His age is disputed: often eight, while [Iranica](https://iranicaonline.org/articles/arab-ii) gives sixteen or twenty-one. The nurse and the false name are invented | Weak |
+| Battle of the Bridge | Part four | Bahman Jaduyah's army, with elephants, beat Abu Ubayd's ([article](https://en.wikipedia.org/wiki/Persian_war_elephants)). That an elephant killed the commander is often told; we found no source to link | Weak |
+| Al-Qadisiyya | Part four | The defeat, and that the elephants failed ([article](https://en.wikipedia.org/wiki/Battle_of_al-Qadisiyyah)) | Weak |
+| The envoys and the sack of earth | A meeting in part four | Arab envoys did argue with Yazdgerd. The sack of earth is a famous tale that we **could not confirm** in what we read | Guess |
+| Jalula and its ditch | Part four | From general reading; not checked | Guess |
+| The end at Merv, 651 | The last choice | Yazdgerd died in or near a mill at Merv; whether the governor Mahoe ordered it differs by source ([article](https://en.wikipedia.org/wiki/Mahoe_Suri)). You can change it only in the ending called legend | Weak |
+| Prince Peroz and China | One ending | A son of Yazdgerd who sought Tang help ([article](https://en.wikipedia.org/wiki/Yazdegerd_III)). You carrying him over the pass is invented | Weak |
+| Hazarmard | Last man of part three | The title "worth a thousand men" is attested ([article](https://iranchamber.com/history/sassanids/sassanian_army.php)). This man is invented | Weak |
+| Gyan-avspar | Masked guards | Named as the best of the royal guard ([article](https://en.wikipedia.org/wiki/Pushtigban)). Their gilding, masks and loyalties are invented | Weak |
+| Your house, your companions, Mardansina, Komentas, Mundhir, all other named people, and every meeting on the road | Everywhere | Invented | Guess |
+
+### The maps
+
+The coasts, rivers and mountains are placed by latitude and longitude, drawn from memory of modern geography rather than traced. The head of the Gulf and the lower Tigris have moved since the seventh century; ours are modern with a larger marsh. Towns are in their real places. Your road between them is invented.
+
+## Battles, horses and engines
+
+| Thing | In the game | Evidence | Grade |
+|---|---|---|---|
+| Horse armour | A quilted and laced front half | Partial barding is best known from the rider at Taq-e Bostan ([livius](https://livius.org/articles/place/taq-e-bostan/taq-e-bostan-large-cave)). Ours is cloth and lamellae in that manner | Checked |
+| Saddles with raised horns, tassels | All horses | In the manner of the reliefs | Guess |
+| No stirrups for Persians | Persian and Arab riders | Usual view; we found nothing at Taq-e Bostan that settles it | Guess |
+| Bow and quiver | Composite bow, thumb draw | General knowledge of the region. Speeds and pull were tuned by play | Guess |
+| War elephants | One at a time, with a tower and a driver | Sasanian armies used them at Avarayr and al-Qadisiyya ([article](https://en.wikipedia.org/wiki/Persian_war_elephants), [St Andrews](https://cornucopiaclassicsresources.wp.st-andrews.ac.uk/2022/07/16/from-terror-to-tactical-usage-elephants-in-the-partho-sasanian-period)). In the late period they may have been used more to watch the field from than to charge | Checked |
+| Naphtha pots | Thrown by hand and by engine | A Persian garrison threw pots of sulphur, pitch and naphtha at Petra in 551, and burned their own tower doing it ([article](https://en.wikipedia.org/wiki/Siege_of_Petra_(550%E2%80%93551))). Carrying one at the belt is our idea | Weak |
+| Stone and fire throwers | Behind the lines | That both sides had engines is sure; the shape of ours is a guess | Guess |
+| Shields | Round Persian and hillman's shields, oval Roman ones | Painted patterns are ours | Guess |
 
 ## Arms and armour
 
@@ -43,6 +70,8 @@ What in the game rests on evidence, and what is made up. Grades:
 | Picture of Antioch | On the wall | Al-Buhturi's ode describes a picture of Persians fighting Romans at Antioch ([article](https://lasem.semnan.ac.ir/article_1272.html)). Whether it was mosaic or paint is unsettled. Ours is invented | Checked for the picture |
 | Starry ceiling, hanging crown, royal banner | Same hall | Later authors speak of a hanging crown and a jewelled banner. All three designs are invented | Guess |
 | Fire temple | Dome on four arches, open to the snow | **Read it as a ruin.** The square with four arches is right, but there is [no archaeological evidence](https://www.iranicaonline.org/articles/cahartaq/cahartaq-i-in-pre-islamic-iran/) that it ever stood open; walls or corridors enclosed it. Ours has lost them. A fire burning in it is a story, not a claim | Checked |
+| The bridge | A long weir with a roadway on arches | The weir-bridge at Shushtar, about 500 m long ([article](https://en.wikipedia.org/wiki/Band-e_Kaisar), [UNESCO](https://whc.unesco.org/en/list/1315/)). That Valerian's captured army built it is tradition. Ours is a short stretch | Checked |
+| Mountain pass, burning town, great house, garden, open field | Built from general features | No single site | Guess |
 | Family house | Courtyard, vaulted hall, painted stucco | Built from general features of the period, not from one site | Guess |
 
 No pointed arches, tilework or later Persian armour are used in the waking world on purpose.

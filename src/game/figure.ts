@@ -200,9 +200,9 @@ export class Figure {
   }
   private whole = new Map<string, THREE.BufferGeometry>();
   constructor(public f: Fighter, readonly kit: Kit) {
-    const ids = (this.worn = kit.pieces.map((p) => p.id)), main = this.piece(0);
+    const seen = kit.pieces.filter((p) => !p.under), ids = (this.worn = seen.map((p) => p.id)), main = this.piece(0);
     this.mats.set('man', skinMaterial('man', this.stain, kit.skin)); this.dress(main, 'man', geo('man', ids.filter((q) => q !== 'hair' && q !== 'beard')));
-    kit.pieces.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
+    seen.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.75, 1.35);
     this.sort();
   }

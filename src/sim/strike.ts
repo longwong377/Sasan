@@ -71,7 +71,7 @@ export function drive(b: Blow): Slice {
   const over = layersAt(b.part, b.armour, b.c, b.d);
   A.normal(b.part, b.c, n0); const square = n0.lengthSq() ? Math.max(0, -n0.dot(b.d)) : 1;
   const hard = over.reduce((m, p) => Math.max(m, STUFF[p.stuff].hard), 0), skid = Math.min(0.92, hard * (1 - square * square) * (stab ? 1.25 : 1));
-  const joules = b.joules * (1 - skid), drag = (b.drag ?? 1) * (b.tough ?? 1), firm = b.tough ?? 1, temper = b.armour?.temper ?? 1;
+  const joules = b.joules * (1 - skid), drag = (b.drag ?? 1) * (b.tough ?? 1), firm = b.tough ?? 1, /* A light blow skids and chips; it takes a real one to part bone. */ stiff = stab ? 1 : 1 + Math.max(0, 30 - b.joules) / 14, temper = b.armour?.temper ?? 1;
   C.copy(b.c).applyMatrix4(M); turn(M, b.u, U); turn(M, b.d, V);
   const wide = stab ? 0.015 : reg === 'trunk' ? 0.21 : 0.13, a0 = -wide, a1 = wide, nu = stab ? 3 : Math.max(1, Math.min(NU, Math.round((a1 - a0) / DU))), du = stab ? 0.012 : (a1 - a0) / nu;
   const s0 = -0.08, ns = Math.min(NS, Math.round((stab ? 0.40 : reg === 'trunk' ? 0.40 : 0.30) / DS) + 20);
@@ -102,7 +102,7 @@ export function drive(b: Blow): Slice {
       const a = du * DS, hard = R.bone[g] < bIn; if (hard) boneAll += a; else fleshAll += a;
       if (!on) continue;
       if (kIn < 0) kIn = k; kOut = k; if (first[i] < 0) first[i] = k;
-      if (hard) { bo[k] += a; cost[k] += stab ? (GRIT.stabBone * DS * firm) / nu : GRIT.bone * a * drag; } else { fl[k] += a; cost[k] += stab ? (GRIT.stabFlesh * DS * firm) / nu : GRIT.flesh * a * drag; }
+      if (hard) { bo[k] += a; cost[k] += stab ? (GRIT.stabBone * DS * firm) / nu : GRIT.bone * a * drag * stiff; } else { fl[k] += a; cost[k] += stab ? (GRIT.stabFlesh * DS * firm) / nu : GRIT.flesh * a * drag; }
       const o = R.which[g]; if (o && R.organ[g] < (o === NO - 1 ? 138 : 128)) org[k * NO + o] += a;
     }
   }

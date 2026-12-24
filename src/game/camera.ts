@@ -14,6 +14,8 @@ export class Eye {
   onJolt = (_: number) => {}; jolt(k: number) { this.shake = Math.max(this.shake, k * this.steady); this.onJolt(k); }
   reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = 0; }
   /** Step round to the side to watch a killing move. */
+  /** Back to the player's own shoulder. */
+  drop() { this.cine = null; }
   watch(a: Fighter, b: Fighter, dur: number) { const s = this.rt.subVectors(this.at, a.pos), d = this.fw.subVectors(b.pos, a.pos); this.cine = { a, b, t: 0, dur, side: s.x * -d.z + s.z * d.x > 0 ? 1 : -1 }; }
   get watching() { return !!this.cine; }
 

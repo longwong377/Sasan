@@ -11,7 +11,7 @@ export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
 /** A finishing move under way: who, how, and which of its blows have landed. */
-export interface Finish { kind: FinishKind; foe: Fighter; step: number }
+export interface Finish { kind: FinishKind; foe: Fighter; step: number; /** Slow enough for the victim to fight it off. */ slow: boolean }
 export const FINISH_TIME: Record<FinishKind, number> = { behead: 1.2, crush: 1.1, impale: 1.35, open: 1.2, throat: 1.0, cleave: 1.2 };
 
 /** What a man has beyond the ordinary: 1 throughout for anyone else, higher is better. */
@@ -312,10 +312,10 @@ export class Fighter {
 
   think(dt: number, loose: Weapon[]) {
     if (this.field.drop) this.plunge();
-    if (this.pinned > 0) this.pinned -= dt;
+    if (this.pinned > 0) { this.pinned -= dt; this.struggle(dt); } else { this.slayer = null; this.tug = 0; }
     const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
-    this.time += dt; this.phaseT += dt;
+    this.time += dt; this.phaseT += dt * (this.fin?.slow && this.fin.step === 0 ? 0.42 : 1);
     this.riposteT = Math.max(0, this.riposteT - dt);
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
@@ -450,10 +450,18 @@ export class Fighter {
     this.stamina = Math.max(0, this.stamina);
     this.stand(dt);
   }
+  /** The man about to finish this one, and how nearly he has been thrown off. */
+  slayer: Fighter | null = null; tug = 0;
+  /** A man who still has breath can fight off the last blow, until it falls. */
+  private struggle(dt: number) {
+    const k = this.slayer; if (!k?.fin?.slow || k.fin.foe !== this || k.fin.step > 0) return; this.tug = Math.max(0, this.tug - 0.55 * dt); if (!this.intent.shove && !this.intent.kick) return;
+    this.tug += (0.24 + 0.16 * this.stamina) * this.gifts.poise; if (this.tug < 1) return;
+    this.pinned = 0; this.tug = 0; this.slayer = null; this.stamina = Math.max(0, this.stamina - 0.12); this.balance = Math.max(this.balance, 0.6); k.setPhase('stunned'); k.recoverDur = 0.7; if (this.phase === 'stunned') this.recoverDur = Math.min(this.recoverDur, this.phaseT + 0.1); this.emit({ type: 'escape', who: this.id, foe: k.id });
+  }
   /** Begin a finishing move on a beaten man. */
-  end(foe: Fighter, kind: FinishKind) {
-    this.letGo(); this.setPhase('finish'); this.fin = { kind, foe, step: 0 };
-    foe.pinned = FINISH_TIME[kind]; foe.setPhaseHeld(); this.struck.clear(); this.stamina = Math.max(0.25, this.stamina);
+  end(foe: Fighter, kind: FinishKind, slow = !foe.auto) {
+    this.letGo(); this.setPhase('finish'); this.fin = { kind, foe, step: 0, slow: slow && foe.phase !== 'yield' && !foe.dying }; foe.slayer = this; foe.tug = 0;
+    foe.pinned = FINISH_TIME[kind] + (this.fin.slow ? 1.4 : 0); foe.setPhaseHeld(); this.struck.clear(); this.stamina = Math.max(0.25, this.stamina);
     this.emit({ type: 'finish', who: this.id, foe: foe.id, kind });
   }
   private setPhaseHeld() { if (this.phase !== 'down' && this.phase !== 'yield' && this.alive) { this.setPhase('stunned'); this.recoverDur = 0.2; } }

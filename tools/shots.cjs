@@ -2,7 +2,22 @@
 const bust = { eye: [1.15, 1.56, 2.45], at: [-0.04, 1.36, 0], fov: 26 }, F = (name, m, more = {}) => ({ name: 'f_' + name, ...bust, ...more, men: [{ act: 'ready', face: 0.1, ...m }] });
 const group = (d = 6.4, y = 1.5, at = 0.95, fov = 32) => ({ eye: [0, y, d], at: [0, at, 0], fov, h: 1180 });
 const brown = { tunic: 0x8a5a34 }, sand = { tunic: 0xb9a070 }, green = { tunic: 0x4a6a3a }, white = { tunic: 0xe8e0cc, legs: 0xd8d0b8 }, red = { tunic: 0x8a1a16, pat: 0xe9c987 }, blue = { tunic: 0x1d3f6e, pat: 0xe8dcc0 }, saffron = { tunic: 0xd07a1c, legs: 0xb8641a, bald: true, shaved: true }, black = { tunic: 0x17171c, pat: 0xd8b45a, pat2: 0x8a1a16, legs: 0x1a1a20 };
+const tiger = { tunic: 0xd07818, legs: 0x8a1a16 }, L = (name, men, more = {}) => ({ name: 'l_' + name, eye: [0, 1.5, 6.4], at: [0, 1.12, 0], fov: 32, ...more, men });
+const DREAMS = [
+  L('rostam', [{ civ: { ...tiger, helm: 1 }, weapon: 'oxmace', shield: 'shield', x: 0.1, z: 0, face: 0.25, act: 'ready' }]),
+  L('rakhsh', [{ ghost: 1, x: 0, z: 0, face: 0.92, mount: { coat: 1, bard: false }, act: 'gallop' }], { eye: [0, 1.4, 8.4], at: [0, 1.0, 0], steps: 131 }),
+  L('babr', [{ civ: { ...tiger, helm: 1 }, bare: 1, x: 0, z: 0, face: 0.05, act: 'ease' }], { eye: [0.3, 1.5, 4.6], at: [0, 1.15, 0] }),
+  L('esfandiyar', [{ kit: 'bare', bare: 1, x: 0, z: 0, face: -0.12, act: 'ease' }], { eye: [0, 1.6, 4.4], at: [0, 1.1, 0] }),
+  L('kaveh', [{ civ: { tunic: 0x7a4a22, legs: 0x2a2420 }, weapon: 'mace', x: 0.45, z: 0, face: -0.45, act: 'swing', dx: 0.2, dy: -1 }]),
+  L('arash', [{ civ: { tunic: 0x1d3f6e, pat: 0xe8dcc0, helm: 1, legs: 0x8a1a16 }, weapon: 'bow', x: -0.1, z: 0, face: 0.82, act: 'swing' }], { steps: 46 }),
+  L('siyavash', [{ civ: { ...white, legs: 0xe8e0cc, helm: 1 }, bare: 1, x: 0, z: 0, face: 0.9, mount: { coat: 3, bard: false }, act: 'gallop' }], { eye: [0, 1.7, 8.6], at: [0, 1.35, 0], steps: 131 }),
+  L('tahmuras', [{ civ: red, bare: 1, x: 0, z: 0, face: 0.85, mount: { coat: 3, bard: false }, act: 'ease', unhorse: 1 }], { eye: [0, 1.9, 8.6], at: [0, 1.35, 0] }),
+  L('fereydun', [{ hero: 1, weapon: 'oxmace', x: 0, z: 0, face: 0.2, act: 'swing', dx: 0.35, dy: -1 }], { eye: [0, 1.4, 5.6], at: [0, 1.25, 0] }),
+  L('sohrab', [{ civ: { tunic: 0xc8501c, pat: 0xe9c987, legs: 0x1c6a68, shaved: true }, weapon: 'sasanian-sword', x: 0.35, z: 0, face: -0.3, act: 'ready' }]),
+  L('zahhak', [{ civ: { tunic: 0x4a1a4a, pat: 0xd8b45a, legs: 0x1a1a20 }, bare: 1, x: 0, z: 0, face: 0, act: 'crouch' }], { eye: [0, 1.5, 5.4], at: [0, 1.05, 0] }),
+];
 module.exports = [
+  ...DREAMS,
   F('levy', { kit: 'levy', weapon: 'spathion' }), F('bully', { kit: 'bully', weapon: 'axe' }), F('daylamite', { kit: 'daylamite', weapon: 'spear', shield: 'shield' }), F('archer', { kit: 'archer', weapon: 'bow' }), F('hephthalite', { kit: 'hephthalite' }), F('roman', { kit: 'boukellarios', weapon: 'spathion', shield: 'scutum' }),
   F('karin', { kit: 'karin', weapon: 'mace' }), F('mihran', { kit: 'mihran' }), F('guard', { kit: 'guard', weapon: 'mace' }), F('captain', { kit: 'guard' }), F('hazarmard', { kit: 'hazarmard', weapon: 'oxmace' }), F('mubariz', { kit: 'mubariz', weapon: 'spathion', shield: 'shield' }), F('arab', { kit: 'arab', weapon: 'spear' }),
   F('emperor', { kit: 'boukellarios', weapon: 'lance', mount: { coat: 1, bard: true }, face: -0.3 }, { eye: [1.4, 2.4, 4.6], at: [0.05, 1.95, 0], fov: 30 }),
