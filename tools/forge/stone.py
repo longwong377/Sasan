@@ -1,0 +1,140 @@
+"""Building surfaces: brick, plaster, rubble, earth, paving, wood, polished stone, snow, and carved stucco.
+Each is a height map first; colour and shade follow from it. All wrap around. Usage: stone.py [name ...]"""
+import sys
+import numpy as np
+from scipy.spatial import cKDTree
+import mesh as M
+from tiles import G, lerp, nz, save, st, tint
+
+def grid(n, m): y, x = np.mgrid[0:n, 0:n] * (m / n); return x, y
+def cells(n, m, k, seed, sx=1., jit=.8, w=0.):
+    """Wrapped cell pattern: distance to nearest seed, second nearest, and the seed's number. sx stretches cells sideways."""
+    r = np.random.default_rng(seed); a, b = int(round(k / sx)), k; gy, gx = np.mgrid[0:b, 0:a]; p = np.stack([(gx + .5 + .5 * (gy % 2) + (r.random(gx.shape) - .5) * jit) / a, (gy + .5 + (r.random(gy.shape) - .5) * jit * .8) / b], -1).reshape(-1, 2) % 1
+    q = np.concatenate([p + [i, j] for i in (-1, 0, 1) for j in (-1, 0, 1)]); num = np.tile(np.arange(len(p)), 9); t = cKDTree(q * [m / sx, m]); x, y = grid(n, m); w_ = w * m / k
+    X = np.stack([(x + w_ * nz(n, k, seed + 1, 3)) / sx, y + w_ * nz(n, k, seed + 2, 3)], -1).reshape(-1, 2); d, i = t.query(X, 2, workers=-1); return d[:, 0].reshape(n, n), d[:, 1].reshape(n, n), num[i[:, 0]].reshape(n, n), len(p)
+def box(x, y, hx, hy, r): qx, qy = np.abs(x) - hx + r, np.abs(y) - hy + r; return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+def pick(ids, count, seed, lo=0., hi=1.): return (np.random.default_rng(seed).random(count) * (hi - lo) + lo)[ids]
+def mott(c, *a): return c * (1 + sum(k * f for k, f in a))[..., None]
+sharp = lambda h, s=2: h - G(h, s, mode='wrap')
+
+def brick(n=1024):
+    m = 1.92; x, y = grid(n, m); rows, cols = 20, 6; rh, cw = m / rows, m / cols; e = .004 * nz(n, 40, 3) + .002 * nz(n, 150, 4, 2); j = np.floor((y + e) / rh).astype(int); u = x + e * 1.3 + (j % 2) * cw / 2; i = np.floor(u / cw).astype(int); ident = (j % rows) * cols + i % cols; k = rows * cols
+    d = box(u - (i + .5) * cw, y + e - (j + .5) * rh, cw / 2 - .011 + pick(ident, k, 1, -.004, .002), rh / 2 - .011 + pick(ident, k, 2, -.003, .002), .008); chip = st(.35, .7, nz(n, 30, 6)) * .008; d = d + chip; on = st(.002, -.004, d)
+    f = nz(n, 90, 8, 4); face = pick(ident, k, 3, -1.6, 1.6) + (u - (i + .5) * cw) * pick(ident, k, 4, -14, 14) + f * 1.6 + st(.45, .8, nz(n, 60, 9)) * -2.5; mort = -7 + nz(n, 60, 10) * 2.2 + nz(n, 200, 11, 2) * 1.2; h = mort * (1 - on) + face * on - st(-.012, .0, d) * on * 1.6
+    c = np.array([(.50, .335, .20), (.56, .40, .25), (.44, .27, .155), (.60, .45, .30), (.40, .26, .17)])[np.random.default_rng(5).choice(5, k, p=[.35, .28, .15, .14, .08])[ident]]; c = mott(c, (.16, f), (.10, nz(n, 5, 12)), (.12, pick(ident, k, 6, -1, 1))); c = lerp(mott(tint((n, n), (.56, .49, .38)), (.18, nz(n, 120, 13))), c, on); save('brick', h, m * 1000, c * .92)
+def plaster(n=1024):
+    m = 3.2; x, y = grid(n, m); a, b, c0 = nz(n, 3, 1, 5), nz(n, 14, 2, 4), nz(n, 90, 3, 4); d1, d2, ident, k = cells(n, m, 5, 4, 1.1, .95, .5); crack = st(.006, .0005, d2 - d1) * st(.0, .3, nz(n, 4, 9)); trowel = nz(n, 7, 5, 2) * .5 + .5 * np.sin((x * 1.3 + y * 3.1 + a * .5) * 6.283 * 5 / m * 3.2) * st(.1, .5, nz(n, 5, 6)) * .4
+    pit = st(.55, .8, nz(n, 70, 7, 3)); h = a * 5 + b * 2.2 + c0 * .55 + trowel * 1.2 - crack * 3 - pit * 1.4; stain = st(-.1, .6, nz(n, 4, 11, 5)); c = lerp(tint((n, n), (.63, .555, .44)), tint((n, n), (.50, .415, .30)), stain * .55 + pit * .3); c = mott(c, (.07, b), (.05, c0)) * (1 - .45 * crack)[..., None]; save('plaster', h, m * 1000, c)
+def rubble(n=1024):
+    m = 2.4; d1, d2, ident, k = cells(n, m, 13, 21, 1.45, .75, .22); e = d2 - d1; f = nz(n, 40, 22, 5); g = nz(n, 12, 23, 4); x, y = grid(n, m); on = st(.010, .034, e + f * .006); tilt = pick(ident, k, 1, -30, 30) * (np.sin(x * 9.4)) * .1; h = on * (13 + pick(ident, k, 2, -5, 5) + g * 5 + f * 4 + tilt) * (1 - .45 * st(.05, .0, e)) + (1 - on) * (nz(n, 90, 24) * 2.4 + nz(n, 20, 25) * 2)
+    c = np.array([(.40, .35, .28), (.46, .41, .33), (.33, .30, .26), (.42, .33, .24), (.50, .45, .37)])[np.random.default_rng(7).integers(0, 5, k)[ident]]; c = mott(c, (.22, f), (.14, g)); c = lerp(mott(tint((n, n), (.52, .46, .37)), (.16, nz(n, 110, 26))), c, on); save('rubble', h, m * 1000, c * (1 - .35 * st(.03, .0, np.abs(e - .012)))[..., None])
+def earth(n=1024):
+    m = 3.0; a, b, f = nz(n, 4, 31, 5), nz(n, 22, 32, 5), nz(n, 160, 33, 3); d1, d2, ident, k = cells(n, m, 46, 34, 1, 1); r = pick(ident, k, 1, -.02, .017); peb = np.sqrt(np.maximum(1 - (d1 / np.maximum(r, 1e-4)) ** 2, 0)) * (r > .004); s1, _, i2, k2 = cells(n, m, 120, 35, 1, 1); r2 = pick(i2, k2, 2, -.006, .007); grit = np.sqrt(np.maximum(1 - (s1 / np.maximum(r2, 1e-4)) ** 2, 0)) * (r2 > .002)
+    h = a * 9 + b * 5 + f * 1.4 + peb * np.maximum(r, 0) * 620 + grit * np.maximum(r2, 0) * 500; c = lerp(tint((n, n), (.36, .262, .165)), tint((n, n), (.475, .365, .245)), st(-.4, .5, a + .5 * b)); c = mott(c, (.16, f), (.12, b)); st_c = np.array([(.42, .37, .31), (.30, .26, .22), (.50, .43, .34)])[np.random.default_rng(3).integers(0, 3, k)[ident]]; c = lerp(c, st_c, np.clip(peb * 2, 0, .85)); c = lerp(c, tint((n, n), (.44, .38, .30)), np.clip(grit * 1.5, 0, .5)); save('earth', h, m * 1000, c)
+def flags(n=1024):
+    m = 3.6; x, y = grid(n, m); r = np.random.default_rng(41); e = .010 * nz(n, 9, 42, 3); H = np.array([.62, .50, .74, .56, .66, .52]); H = np.cumsum(H / H.sum() * m); j = np.searchsorted(H, np.clip(y, 0, m - 1e-6), side='right'); lo = np.concatenate([[0], H[:-1]])[j]; hi = H[j]; d = np.full((n, n), 9.); ident = np.zeros((n, n), int); num = 0
+    for q in range(6):
+        W = r.uniform(.7, 1.25, 4); W = np.cumsum(W / W.sum() * m); off = r.random() * m; u = (x + e + off) % m; i = np.searchsorted(W, np.clip(u, 0, m - 1e-6), side='right'); a = np.concatenate([[0], W[:-1]])[i]; b = W[i]; s = j == q; dd = box(u - (a + b) / 2, y + e * .7 - (lo + hi) / 2, (b - a) / 2 - .010, (hi - lo) / 2 - .010, .03); d = np.where(s, dd, d); ident = np.where(s, num + i, ident); num += 4
+    f, g = nz(n, 60, 43, 5), nz(n, 10, 44, 4); on = st(.004, -.006, d + f * .004); h = on * (11 + pick(ident, num, 1, -2.4, 2.4) + g * 3.4 + f * 1.2 - 5 * np.exp(d / .028) - st(.5, .85, nz(n, 26, 45, 4)) * 2.6) + (1 - on) * nz(n, 80, 46) * 2; c = np.array([(.47, .415, .335), (.52, .465, .38), (.42, .365, .29), (.49, .42, .32)])[r.integers(0, 4, num)[ident]]; c = mott(c, (.12, f), (.14, g)); c = lerp(tint((n, n), (.30, .235, .16)), c, on); save('flags', h, m * 1000, c)
+def wood(n=512):
+    m = 1.2; x, y = grid(n, m); k = 6; w = m / k; i = np.floor(x / w).astype(int); u = x - (i + .5) * w; sh = pick(i, k, 1, 0, 1); g = np.zeros((n, n))
+    for q in range(k): s = i == q; a = nz(n, 3, 50 + q, 5); lines = np.sin((x * 1.0 + a * .020) * 6.283 * (52 + 11 * q % 17)) ; g = np.where(s, lines * .5 + nz(n, 8, 60 + q, 5) * .8, g)
+    d = np.abs(u) - w / 2 + .004; gap = st(-.003, .001, d); ny = np.array([.18, .78]); nail = np.zeros((n, n)); 
+    for yy in ny: nail = np.maximum(nail, np.sqrt(np.maximum(1 - (np.hypot(u - .0, (y - yy * m)) / .013) ** 2, 0)))
+    h = g * .8 - gap * 9 + nail * 5 + sh * 1.5; c = lerp(tint((n, n), (.17, .098, .050)), tint((n, n), (.29, .178, .098)), np.clip(.5 + .4 * g, 0, 1)); c = c * (1 + .25 * (sh - .5))[..., None] * (1 - .8 * gap)[..., None]; c = lerp(c, tint((n, n), (.12, .10, .085)), np.clip(nail * 3, 0, 1)); save('wood', h, m * 1000, c)
+def marble(n=1024):
+    m = 4.8; x, y = grid(n, m); k = 4; w = m / k; i, j = np.floor(x / w).astype(int), np.floor(y / w).astype(int); u, v = x - (i + .5) * w, y - (j + .5) * w; ident = i % k + k * (j % k); dark = (i + j) % 2; a = nz(n, 5, 71, 6); b = nz(n, 9, 72, 6); vein = np.exp(-np.abs(a + .4 * b + pick(ident, 16, 1, -.3, .3)) * 26) + .5 * np.exp(-np.abs(b - .15 + .3 * a) * 34)
+    d = box(u, v, w / 2 - .003, w / 2 - .003, .004); rr = np.hypot(u, v); inlay = np.maximum(st(.006, .0, np.abs(box(u, v, .47, .47, .0)) - .028), st(.006, .0, np.abs(rr - .30) - .016)); pet = st(.006, 0, rr - .20 * np.abs(np.cos(4 * np.arctan2(v, u))) - .03); inlay = np.maximum(inlay, pet * .9); lightc, darkc = tint((n, n), (.60, .54, .45)), tint((n, n), (.13, .040, .034)); green = tint((n, n), (.060, .105, .080))
+    base = np.where(dark[..., None] == 1, lerp(green, tint((n, n), (.33, .38, .32)), vein * .7), lerp(lightc, tint((n, n), (.36, .30, .25)), vein * .6)); base = lerp(base, np.where(dark[..., None] == 1, lightc, darkc), inlay); base = mott(base, (.10, b), (.05, nz(n, 80, 73))); gap = st(-.004, .001, d); scr = nz(n, 200, 74, 2); h = -gap * 3 + scr * .10 + nz(n, 6, 75) * .8; save('marble', h, m * 1000, base * (1 - .6 * gap)[..., None])
+def slab(n=1024):
+    """Wall facing: tall veined slabs, mirrored in pairs, between thin dark strips."""
+    m = 2.4; x, y = grid(n, m); u = np.abs(x - m / 2); a, b = nz(n, 4, 101, 6), nz(n, 7, 102, 6); a = np.where(x < m / 2, a[:, ::-1], a); a = np.minimum(a, a[:, ::-1]) * .5 + .5 * a; f = np.sin((y * 2.2 + a * 1.5 + b * .7) * 6.283 / m * 2); vein = np.exp(-np.abs(f) * 7) + .6 * np.exp(-np.abs(a + .1) * 30); c = lerp(tint((n, n), (.50, .42, .33)), tint((n, n), (.30, .20, .155)), np.clip(vein, 0, 1) * .75); c = mott(c, (.14, b)); e = np.minimum(np.minimum(x, m - x), np.minimum(y, m - y)); strip = st(.055, .045, e) + st(.022, .014, np.abs(u)); gap = st(.006, .002, np.abs(e - .05)) + st(.006, .002, np.abs(np.abs(u) - .018)); c = lerp(c, mott(tint((n, n), (.095, .040, .034)), (.2, b)), np.clip(strip, 0, 1)); save('slab', nz(n, 9, 103) * .5 - np.clip(gap, 0, 1) * 2, m * 1000, c * (1 - .6 * np.clip(gap, 0, 1))[..., None])
+def heaven(n=1024):
+    """Night-blue ceiling with gilded stars in a lattice of pearls."""
+    m = 2.2; x, y = grid(n, m); X, Y = x / m * 2 - 1, y / m * 2 - 1; f, g = nz(n, 8, 111, 5), nz(n, 50, 112, 4); c = mott(tint((n, n), (.020, .042, .115)), (.35, f), (.12, g)); gold = np.zeros((n, n))
+    def star(cx, cy, R, k): dx, dy = (X - cx + 1) % 2 - 1, (Y - cy + 1) % 2 - 1; r, t = np.hypot(dx, dy), np.arctan2(dy, dx); q = (t * k / 6.28318) % 1; return r - R * (.42 + .58 * np.abs(q * 2 - 1) ** 1.3)
+    for cx, cy, R, k in ((0, 0, .30, 8), (1, 1, .30, 8), (0, 1, .13, 6), (1, 0, .13, 6), (.5, .5, .06, 5), (-.5, .5, .06, 5), (.5, -.5, .06, 5), (-.5, -.5, .06, 5)): gold = np.maximum(gold, st(.012, -.012, star(cx, cy, R, k)))
+    d = np.minimum(np.abs((X + Y + 3) % 2 - 1), np.abs((X - Y + 3) % 2 - 1)) / 1.4142; al = ((X - Y) * 9) % 1 - .5; al2 = ((X + Y) * 9) % 1 - .5; w = np.where(np.abs((X + Y + 3) % 2 - 1) < np.abs((X - Y + 3) % 2 - 1), al, al2); pearl = st(.032, .026, np.hypot(w / 9 * 1.4142 * .5 * 1.0, d)); c = lerp(c, tint((n, n), (.50, .42, .30)), pearl * .8); worn = st(.25, .8, nz(n, 20, 113, 5) + .4 * f); c = lerp(c, mott(tint((n, n), (.80, .52, .17)), (.2, g)), gold * (1 - .5 * worn)); c = lerp(c, tint((n, n), (.20, .17, .15)), worn * .22); save('heaven', gold * 2.2 + pearl * 1.4 + f * 1.4 + g * .4, m * 1000, c)
+def snow(n=1024):
+    m = 4.0; a, b, f = nz(n, 5, 81, 5), nz(n, 24, 82, 4), nz(n, 240, 83, 2); rip = np.sin((grid(n, m)[0] * 2 + grid(n, m)[1] + a * .9) * 6.283 / m * 9) * st(0, .6, nz(n, 3, 84)); h = a * 38 + b * 9 + f * 2.2 + rip * 4; c = lerp(tint((n, n), (.70, .755, .84)), tint((n, n), (.86, .885, .92)), st(-.5, .5, a + .4 * b)); save('snow', h, m * 1000, mott(c, (.03, f)))
+def rock(n=1024):
+    m = 6.0; a, b, f = nz(n, 4, 91, 6), nz(n, 11, 92, 6), nz(n, 60, 93, 4); x, y = grid(n, m); lay = np.sin((y + a * .55) * 6.283 / m * 14); h = np.abs(a) * -120 + b * 60 + f * 14 + lay * 16; c = lerp(tint((n, n), (.27, .235, .19)), tint((n, n), (.42, .37, .30)), st(-.5, .5, b + .5 * lay)); save('rock', h, m * 1000, mott(c, (.2, f)))
+
+# ---- Stucco: only shape matters, so each keeps a normal map with its shade ----
+def on(d, e): return np.clip(.5 - d / e, 0, 1)
+def dome(d, w): t = np.clip(-d / w, 0, 1); return np.sqrt(1 - (1 - t) ** 2)           # rounded relief from a distance
+RED, BLUE, OCHRE, CREAM, GREEN = (.30, .058, .036), (.040, .085, .155), (.52, .30, .075), (.62, .54, .42), (.10, .17, .085)
+def relief(name, h, mm, ground=RED, raised=CREAM, accent=None):
+    n = h.shape[0]; h = G(h, .8, mode='wrap'); worn = st(-.35, .55, nz(n, 5, 77, 5) + .5 * nz(n, 40, 78, 3)); up = st(1.0, 3.6, h); c = lerp(tint((n, n), ground), tint((n, n), raised), up)
+    if accent is not None: c = lerp(c, tint((n, n), accent[1]), accent[0] * up)
+    c = lerp(c, tint((n, n), CREAM), (.05 + .40 * worn) * (1 - .3 * up)); M.save_image('o_' + name + '_c', mott(c, (.08, nz(n, 60, 79))), 82, True)
+    px = mm / n; gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px); gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px); l = np.sqrt(gx ** 2 + gy ** 2 + 1); ao = np.clip(1 - sum(np.clip(G(h, s, mode='wrap') - h, 0, None) for s in (n / 90, n / 30)) / (np.ptp(h) + 1e-6) * 2.4, .12, 1)
+    print('o_' + name, M.save_image('o_' + name + '_n', np.stack([-gx / l * .5 + .5, gy / l * .5 + .5, ao], -1), 88) // 1024, 'KB')
+def seg(X, Y, a, b, ra, rb): a, b = np.array(a, float), np.array(b, float); d = b - a; t = np.clip(((X - a[0]) * d[0] + (Y - a[1]) * d[1]) / max(d @ d, 1e-9), 0, 1); return np.hypot(X - a[0] - d[0] * t, Y - a[1] - d[1] * t) - ra - (rb - ra) * t
+def spline(P, R, k=7):
+    P, R = np.array(P, float), np.array(R, float); Q = np.concatenate([2 * P[:1] - P[1:2], P, 2 * P[-1:] - P[-2:-1]]); o, q = [], []
+    for i in range(len(P) - 1):
+        a, b, c, d = Q[i:i + 4]; t = np.arange(k)[:, None] / k; o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3)); q.append(R[i] + (R[i + 1] - R[i]) * t[:, 0])
+    return np.concatenate(o + [P[-1:]]), np.concatenate(q + [R[-1:]])
+def curve(X, Y, P, R):
+    if len(P) > 2: P, R = spline(P, R)
+    return np.minimum.reduce([seg(X, Y, P[i], P[i + 1], R[i], R[i + 1]) for i in range(len(P) - 1)])
+def pearls(x, y, y0, r, k, m): return np.hypot((x * k / m % 1 - .5) * m / k, y - y0) - r
+def leaf(X, Y, c, ang, L, W):
+    """Pointed leaf from c along ang."""
+    u = (X - c[0]) * np.cos(ang) + (Y - c[1]) * np.sin(ang); v = -(X - c[0]) * np.sin(ang) + (Y - c[1]) * np.cos(ang); t = np.clip(u / L, 0, 1); return np.where((u > -.02 * L) & (u < 1.02 * L), np.abs(v) - W * np.sin(np.pi * t ** .8) ** .9, np.hypot(np.where(u < 0, u, u - L), v))
+def rose(n=512):
+    x, y = grid(n, 1.); x, y = x * 2 - 1, y * 2 - 1; r, t = np.hypot(x, y), np.arctan2(y, x); f = lambda k, a, b, o=0: r - (a + b * np.abs(np.cos(k / 2 * (t + o)))); h = dome(f(8, .46, .24), .20) * 12; h = np.maximum(h, dome(f(8, .26, .14, np.pi / 8), .12) * 16); h = np.maximum(h, dome(r - .13, .12) * 20); h -= on(np.abs(np.sin(4 * t)) * r - .012, .02) * (r > .14) * (r < .66) * 4
+    k = 24; p = np.hypot(((t / (2 * np.pi) * k) % 1 - .5) * 2 * np.pi / k * .82, r - .82) - .068; h = np.maximum(h, dome(p, .068) * 11); ring = np.minimum(np.abs(r - .93), np.abs(r - .71)) - .014; h = np.maximum(h, on(ring, .02) * 8); c = np.hypot(np.abs(x) - 1, np.abs(y) - 1); h = np.maximum(h, dome(np.maximum(np.abs(np.arctan2(1 - np.abs(y), 1 - np.abs(x)) - .785) * c - .10 * np.sin(np.clip(c / .42, 0, 1) * np.pi), c - .42), .06) * 9 * (r > .97)); relief('rose', h, 420., BLUE, CREAM, (st(.72, .66, r) * st(.10, .16, r), RED))
+def vine(n=512):
+    """Running vine with palmettes and pomegranates between rows of pearls."""
+    x, y = grid(n, 1.); X = x; Y = .5 - y; h = np.zeros((n, n)); amp = .16
+    s = np.sin(X * 2 * np.pi) * amp; sl = np.cos(X * 2 * np.pi) * amp * 2 * np.pi; d = np.abs(Y - s) / np.sqrt(1 + sl ** 2) - .017; h = np.maximum(h, dome(d, .017) * 11)
+    for q in (0, 1):
+        cx = .25 + .5 * q; sg = -1 if q == 0 else 1
+        for o in (-1, 0, 1):
+            Z = X - o; a = np.linspace(0, 1, 9); P = [(cx + .20 * np.cos(np.pi * (1.0 - 1.25 * t)) * (1 - .35 * t), sg * (.02 + .16 * np.sin(np.pi * (.05 + .85 * t)) * -1 * (1 - .3 * t)) - sg * .02) for t in a]; h = np.maximum(h, dome(curve(Z, Y, P, [.014] * 9), .014) * 10)
+            c = (cx, sg * -.02)
+            if q: h = np.maximum(h, dome(np.minimum.reduce([leaf(Z, Y, (cx, .13), np.pi * (1.5 + k * .165), .22 - .025 * abs(k), .036) for k in (-2, -1, 0, 1, 2)]), .03) * 13)
+            else:
+                p = np.hypot(Z - cx, (Y + .02) * .94) - .082; h = np.maximum(h, dome(p, .082) * 16); h = np.maximum(h, dome(np.minimum.reduce([leaf(Z, Y, (cx, .055), np.pi * (.5 + k * .16), .075, .016) for k in (-1, 0, 1)]), .014) * 12); h -= on(np.abs(((Z - cx) * 38 + (Y + .02) * 0) % 1 - .5) - .06, .1) * (p < -.02) * 2.2
+    for yy in (.415, -.415): h = np.maximum(h, dome(pearls(x, Y, yy, .040, 11, 1.), .040) * 11)
+    h = np.maximum(h, on(np.abs(np.abs(Y) - .348) - .012, .012) * 8); h = np.maximum(h, on(.474 - np.abs(Y), .012) * 9); relief('vine', h, 620., RED, CREAM, (st(.09, .05, np.hypot(X - .25, Y + .02)), OCHRE))
+def palm(n=512):
+    """Standing palmettes, each on a pair of ribbons, under a rope moulding."""
+    x, y = grid(n, 1.); Y = 1 - y; h = np.zeros((n, n))
+    for o in (-1, 0, 1):
+        X = x - .5 - o; h = np.maximum(h, dome(np.minimum.reduce([leaf(X, Y, (0, .30), np.pi * (.5 + k * .115), .50 - .035 * abs(k) ** 1.4, .048) for k in range(-4, 5)]), .04) * 14); h = np.maximum(h, dome(np.hypot(X, Y - .30) - .085, .085) * 18)
+        for s in (-1, 1): P = [(s * .03, .24), (s * .16, .15), (s * .30, .17), (s * .37, .27), (s * .33, .36), (s * .25, .35), (s * .245, .285)]; h = np.maximum(h, dome(curve(X, Y, P, [.030, .030, .028, .025, .022, .02, .026]), .028) * 12)
+    X = x - .0 - np.round(x); h = np.maximum(h, dome(np.minimum.reduce([leaf(x - q, Y, (0, .52), np.pi * (.5 + k * .13), .30 - .03 * abs(k), .030) for q in (0, 1) for k in (-1, 0, 1)]), .026) * 9)
+    rope = np.abs(Y - .925) - .042; h = np.maximum(h, on(rope, .02) * (7 + 5 * np.abs(np.sin((x * 14 + (Y - .925) * 9) * np.pi)))); h = np.maximum(h, on(np.abs(Y - .055) - .040, .012) * 9); relief('palm', h, 640., BLUE, OCHRE, (st(.80, .86, Y), CREAM))
+def wings(n=768):
+    """Panel: spread wings on ribbons carrying a crescent and globe, in a pearl ring."""
+    x, y = grid(n, 1.); X = np.abs(x * 2 - 1); Y = 1 - y * 2; S = x * 2 - 1; r, t = np.hypot(X, Y), np.arctan2(Y, S); h = np.zeros((n, n)); k = 36; p = np.hypot(((t / (2 * np.pi) * k) % 1 - .5) * 2 * np.pi / k * .80, r - .80) - .052; h = np.maximum(h, dome(p, .052) * 14); h = np.maximum(h, on(np.minimum(np.abs(r - .885), np.abs(r - .715)) - .016, .014) * 11)
+    for i in range(7):                                                  # tall feathers, the inner ones longest, tips curling out
+        P = [(.085 + .052 * i, -.215 + .012 * i), (.105 + .062 * i, -.02), (.110 + .068 * i, .19 - .016 * i), (.150 + .070 * i, .35 - .050 * i), (.225 + .062 * i, .40 - .062 * i), (.262 + .058 * i, .345 - .062 * i)]; f = curve(X, Y, P, [.026, .032, .034, .031, .024, .014]); h = np.maximum(h, dome(f, .030) * (17 - i * .8)); h -= on(np.abs(f + .030) - .003, .006) * (Y > .02) * 2.2
+    for i in range(6): h = np.maximum(h, dome(np.hypot(X - .10 - .058 * i, (Y + .10 - .012 * i) * .8) - .036, .036) * 20); h = np.maximum(h, dome(np.hypot(X - .125 - .060 * i, (Y + .02 - .012 * i) * .8) - .034, .034) * 18.5)
+    h = np.maximum(h, dome(curve(X, Y, [(0, -.235), (.22, -.225), (.44, -.16), (.54, -.07)], [.034, .032, .030, .024]), .03) * 20)
+    cr = np.maximum(np.hypot(X, Y - .30) - .17, .145 - np.hypot(X, Y - .355)); h = np.maximum(h, dome(cr, .04) * 18); h = np.maximum(h, dome(np.hypot(X, Y - .37) - .085, .085) * 20); h = np.maximum(h, dome(seg(X, Y, (0, -.15), (0, .12), .040, .030), .035) * 16)
+    rib = curve(X, Y, [(.04, -.27), (.13, -.36), (.28, -.37), (.40, -.45), (.38, -.57)], [.026, .032, .038, .046, .058]); h = np.maximum(h, dome(rib, .02) * 11 - on(np.abs(np.sin((X * 6 + Y * 9) * np.pi)) * .02 - .006, .01) * (rib < 0) * 3)
+    c = np.hypot(X - 1, np.abs(Y) - 1); h = np.maximum(h, dome(np.minimum.reduce([leaf(X, np.abs(Y), (1.0, 1.0), np.pi * (1.25 + q * .09), .36 - .04 * abs(q), .040) for q in (-2, -1, 0, 1, 2)]), .035) * 11 * (r > .93)); h = np.maximum(h, on(.955 - np.maximum(X, np.abs(Y)), .012) * 13); relief('wings', h, 1200., RED, CREAM, (st(.70, .66, r) * st(-.24, -.2, Y), OCHRE))
+def leaf_cards(n=512):
+    """Two sprays of cypress, with holes between the twigs."""
+    from PIL import Image, ImageDraw
+    import os
+    g = np.random.default_rng(9); k = 3; im = Image.new('RGBA', (n * k, n * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    def twig(x, y, a, L, w, dep):
+        for i in range(14):
+            t = i / 14; x2, y2 = x + np.cos(a) * L / 14, y - np.sin(a) * L / 14; sh = g.uniform(.7, 1.25) * (.75 + .25 * dep / 3); c = tuple(int(255 * min(1, v * sh)) for v in (.27, .36, .17)); r = w * (1 - .6 * t) * k; d.line([x * k, y * k, x2 * k, y2 * k], fill=c + (255,), width=max(2, int(r * 1.3))); d.ellipse([x2 * k - r, y2 * k - r * 1.3, x2 * k + r, y2 * k + r * 1.3], fill=c + (255,))
+            if dep and 1 < i < 13 and g.random() < .85: twig(x2, y2, a + (1 if i % 2 else -1) * g.uniform(.35, .62), L * (.46 if dep > 1 else .36) * (1.15 - .75 * t), w * .8, dep - 1)
+            x, y = x2, y2; a += g.normal(0, .035)
+    for q in range(2):
+        for i in range(5): twig(n * (.25 + .5 * q) + g.uniform(-14, 14), n * .99, np.pi / 2 + g.uniform(-.30, .30), n * g.uniform(.72, .97), 5.0, 2)
+    im = im.resize((n, n), Image.LANCZOS); a = np.asarray(im).astype(float); m = a[..., 3] > 40; rgb_ = M.dilate(a[..., :3] / 255 * 1., m, 24); out = np.concatenate([np.clip(rgb_, 0, 1) * 255, a[..., 3:]], -1).round().astype(np.uint8); Image.fromarray(out, 'RGBA').save(f'{M.OUT}/t_leaf.webp', quality=84, method=5); print('leaf', os.path.getsize(f'{M.OUT}/t_leaf.webp') // 1024, 'KB', round(m.mean(), 2))
+def shield(n=512):
+    x, y = grid(n, 1.); x, y = x * 2 - 1, 1 - y * 2; r, t = np.hypot(x, y), np.arctan2(y, x); f = nz(n, 7, 95, 5); c = tint((n, n), (.27, .040, .028)); k = 28; p = np.hypot(((t / 6.28318 * k) % 1 - .5) * 6.28318 / k * .84, r - .84) - .055; pet = r - (.30 + .22 * np.abs(np.cos(4 * t))); g = lambda q, w=.01: st(w, -w, q)
+    for m_, col in ((g(np.abs(r - .84) - .10), (.045, .055, .12)), (g(p), (.58, .50, .36)), (g(np.abs(r - .73) - .014), (.52, .33, .09)), (g(np.abs(r - .95) - .014), (.52, .33, .09)), (g(pet), (.52, .33, .09)), (g(r - (.20 + .16 * np.abs(np.cos(4 * t + 1.5708)))), (.045, .055, .12))): c = lerp(c, tint((n, n), col), m_)
+    wear = st(.25, .7, nz(n, 22, 96, 4) + .3 * f); c = lerp(mott(c, (.15, f)), tint((n, n), (.22, .15, .09)), wear * .8); h = nz(n, 30, 97) * .6 - wear * .5; save('shield', h, 840., c)
+ALL = ['leaf_cards', 'shield', 'brick', 'plaster', 'rubble', 'earth', 'flags', 'wood', 'marble', 'slab', 'heaven', 'snow', 'rock', 'rose', 'vine', 'palm', 'wings']
+if __name__ == '__main__':
+    for f in (sys.argv[1:] or ALL): globals()[f]()

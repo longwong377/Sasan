@@ -12,7 +12,7 @@ export function drawDrills(box: HTMLElement, d: Dummy, pace: number, tiring: boo
   const line = (k: string, t: string, cls = '') => { const p = el('p', '', cls); p.append(el('b', k), el('span', t)); return p; };
   box.replaceChildren(
     ...MODES.map(([k, id, t]) => line(k, d.drill === id && d.label ? `${t}: ${d.label}. Press again to change` : t, d.drill === id ? 'on' : '')),
-    line('T', `Speed ${Math.round(pace * 100)}%`, 'keys2'), line('B', tiring ? 'You tire as in a real fight' : 'You never tire'), line('R', 'Start over, clean slate'),
+    line('T', `Speed ${Math.round(pace * 100)}%`, 'keys2'), line('B', tiring ? 'You tire as in a real fight' : 'You never tire'), line('\u232b', 'Backspace: start over, clean slate'),
   );
 }
 

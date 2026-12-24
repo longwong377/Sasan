@@ -1,5 +1,7 @@
 // Draws the world: the place, the fighters, their weapons, and everything that gets knocked loose.
 import * as THREE from 'three/webgpu';
+import { float, luminance, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { World } from '../sim/world';
 import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
@@ -45,6 +47,13 @@ export class View {
     const r = (this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; host.appendChild(r.domElement);
     this.scene.add(this.actors, this.drops.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
   }
+  /** Film-like finish: glow from fire and bright steel, richer contrast, darker corners. Fading senses drain the colour. */
+  private pipe: THREE.RenderPipeline | null = null; private glow: any = null; readonly fade: any = uniform(0);
+  private finish() {
+    this.pipe?.dispose(); this.pipe = null; if (this.quality !== 'high' || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
+    const shown: any = renderOutput(c.add(this.glow), THREE.AgXToneMapping, THREE.SRGBColorSpace), grey: any = luminance(shown.rgb), rich = mix(vec3(grey), shown.rgb, float(1.24).sub((this.fade as any).mul(1.0))), curve = rich.mul(rich.mul(rich.mul(-1.05).add(1.6)).add(0.45)).max(0), d = screenUV.sub(0.5).length();
+    const out: any = mix(rich, curve, 0.62).mul(smoothstep(0.98, 0.32, d).mul(0.26).add(0.74)); this.pipe = new THREE.RenderPipeline(this.renderer); this.pipe.outputColorTransform = false; this.pipe.outputNode = vec4(out, 1) as any;
+  }
   async init() { await this.renderer.init(); this.resize(); }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
 
@@ -52,8 +61,8 @@ export class View {
   async enter(id: PlaceId) {
     if (this.place?.id === id) return; const next = await Place.load(id, this.ground, this.quality); await settled();
     if (this.place) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.sky; this.scene.fog = next.fog; this.renderer.toneMappingExposure = next.look.exposure;
-    try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.look.ambient; } catch (e) { console.warn('No reflections:', e); }
-    this.scale = 1; this.resize();
+    try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = 1; } catch (e) { console.warn('No reflections:', e); }
+    this.scale = 1; this.resize(); this.finish();
   }
   /** Fetch everything a bout needs before the first frame shows it. */
   async prepare(kits: Kit[], weapons: string[]) { await Promise.all([loadFigures(kits), loadArms(weapons)]); await settled(); }
@@ -134,13 +143,13 @@ export class View {
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.8; this.renderer.setPixelRatio(cap * this.scale); this.renderer.setSize(w, h);
   }
-  setQuality(q: Quality) { this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); }
+  setQuality(q: Quality) { this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
   /** Trade sharpness for smoothness when the machine cannot keep up. */
   adapt(ms: number) {
     if (ms > 21) { this.slow++; this.fast = 0; } else if (ms < 13) { this.fast++; this.slow = 0; } else { this.slow = Math.max(0, this.slow - 1); }
     if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); } else if (this.fast > 600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera); }
 }
 const t1 = new V(), t2 = new V(), t3 = new V();
 export { gore };
