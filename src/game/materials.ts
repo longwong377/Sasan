@@ -59,7 +59,7 @@ const bindPos: any = varying(attribute('home', 'vec3'), 'v_bind');
 const dye = (c: number | THREE.Color): any => uniform(c instanceof THREE.Color ? c : new THREE.Color(c));
 const cell = bindPos.sub(vec3(...BOX.lo)).div(vec3(...BOX.size));
 export const wet: any = uniform(1); // 0 hides gore
-const DARK: any = vec3(0.075, 0.0025, 0.002), FRESH: any = vec3(0.23, 0.0048, 0.0035);
+const DARK: any = vec3(0.030, 0.0016, 0.0014), FRESH: any = vec3(0.105, 0.0036, 0.0030);
 
 const grain = () => texture('t_leather_n', false, true);
 /** Cheap grain in the modelling pose, used to break up every soft edge. */

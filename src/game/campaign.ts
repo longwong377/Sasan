@@ -48,6 +48,6 @@ export function single(id: string, hard: number, seed: number, weapon: string, s
 
 /** A knight has trained since he was seven and the men on the road have not. How much that is worth, by how hard the player wants it: 0 gentle, 1 fair, 2 merciless. Against many he is also allowed some luck. */
 export function seasoned<P extends { men: { gifts?: Partial<Gifts>; team?: number }[]; battle?: unknown }>(p: P, level: number): P {
-  const k = [1.6, 1.28, 1][level], g = p.men[0].gifts ?? {}, up = (v = 1, by = k) => v * by, many = !!p.battle || p.men.filter((m, i) => i && m.team !== 0).length > 1, luck = [many ? 3 : 1, many ? 1 : 0, 0][level];
+  const many = !!p.battle || p.men.filter((m, i) => i && m.team !== 0).length > 1, k = (many ? [1.8, 1.5, 1.08] : [1.6, 1.28, 1])[level], g = p.men[0].gifts ?? {}, up = (v = 1, by = k) => v * by, luck = [many ? 3 : 1, many ? 2 : 0, 0][level];
   return { ...p, men: [{ ...p.men[0], gifts: { ...g, skin: up(g.skin), coat: up(g.coat), clot: up(g.clot), poise: up(g.poise, 1 + (k - 1) * 0.6), breath: up(g.breath, 1 + (k - 1) * 0.5), luck } }, ...p.men.slice(1)] };
 }

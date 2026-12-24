@@ -142,7 +142,7 @@ export const sceneOf = (s: Saga): Scene => { if (s.scene === 'rival') return RIV
 export const sceneById = scene;
 /** The men of a scene, named, armed, and as strong as the times require. */
 export function opponents(s: Saga): Opponent[] {
-  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = ((s.act || up ? 1 : 0.95) + 0.035 * s.act + 0.05 * up) * [1, 1, 0.95, 0.91, 0.89][Math.min(4, q.men?.length ?? 1)];
+  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = ((s.act || up ? 1 : 0.95) + 0.035 * s.act + 0.05 * up) * [1, 1, 0.92, 0.88, 0.86][Math.min(4, q.men?.length ?? 1)];
   // Men who come in numbers are each a step less skilled: two masters at once is not a fight, it is an execution.
   const step: Partial<Record<BotName, BotName>> = { knight: 'rider', master: 'swordsman', swordsman: 'soldier', soldier: 'novice', ...(s.act < 2 ? { novice: 'levy' } : {}) }, many = (q.men?.length ?? 0) > 1;
   return (q.men ?? []).map((id, i) => {
