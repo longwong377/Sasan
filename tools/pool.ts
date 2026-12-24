@@ -4,7 +4,7 @@ import { availableParallelism } from 'node:os';
 
 export const jobId = process.env.TOOL_JOB === undefined ? null : Number(process.env.TOOL_JOB);
 
-export async function pool(file: string, jobs: number[], args: string[] = []) {
+export async function pool(file: string, jobs: number[], args: string[] = [], quiet = false) {
   const queue = [...jobs], results: string[] = [];
   const worker = async () => {
     for (let j = queue.shift(); j !== undefined; j = queue.shift()) {
@@ -18,5 +18,5 @@ export async function pool(file: string, jobs: number[], args: string[] = []) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, worker));
-  process.stdout.write(results.filter(Boolean).join(''));
+  if (!quiet) process.stdout.write(results.filter(Boolean).join('')); return results;
 }

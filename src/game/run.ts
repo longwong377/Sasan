@@ -36,7 +36,7 @@ export interface Foe { title: string; kit: string; weapon: string; spare?: strin
 export const FOES: Record<string, Foe> = {
   levy: { title: 'levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.92, names: ['Mahdad', 'Zadoy', 'Windad', 'Kardag', 'Burzoy'], about: 'Pressed into the king’s war and never paid. No armour, slow to read you.' },
   bully: { title: 'collector', kit: 'bully', weapon: 'axe', bot: 'novice', might: 1.06, names: ['Rashnen', 'Gurdag', 'Pusak'], about: 'Works for a moneylender. Strong, careless, and fond of the axe.' },
-  daylamite: { title: 'Daylamite', kit: 'daylamite', weapon: 'spear', spare: ['axe'], bot: 'swordsman', might: 0.97, names: ['Shirzil', 'Gurgen', 'Harosindan', 'Lashkarwarz'], about: 'Hillman from the Caspian. Throws his javelin, then comes in with the axe.' },
+  daylamite: { title: 'Daylamite', kit: 'daylamite', weapon: 'spear', spare: ['axe'], bot: 'soldier', might: 0.97, names: ['Shirzil', 'Gurgen', 'Harosindan', 'Lashkarwarz'], about: 'Hillman from the Caspian. Throws his javelin, then comes in with the axe.' },
   hephthalite: { title: 'Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman', names: ['Khingal', 'Mehama', 'Gatfar', 'Tirek'], about: 'A White Hun who sells his sword. Long scale coat, quick feet.' },
   roman: { title: 'Roman', kit: 'boukellarios', weapon: 'spathion', bot: 'swordsman', names: ['Theodoros', 'Leontios', 'Sergios', 'Valentinos'], about: 'The war is over and he has not gone home. Parries, then answers.' },
   karin: { title: 'savar of Karin', kit: 'karin', weapon: 'mace', spare: ['sasanian-sword'], bot: 'swordsman', might: 1.05, names: ['Zarmihr', 'Sukhra', 'Wistahm'], about: 'A horseman of a great house, on foot for once. Full harness, iron mace.' },
@@ -129,7 +129,7 @@ export function opponents(r: Run, m: Meeting): Opponent[] {
   const g = rngOf(r, 3 + m.id.charCodeAt(1)), used = new Set<string>();
   return m.men.map((id) => {
     const f = FOES[id]; let name = m.grudge ? r.grudge!.name : pickFrom(f.names, g); for (let k = 0; used.has(name) && k < 9; k++) name = f.names[(f.names.indexOf(name) + 1) % f.names.length]; used.add(name);
-    const up = r.cycle, bot: BotName = up > 0 && f.bot === 'novice' ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : f.bot;
+    const up = r.cycle, bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : f.bot;
     return { ...f, id, name, bot, might: (f.might ?? 1) * (1 + 0.05 * up) * (m.grudge ? 1.04 : 1), weapon: m.grudge ? r.grudge!.weapon : f.weapon, spare: m.grudge ? [] : f.spare };
   });
 }

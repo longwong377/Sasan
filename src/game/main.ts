@@ -49,6 +49,12 @@ $('keys').innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''
 const bind = (id: string, apply: (e: HTMLInputElement) => void) => { const e = $<HTMLInputElement>(id), was = store.get(id); if (was !== null) { if (e.type === 'checkbox') e.checked = was === '1'; else e.value = was; } const f = () => { store.set(id, e.type === 'checkbox' ? (e.checked ? '1' : '0') : e.value); apply(e); }; e.addEventListener('input', f); apply(e); };
 
 // ---- the bout
+const LADDER: BotName[] = ['novice', 'soldier', 'swordsman', 'master']; let fierce = 1;
+/** Gentle foes think a step slower and you are a little tougher; merciless ones the other way about. */
+function temper(p: Plan): Plan {
+  if (p.mode !== 'fight' || fierce === 1) return p; const up = fierce - 1;
+  return { ...p, men: p.men.map((m, i) => (i === 0 ? (up < 0 ? { ...m, gifts: { ...m.gifts, skin: (m.gifts?.skin ?? 1) * 1.25, clot: (m.gifts?.clot ?? 1) * 1.4, poise: (m.gifts?.poise ?? 1) * 1.15 } } : m) : m.team === 0 ? m : { ...m, bot: LADDER[Math.max(0, Math.min(3, LADDER.indexOf(m.bot ?? 'swordsman') + up))], might: (m.might ?? 1) * (1 + 0.06 * up) })) };
+}
 let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6);
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu.
 let queue: Promise<void> = Promise.resolve();
@@ -70,7 +76,7 @@ const duel = (): Plan => { const f = FOES[chosen('foe')]; return { mode: 'fight'
 const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [US(), { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
 function play(plan: Plan): Promise<void> {
   for (const n of ['weapon', 'foe']) store.set(n, chosen(n)); $('go').toggleAttribute('disabled', true);
-  return begin(plan).then(() => { $('go').toggleAttribute('disabled', false); playing = input.active = true; paused = false; $('menu').hidden = true; $('hud').hidden = false; $('result').hidden = true; if (plan.opening) hud.call(plan.opening, 2400); canvas.focus(); });
+  return begin(temper(plan)).then(() => { $('go').toggleAttribute('disabled', false); playing = input.active = true; paused = false; $('menu').hidden = true; $('hud').hidden = false; $('result').hidden = true; if (plan.opening) hud.call(plan.opening, 2400); canvas.focus(); });
 }
 // ---- the road
 let run: Run | null = load(store.get('run')), house: House = { runs: 0, crowns: 0, best: 0, gone: [] }, facing: { m: Meeting; foes: Opponent[] } | null = null; try { house = { ...house, ...JSON.parse(store.get('house') ?? '{}') }; } catch { /* start a new chronicle */ }
@@ -118,7 +124,7 @@ input.onKey = (k) => {
   if (k === 'KeyV') { input.lockOn = !input.lockOn; hud.call(input.lockOn ? 'Facing him' : 'Free camera', 900); } else if (k === 'KeyH') { eye.inside = !eye.inside; view.hideHead(0, eye.inside); } else if (k === 'Tab') m.next();
   else if (k === 'Escape') { if (m.over) leave(); else input.onPause(); } else if (k === 'Enter' && m.over) { m.spare(); leave(); }
 };
-bind('sens', (e) => (input.sensitivity = +e.value)); bind('invert', (e) => (input.invert = e.checked)); bind('vol', (e) => sound.setVolume(+e.value)); bind('tune', (e) => (sound.tune = +e.value)); bind('gore', (e) => { gore.on = e.checked; if (match) match.world.mild = !e.checked; });
+bind('foeskill', (e) => (fierce = +e.value)); bind('sens', (e) => (input.sensitivity = +e.value)); bind('invert', (e) => (input.invert = e.checked)); bind('vol', (e) => sound.setVolume(+e.value)); bind('tune', (e) => (sound.tune = +e.value)); bind('gore', (e) => { gore.on = e.checked; if (match) match.world.mild = !e.checked; });
 bind('slow', (e) => (opt.slow = e.checked)); bind('tell', (e) => (hud.tell = e.checked)); {
   const c = $<HTMLInputElement>('compat'); c.checked = plainGl; c.addEventListener('input', () => { store.set('compat', c.checked ? '1' : '0'); location.reload(); });
   // If the graphics device dies mid-fight, come back once on the older, sturdier path.
