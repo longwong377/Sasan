@@ -30,6 +30,8 @@ export class World {
   readonly weapons: Weapon[] = [];
   events: SimEvent[] = [];
   time = 0;
+  /** Gore-down: wounds count the same, but nothing comes off and nothing spills. */
+  mild = false;
   private jolt: JoltNS.JoltInterface;
   private listener: JoltNS.ContactListenerJS;
   private refs = new Map<number, Ref>();
@@ -354,12 +356,12 @@ export class World {
     const e: Extract<SimEvent, { type: 'hit' }> = {
       type: 'hit', attacker: att.id, victim: vic.id, kind: b.kind, part, severity: o.severity, speed: b.speed, energy: b.energy, edgeAngle: b.edge, weapon: b.name,
       pos: vec(b.pos), dir: vec(b.dir), why: b.why, bodyTurn: b.thrown || b.sure ? 0 : att.bodyTurn, harm: o.harm, safe: vic.safe, local: vec(b.local),
-      met: s?.met ?? b.crush?.met ?? [], notes: o.notes, broke: o.broke, spill: o.spill, chunk: r.chunk,
+      met: s?.met ?? b.crush?.met ?? [], notes: o.notes, broke: o.broke, spill: o.spill && !this.mild, chunk: r.chunk,
       gash: s ? { at: vec(s!.at), u: vec(s!.u), d: vec(s!.d), half: s!.half, depth: cut ? s!.depth : 0 } : null, holes: (s?.holes ?? []).map((h) => ({ id: h.id, at: vec(h.at) })), thrown: b.thrown,
     };
     this.events.push(e);
     if (live) this.loosen(vic, part, b);
-    if (sever) this.sever(b, s!);
+    if (sever && !this.mild) this.sever(b, s!);
     if (b.thrown && b.w) { if (cut && !s!.through && s!.depth > 0.035) b.w.lodge(r); this.settle(b.w); }
     if (!live || !vic.alive) return;
     const standing = part === 'head' && sever;

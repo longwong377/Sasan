@@ -1,0 +1,50 @@
+// What the player is told while fighting: aim, danger, breath, wounds, and what just happened.
+import * as THREE from 'three/webgpu';
+import type { Fighter } from '../sim/fighter';
+import type { World } from '../sim/world';
+import type { Input } from './input';
+import { FINISH_WORDS, type Line } from './words';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
+export function row(l: Line) { const li = document.createElement('li'); li.className = l.tone; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = l.text; s.textContent = l.detail; li.append(b, s); return li; }
+
+export class Hud {
+  tell = true; ledger: Line[] = []; private shown = ''; private ax = 0; private ay = 0; private callT = 0; private at = new THREE.Vector3(); private said = ''; private last = '';
+  say(l: Line | null) {
+    if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 3) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 7000);
+  }
+  call(t: string, ms: number) { const c = $('call'); c.textContent = t; c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
+  clear() { this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
+  prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
+
+  update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
+    const me = w.fighters[0], foe = me.foe; $('aim').toggleAttribute('hidden', over);
+    // How much is left in you: the edges close in as blood and breath go.
+    const fade = Math.min(1, Math.max(0, 1 - me.vit.wits) * 0.9 + (1 - me.blood) * 0.5), h = $('hurt'); h.style.opacity = (fade * (0.85 + 0.15 * Math.sin(w.time * 7))).toFixed(3);
+    if (over) { $('breath').classList.remove('on'); this.prompt(''); return; }
+    const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
+    this.reticle(me, foe, input, cam, dt);
+    const near = w.weapons.some((k) => k.holder < 0 && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
+    this.prompt(me.fin || !me.able ? '' : me.prey ? `E|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? 'F|kick free' : me.holding ? 'E|throw him down' : !me.weapon ? (near ? 'Hold E|take up the weapon' : 'G|seize him bare-handed') : '');
+  }
+  private reticle(me: Fighter, foe: Fighter | null, input: Input, cam: THREE.Camera, dt: number) {
+    const aim = $('aim'), t = foe?.rig.parts.chest.p;
+    // The marks sit on the enemy's chest, where the eyes already are.
+    let x = 0, y = 0; if (t) { const p = this.at.copy(t).project(cam); if (p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.9) { x = p.x; y = p.y; } }
+    const k = 1 - Math.exp(-20 * dt); this.ax += (x - this.ax) * k; this.ay += (y - this.ay) * k; const pos = `${(50 + this.ax * 50).toFixed(2)}% ${(50 - this.ay * 50).toFixed(2)}%`; if (pos !== this.last) { this.last = pos; [aim.style.left, aim.style.top] = pos.split(' '); }
+    let arrow = '', arc = '', warn = '', side = '';
+    if (input.attacking && me.phase !== 'release') {
+      if (input.thrust) arrow = 'M0 20V-22M-8 -13L0 -23L8 -13';
+      else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
+    } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
+    if (this.tell) {
+      const from = (f: Fighter) => (f.thrust ? 'M0 -12L12 0L0 12L-12 0Z' : arcPath(f.dir.x, -f.dir.y, 46, 0.5)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      if (foe && busy(foe)) warn = from(foe);
+      // Someone else about to strike: a mark on the side he is on.
+      const o = me.threat; if (o && o !== foe && busy(o)) { const a = Math.atan2(-(o.pos.x - me.pos.x), -(o.pos.z - me.pos.z)) - me.heading, r = 74; side = `M${-Math.sin(a) * r - 7} ${-Math.cos(a) * r}h14`; if (!warn) warn = from(o); }
+    }
+    const key = arrow + arc + warn + side + (me.cover > 0.5); if (key === this.shown) return; this.shown = key;
+    $('arrow').setAttribute('d', arrow); $('arc').setAttribute('d', arc); $('warn').setAttribute('d', warn + side); $('arc').classList.toggle('met', me.cover > 0.5);
+  }
+}

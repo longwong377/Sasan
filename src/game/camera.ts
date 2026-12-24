@@ -1,0 +1,50 @@
+// The eye: over the shoulder, through the helmet, or circling a killing blow.
+import * as THREE from 'three/webgpu';
+import type { Fighter } from '../sim/fighter';
+import type { World } from '../sim/world';
+import type { Input } from './input';
+
+const { Vector3: V } = THREE;
+export class Eye {
+  readonly at = new V(0, 3, 6); readonly look = new V(0, 1.2, 0); private yaw = 0; private shake = 0; private want = new V(); private to = new V(); private rt = new V(); private fw = new V();
+  /** Seen through the eyes of the man himself. */
+  inside = false; private cine: { a: Fighter; b: Fighter; t: number; dur: number; side: number } | null = null; private bob = new V(); private rq = new THREE.Quaternion();
+  reach = 8.5;
+  constructor(readonly cam: THREE.PerspectiveCamera) {}
+  jolt(k: number) { this.shake = Math.max(this.shake, k); }
+  reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = 0; }
+  /** Step round to the side to watch a killing move. */
+  watch(a: Fighter, b: Fighter, dur: number) { const s = this.rt.subVectors(this.at, a.pos), d = this.fw.subVectors(b.pos, a.pos); this.cine = { a, b, t: 0, dur, side: s.x * -d.z + s.z * d.x > 0 ? 1 : -1 }; }
+  get watching() { return !!this.cine; }
+
+  menu(w: World, t: number, dt: number) {
+    const [a, b] = w.fighters, mid = this.to.copy(a.pos).add(b.pos).multiplyScalar(0.5), g = t * 0.1 + 0.6, r = 4.2; this.want.set(mid.x + Math.sin(g) * r, 1.5, mid.z + Math.cos(g) * r); mid.y = 0.95;
+    this.rt.subVectors(mid, this.want).cross(UP).normalize(); if (innerWidth > 820) mid.addScaledVector(this.rt, -1.15); this.place(this.want, mid, 2.2, dt, t, 44);
+  }
+  /** After the last blow: the fallen man, from low down, turning slowly. */
+  after(p: THREE.Vector3, t: number, dt: number) { const g = t * 0.14, r = 2.9; this.want.set(p.x + Math.sin(g) * r, 1.35, p.z + Math.cos(g) * r); this.to.set(p.x, 0.55, p.z); this.place(this.want, this.to, 2.4, dt, t, 46); }
+
+  play(w: World, input: Input, t: number, dt: number) {
+    const a = w.fighters[0], b = a.foe; this.yaw += Math.atan2(Math.sin(input.yaw - this.yaw), Math.cos(input.yaw - this.yaw)) * (1 - Math.exp(-14 * dt));
+    if (this.cine) {
+      const c = this.cine; c.t += dt; if (c.t > c.dur || !c.a.alive) this.cine = null;
+      const p = this.want.subVectors(c.b.pos, c.a.pos).setY(0), d = p.length() || 1; p.multiplyScalar(1 / d); this.rt.set(-p.z * c.side, 0, p.x * c.side); this.to.copy(c.a.pos).lerp(c.b.pos, 0.55); this.to.y = Math.max(0.6, Math.min(1.35, (c.b.rig.parts.chest.p.y + 1.25) / 2));
+      const g = 0.35 + c.t * 0.12, R = 1.95 + 0.25 * d; this.want.copy(this.to).addScaledVector(this.rt, Math.cos(g) * R).addScaledVector(p, -Math.sin(g) * R); this.want.y = 1.45; this.place(this.want, this.to, 6, dt, t, 42); return;
+    }
+    const fw = this.fw.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = this.rt.set(-fw.z, 0, fw.x), h = a.rig.parts.head;
+    if (this.inside && a.able && h?.chunk === 0) {
+      // Eyes sit in the skull; most of its shaking is taken out, as the real eye does.
+      this.bob.set(0, 0.012, -0.108).applyQuaternion(h.q).add(h.p); const look = this.rq.setFromEuler(E.set(input.pitch, this.yaw, 0)); this.to.set(0, 0, -1).applyQuaternion(look); this.at.lerp(this.bob, 1 - Math.exp(-26 * dt)); this.look.copy(this.at).add(this.to); this.finish(t, dt, 78); return;
+    }
+    const duck = (a.pos.y - 0.91) * 0.7; this.want.copy(a.pos).addScaledVector(fw, -2.35).addScaledVector(rt, 0.92 + a.leanX * 0.2); this.want.y = 1.86 + duck - input.pitch * 0.9;
+    // Look at the enemy when facing him, so he sits near the middle and we stand to the left.
+    const d = input.lockOn && b ? Math.min(3.4, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 2.6; this.to.copy(a.pos).addScaledVector(fw, d).addScaledVector(rt, 0.14); this.to.y = 1.12 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 52);
+  }
+  private place(p: THREE.Vector3, look: THREE.Vector3, k: number, dt: number, t: number, fov: number) {
+    const lim = this.reach; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);
+  }
+  private finish(t: number, dt: number, fov: number) {
+    const c = this.cam; if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); } c.position.copy(this.at); this.shake *= Math.exp(-9 * dt); const s = this.shake * 0.035; c.position.x += Math.sin(t * 71) * s; c.position.y += Math.sin(t * 83) * s; c.lookAt(this.look);
+  }
+}
+const UP = new V(0, 1, 0), E = new THREE.Euler(0, 0, 0, 'YXZ');

@@ -1,48 +1,93 @@
 // All sound is synthesised here, so there is nothing to license.
 type P = { x: number; y: number; z: number };
+type Air = 'yard' | 'temple' | 'vault' | 'dream';
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+/** Mouth shapes as resonances (Hz). */
+const VOWELS = { a: [760, 1180, 2600], o: [470, 830, 2400], e: [520, 1700, 2500], u: [330, 720, 2250] };
+const AIRS: Record<Air, { wet: number; len: number; dull: number; wind: number; tone: number; fire: number }> = {
+  yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.03, tone: 260, fire: 0 }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.075, tone: 420, fire: 0.5 },
+  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.018, tone: 180, fire: 0.16 }, dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, tone: 200, fire: 0 },
+};
 export class Sound {
-  private ctx: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; volume = 0.8;
-  private whoosh: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }[] = []; private breath!: { g: GainNode; f: BiquadFilterNode };
+  ctx: AudioContext | null = null; out!: GainNode; private dry!: GainNode; private room!: ConvolverNode; private wet!: GainNode; noise!: AudioBuffer; volume = 0.8; private air: Air = 'yard';
+  private whoosh: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }[] = []; private breath!: { g: GainNode; f: BiquadFilterNode }; private wind!: { g: GainNode; f: BiquadFilterNode }; private beatAt = 0; private popAt = 0; private last = new Map<number, number>();
   ear: (p: P) => { pan: number; near: number } = () => ({ pan: 0, near: 1 });
+  onStart: () => void = () => {};
 
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
-    const c = this.ctx, comp = c.createDynamicsCompressor(); this.out = c.createGain(); this.out.gain.value = this.volume; this.out.connect(comp).connect(c.destination);
+    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16;
+    this.out = c.createGain(); this.out.gain.value = this.volume; this.out.connect(comp).connect(c.destination); this.dry = c.createGain(); this.dry.connect(this.out); this.room = c.createConvolver(); this.wet = c.createGain(); this.dry.connect(this.room).connect(this.wet).connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const loop = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.loopStart = Math.random(); const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g); s.start(); return { g, f: b }; };
-    for (let i = 0; i < 2; i++) { const l = loop('bandpass', 500, 1.1), p = c.createStereoPanner(); l.g.connect(p).connect(this.out); this.whoosh.push({ ...l, p }); }
-    this.breath = loop('bandpass', 900, 0.8); this.breath.g.connect(this.out);
-    const wind = loop('lowpass', 240, 0.4); wind.g.connect(this.out); wind.g.gain.value = 0.035;
+    const loop = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.loopStart = Math.random(); const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g); s.start(); return { f: b, g }; };
+    for (let i = 0; i < 4; i++) { const l = loop('bandpass', 500, 1.1), p = c.createStereoPanner(); l.g.connect(p).connect(this.dry); this.whoosh.push({ ...l, p }); }
+    this.breath = loop('bandpass', 900, 0.8); this.breath.g.connect(this.dry); this.wind = loop('lowpass', 240, 0.4); this.wind.g.connect(this.out); this.enter(this.air); this.onStart();
+  }
+  /** Each place answers a blow in its own way: mud walls, snow, or a hall forty metres deep. */
+  enter(a: Air) {
+    this.air = a; if (!this.ctx) return; const c = this.ctx, o = AIRS[a], n = Math.floor(c.sampleRate * o.len), b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; const k = 1 - Math.exp((-6.283 * o.dull) / c.sampleRate); for (let i = 0; i < n; i++) { const t = i / n; lp += (Math.random() * 2 - 1 - lp) * k * (1 - 0.7 * t); d[i] = lp * Math.exp(-5.2 * t) * (i < 400 ? i / 400 : 1); } for (let e = 0; e < 5; e++) d[Math.floor(rnd(0.008, 0.06) * c.sampleRate)] += rnd(-0.6, 0.6); }
+    this.room.buffer = b; this.wet.gain.value = o.wet; this.wind.g.gain.setTargetAtTime(o.wind, c.currentTime, 1); this.wind.f.frequency.value = o.tone;
   }
   setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.value = v; }
-  private chain(p: P, gain: number) { const c = this.ctx!, e = this.ear(p), g = c.createGain(), s = c.createStereoPanner(); s.pan.value = e.pan; g.gain.value = gain * e.near; g.connect(s).connect(this.out); return g; }
-  private burst(to: AudioNode, type: BiquadFilterType, f: number, q: number, g: number, len: number) {
-    const c = this.ctx!, t = c.currentTime, s = c.createBufferSource(); s.buffer = this.noise; const b = c.createBiquadFilter(), a = c.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q;
+  private chain(p: P, gain: number) { const c = this.ctx!, e = this.ear(p), g = c.createGain(), s = c.createStereoPanner(); s.pan.value = e.pan; g.gain.value = gain * e.near; g.connect(s).connect(this.dry); return g; }
+  private burst(to: AudioNode, type: BiquadFilterType, f: number, q: number, g: number, len: number, wait = 0, f2 = f) {
+    const c = this.ctx!, t = c.currentTime + wait, s = c.createBufferSource(); s.buffer = this.noise; const b = c.createBiquadFilter(), a = c.createGain(); b.type = type; b.frequency.setValueAtTime(f, t); if (f2 !== f) b.frequency.exponentialRampToValueAtTime(f2, t + len); b.Q.value = q;
     a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(b).connect(a).connect(to); s.start(t, Math.random() * 1.5, len + 0.05);
   }
-  private tone(to: AudioNode, f: number, f2: number, g: number, len: number, type: OscillatorType = 'sine') {
-    const c = this.ctx!, t = c.currentTime, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+  private tone(to: AudioNode, f: number, f2: number, g: number, len: number, type: OscillatorType = 'sine', wait = 0) {
+    const c = this.ctx!, t = c.currentTime + wait, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
     a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(a).connect(to); o.start(t); o.stop(t + len + 0.02);
   }
   clash(p: P, power: number, heavy: boolean, glance: boolean) {
-    if (!this.ctx) return; const n = this.chain(p, 0.12 + 0.5 * Math.min(1, power)), base = (heavy ? 520 : 860) * (0.85 + Math.random() * 0.35);
+    if (!this.ctx) return; const n = this.chain(p, 0.12 + 0.5 * Math.min(1, power)), base = (heavy ? 470 : 860) * rnd(0.85, 1.2);
     // Struck bars ring at uneven multiples, which is what makes steel sound like steel.
-    [1, 2.76, 5.4, 8.93, 1.52, 4.1].forEach((m, i) => this.tone(n, base * m, base * m * 0.997, 0.34 / (1 + i * 0.7), (glance ? 0.5 : 0.24) + Math.random() * 0.5 / (1 + i)));
-    this.burst(n, 'highpass', 2600, 0.5, 0.75, 0.035); this.burst(n, 'bandpass', 1100, 1, 0.5, glance ? 0.16 : 0.05);
+    [1, 2.76, 5.4, 8.93, 1.52, 4.1].forEach((m, i) => this.tone(n, base * m, base * m * 0.997, 0.34 / (1 + i * 0.7), (glance ? 0.6 : 0.26) + rnd(0, 0.5) / (1 + i)));
+    this.burst(n, 'highpass', 2600, 0.5, 0.75, 0.035); if (glance) this.burst(n, 'bandpass', 5200, 2.5, 0.5, 0.24, 0.01, 2600); else this.burst(n, 'bandpass', 1100, 1, 0.5, 0.05); if (heavy) this.tone(n, 130, 60, 0.6, 0.12);
+  }
+  /** Mail chinks, scales rattle, a helmet rings like a bell. */
+  armour(p: P, power: number, bell: boolean) {
+    if (!this.ctx) return; const n = this.chain(p, 0.2 + 0.5 * power);
+    if (bell) { const f = rnd(640, 820); [1, 1.51, 2.32, 3.7].forEach((m, i) => this.tone(n, f * m, f * m * 0.99, 0.4 / (1 + i), 0.5 / (1 + i * 0.6))); this.tone(n, 210, 90, 0.8, 0.09, 'triangle'); this.burst(n, 'highpass', 2200, 0.7, 0.6, 0.03); }
+    else { for (let k = 0; k < 7; k++) { const w = k * rnd(0.006, 0.02), f = rnd(2300, 5200); this.tone(n, f, f * 0.98, 0.16 * (1 - k / 9), rnd(0.03, 0.09), 'sine', w); this.burst(n, 'bandpass', f * 0.8, 4, 0.3 * (1 - k / 9), 0.03, w); } this.tone(n, 170, 70, 0.6, 0.1, 'triangle'); }
   }
   flesh(p: P, power: number, blunt: boolean) {
-    if (!this.ctx) return; const n = this.chain(p, 0.35 + 0.6 * Math.min(1, power));
-    this.tone(n, blunt ? 120 : 165, 42, 0.95, 0.16); this.burst(n, 'lowpass', blunt ? 420 : 1300, 0.7, 0.85, blunt ? 0.12 : 0.09);
-    if (!blunt) this.burst(n, 'bandpass', 2300, 1.4, 0.26, 0.13); if (power > 0.6) { this.burst(n, 'bandpass', 1500, 5, 1, 0.03); this.burst(n, 'lowpass', 700, 1, 0.5, 0.22); }
+    if (!this.ctx) return; const n = this.chain(p, 0.35 + 0.6 * Math.min(1, power)); this.tone(n, blunt ? 120 : 165, 42, 0.95, 0.16); this.burst(n, 'lowpass', blunt ? 420 : 1300, 0.7, 0.85, blunt ? 0.12 : 0.09);
+    if (!blunt) this.burst(n, 'bandpass', 2300, 1.4, 0.26, 0.13); if (power > 0.6) { this.crack(n); this.burst(n, 'lowpass', 700, 1, 0.5, 0.22); this.wetness(n, 0.35); }
   }
-  thud(p: P, g: number) { if (!this.ctx) return; const n = this.chain(p, g); this.tone(n, 90, 34, 1, 0.2); this.burst(n, 'lowpass', 300, 0.6, 0.8, 0.18); }
-  step(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.1); this.burst(n, 'lowpass', 480 + Math.random() * 300, 0.7, 0.8, 0.07); this.burst(n, 'highpass', 3200, 0.5, 0.1, 0.05); }
-  /** Continuous sounds: blades through air and the player's own breath. */
-  frame(blades: { p: P; v: number }[], stamina: number, t: number) {
-    if (!this.ctx) return; const now = this.ctx.currentTime;
-    blades.forEach((b, i) => { const w = this.whoosh[i], e = this.ear(b.p), k = Math.max(0, Math.min(1.3, (b.v - 6) / 14)); w.g.gain.setTargetAtTime(k * k * 0.4 * e.near, now, 0.012); w.f.frequency.setTargetAtTime(260 + b.v * 48, now, 0.015); w.p.pan.setTargetAtTime(e.pan, now, 0.02); });
-    const tired = Math.max(0, 0.6 - stamina) / 0.6, r = Math.sin(t * (2.6 + 3.4 * tired)); this.breath.g.gain.setTargetAtTime(tired * tired * 0.13 * Math.max(0, r) + tired * tired * 0.07 * Math.max(0, -r), now, 0.06); this.breath.f.frequency.setTargetAtTime(r > 0 ? 1250 : 700, now, 0.1);
+  private crack(n: AudioNode) { for (let k = 0; k < 3; k++) this.burst(n, 'bandpass', rnd(1100, 2300), 5, 1.1 - k * 0.3, 0.02, k * rnd(0.004, 0.02)); this.tone(n, 340, 120, 0.4, 0.05, 'triangle'); }
+  private wetness(n: AudioNode, len: number) { for (let k = 0; k < 6; k++) this.burst(n, 'bandpass', rnd(300, 1100), 6, rnd(0.2, 0.5), rnd(0.03, 0.07), 0.05 + rnd(0, len), rnd(200, 700)); }
+  /** A blade going right through a limb. */
+  chop(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.95); this.burst(n, 'lowpass', 1500, 0.8, 1, 0.1, 0, 300); this.tone(n, 190, 38, 1, 0.22); this.crack(n); this.wetness(n, 0.6); }
+  thud(p: P, g: number) { if (!this.ctx) return; const n = this.chain(p, g); this.tone(n, 90, 34, 1, 0.2); this.burst(n, 'lowpass', 300, 0.6, 0.8, 0.18); if (g > 0.6) for (let k = 0; k < 5; k++) this.burst(n, 'bandpass', rnd(2400, 4800), 5, 0.16, 0.05, rnd(0, 0.18)); }
+  step(p: P) {
+    if (!this.ctx) return; const n = this.chain(p, 0.13); if (this.air === 'temple') { for (let k = 0; k < 5; k++) this.burst(n, 'bandpass', rnd(900, 2300), 1.6, 0.5, 0.045, k * 0.02); return; }
+    this.burst(n, 'lowpass', rnd(480, 780), 0.7, 0.8, 0.07); this.burst(n, 'highpass', 3200, 0.5, 0.1, 0.05); if (Math.random() < 0.5) this.burst(n, 'bandpass', rnd(3500, 6000), 6, 0.12, 0.04, 0.02);
+  }
+  /** A human voice: a buzzing throat behind three mouth resonances. */
+  private voice(to: AudioNode, base: number, contour: number[], len: number, vowel: keyof typeof VOWELS, rough: number, g: number) {
+    const c = this.ctx!, t = c.currentTime + 0.01, o = c.createOscillator(), sum = c.createGain(), env = c.createGain(); o.type = 'sawtooth'; contour.forEach((k, i) => (i ? o.frequency.linearRampToValueAtTime(base * k, t + (len * i) / (contour.length - 1)) : o.frequency.setValueAtTime(base * k, t)));
+    const wob = c.createOscillator(), wg = c.createGain(); wob.frequency.value = rnd(22, 34); wg.gain.value = base * 0.05 * rough; wob.connect(wg).connect(o.frequency); const s = c.createBufferSource(); s.buffer = this.noise; const ng = c.createGain(); ng.gain.value = 0.35 * rough; s.connect(ng).connect(sum); o.connect(sum);
+    VOWELS[vowel].forEach((f, i) => { const b = c.createBiquadFilter(), a = c.createGain(); b.type = 'bandpass'; b.frequency.value = f * rnd(0.94, 1.06); b.Q.value = 6 + i * 2; a.gain.value = [1, 0.7, 0.35][i] * 3; sum.connect(b).connect(a).connect(env); });
+    env.gain.setValueAtTime(0.0005, t); env.gain.exponentialRampToValueAtTime(g, t + Math.min(0.05, len * 0.2)); env.gain.setValueAtTime(g * 0.85, t + len * 0.55); env.gain.exponentialRampToValueAtTime(0.0005, t + len); env.connect(to); for (const n of [o, wob]) { n.start(t); n.stop(t + len + 0.05); } s.start(t, Math.random(), len + 0.05);
+  }
+  private may(who: number, gap: number) { const t = this.ctx!.currentTime; if (t - (this.last.get(who) ?? -9) < gap) return false; this.last.set(who, t); return true; }
+  private pitch(who: number) { return 118 + ((who * 47) % 41); }
+  cry(p: P, power: number, who: number) { if (!this.ctx || !this.may(who, 0.7)) return; const n = this.chain(p, 0.32 + 0.35 * Math.min(1, power)), b = this.pitch(who); if (power > 0.9) this.voice(n, b, [1.5, 2.5, 2.3, 1.7, 1.2], rnd(0.75, 1.1), 'a', 1, 0.6); else this.voice(n, b, [1.3, 1.9, 1.2], rnd(0.3, 0.45), Math.random() < 0.5 ? 'a' : 'e', 0.7, 0.5); }
+  effort(p: P, who: number, k = 1) { if (!this.ctx || !this.may(who, 0.9)) return; this.voice(this.chain(p, 0.2 * k), this.pitch(who), [1.25, 1.4, 0.95], rnd(0.13, 0.22), Math.random() < 0.6 ? 'u' : 'o', 0.9, 0.5); }
+  groan(p: P, who: number) { if (!this.ctx) return; const n = this.chain(p, 0.35); this.voice(n, this.pitch(who), [1.3, 1.1, 0.8, 0.62], rnd(1.1, 1.7), 'o', 1, 0.45); }
+  gurgle(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.6); for (let k = 0; k < 16; k++) this.burst(n, 'bandpass', rnd(260, 820), 9, rnd(0.2, 0.7), 0.05, k * rnd(0.05, 0.09)); }
+  cloth(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.12); this.burst(n, 'bandpass', 1900, 0.8, 0.5, 0.16, 0, 900); }
+  drop(p: P) { this.armour(p, 0.5, false); this.clash(p, 0.12, false, false); }
+  /** Continuous sounds: blades through air, wind and fire, the player's own breath and heart. */
+  frame(blades: { p: P; v: number }[], stamina: number, blood: number, t: number) {
+    if (!this.ctx) return; const c = this.ctx, now = c.currentTime;
+    this.whoosh.forEach((w, i) => { const b = blades[i]; if (!b) { w.g.gain.setTargetAtTime(0, now, 0.03); return; } const e = this.ear(b.p), k = Math.max(0, Math.min(1.3, (b.v - 6) / 14)); w.g.gain.setTargetAtTime(k * k * 0.4 * e.near, now, 0.012); w.f.frequency.setTargetAtTime(260 + b.v * 48, now, 0.015); w.p.pan.setTargetAtTime(e.pan, now, 0.02); });
+    const tired = Math.max(0, 0.6 - stamina) / 0.6, r = Math.sin(t * (2.6 + 3.4 * tired)); this.breath.g.gain.setTargetAtTime(tired * tired * 0.13 * Math.max(0, r) + tired * tired * 0.07 * Math.max(0, -r), now, 0.06); this.breath.f.frequency.setTargetAtTime(r > 0 ? 1100 : 620, now, 0.05);
+    if (blood < 0.75 && t > this.beatAt) { const g = c.createGain(); g.gain.value = 0.75 * (0.85 - blood); g.connect(this.out); this.tone(g, 62, 38, 1, 0.13); this.tone(g, 54, 34, 0.7, 0.13, 'sine', 0.17); this.beatAt = t + 0.5 + 0.35 * blood; }
+    const o = AIRS[this.air]; this.wind.g.gain.setTargetAtTime(o.wind * (1 + 0.55 * Math.sin(t * 0.31) + 0.35 * Math.sin(t * 0.83)), now, 0.4);
+    if (o.fire && t > this.popAt) { const g = c.createGain(); g.gain.value = o.fire * rnd(0.03, 0.16); g.connect(this.dry); this.burst(g, 'bandpass', rnd(900, 4200), 3, 1, rnd(0.008, 0.04)); this.popAt = t + rnd(0.03, 0.26); }
   }
   hush() { if (!this.ctx) return; const n = this.ctx.currentTime; for (const w of this.whoosh) w.g.gain.setTargetAtTime(0, n, 0.03); this.breath.g.gain.setTargetAtTime(0, n, 0.05); }
 }

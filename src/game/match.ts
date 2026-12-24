@@ -1,0 +1,101 @@
+// One fight from first step to last breath: runs the engine, the opponents' minds and every reaction to them.
+import { DT, World } from '../sim/world';
+import type { Mind } from '../sim/ai';
+import { makeMind, type BotName } from '../sim/bout';
+import { Dummy } from '../sim/dummy';
+import type { Fighter } from '../sim/fighter';
+import { Measure } from '../sim/measure';
+import { makeRng } from '../sim/rng';
+import { idleIntent, type SimEvent } from '../sim/types';
+import type { Eye } from './camera';
+import type { Hud } from './hud';
+import type { Input } from './input';
+import { KITS } from './kits';
+import type { PlaceId } from './place';
+import type { Sound } from './audio';
+import { gore, type View } from './view';
+import { cap, describe, describeClash } from './words';
+
+export interface Man { name: string; kit: string; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
+export interface Plan { mode: 'demo' | 'drill' | 'fight'; place: PlaceId; men: Man[]; gap?: number; opening?: string }
+export interface Outcome { won: boolean; how: string; yielded: boolean; spared: boolean; time: number }
+export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
+const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
+
+export class Match {
+  over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
+  simMs = 0; steps = 0; onEnd: (o: Outcome) => void = () => {};
+  private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) {}
+
+  static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
+    const kits = plan.men.map((m) => KITS[m.kit]);
+    const world = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: KITS[m.kit].pieces.map((p) => p.id), team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw })), plan.gap ?? 4.4);
+    await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, world.weapons.map((w) => w.def.id))]); world.mild = !gore.on;
+    const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
+    if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; t.view.populate(world, kits); t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); return m;
+  }
+  dispose() { this.world.dispose(); }
+  get me() { return this.world.fighters[0]; }
+  get demo() { return this.plan.mode === 'demo'; }
+  name = (i: number) => this.plan.men[i]?.name ?? 'him';
+
+  /** Turn to the next man. */
+  next() { const me = this.me, all = this.world.enemies(me).filter((o) => o.alive); if (all.length < 2) return false; const g = (o: Fighter) => { const a = Math.atan2(-(o.pos.x - me.pos.x), -(o.pos.z - me.pos.z)) - me.heading; return (a + 12.566) % 6.283; }, now = me.foe ? g(me.foe) : 0; me.foe = all.filter((o) => o !== me.foe).sort((a, b) => ((g(a) - now + 6.283) % 6.283) - ((g(b) - now + 6.283) % 6.283))[0]; return true; }
+
+  frame(dt: number) {
+    const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
+    const speed = this.rate * (this.dummy ? this.pace : 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
+    if (!this.demo) { const i = input.read(this.me, this.me.foe, dt); if (this.acc >= DT) this.me.intent = i; }
+    while (this.acc >= DT) {
+      w.fighters.forEach((f, i) => { const m = this.minds[i]; if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.fighters) : idleIntent(f.heading); });
+      this.measure?.before(); w.step(); this.acc -= DT; n++;
+      if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = false; }
+      const events = w.drain(); this.measure?.after(events); for (const e of events) this.hear(e);
+    }
+    this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.sync(this.acc / DT, dt * speed);
+  }
+  still() { this.t.view.sync(this.acc / DT, 0); }
+
+  private hear(e: SimEvent) {
+    const { view, sound, hud, eye } = this.t, w = this.world, line = (l: ReturnType<typeof describe>) => { if (!this.demo) hud.say(l); }; view.on(e);
+    switch (e.type) {
+      case 'clash': {
+        if (e.result === 'bind') { line(describeClash(e, 0, this.name)); break; }
+        const p = Math.min(1, e.energy / 30 + e.speed / 60); sound.clash(e.pos, p, e.heavy, e.result === 'glance'); line(describeClash(e, 0, this.name)); if (e.a === 0 || e.b === 0) { eye.jolt(p * 0.35); if (e.result === 'perfect') this.slow(0.25, 0.07); } break;
+      }
+      case 'hit': {
+        const pw = POWER[e.severity], mine = e.victim === 0 || e.attacker === 0, metal = e.met.some((m) => !['cloth', 'leather'].includes(m.word)); if (metal) sound.armour(e.pos, Math.min(1, e.energy / 160), e.met.some((m) => m.word === 'helmet')); if (!metal || (e.gash?.depth ?? 0) > 0.004 || e.kind === 'blunt') sound.flesh(e.pos, pw, e.kind === 'blunt' || e.kind === 'flat');
+        if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (mine) eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); if (mine && e.severity === 'deep') this.slow(0.3, 0.05); if (mine && (e.severity === 'ruined' || e.severity === 'fatal')) this.slow(0.2, 0.16); break;
+      }
+      case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
+      case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;
+      case 'swing': { const f = w.fighters[e.who]; if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
+      case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
+      case 'kick': if (e.landed) { sound.thud((w.fighters[e.who].foe ?? w.fighters[e.who]).pos, 0.7); if (e.who === 0) eye.jolt(0.4); } line(describe(e, 0, this.name)); break;
+      case 'step': sound.step(e.pos); break;
+      case 'land': sound.thud(w.fighters[e.who].pos, 0.25 + 0.5 * e.hard); break;
+      case 'grab': case 'drop': if (!this.over && w.fighters[e.who].able) line(describe(e, 0, this.name)); break;
+      case 'fall': { const p = w.fighters[e.who].pos; setTimeout(() => sound.thud(p, 0.9), 420); break; }
+      case 'collapse': this.down(e.who, e.cause); break;
+      case 'yield': this.down(e.who, e.who ? 'too badly hurt to go on' : 'your body could carry you no further', true); break;
+      case 'death': this.down(e.who, e.cause); break;
+    }
+  }
+  /** Someone is out of the fight. */
+  private down(who: number, cause: string, begs = false) {
+    const { hud } = this.t, w = this.world; if (this.dummy) return;
+    if (cause.includes('throat') || cause.includes('drowned')) this.t.sound.gurgle(w.fighters[who].pos); else if (!/beheaded|skull|spine|neck/.test(cause)) this.t.sound.groan(w.fighters[who].pos, who);
+    if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } return; }
+    if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 3200); return; }
+    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) hud.call(begs ? 'He begs for mercy. End him, or press Enter to spare him' : cap(cause), 3600); }
+    else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
+  }
+  private end(won: boolean, how: string, begs: boolean, last: Fighter) { this.over = 0.001; this.won = won; this.how = how; this.yielded = begs; this.last = last; }
+  get fallen() { return this.last ?? this.me; }
+  /** When the dust has settled and the result can be shown. */
+  get settled() { return this.over > (this.yielded && this.won ? 9 : this.demo ? 6 : 4.6); }
+  spare() { if (this.over && this.won && this.yielded) this.spared = true; }
+  outcome(): Outcome { return { won: this.won, how: this.how, yielded: this.yielded, spared: this.spared || (this.won && this.yielded), time: this.world.time }; }
+  private slow(rate: number, t: number) { if (this.t.slow() && !this.dummy && (rate < this.rate || this.slowT <= 0)) { this.rate = rate; this.slowT = t; } }
+}

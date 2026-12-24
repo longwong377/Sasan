@@ -1,5 +1,5 @@
 // Turns what physically happened into one plain sentence per exchange.
-import type { SimEvent } from '../sim/types';
+import type { FinishKind, SimEvent } from '../sim/types';
 import type { PartName } from '../sim/rig';
 
 export const PART_WORDS: Record<PartName, string> = {
@@ -7,34 +7,37 @@ export const PART_WORDS: Record<PartName, string> = {
   thighR: 'right thigh', shinR: 'right shin', footR: 'right foot', thighL: 'left thigh', shinL: 'left shin', footL: 'left foot',
 };
 export interface Line { text: string; detail: string; tone: 'good' | 'bad' | 'plain' }
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+export const FINISH_WORDS: Record<FinishKind, string> = { behead: 'take his head', impale: 'run him through', open: 'open his belly', crush: 'break his skull', throat: 'cut his throat', cleave: 'end it where he lies' };
+/** who: how to name each fighter, by index. */
+export type Names = (i: number) => string;
 
-export function describe(e: SimEvent, me: number, foe: string): Line | null {
+export function describe(e: SimEvent, me: number, name: Names): Line | null {
   if (e.type === 'hit') {
-    const mine = e.attacker === me, part = PART_WORDS[e.part];
-    const verb = { cut: 'slash', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind];
-    const whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
-    const did = e.kind === 'thrust' ? { cut: 'pierced', deep: 'sank deep into' } : e.kind === 'cut' ? { cut: 'cut', deep: 'cut deep into' } : { cut: 'bruised', deep: 'crushed into' };
+    const mine = e.attacker === me; if (!mine && e.victim !== me) return null; const foe = name(mine ? e.victim : e.attacker), part = PART_WORDS[e.part];
+    const verb = { cut: 'cut', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind], whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
+    const did = e.kind === 'thrust' ? { cut: 'pierced', deep: 'sank deep into' } : e.kind === 'cut' ? { cut: 'opened', deep: 'went deep into' } : { cut: 'bruised', deep: 'crushed into' };
+    const held = [...e.met].reverse().find((m) => !m.through && !['cloth', 'leather'].includes(m.word)), torn = e.met.filter((m) => m.through && !['cloth', 'leather'].includes(m.word)).map((m) => m.word);
     // In practice nobody is hurt, so say what the blow would have done.
-    const text = e.safe && e.severity === 'fatal' ? `${by} ${verb} to the ${part} would have killed`
-      : e.safe && e.severity === 'ruined' ? `${by} ${verb} would have ruined ${whose} ${part}`
-      : e.severity === 'graze' ? `${by} ${verb} only grazed ${whose} ${part}`
-      : e.severity === 'ruined' ? `${by} ${verb} ruined ${whose} ${part}`
-      : e.severity === 'fatal' ? `${by} ${verb} to the ${part} was fatal`
-      : `${by} ${verb} ${did[e.severity]} ${whose} ${part}`;
-    const bits = [`${e.speed.toFixed(0)} m/s`, `${e.energy.toFixed(0)} J`];
-    if (e.kind === 'cut' && e.edgeAngle > 0.45) bits.push(`edge turned ${Math.round(e.edgeAngle * 57.3)}°`);
-    if (e.kind === 'flat') bits.push('edge not aligned');
+    const text = e.safe && e.severity === 'fatal' ? `${by} ${verb} to the ${part} would have killed` : e.safe && e.severity === 'ruined' ? `${by} ${verb} would have ruined ${whose} ${part}`
+      : e.notes.length && e.severity !== 'graze' ? `${by} ${verb} ${list(e.notes.slice(0, 2))}`
+      : e.severity === 'graze' ? (held ? `${cap(whose)} ${held.word} stopped the ${verb}` : `${by} ${verb} only grazed ${whose} ${part}`)
+      : e.severity === 'ruined' ? `${by} ${verb} ruined ${whose} ${part}` : e.severity === 'fatal' ? `${by} ${verb} to the ${part} was fatal` : `${by} ${verb} ${did[e.severity]} ${whose} ${part}`;
+    const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`); bits.push(`${e.energy.toFixed(0)} J at ${e.speed.toFixed(0)} m/s`);
+    if (e.kind === 'cut' && e.edgeAngle > 0.45) bits.push(`edge turned ${Math.round(e.edgeAngle * 57.3)}\u00b0`); if (e.kind === 'flat') bits.push('edge not aligned');
     if (e.bodyTurn > 1.2) bits.push('body turned into it'); else if (e.bodyTurn < -1.2) bits.push('body turned against it');
-    return { text, detail: `${bits.join(', ')}. ${mine ? cap(foe) + ': ' : 'You: '}${e.why}.`, tone: mine ? 'good' : 'bad' };
+    return { text, detail: `${cap(bits.join(', '))}. ${mine ? 'He was: ' : 'You: '}${e.why}.`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
   }
-  if (e.type === 'clash') return null;
-  if (e.type === 'kick') return e.landed ? { text: `${e.who === me ? 'You' : cap(foe)} ${e.shove ? 'shoved' : 'kicked'} ${e.who === me ? foe : 'you'} off balance`, detail: 'Guard broken open.', tone: e.who === me ? 'good' : 'bad' } : null;
-  if (e.type === 'drop') return { text: e.who === me ? 'Your weapon is on the ground' : `${cap(foe)} dropped the weapon`, detail: e.who === me ? 'Stand near it and hold E.' : 'Press the advantage.', tone: e.who === me ? 'bad' : 'good' };
+  if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name}` : `You took ${name(e.who)}'s ${e.name}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
+  if (e.type === 'strip') return e.who === me ? { text: 'Your helmet is gone', detail: 'Guard your head.', tone: 'bad' } : { text: `${cap(name(e.who))} lost his helmet`, detail: 'His head is bare.', tone: 'good' };
+  if (e.type === 'grab') return e.on ? { text: e.who === me ? `You have hold of ${name(e.foe)}` : e.foe === me ? `${cap(name(e.who))} has hold of you` : '', detail: e.who === me ? 'E throws him, left button strikes with the hilt.' : 'Kick or shove to break free.', tone: e.who === me ? 'good' : 'bad' } : null;
+  if (e.type === 'kick') return e.landed && (e.who === me) ? { text: `You ${e.shove ? 'shoved' : 'kicked'} him off balance`, detail: 'His guard is open.', tone: 'good' } : null;
+  if (e.type === 'drop') return e.who === me ? { text: 'Your weapon is on the ground', detail: 'Stand near one and hold E.', tone: 'bad' } : { text: `${cap(name(e.who))} dropped his weapon`, detail: 'Press the advantage.', tone: 'good' };
   return null;
 }
-export function describeClash(e: Extract<SimEvent, { type: 'clash' }>, me: number, foe: string, defender: number): Line | null {
-  const mine = defender === me, who = mine ? 'You' : cap(foe), d = `${e.speed.toFixed(0)} m/s, ${e.energy.toFixed(0)} J.`;
+export function describeClash(e: Extract<SimEvent, { type: 'clash' }>, me: number, name: Names): Line | null {
+  if (e.a !== me && e.b !== me) return null; const mine = e.defender === me, foe = name(e.a === me ? e.b : e.a), who = mine ? 'You' : cap(foe), d = `${e.energy.toFixed(0)} J at ${e.speed.toFixed(0)} m/s.`;
   switch (e.result) {
     case 'perfect': return { text: `${who} parried at the last moment`, detail: `${d} ${mine ? 'Strike now.' : 'You are open.'}`, tone: mine ? 'good' : 'bad' };
     case 'parry': return { text: `${who} parried`, detail: `${d} ${mine ? 'Riposte while it lasts.' : 'Expect a riposte.'}`, tone: mine ? 'good' : 'plain' };
