@@ -11,9 +11,9 @@ const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math
 export function row(l: Line) { const li = document.createElement('li'); li.className = l.tone; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = l.text; s.textContent = l.detail; li.append(b, s); return li; }
 
 export class Hud {
-  tell = true; name: (i: number) => string = () => ''; private mine = new BodyMark($('mine'), false); private his = new BodyMark($('his'), true); private whose = -1; private from = { a: 0, t: 0 }; private told = new Map<string, number>(); ledger: Line[] = []; private shown = ''; private ax = 0; private ay = 0; private callT = 0; private at = new THREE.Vector3(); private said = ''; private last = '';
+  /** How much is written while you fight: 2 everything, 1 only what decides it, 0 nothing. */ words = 1; tell = true; name: (i: number) => string = () => ''; private mine = new BodyMark($('mine'), false); private his = new BodyMark($('his'), true); private whose = -1; private from = { a: 0, t: 0 }; private told = new Map<string, number>(); ledger: Line[] = []; private shown = ''; private ax = 0; private ay = 0; private callT = 0; private at = new THREE.Vector3(); private said = ''; private last = '';
   say(l: Line | null) {
-    if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 3) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 6500);
+    if (!l || !l.text) return; this.ledger.push(l); if (!this.words || (this.words === 1 && (l.tone === 'plain' || /only grazed|stopped the/.test(l.text)))) return; const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 2) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 6500);
   }
   private lines = ''; private job = '';
   /** What must be done today. */
@@ -41,14 +41,19 @@ export class Hud {
   }
   task(t: string) { if (t === this.job) return; this.job = t; $('task').textContent = t; }
   /** How much of each side still stands; a negative number hides the scales. */
-  field(ours: number, theirs: number, felled: number) { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? String(felled) : ''; }
+  field(ours: number, theirs: number, felled: number, what = 'Theirs') { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}|${what}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? `${felled} by your hand` : ''; $('felled').previousElementSibling!.textContent = what; }
+  /** Your own men: what they were told last, and what else they could be told. */
+  private bid = ''; orders(now: string | null, key: (k: string) => string) {
+    const k = now === null ? '' : now + key('Digit1'); if (k === this.bid) return; this.bid = k; const o = $('orders'); o.hidden = now === null; if (now === null) return;
+    o.replaceChildren(...([['follow', 'Follow me'], ['hold', 'Hold'], ['advance', 'Advance'], ['charge', 'Charge']] as const).map(([id, t], i) => { const s = document.createElement('span'), b = document.createElement('b'); s.className = id === now ? 'on' : ''; b.textContent = /^\d$/.test(key(`Digit${i + 1}`)) ? key(`Digit${i + 1}`) : ''; s.append(b, t); return s; }));
+  }
   /** Large words in the middle, with a smaller line under them when there is more to say. */
   call(t: string, ms: number, sub = '') { const c = $('call'); c.replaceChildren(t); if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
   /** A blow landed on you: a red edge on the side it came from, for as long as it takes to look. */
   struck(me: Fighter, x: number, z: number) { this.from.a = Math.atan2(-(x - me.pos.x), -(z - me.pos.z)); this.from.t = 1; }
   /** Somebody begins what he is known for. Said twice for each kind, then you are expected to know it. */
   art(k: string) { const w = ART_WORDS[k], n = this.told.get(k) ?? 0; if (!w || n > 1 || !this.tell) return; this.told.set(k, n + 1); this.call(w[0], 1500, w[1]); }
-  clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
+  clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); this.orders(null, () => ''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
@@ -57,8 +62,8 @@ export class Hud {
     const fade = Math.min(1, Math.max(0, 1 - me.vit.wits) * 0.9 + (1 - me.blood) * 0.5), h = $('hurt'); h.style.opacity = (fade * (0.85 + 0.15 * Math.sin(w.time * 7))).toFixed(3);
     this.mine.show(me, w.time); const look = foe && foe.able && !me.safe && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 14 ? foe : null; $('his').hidden = !look; if (look) { if (look.id !== this.whose) { this.whose = look.id; this.his.fresh(); $('hisname').textContent = cap(this.name(look.id)); } this.his.show(look, w.time); }
     { const f = $('from'), o = this.from; if (o.t > 0) { o.t = Math.max(0, o.t - dt * 0.9); f.style.opacity = Math.min(1, o.t * 1.6).toFixed(2); f.style.transform = `rotate(${(-(o.a - me.heading)).toFixed(3)}rad)`; } }
-    this.peril(w, cam, over); if (over) { $('goal').hidden = true; $('breath').classList.remove('on'); this.prompt(''); return; }
-    const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.97); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
+    this.peril(w, cam, over); if (over) { $('goal').hidden = true; this.prompt(''); return; }
+    $('arrow').style.opacity = (0.35 + 0.65 * Math.min(1, me.stamina / 0.45)).toFixed(2);
     this.reticle(me, foe, input, cam, dt);
     const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) q.textContent = t;
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);

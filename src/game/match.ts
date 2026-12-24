@@ -1,6 +1,6 @@
 // One fight from first step to last breath: runs the engine, the opponents' minds and every reaction to them.
 import { DT, World } from '../sim/world';
-import type { Mind } from '../sim/ai';
+import { Swordsman, type Mind } from '../sim/ai';
 import { makeMind, type BotName } from '../sim/bout';
 import { Dummy } from '../sim/dummy';
 import type { Fighter } from '../sim/fighter';
@@ -21,7 +21,7 @@ import { Battle, type BattlePlan, type Order } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { Elephant } from '../sim/elephant';
 import { gore, type View } from './view';
-import { cap, describe, describeClash } from './words';
+import { cap, describe, describeClash, hands } from './words';
 
 export interface Man { name: string; /** Naphtha at his belt. */ pots?: number; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; style?: Style; might?: number; team?: number; x?: number; z?: number; yaw?: number }
 export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Nobody moves: a portrait. */ still?: boolean; place: PlaceId; /** The weather. */ sky?: Sky; /** Far from the capital, whose palace does not stand on the skyline here. */ away?: boolean; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
@@ -33,6 +33,7 @@ const tongueOf = (k: string): Tongue => (/roman|skout|legion|emperor|akrit|exc/i
 export class Match {
   over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; /** Time runs at this share while somebody is being shown the ropes. */ ease = 1; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
   simMs = 0; steps = 0; onEnd: (o: Outcome) => void = () => {};
+  /** The mind behind one of them. */ mind(i: number) { const m = this.minds[i]; return m instanceof Swordsman ? m : null; }
   private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) {}
 
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
@@ -95,7 +96,7 @@ export class Match {
       else if (c.type === 'volley') { for (let k = 0; k < 5; k++) setTimeout(() => sound.twang({ x: c.x, y: 1.4, z: c.z }), 1300 + Math.random() * 500); } else if (c.type === 'fresh') { sound.horn(true); if (!this.over) hud.call(c.team ? 'More of them' : 'Our own are coming up', 2200); } else if (c.type === 'shirk') { if (!this.over) { sound.horn(false); hud.call('Your men are looking for you', 2600); } } else if (c.type === 'rout') { sound.horn(c.team === 0); if (!this.over) hud.call(c.team ? (b.count(1) ? 'They break' : 'They run') : c.squad?.plan.yours ? 'Your men are running' : 'Our line is breaking', 2400); }
     }
     for (const h of b.hews.splice(0)) { view.hew(h); sound.flesh({ x: h.x, y: h.y, z: h.z }, 0.7, h.blunt); if (h.by === 0) { eye.jolt(0.35); this.slow(0.35, 0.05); } }
-    if (!this.demo) hud.mark(this.over ? null : b.mark, view.camera); hud.field(b.strength(0), b.goal.kind === 'break' || b.goal.kind === 'chief' ? b.strength(1) : 1 - b.done, b.felled); if (b.goal.kind === 'hold' && !this.over) hud.task(`Hold for ${Math.max(0, Math.ceil(b.goal.secs - (b.time - b.since)))}`); else if (!this.over) hud.task({ break: 'Break their line', chief: `Kill ${b.squads.find((q) => q.plan.chief && q.team === 1)?.plan.chief?.name ?.replace(/^The /, 'the ') ?? 'their leader'}`, beast: b.beasts.length > 1 ? 'Bring down the elephants' : 'Bring down the elephant', reach: b.barred ? 'They bar the way. Break them' : 'The way is open. Get through', hold: '' }[b.goal.kind]);
+    if (!this.demo) hud.mark(this.over ? null : b.mark, view.camera); hud.field(b.strength(0), b.goal.kind === 'break' || b.goal.kind === 'chief' ? b.strength(1) : 1 - b.done, b.felled, b.goal.kind === 'break' || b.goal.kind === 'chief' ? 'Theirs' : 'To go'); { const mine = b.squads.find((q) => q.team === 0 && q.plan.yours && !q.broken); hud.orders(this.over || this.demo || !mine ? null : mine.order, hands.key); } if (b.goal.kind === 'hold' && !this.over) hud.task(`Hold for ${Math.max(0, Math.ceil(b.goal.secs - (b.time - b.since)))}`); else if (!this.over) hud.task({ break: 'Break their line', chief: `Kill ${b.squads.find((q) => q.plan.chief && q.team === 1)?.plan.chief?.name ?.replace(/^The /, 'the ') ?? 'their leader'}`, beast: b.beasts.length > 1 ? 'Bring down the elephants' : 'Bring down the elephant', reach: b.barred ? 'They bar the way. Break them' : 'The way is open. Get through', hold: '' }[b.goal.kind]);
     if (b.stage !== this.stage && !this.over) { this.stage = b.stage; sound.horn(b.goal.kind === 'break' || b.goal.kind === 'reach'); hud.call(b.plan.then![b.stage - 1].say, 4600); }
     if (b.over && !this.over) { hud.task(''); const said = { break: 'The field is yours', chief: 'Their leader is down', beast: 'The elephant is down', reach: 'You are through', hold: 'You held' }[b.goal.kind]; this.end(true, `${b.felled ? `${b.felled} fell by your hand` : 'you came through it'}`, false, me.foe ?? me); hud.call(said, 4200); sound.horn(false); }
   }

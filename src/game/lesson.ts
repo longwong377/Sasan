@@ -4,6 +4,7 @@ import type { Match } from './match';
 import type { Drill } from '../sim/dummy';
 import type { SwingReport } from '../sim/measure';
 import type { SimEvent } from '../sim/types';
+import type { Fighter } from '../sim/fighter';
 
 interface Step { title: string; text: (i: Input) => string; need: number; drill?: Drill; line?: number; swing?: (r: SwingReport) => boolean; /** Said when a try was nearly right. */ hint?: (r: SwingReport) => string; heard?: (e: SimEvent, m: Match) => boolean; walk?: boolean }
 const hit = (r: SwingReport) => r.who === 0 && r.hits.length > 0, met = (r: SwingReport) => r.who === 1 && (r.clash === 'parry' || r.clash === 'perfect'), cut = (i: Input) => (i.pad.live ? 'Hold the right trigger, push the right stick' : 'Hold the left mouse button, move the mouse'), guard = (i: Input) => (i.pad.live ? 'Hold the left trigger and push the right stick' : 'Hold the right mouse button and move the mouse');
@@ -22,24 +23,59 @@ export const STEPS: Step[] = [
   { title: 'Get out of the way', text: (i) => `Some blows are too heavy to stop. Hold ${i.pad.live ? 'the left stick' : i.label('KeyA')} to one side and tap ${i.label('ShiftLeft')}.`, need: 2, drill: 'attack', line: 2, heard: (e) => e.type === 'whiff' && e.who === 1 },
   { title: 'The boot', text: (i) => `A man behind a good guard still has knees. Step close and press ${i.label('KeyF')}.`, need: 2, drill: 'guard', line: 0, heard: (e) => e.type === 'kick' && e.who === 0 && e.landed },
 ];
-/** In the first real fight of anybody's story: three things to do, ticked off as they are done. When the other man strikes, time thickens until the guard is where it should be. */
+const el = (t: string, c: string, ...x: (Node | string)[]) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
+/** In the first real fight of anybody's story: stop him, then cut him, then do the one after the other. Until he has been stopped twice he sees every cut coming, so it cannot be won by flailing.
+ *  When he strikes, time thickens until the guard is where it should be. */
 export class Coach {
-  over = false; private cuts = 0; private stops = 0; private answers = 0; private stopped = -9; private shown = ''; private after = 0;
-  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); box.hidden = false; }
+  over = false; private at = 0; private n = 0; private note = ''; private stopped = -9; private shown = ''; private after = 0; private wary: Fighter | null = null;
+  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); box.hidden = false; this.guarded(true); }
+  private guarded(on: boolean) { const m = this.m, i = m.world.fighters.findIndex((f) => f.team !== m.me.team), d = m.mind(i); if (d) d.keen = on; if (on && !this.wary && i > 0) { this.wary = m.world.fighters[i]; this.wary.gifts.skin *= 3; } else if (!on && this.wary) { this.wary.gifts.skin /= 3; this.wary = null; } }
+  private step() { this.n++; this.note = ''; this.good(); if (this.n < WAY[this.at].need) return; this.n = 0; this.at++; if (this.at === 1) this.guarded(false); }
   private hear(e: SimEvent) {
-    if (this.over) return; const now = this.m.world.time; const n = this.cuts + this.stops + this.answers;
-    if (e.type === 'hit' && e.attacker === 0) { this.cuts = Math.min(2, this.cuts + 1); if (now - this.stopped < 1.8) this.answers = 1; } else if (e.type === 'clash' && e.defender === 0 && (e.result === 'parry' || e.result === 'perfect' || e.result === 'shield')) { this.stopped = now; this.stops = Math.min(2, this.stops + 1); }
-    if (this.cuts + this.stops + this.answers > n) this.good();
+    if (this.over || this.at >= WAY.length) return; const now = this.m.world.time, mine = e.type === 'clash' && e.defender === 0 && (e.result === 'parry' || e.result === 'perfect' || e.result === 'shield');
+    if (mine) { this.stopped = now; if (this.at === 0) this.step(); else if (this.at === 2) this.note = 'Now. Cut.'; }
+    else if (e.type === 'hit' && e.attacker === 0) { if (this.at === 1 || (this.at === 2 && now - this.stopped < 2.6)) this.step(); else if (this.at === 2) this.note = 'Stop his blow first. That is when he is open.'; }
+    else if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) this.note = e.kind === 'thrust' ? 'That was the point. For a red diamond, hold the guard still in the middle.' : 'That one got through. Raise the guard when the red arc appears, and push it to the same side.';
+    else if (e.type === 'clash' && e.defender > 0 && this.at === 0) this.note = 'He saw that coming. Wait for him: a man who has just been stopped is open.';
   }
-  close() { if (this.over) return; this.over = true; this.m.heard = null; this.m.ease = 1; this.box.hidden = true; this.box.classList.remove('coach'); }
+  close() { if (this.over) return; this.over = true; this.guarded(false); this.m.heard = null; this.m.ease = 1; this.box.hidden = true; this.box.classList.remove('coach'); }
   skip() { this.close(); this.end(); }
   frame(dt: number) {
     if (this.over) return; const m = this.m, me = m.me, foe = me.foe; if (m.over) { this.close(); return; }
-    const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.stops < 1 ? 0.3 : this.stops < 2 ? 0.5 : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
-    if (this.cuts > 1 && this.stops > 1 && this.answers) { this.after += dt; if (this.after > 0.8) { this.close(); this.end(); return; } }
-    const row: [string, number, number, string, boolean][] = [['Cut', this.cuts, 2, `${cut(this.input)}, and let go. The blade goes the way you moved.`, !coming && this.cuts < 2], ['Stop his blow', this.stops, 2, `${guard(this.input)} to the red arc. For a red diamond, keep it in the middle.`, coming || (this.cuts > 1 && this.stops < 2)], ['Answer', this.answers, 1, 'The moment you have stopped him, cut.', this.cuts > 1 && this.stops > 1 && !coming]];
-    const key = JSON.stringify([row, this.input.pad.live]); if (key === this.shown) return; this.shown = key; const el = (t: string, c: string, ...x: (Node | string)[]) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
-    this.box.replaceChildren(...row.map(([t, n, of, text, on]) => { const pips = el('span', 'pips'); for (let i = 0; i < of; i++) pips.append(el('i', i < n ? 'on' : '')); return el('div', on ? 'now' : n >= of ? 'done' : '', el('b', '', t), pips, el('p', '', on ? text : '')); }), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`));
+    const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.at === 0 ? (this.n ? 0.45 : 0.28) : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
+    if (this.at >= WAY.length) { this.after += dt; if (this.after > 0.9) { this.close(); this.end(); } return; }
+    const s = WAY[this.at], text = s.text(this.input), key = [this.at, this.n, text, this.note].join('|'); if (key === this.shown) return; this.shown = key;
+    const pips = el('span', 'pips'); for (let i = 0; i < s.need; i++) pips.append(el('i', i < this.n ? 'on' : '')); this.box.replaceChildren(el('div', 'now', el('b', '', s.title), pips), el('p', '', text), el('p', 'hint', this.note), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`));
+  }
+}
+const WAY: { title: string; need: number; text: (i: Input) => string }[] = [
+  { title: 'Stop his blow', need: 2, text: (i) => `${guard(i)} to the red arc on his chest.` },
+  { title: 'Cut him', need: 2, text: (i) => `${cut(i)}, and let go. The blade goes the way you moved.` },
+  { title: 'Stop, then answer', need: 1, text: () => 'Stop his next blow and cut at once, before he has his weapon back.' },
+];
+/** Things worth knowing, said once each, at the moment they would help. */
+interface Tip { id: string; when: (me: Fighter, m: Match) => boolean; title: string; text: (i: Input) => string; /** Done, so it can go. */ till?: (me: Fighter) => boolean }
+const near = (me: Fighter, m: Match, r: number) => m.world.enemies(me).filter((o) => o.able && Math.hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z) < r);
+const TIPS: Tip[] = [
+  { id: 'finish', when: (me) => !!me.prey, title: 'He is finished', text: (i) => `Press ${i.label('KeyE')}. A man whose red bar is under the line can be ended the next time he reels.`, till: (me) => !!me.fin },
+  { id: 'bind', when: (me) => me.vit.flow > 0.012 && me.linen > 0 && !me.mount, title: 'You are bleeding', text: (i) => `Get out of his reach, hold ${i.label('KeyB')} and stand still. It takes two or three seconds.`, till: (me) => me.vit.flow < 0.006 },
+  { id: 'breath', when: (me) => me.stamina < 0.28, title: 'Out of breath', text: () => 'The pale bar beside your figure is your breath. Tired arms strike slower and guard worse. Step back, lower the weapon and it comes back.', till: (me) => me.stamina > 0.7 },
+  { id: 'many', when: (me, m) => !m.battle && near(me, m, 5).length > 1, title: 'More than one', text: (i) => `Step round them until they stand in a line, and only the first can reach you. ${i.label('Tab')} changes the man you face.` },
+  { id: 'kick', when: (me) => !!me.foe && !me.mount && me.foe.cover > 0.4 && me.foe.phase === 'ready' && Math.hypot(me.foe.pos.x - me.pos.x, me.foe.pos.z - me.pos.z) < 1.7, title: 'He will not lower his guard', text: (i) => `Come close and press ${i.label('KeyF')}. A boot opens any guard. Or start a cut on one side, call it off with ${i.label('KeyQ')}, and strike the other.` },
+  { id: 'aside', when: (me) => Object.values(me.wounds).filter((w) => (w ?? 0) > 0.12).length > 1 && !me.mount, title: 'You need not stop everything', text: (i) => `${i.label('ShiftLeft')} and a step to the side springs out of the way. ${i.label('KeyC')} ducks under a high cut.` },
+  { id: 'lance', when: (me) => !!me.mount && !!me.weapon?.def.couch, title: 'The lance', text: (i) => `Get the horse to a gallop, hold ${i.pad.live ? 'the right trigger' : 'the left button'} well before you meet, and keep the point on him.` },
+  { id: 'bow', when: (me) => !!me.weapon?.def.bow, title: 'The bow', text: (i) => `Hold ${i.pad.live ? 'the right trigger' : 'the left button'} until the string is back, aim a little above him if he is far, and let go. ${i.label('KeyZ')} draws your sword.` },
+  { id: 'heavy', when: (me) => !!me.foe && me.foe.able && me.foe.guarding && me.foe.shield !== null, title: 'A shield', text: (i) => `Cut low or at the side he does not cover, or break the boards. ${i.label('KeyF')} close in still works.` },
+];
+export class Tips {
+  private now: Tip | null = null; private t = 0; private rest = 5; private seen: Set<string>;
+  constructor(private m: Match, private input: Input, private box: HTMLElement, seen: string | null, private told: (l: string) => void, private good: () => void) { this.seen = new Set((seen ?? '').split(',')); }
+  close() { if (this.now) { this.now = null; this.box.hidden = true; this.box.classList.remove('coach'); } }
+  frame(dt: number) {
+    const m = this.m, me = m.me; if (m.over || !me.able) { this.close(); return; } this.t += dt;
+    if (this.now) { if (this.t > 11 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 11) this.good(); this.close(); this.rest = 7; } return; }
+    if ((this.rest -= dt) > 0 || (me.foe && me.foe.phase === 'windup')) return; const tip = TIPS.find((q) => !this.seen.has(q.id) && q.when(me, m)); if (!tip) { this.rest = 0.3; return; }
+    this.now = tip; this.t = 0; this.seen.add(tip.id); this.told([...this.seen].filter(Boolean).join(',')); this.box.classList.add('coach'); this.box.hidden = false; this.box.replaceChildren(el('div', 'now', el('b', '', tip.title)), el('p', '', tip.text(this.input)));
   }
 }
 export class Lesson {

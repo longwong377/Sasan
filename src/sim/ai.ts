@@ -90,7 +90,7 @@ function seek(me: Fighter, i: Intent, loose: Weapon[]): boolean {
 }
 
 export class Swordsman implements Mind {
-  readonly skill: Skill;
+  readonly skill: Skill; /** Sees everything coming, for as long as he is being used to teach something. */ keen = false;
   private past: Seen[] = [];
   private head = 0;
   private readonly delay: number;
@@ -217,13 +217,13 @@ export class Swordsman implements Mind {
     }
 
     // --- defend against what we have had time to see
-    const first = me.phase === 'windup' && see.phase === 'windup' && see.t < 0.22 && me.phaseT > me.windupTime * (1 - 0.5 * s.punish); // my blow gets there before his
+    const first = !this.keen && me.phase === 'windup' && see.phase === 'windup' && see.t < 0.22 && me.phaseT > me.windupTime * (1 - 0.5 * s.punish); // my blow gets there before his
     const coming = !this.plan?.commit && !first && (see.phase === 'windup' || see.phase === 'release') && see.armed && !foe.weapon?.def.bow && d < foeReach + 0.55;
     if (coming && see.swing !== this.threat && me.phase !== 'release') {
       this.threat = see.swing;
       // A line used again and again is a line expected.
       const L = see.thrust ? 2 : see.dx > 0 ? 1 : 0; for (let k = 0; k < 3; k++) this.lines[k] *= 0.75; this.lines[L]++;
-      /* Nobody watches as hard as in the first moments. */ const reads = this.rng() < Math.min(0.98, (s.read + (this.t < 5 && s.read > 0.4 ? 0.22 : 0) + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
+      /* Nobody watches as hard as in the first moments. */ const reads = this.keen || this.rng() < Math.min(0.98, (s.read + (this.t < 5 && s.read > 0.4 ? 0.22 : 0) + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
       const wild = this.rng();
       if (reads && !see.thrust && this.rng() < s.slip && me.phase !== 'windup' && foe.air <= 0) {
         // Flat and high: go under it. Low: jump it. Steep: lean away.
@@ -231,7 +231,7 @@ export class Swordsman implements Mind {
         this.duck = { until: this.t + 0.5, low: flat && !low, lean: flat ? 0 : 0.9, jump: low && !me.lameLegs };
       }
       this.answer = {
-        gx: 0, gy: 0, dodge: (see.thrust && this.rng() < 0.6) || (reads && this.rng() < 0.12), none: !reads && wild < 0.45, until: this.t + 6,
+        gx: 0, gy: 0, dodge: !this.keen && ((see.thrust && this.rng() < 0.6) || (reads && this.rng() < 0.12)), none: !reads && wild < 0.45, until: this.t + 6,
       };
       if (!reads) { this.answer.gx = this.noise(1.6); this.answer.gy = this.noise(1.6); }
       else this.answer.gx = NaN;

@@ -11,7 +11,7 @@ import { Hud, row } from './hud';
 import { Input, keyName } from './input';
 import { dressed, family, portrait } from './likeness';
 import { progress } from './assets';
-import { Coach, Lesson } from './lesson';
+import { Coach, Lesson, Tips } from './lesson';
 import { Match, type Plan } from './match';
 import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
 import { Music, type Theme } from './music';
@@ -69,12 +69,12 @@ function temper(p: Plan): Plan {
   if (p.mode !== 'fight') return p; const up = fierce - 1, q = seasoned(p, fierce);
   return { ...q, men: q.men.map((m, i) => (i === 0 || !up || m.team === 0 || !LADDER.includes(m.bot ?? 'swordsman') ? m : { ...m, bot: LADDER[Math.max(0, Math.min(3, LADDER.indexOf(m.bot ?? 'swordsman') + up))], might: (m.might ?? 1) * (1 + 0.06 * up) })) };
 }
-let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null, coach: Coach | null = null;
+let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null, coach: Coach | null = null, tips: Tips | null = null;
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu. Of several asked for at once only the last is built.
 let queue: Promise<void> = Promise.resolve(), asked = 0;
 function begin(plan: Plan) {
   busy = true; const mine = ++asked, run = queue.then(async () => {
-    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; coach?.close(); coach = null; hud.name = next.name; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
+    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; coach?.close(); coach = null; tips?.close(); tips = null; hud.name = next.name; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
     if (match.dummy) { if (was) { match.dummy.drill = was.d.drill; match.dummy.line = was.d.line; match.tiring = was.tiring; match.me.tireless = !was.tiring; } seenNumbers = -1; redraw(); }
     $('drills').hidden = $('numbers').hidden = !match.dummy; $('lesson').hidden = true; busy = false;
   });
@@ -120,7 +120,7 @@ const book = new Book($('book'), {
   close: () => { book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {
-  if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); }, () => {});
+  if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); tips = new Tips(match!, input, $('lesson'), store.get('tips'), (l) => store.set('tips', l), () => sound.page()); }, () => {});
 }
 /** How far a house has come, and, once only, that it reached an ending. */
 function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0 }; }
@@ -164,9 +164,9 @@ function hall() {
 function resume() { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); }
 function stop() { playing = input.active = paused = false; input.free(); sound.hush(); $('hud').hidden = true; $('lesson').hidden = true; }
 /** The one way out of a finished bout: show the result, then a demo behind the menu. */
-function leave() { if (facing && saga) { settle(); return; } openMenu(true); void demo(); }
+function leave() { if (old) { passed(); return; } if (facing && saga) { settle(); return; } openMenu(true); void demo(); }
 /** Walking out in the middle. */
-function quit() { if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
+function quit() { if (old) { old = 0; store.set('begun', '1'); stop(); $('menu').hidden = true; book.found(); return; } if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
 function openMenu(result: boolean) {
   const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused; const r = $('result'); r.hidden = !result;
   if (result && match) {
@@ -176,12 +176,22 @@ function openMenu(result: boolean) {
   labels(result); setTimeout(() => $(result ? 'again' : 'road').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }
 let lastPlan: (() => Plan) | null = null;
+/** The first minutes of the first story ever begun here: no page, no menu, a sword already in the hand. It is your father's, and so is the hand. */
+let old = 0, fate = '';
+const FATHER: Plan['men'][0] = { name: 'you', kit: 'savar', weapon: 'sasanian-sword', shield: undefined, spare: ['bow'] };
+const herat = (n: number): Plan => ({ mode: 'fight', place: 'valley', sky: 'dusk', gap: n === 1 ? 4.2 : 6.5, linen: 1, opening: n === 1 ? 'Before Herat, 588' : 'And then the man behind him', men: [{ ...FATHER, gifts: n === 1 ? { skin: 1.6, clot: 1.6, luck: 2 } : {} },
+  n === 1 ? { name: 'the Hephthalite', kit: 'hephthalite', dress: dressed('hephthalite'), weapon: 'sasanian-sword', bot: 'novice', might: 0.92 } : { name: 'the tarkhan', kit: 'hephthalite', dress: dressed('tarkhan'), weapon: 'sasanian-sword', bot: 'master', might: 1.15, style: { manner: 'dancer', arts: ['flurry', 'rush'] }, gifts: { quick: 1.08, poise: 1.2 } }] });
+function herald(n: number) {
+  sound.start(); input.capture(); facing = null; paused = false; lastPlan = null; old = n; void play(herat(n)).then(() => { book.hide(); if (n === 1) { hud.call('Before Herat, 588', 5200, 'The Turks have come over the river. You are not yourself yet. You are your father.'); advise(); } }, () => { old = 0; book.found(); });
+}
+/** One of the two fights of the opening is over. */
+function passed() { const n = old, won = !!match?.won; stop(); if (n === 1 && won) { herald(2); return; } old = 0; store.set('begun', '1'); fate = won ? 'Your father killed the tarkhan before Herat, and died of it eleven days later. He had not yet paid for the horses.' : `Your father fell before Herat, in the year 588${n === 2 ? ', to the second man' : ''}. He had not yet paid for the horses.`; $('menu').hidden = true; book.found(fate); }
 function labels(result = false) {
   const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
-  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = paused; $('quit').hidden = !paused; $('quit').textContent = facing ? 'Leave the fight, and be talked about' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toWar', 'toHall']) $(b).hidden = paused; $('learn').classList.toggle('call', !store.get('learned') && !s);
+  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = paused; $('quit').hidden = !paused; $('quit').textContent = facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toWar', 'toHall']) $(b).hidden = paused; $('learn').classList.toggle('call', !store.get('learned') && !s);
 }
-const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; lastPlan = p; return play(p()); };
-$('road').addEventListener('click', () => { sound.start(); if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
+const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
+$('road').addEventListener('click', () => { sound.start(); if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
 $('go').addEventListener('click', () => void start(duel)); $('goWar').addEventListener('click', () => void start(war)); $('drill').addEventListener('click', () => void start(drill)); $('again').addEventListener('click', () => { if (lastPlan) void start(lastPlan).then(() => { if (lastPlan === lessonPlan) teach(); }); }); $('quit').addEventListener('click', quit);
 $('learn').addEventListener('click', () => void start(lessonPlan).then(teach));
 function teach() {
@@ -206,7 +216,7 @@ let touched: Element | null = null, asks = 'auto'; const rung = () => (store.get
 /** A first guess from the graphics chip's own name; the game steps down by itself if that was too kind. */
 function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'medium' : 'high'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return /hd graphics [2-5]\d{3}|mali|adreno|powervr/.test(c) ? 'low' : 'medium'; return few ? 'medium' : 'high'; }
 buildSettings($('sets'), store, {
-  foeskill: (v) => (fierce = +v), tell: (v) => (hud.tell = v === '1'), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), swapped: (v) => (input.swapped = v === '1'), look: (v) => (input.pad.look = +v), slack: (v) => (input.pad.slack = +v), fx: (v) => sound.setFx(+v), mark: (v) => document.documentElement.style.setProperty('--warn', v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
+  foeskill: (v) => (fierce = +v), tell: (v) => (hud.tell = v === '1'), words: (v) => (hud.words = +v), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), swapped: (v) => (input.swapped = v === '1'), look: (v) => (input.pad.look = +v), slack: (v) => (input.pad.slack = +v), fx: (v) => sound.setFx(+v), mark: (v) => document.documentElement.style.setProperty('--warn', v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
   sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
 });
 buildKeys($('binds'), store, input); buildPad($('padbinds'), store, input);
@@ -257,7 +267,7 @@ function broken() { stop(); view.renderer.setAnimationLoop(null); $('menu').hidd
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : undefined), now); }
   if (!match || busy || (book.open && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
-  if (paused) m.still(); else m.frame(dt); if (m.over && playing) jot(); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt);
+  if (paused) m.still(); else m.frame(dt); if (m.over && playing) jot(); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt); if (playing && !paused && tips && (!coach || coach.over)) tips.frame(dt);
   if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
   if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.fallen.rig.parts.chest.p, time, dt); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
   if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);

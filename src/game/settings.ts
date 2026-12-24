@@ -9,6 +9,7 @@ export const SETTINGS: Setting[] = [
   { id: 'tell', group: 'The fight', name: 'Show where a blow is coming from', kind: 'check', first: '1' },
   { id: 'helped', group: 'The fight', name: 'Guard finds the side by itself', kind: 'check', first: '0', note: 'You still have to raise it in time.' },
   { id: 'sticky', group: 'The fight', name: 'Click once to hold, again to let go', kind: 'check', first: '0', note: 'For swings and guards, so no button has to be held down.' },
+  { id: 'words', group: 'The fight', name: 'Words while you fight', kind: 'pick', items: [['0', 'None'], ['1', 'What decides it'], ['2', 'Every blow']], first: '1' },
   { id: 'slow', group: 'The fight', name: 'Slow motion on decisive blows', kind: 'check', first: '1' },
   { id: 'gore', group: 'The fight', name: 'Blood and severed limbs', kind: 'check', first: '1' },
   { id: 'sens', group: 'Mouse and pad', name: 'Mouse turning speed', kind: 'range', min: 0.3, max: 2.5, step: 0.1, first: '1' },

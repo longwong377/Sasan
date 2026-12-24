@@ -221,6 +221,8 @@ export class Fighter {
   get blood() { return this.vit.blood; }
   /** How near a man is to the end of his strength: blood, shock, breath and the worst of his wounds. */
   get worn() { let worst = 0; for (const p of PART_NAMES) worst = Math.max(worst, this.wounds[p]); return Math.max(0, 1 - this.blood) * 1.1 + this.vit.shock * 0.6 + Math.max(0, 0.3 - this.stamina) * 0.8 + Math.min(1, worst) * 0.5 + (this.lameLegs ? 0.4 : 0) + (1 - Math.min(1, this.grit)) * 0.55; }
+  /** What still stands between him and the end, 1 to 0. At nothing, the next time he reels he can be finished. */
+  get stands() { return this.alive ? Math.max(0, 1 - Math.max((1 - this.blood) / 0.45, this.vit.shock / 0.6, this.worn / 0.8)) : 0; }
   /** On the ground, on his knees, or reeling: open to being ended. */
   get helpless() { return this.alive && (this.phase === 'down' || this.phase === 'yield' || this.dying); }
   get weaponFore(): PartName { return this.side > 0 ? 'foreArmR' : 'foreArmL'; }
