@@ -21,7 +21,7 @@ export class Book {
   show(r: Run, told: Told | null = this.told) {
     this.told = told; this.open = true; this.box.hidden = false; const page = el('article', 'page'); page.append(this.map(r)); if (told) page.append(this.after(told));
     page.append(...{ road: () => this.road(r), spoils: () => this.spoils(r), dream: () => this.dream(r), heir: () => this.heir(r), crowned: () => this.crowned(r), ended: () => this.ended(r) }[r.stage]());
-    const back = el('button', 'plain', 'Close the book'); back.addEventListener('click', () => this.hooks.close()); page.append(el('footer', '', el('span', '', r.stage === 'road' ? `House of ${HOUSE}. ${r.heirs ? `${r.heirs} more ${r.heirs > 1 ? 'heirs' : 'heir'} after you` : 'You are the last'}.` : ''), back));
+    const back = el('button', 'plain', 'Close the book'); back.addEventListener('click', () => this.hooks.close()); if (r.stage !== 'crowned' && r.stage !== 'ended') page.append(el('footer', '', el('span', '', r.stage === 'road' ? `House of ${HOUSE}. ${r.heirs ? `${r.heirs} more ${r.heirs > 1 ? 'heirs' : 'heir'} after you` : 'You are the last'}.` : ''), back));
     this.box.replaceChildren(page); this.box.scrollTop = 0; this.hooks.page();
     // Not at once, or the key that ended the bout would also turn the page.
     setTimeout(() => { if (this.open && page.isConnected && !page.contains(document.activeElement)) page.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }); }, 200);
@@ -61,7 +61,7 @@ export class Book {
       ...(last.alive ? [] : [el('h3', 'ask', 'What does he carry?'), weapons]), el('h3', 'ask', r.dreams.length ? `Which of ${last.name}’s dreams does he keep?` : 'He sets out'), el('div', 'cards ' + (r.dreams.length ? 'dreams' : 'two'), ...gifts)];
   }
   private crowned(r: Run) {
-    return [this.head('The throne is empty', 'It stands under the greatest vault in the world, and there is no one left to stop you sitting on it.'), el('div', 'ending', el('p', '', `${r.hero.name} of the House of ${HOUSE} looks at it for a while. Ten people have sat there in four years. He knows how each of them ended, because by now he has met the men who did it.`),
+    return [this.head('The throne is empty', 'It stands under the greatest vault in the world, and there is no one left to stop you sitting on it.'), el('div', 'ending', el('p', '', `${r.hero.name} of the House of ${HOUSE} looks at it for a while. Nobody agrees how many people have sat there in the last four years. He has met some of the men who ended them.`),
       el('p', '', 'At Istakhr there is a boy named Yazdgerd, a grandson of the old king, hidden in a house of fire by people who want him to live. You send for him. He will be the last King of Kings.'), el('p', '', r.gone.length ? `It cost the family ${r.gone.map((g) => g.name).join(' and ')}.` : 'Nobody of your house died for it. That will be remembered longer than the rest.')),
       el('div', 'cards two', this.card('spoil', () => this.hooks.again(r.hero.weapon, r.cycle + 1), el('b', '', 'Ride again, against harder men'), el('span', 'about', `The next generation. ${r.cycle ? 'Every foe is stronger still.' : 'Novices become swordsmen, and all of them hit harder.'}`)), this.card('spoil', () => this.hooks.close(), el('b', '', 'Close the book'), el('span', 'about', 'The house is safe for now.')))];
   }

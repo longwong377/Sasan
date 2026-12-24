@@ -18,7 +18,8 @@ import { cap } from './words';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 export const store = { get(k: string) { try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('sasan:' + k, v); } catch { /* private window */ } } };
-const plainGl = params.has('webgl') || store.get('compat') === '1', view = new View($('stage'), plainGl), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
+// WebGL 2 is the path that has been looked at. WebGPU is there for anyone who wants to try it.
+const plainGl = params.has('webgl') || !(params.has('webgpu') || store.get('webgpu') === '1'), view = new View($('stage'), plainGl), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
 const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true };
 const tools = { view, sound, hud, eye, input, slow: () => opt.slow };
 
@@ -126,9 +127,9 @@ input.onKey = (k) => {
 };
 bind('foeskill', (e) => (fierce = +e.value)); bind('sens', (e) => (input.sensitivity = +e.value)); bind('invert', (e) => (input.invert = e.checked)); bind('vol', (e) => sound.setVolume(+e.value)); bind('tune', (e) => (sound.tune = +e.value)); bind('gore', (e) => { gore.on = e.checked; if (match) match.world.mild = !e.checked; });
 bind('slow', (e) => (opt.slow = e.checked)); bind('tell', (e) => (hud.tell = e.checked)); {
-  const c = $<HTMLInputElement>('compat'); c.checked = plainGl; c.addEventListener('input', () => { store.set('compat', c.checked ? '1' : '0'); location.reload(); });
+  const c = $<HTMLInputElement>('webgpu'); c.checked = !plainGl; c.addEventListener('input', () => { store.set('webgpu', c.checked ? '1' : '0'); location.href = location.pathname; });
   // If the graphics device dies mid-fight, come back once on the older, sturdier path.
-  view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); if (!plainGl) { store.set('compat', '1'); location.reload(); } };
+  view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); if (!plainGl) { store.set('webgpu', '0'); location.href = location.pathname; } };
 }
 bind('high', (e) => view.setQuality(e.checked ? 'high' : 'low'));
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
@@ -151,6 +152,7 @@ function tick(now: number) {
   if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);
   if (m.measure && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
+  view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood
   stats.frame += (dt * 1000 - stats.frame) * 0.05; view.adapt(dt * 1000); view.render(); // in this order: changing resolution wipes the picture, so draw after it
 }
 

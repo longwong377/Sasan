@@ -17,7 +17,7 @@ One rule above the rest: **the blade decides**. What a blow does follows from wh
 
 ## Freedom
 
-Crouch, jump, lean, run, dodge, roll, kick, shove, grab, throw a man, throw a weapon, pick up anything, hit a man who is down.
+Crouch, jump, lean, run, dodge, kick, shove, grab, throw a man, throw a weapon, pick up anything, hit a man who is down.
 
 ## Places
 
@@ -41,11 +41,13 @@ Waking world: Sasanian. Dreams and menus: the painted book of later centuries. T
 
 ## Progress
 
-- [ ] Body, clothing, armour models
-- [ ] Anatomy, armour and wounds in the fight
-- [ ] Cutting, severing, spilling, blood
-- [ ] Crouch, jump, lean, grab, throw
-- [ ] Executions
-- [ ] More than one enemy
-- [ ] Places
-- [ ] The run, heirs, menus, music
+- [x] Body, clothing, armour models
+- [x] Anatomy, armour and wounds in the fight
+- [x] Cutting, severing, spilling, blood
+- [x] Crouch, jump, lean, grab, throw
+- [x] Executions
+- [x] More than one enemy
+- [x] Places
+- [x] The run, heirs, menus, music
+- [ ] On horseback, elephants, bigger battles
+- [ ] Friends, online
