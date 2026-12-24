@@ -27,31 +27,34 @@ const el = (t: string, c: string, ...x: (Node | string)[]) => { const e = docume
 /** In the first real fight of anybody's story: stop him, then cut him, then do the one after the other. Until he has been stopped twice he sees every cut coming, so it cannot be won by flailing.
  *  When he strikes, time thickens until the guard is where it should be. */
 export class Coach {
-  over = false; private at = 0; private n = 0; private note = ''; private stopped = -9; private shown = ''; private after = 0; private wary: Fighter | null = null;
-  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); box.hidden = false; this.guarded(true); }
+  over = false; private at = 0; private n = 0; private note = ''; private stopped = -9; private shown = ''; private after = 0; private wary: Fighter | null = null; /** The man says his piece first. */ private lead = 2.6; private walked = 0; private px: number | null = null; private pz = 0;
+  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); this.guarded(true); }
   private guarded(on: boolean) { const m = this.m, i = m.world.fighters.findIndex((f) => f.team !== m.me.team), d = m.mind(i); if (d) d.keen = on; if (on && !this.wary && i > 0) { this.wary = m.world.fighters[i]; this.wary.gifts.skin *= 3; } else if (!on && this.wary) { this.wary.gifts.skin /= 3; this.wary = null; } }
-  private step() { this.n++; this.note = ''; this.good(); if (this.n < WAY[this.at].need) return; this.n = 0; this.at++; if (this.at === 1) this.guarded(false); }
+  private step() { this.n++; this.note = ''; this.good(); if (this.n < WAY[this.at].need) return; this.n = 0; this.at++; if (this.at === 2) this.guarded(false); }
   private hear(e: SimEvent) {
     if (this.over || this.at >= WAY.length) return; const now = this.m.world.time, mine = e.type === 'clash' && e.defender === 0 && (e.result === 'parry' || e.result === 'perfect' || e.result === 'shield');
-    if (mine) { this.stopped = now; if (this.at === 0) this.step(); else if (this.at === 2) this.note = 'Now. Cut.'; }
-    else if (e.type === 'hit' && e.attacker === 0) { if (this.at === 1 || (this.at === 2 && now - this.stopped < 2.6)) this.step(); else if (this.at === 2) this.note = 'Stop his blow first. That is when he is open.'; }
+    if (mine) { this.stopped = now; if (this.at === 1) this.step(); else if (this.at === 3) this.note = 'Now. Cut.'; }
+    else if (e.type === 'hit' && e.attacker === 0) { if (this.at === 2 || (this.at === 3 && now - this.stopped < 2.6) || (this.at === 4 && e.kind === 'thrust')) this.step(); else if (this.at === 4) this.note = 'That was the edge. Push the mouse straight up while you hold.'; else if (this.at === 3) this.note = 'Stop his blow first. That is when he is open.'; }
     else if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) this.note = e.kind === 'thrust' ? 'That was the point. For a red diamond, hold the guard still in the middle.' : 'That one got through. Raise the guard when the red arc appears, and push it to the same side.';
-    else if (e.type === 'clash' && e.defender > 0 && this.at === 0) this.note = 'He saw that coming. Wait for him: a man who has just been stopped is open.';
+    else if (e.type === 'clash' && e.defender > 0 && this.at === 1) this.note = 'He saw that coming. Wait for him: a man who has just been stopped is open.';
   }
   close() { if (this.over) return; this.over = true; this.guarded(false); this.m.heard = null; this.m.ease = 1; this.box.hidden = true; this.box.classList.remove('coach'); }
   skip() { this.close(); this.end(); }
   frame(dt: number) {
     if (this.over) return; const m = this.m, me = m.me, foe = me.foe; if (m.over) { this.close(); return; }
-    const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.at === 0 ? (this.n ? 0.45 : 0.28) : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
+    const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.at === 1 ? (this.n ? 0.45 : 0.28) : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
+    if ((this.lead -= dt) > 0) { this.box.hidden = true; return; } this.box.hidden = false; if (this.at === 0) { const p = me.pos; if (this.px !== null) this.walked += Math.hypot(p.x - this.px, p.z - this.pz); this.px = p.x; this.pz = p.z; if (this.walked > 1.6) this.step(); }
     if (this.at >= WAY.length) { this.after += dt; if (this.after > 0.9) { this.close(); this.end(); } return; }
     const s = WAY[this.at], text = s.text(this.input), key = [this.at, this.n, text, this.note].join('|'); if (key === this.shown) return; this.shown = key;
     const pips = el('span', 'pips'); for (let i = 0; i < s.need; i++) pips.append(el('i', i < this.n ? 'on' : '')); this.box.replaceChildren(el('div', 'now', el('b', '', s.title), pips), el('p', '', text), el('p', 'hint', this.note), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`));
   }
 }
 const WAY: { title: string; need: number; text: (i: Input) => string }[] = [
+  { title: 'Walk', need: 1, text: (i) => (i.pad.live ? 'The left stick walks. You always face the man you are fighting.' : `${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => i.label(k)).join(' ')} walk. You always face the man you are fighting.`) },
   { title: 'Stop his blow', need: 2, text: (i) => `${guard(i)} to the red arc on his chest.` },
   { title: 'Cut him', need: 2, text: (i) => `${cut(i)}, and let go. The blade goes the way you moved.` },
   { title: 'Stop, then answer', need: 1, text: () => 'Stop his next blow and cut at once, before he has his weapon back.' },
+  { title: 'The point', need: 1, text: (i) => (i.pad.live ? `Hold ${of(i, 'thrust')} and let go. A thrust goes through mail that a cut slides off.` : `Hold ${of(i, 'cut')}, push the mouse up, let go. A thrust goes through mail that a cut slides off.`) },
 ];
 /** Things worth knowing, said once each, at the moment they would help. */
 interface Tip { id: string; when: (me: Fighter, m: Match) => boolean; title: string; text: (i: Input) => string; /** Done, so it can go. */ till?: (me: Fighter) => boolean }

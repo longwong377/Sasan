@@ -59,7 +59,7 @@ export class Hud {
   }
   task(t: string) { if (t === this.job) return; this.job = t; $('task').textContent = t; }
   /** How much of each side still stands; a negative number hides the scales. */
-  field(ours: number, theirs: number, felled: number, what = 'Theirs') { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}|${what}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? `${felled} by your hand` : ''; $('felled').previousElementSibling!.textContent = what; }
+  field(ours: number, theirs: number, felled: number, what = 'Theirs') { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}|${what}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? `${felled} by your hand` : ''; $('felled').previousElementSibling!.textContent = what; f.classList.toggle('clock', what !== 'Theirs'); }
   /** Your own men: what they were told last, and what else they could be told. */
   private bid = ''; orders(now: string | null, key: (k: string) => string, open = false) {
     const pad = !/^.$/.test(key('Digit1')) && key('Digit1') === key('Digit2'), k = now === null ? '' : `${now}${key('Digit1')}${open}`; if (k === this.bid) return; this.bid = k; const o = $('orders'); o.hidden = now === null; if (now === null) return;

@@ -37,8 +37,9 @@ export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line
     // What the blow did inside him, unless that says no more than the part it struck.
     const notes = e.notes.filter((n) => !/^(cut deep|cut the flesh|left a bruise)$/.test(n)).slice(0, 2), told = list(notes).replace(/\b(his|him)\b/g, (w) => (mine ? w : w === 'his' ? 'your' : 'you'));
     // In practice nobody is hurt, so say what the blow would have done.
+    const owned = told.replace(/\b(broke|crushed|cut|cut into|cut through|split|opened|pierced|cracked|bit into|stove in|laid|glanced off) the (?!flesh|great)/, (_, v) => `${v} ${mine ? 'his' : 'your'} `).replace(/\b(rang|knocked) (his|the) /, (_, v) => `${v} ${mine ? 'his' : 'your'} `);
     const text = e.safe && e.severity === 'fatal' ? `${by} to the ${part} would have killed` : e.safe && e.severity === 'ruined' ? `${by} would have ruined ${whose} ${part}`
-      : notes.length && e.severity !== 'graze' ? `${by} ${told}`
+      : notes.length && e.severity !== 'graze' ? `${by} ${owned}`
       : e.severity === 'graze' ? (held ? `${cap(whose)} ${held.word} stopped the ${tool.startsWith('flat') ? 'blow' : tool}` : `${by} only grazed ${whose} ${part}`)
       : e.severity === 'ruined' ? `${by} ruined ${whose} ${part}` : e.severity === 'fatal' ? `${by} struck ${whose} ${part}, and that was the end` : `${by} ${did[e.severity]} ${whose} ${part}`;
     const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`);
