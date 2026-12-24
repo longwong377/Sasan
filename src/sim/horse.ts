@@ -33,13 +33,13 @@ export interface Limp { bone: number; to: number; pts: Vector3[]; m: number; con
 /** What makes one four-legged animal different from another. */
 export interface Breed {
   name: string; bones: Bone[]; at: Vector3[]; id: Record<string, number>; gaits: { v: number; at: number[]; duty: number; f: number; lift: number }[]; seat: Vector3; top: number; hulls: Vector3[][]; mass: number;
-  /** How hard it gets going and turns, how much its back swings, how far its feet fold, and how it goes over. */ push: number; turn: number; spring: number; fold: number; topple: number; limp: Limp[]; rest: Record<'F' | 'H', { a: number[]; l: number[]; phi: number; L: number }>;
+  /** How hard it gets going and turns, how much its back swings, how far its feet fold, and how it goes over. */ push: number; turn: number; spring: number; fold: number; topple: number; /** How far the whole beast rolls from side to side as it walks. */ sway: number; limp: Limp[]; rest: Record<'F' | 'H', { a: number[]; l: number[]; phi: number; L: number }>;
 }
 export const restOf = (at: Vector3[], id: Record<string, number>) => Object.fromEntries((['F', 'H'] as const).map((h) => { const a = [1, 2, 3, 4].map((i) => at[id[`${h}${i}R`]]), an = (p: Vector3, q: Vector3) => Math.atan2(-(q.z - p.z), -(q.y - p.y)), ln = (p: Vector3, q: Vector3) => Math.hypot(q.z - p.z, q.y - p.y); return [h, { a: [an(a[0], a[1]), an(a[1], a[2]), an(a[2], a[3])], l: [ln(a[0], a[1]), ln(a[1], a[2]), ln(a[2], a[3])], phi: an(a[0], a[3]), L: ln(a[0], a[3]) }]; })) as Breed['rest'];
 /** Legs as three loose pieces each. */
 export const legsOf = (at: Vector3[], id: Record<string, number>, rad: number[], ms: number[], to: (half: string) => number, floor: number): Limp[] => LEGS.flatMap((l) => { const n = [1, 2, 3, 4].map((i) => id[l[0] + i + l[1]]); return [0, 1, 2].map((i) => ({ bone: n[i], to: i ? n[i - 1] : to(l[0]), pts: tube(at[n[i]], i === 2 ? at[n[3]].clone().setY(floor) : at[n[i + 1]], rad[i], at[n[i]]), m: ms[i], cone: i ? 0.9 : 0.6 })); });
 export const HORSE: Breed = {
-  name: 'horse', bones: BONES, at: AT, id: ID, gaits: GAITS, seat: SADDLE, top: 11.5, mass: 460, push: 3.4, turn: 2.1, spring: 1, fold: 1, topple: 2.6, rest: restOf(AT, ID),
+  name: 'horse', bones: BONES, at: AT, id: ID, gaits: GAITS, seat: SADDLE, top: 11.5, mass: 460, push: 3.4, turn: 2.1, spring: 1, fold: 1, topple: 2.6, sway: 0.028, rest: restOf(AT, ID),
   hulls: [BARREL(), tube(AT[ID.neck1], AT[ID.head], 0.12), tube(AT[ID.head], new Vector3(0, 1.50, -1.36), 0.085)],
   limp: [{ bone: 0, to: -1, pts: BARREL(), m: 330, cone: 0 }, { bone: ID.neck1, to: 0, pts: tube(AT[ID.neck1], AT[ID.neck2], 0.12, AT[ID.neck1]), m: 40, cone: 0.7 }, { bone: ID.neck2, to: ID.neck1, pts: tube(AT[ID.neck2], AT[ID.head], 0.095, AT[ID.neck2]), m: 25, cone: 0.6 }, { bone: ID.head, to: ID.neck2, pts: tube(AT[ID.head], new Vector3(0, 1.50, -1.36), 0.08, AT[ID.head]), m: 22, cone: 0.8 },
     ...legsOf(AT, ID, [0.075, 0.06, 0.035], [22, 14, 5], () => 0, 0.03)],
@@ -52,6 +52,8 @@ export class Horse {
   life = 1; readonly legs = [0, 0, 0, 0]; bleeding = 0; wind = 1; dead = false; limp: Rigid[] = []; protected joints: JoltNS.Constraint[] = [];
   /** Iron on the front half. */ barded: boolean;
   rear = 0; protected clock = 0; time = 0; protected fear = 0; protected toss = 0; protected lean = 0;
+  /** How it is going: the turn of the stride, and how much of it is walk, trot and gallop. The rider moves with these. */
+  readonly beat = { c: 0, walk: 0, trot: 0, run: 0 }; /** Neck, crest and tail are heavy, and arrive late. */ private late = { neck: 0, neckV: 0, side: 0, sideV: 0, tail: 0, tailV: 0, was: 0, acc: 0 };
   readonly feet: { pos: Vector3; from: Vector3; down: boolean; t: number }[] = [];
   readonly group: number; readonly half = new Map<number, number>();
   constructor(protected ctx: PhysCtx, readonly id: number, x: number, z: number, yaw: number, readonly look: { coat: number; bard: boolean; tack: boolean }, protected emit: (e: SimEvent) => void, readonly k: Breed = HORSE) {
@@ -70,8 +72,7 @@ export class Horse {
   startle(k: number) { this.fear = Math.min(1, this.fear + k); this.toss = 1; if (k > 0.35 && this.rear <= 0 && this.speed < 5) this.rear = 1.25; }
 
   step(dt: number) {
-    this.time += dt; const b = this.body; b.readVel();
-    if (this.dead) return;
+    this.time += dt; const b = this.body; if (this.dead) { this.struggle(dt); return; } b.readVel();
     if (this.bleeding > 0) { this.life -= this.bleeding * dt; if (this.life <= 0) { this.die(); return; } }
     this.fear = Math.max(0, this.fear - 0.25 * dt); this.toss = Math.max(0, this.toss - 1.4 * dt); this.rear = Math.max(0, this.rear - dt);
     const lame = Math.max(...this.legs), hurt = (1 - 0.55 * lame) * (0.6 + 0.4 * this.life), go = this.rear > 0 ? 0 : this.rider < 0 && this.fear > 0.05 ? 0.6 : this.reins.go;
@@ -96,9 +97,12 @@ export class Horse {
     }
     // The trunk rides over the legs: a nod at the walk, a spring at the trot, a rocking chair beyond.
     const c = this.clock * Math.PI * 2, tr = this.k.spring * smooth(2, 3, fast) * (1 - smooth(4, 5.4, fast)), ca = this.k.spring * smooth(4.4, 6, fast), wk = Math.min(1, fast) * (1 - smooth(1.8, 2.8, fast)), up = this.rear > 0 ? Math.sin(Math.PI * smooth(0, 1.25, 1.25 - this.rear)) : 0;
-    const bob = 0.012 * wk * Math.cos(2 * c) + 0.034 * tr * Math.cos(2 * c + 0.4) + 0.052 * ca * Math.sin(c + 0.5), pitch = 0.014 * wk * Math.sin(2 * c) + 0.062 * ca * Math.sin(c - 0.9) + 0.72 * up, sink = 0.02 * ca + 0.10 * lame;
+    const bob = 0.012 * wk * Math.cos(2 * c) + 0.034 * tr * Math.cos(2 * c + 0.4) + 0.062 * ca * Math.sin(c + 0.5), pitch = 0.014 * wk * Math.sin(2 * c) + 0.085 * ca * Math.sin(c - 0.9) + 0.72 * up, sway = this.k.sway * (wk * Math.sin(c + 0.6) + 0.5 * tr * Math.sin(c)), sink = 0.02 * ca + 0.10 * lame;
     this.lean += clamp(-this.yawRate * fast * 0.045 - this.lean, -1.5 * dt, 1.5 * dt); const lift = clamp((this.k.at[0].y + bob - sink + 0.36 * up - b.p.y) * 24, -4, 4); b.v.y += clamp(lift - b.v.y, -60 * dt, 60 * dt);
-    yawQuat(this.heading, qa).multiply(qb.setFromAxisAngle(X, pitch)).multiply(qb.setFromAxisAngle(Z, -this.lean)); err(b.q, qa, t1).multiplyScalar(20); if (t1.length() > 9) t1.setLength(9); t1.y += this.yawRate; b.w.lerp(t1, 0.35); b.writeVel();
+    yawQuat(this.heading, qa).multiply(qb.setFromAxisAngle(X, pitch)).multiply(qb.setFromAxisAngle(Z, sway - this.lean)); err(b.q, qa, t1).multiplyScalar(20); if (t1.length() > 9) t1.setLength(9); t1.y += this.yawRate; b.w.lerp(t1, 0.35); b.writeVel();
+    const B = this.beat, L = this.late; B.c = c; B.walk = wk; B.trot = smooth(2, 3, fast) * (1 - smooth(4, 5.4, fast)); B.run = smooth(4.4, 6, fast);
+    L.acc += ((this.speed - L.was) / dt - L.acc) * Math.min(1, dt * 12); L.was = this.speed; const pull = (v: 'neck' | 'side' | 'tail', w: 'neckV' | 'sideV' | 'tailV', to: number, k: number, d: number) => { L[w] += ((to - L[v]) * k - L[w] * d) * dt; L[v] = clamp(L[v] + L[w] * dt, -0.6, 0.6); };
+    pull('neck', 'neckV', clamp(L.acc * 0.028, -0.2, 0.12) - 0.9 * pitch + 0.8 * bob, 130, 10); pull('side', 'sideV', clamp(this.yawRate * 0.2, -0.35, 0.35), 60, 8); pull('tail', 'tailV', clamp(-this.yawRate * 0.35, -0.5, 0.5) + 0.05 * Math.sin(c), 40, 5);
   }
   private gait(v: number) {
     let i = 0; while (i < 2 && v > (this.k.gaits[i].v + this.k.gaits[i + 1].v) / 2 + 0.2) i++; const a = this.k.gaits[i], b = this.k.gaits[Math.min(3, i + 1)], k = i === 2 ? smooth(6, 11.5, v) : smooth(a.v, b.v, v) * 0.5, m = (x: number, y: number) => x + (y - x) * k;
@@ -115,9 +119,9 @@ export class Horse {
     const b = this.body, v = Math.abs(this.speed), c = this.clock * Math.PI * 2, ca = smooth(4.4, 6, v), ga = smooth(5, 11, v), wk = Math.min(1, v) * (1 - smooth(1.8, 2.8, v)), T = B[0]; T.p.lerpVectors(b.prevP, b.p, a); T.q.slerpQuaternions(b.prevQ, b.q, a);
     const idle = Math.sin(this.time * 0.7 + this.id) * (1 - Math.min(1, v)), up = this.rear > 0 ? 1 : 0;
     const kid = (n: string, rx: number, ry = 0, rz = 0) => { const i = this.k.id[n], d = this.k.bones[i], P = B[d.p]; t1.copy(this.k.at[i]).sub(this.k.at[d.p]).applyQuaternion(P.q).add(P.p); B[i].p.copy(t1); B[i].q.copy(P.q).multiply(qa.setFromAxisAngle(Y, ry)).multiply(qa.setFromAxisAngle(X, rx)); if (rz) B[i].q.multiply(qa.setFromAxisAngle(Z, rz)); };
-    kid('rump', -0.10 * ca * Math.sin(c - 0.4)); const turn = clamp(this.yawRate * 0.22, -0.35, 0.35), nod = 0.05 * wk * Math.sin(2 * c + 0.8) + 0.09 * ca * Math.sin(c + 2.4), low = -0.10 * wk - 0.42 * ga, toss = this.toss * 0.35 * Math.sin(this.time * 14) + 0.25 * up;
+    const L = this.late, tr = this.beat.trot; kid('rump', -0.15 * ca * Math.sin(c - 0.4) + 0.02 * wk * Math.sin(2 * c), -L.side * 0.35, 0.055 * wk * Math.sin(c + 0.2) + 0.03 * tr * Math.sin(c)); const turn = L.side, nod = 0.085 * wk * Math.sin(2 * c + 0.8) + 0.035 * tr * Math.sin(2 * c) + 0.13 * ca * Math.sin(c + 2.4) + L.neck, low = -0.10 * wk - 0.42 * ga, toss = this.toss * 0.35 * Math.sin(this.time * 14) + 0.25 * up;
     kid('neck1', low + nod + 0.03 * idle + toss * 0.4, turn + 0.05 * Math.sin(this.time * 0.43 + this.id * 2) * (1 - Math.min(1, v))); kid('neck2', 0.14 * ga + nod * 0.5 + toss * 0.3, turn * 0.8); kid('head', 0.32 * ga - nod * 0.8 + 0.05 * idle + toss, turn * 0.5);
-    const sw = Math.sin(this.time * 1.9 + this.id), wind = 0.25 * smooth(1, 9, v); kid('tail1', wind + 0.08 * ca * Math.sin(c), 0.06 * sw - turn * 0.5); kid('tail2', wind * 1.6 + 0.12 * ca * Math.sin(c - 1), 0.12 * Math.sin(this.time * 1.9 + this.id - 0.8), 0.10 * sw);
+    const sw = Math.sin(this.time * 1.9 + this.id), wind = 0.25 * smooth(1, 9, v); kid('tail1', wind + 0.08 * ca * Math.sin(c), 0.09 * sw + L.tail); kid('tail2', wind * 1.6 + 0.12 * ca * Math.sin(c - 1), 0.16 * Math.sin(this.time * 1.9 + this.id - 0.8) + L.tail * 1.3, 0.10 * sw + L.tail * 0.5);
     for (let k = 0; k < 4; k++) this.limb(k, B);
     return B;
   }
@@ -156,6 +160,13 @@ export class Horse {
     const made = new Map<number, Rigid>(); for (const l of this.k.limp) { const r = add(l.bone, l.pts, l.m); made.set(l.bone, r); if (l.to >= 0) this.link(made.get(l.to)!, r, l.bone, l.cone); } const T = made.get(0)!;
     // Down on its side, still going the way it went.
     T.w.add(t1.set(0, 0, (this.id % 2 ? 1 : -1) * this.k.topple).applyQuaternion(T.q)); T.v.y -= 0.5; T.writeVel();
+  }
+  private still = 0;
+  /** It does not die at once: the legs go on running for a little, and the head comes up and drops. */
+  private struggle(dt: number) {
+    this.still += dt; const t = this.still, k = smooth(0.35, 0.8, t) * (1 - smooth(2.2, 4.6, t)); if (k < 0.02 || this.k.fold < 1) return; for (const r of this.limp) this.ctx.bi.ActivateBody(r.body.GetID()); const beat = Math.sin(t * 7.5 + this.id) > 0.2 ? 1 : 0.25;
+    LEGS.forEach((l, i) => { for (const [n, m] of [['1', 1], ['2', -1.5]] as const) { const h = this.half.get(this.k.id[l[0] + n + l[1]]); if (h === undefined) continue; const r = this.limp[h]; r.readVel(); r.w.addScaledVector(t1.set(1, 0, 0).applyQuaternion(r.q), Math.sin(t * 8 + i * 1.7) * 420 * m * beat * k * dt); r.writeVel(); } });
+    for (const n of ['neck1', 'neck2']) { const h = this.half.get(this.k.id[n]); if (h === undefined) continue; const r = this.limp[h], up = Math.max(0, Math.sin(t * 2.4 + 0.5)) * k; r.readVel(); r.v.y += up * 34 * dt; r.writeVel(); }
   }
   private link(a: Rigid, b: Rigid, bone: number, cone: number) {
     const s = new J.SwingTwistConstraintSettings(); s.mSpace = J.EConstraintSpace_WorldSpace; const p = this.bones[bone].p, v = t1.set(0, -1, 0).applyQuaternion(b.q), h = t2.set(1, 0, 0).applyQuaternion(b.q); s.mPosition1 = s.mPosition2 = jr(p); s.mTwistAxis1 = s.mTwistAxis2 = jv(v); s.mPlaneAxis1 = s.mPlaneAxis2 = jv(h);

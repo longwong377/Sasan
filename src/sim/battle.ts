@@ -161,7 +161,7 @@ export class Battle {
     const k = s.k, dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz) || 1, m = !!k.mount; s.v += Math.max(-dt * (m ? 6 : 9), Math.min(dt * (m ? 3.4 : 5), pace - s.v)); if (pace > 0.6) face = Math.atan2(-dx, -dz);
     const most = dt * (m ? 1.9 / (1 + 0.05 * s.v) : 5); s.yaw += Math.max(-most, Math.min(most, wrap(face - s.yaw))); let mx = m ? -Math.sin(s.yaw) : dx / d, mz = m ? -Math.cos(s.yaw) : dz / d; mx *= s.v * dt; mz *= s.v * dt;
     // Elbow room.
-    const R = m ? 1.7 : 0.78; this.near(s.x, s.z, 1.8, (o) => { if (o === s) return; const ox = s.x - o.x, oz = s.z - o.z, l = Math.hypot(ox, oz) || 0.01, r = Math.max(R, o.k.mount ? 1.25 : 0.78); if (l < r) { const p = ((r - l) / l) * Math.min(1, dt * (o.st === 'real' ? 7 : 4)); mx += ox * p; mz += oz * p; } if (m && s.v > 4.5 && o.team !== s.team && l < 1.1 && !o.f && this.up(o)) this.trample(s, o); });
+    const R = m ? 1.7 : 0.78; this.near(s.x, s.z, m ? 2.4 : 1.8, (o) => { if (o === s) return; const ox = s.x - o.x, oz = s.z - o.z, l = Math.hypot(ox, oz) || 0.01, r = Math.max(R, o.k.mount ? 1.25 : 0.78); if (m && o.k.mount) { this.rump(s, o, dt); return; } if (l < r) { const p = ((r - l) / l) * Math.min(1, dt * (o.st === 'real' ? 7 : 4)); mx += ox * p; mz += oz * p; } if (m && s.v > 4.5 && o.team !== s.team && l < 1.1 && !o.f && this.up(o)) this.trample(s, o); });
     const me = this.me, ox = s.x - me.pos.x, oz = s.z - me.pos.z, l = Math.hypot(ox, oz) || 0.01, r = me.mount ? 1.4 : 0.9; if (l < r && me.alive) { mx += ((r - l) / l) * ox * 0.2; mz += ((r - l) / l) * oz * 0.2; }
     s.x += mx; s.z += mz; const B = this.w.bound, X = B.x - 0.4; s.x = Math.max(-X, Math.min(X, s.x)); s.z = Math.max(-B.z + 0.5, Math.min(B.z - 0.5, s.z)); for (const [x0, x1, z0, z1] of B.blocks ?? []) if (s.x > x0 - 0.4 && s.x < x1 + 0.4 && s.z > z0 - 0.4 && s.z < z1 + 0.4) { const w = [s.x - x0 + 0.4, x1 + 0.4 - s.x, s.z - z0 + 0.4, z1 + 0.4 - s.z], j = w.indexOf(Math.min(...w)); if (j < 2) s.x += j ? w[1] : -w[0]; else s.z += j > 2 ? w[3] : -w[2]; }
     if (show) { const w = m ? 5.5 : 2.5; this.clip(s, s.v > w ? (k.way === 'lance' && s.st === 'fight' && !s.riderless ? 'charge' : 'run') : s.v > 0.35 ? 'walk' : s.st === 'fight' ? (m ? 'idle' : 'ready') : 'idle'); }
@@ -183,6 +183,12 @@ export class Battle {
   /** Men fight better beside a captain who is still standing. */
   private heart(s: Soldier) { const me = this.me; return s.team === 0 && me.able && Math.hypot(s.x - me.pos.x, s.z - me.pos.z) < 16 ? 1.45 : 1; }
   hurt(s: Soldier, by: number, mine = false) { if (!this.up(s) && s.st !== 'flee') return; if (s.chief && !mine) by = Math.min(by, Math.max(0, s.hp - 1)); /* a leader is not lost to some nobody in the press */ s.hp -= by; if (s.hp <= 0) { s.st = 'down'; s.t = 0; s.v = 0; this.lost(s, mine); } else { s.st = 'hit'; s.t = 0; } }
+  /** Horses are long: each is two circles, chest and quarters, and none goes through another. */
+  private rump(s: Soldier, o: Soldier, dt: number) {
+    const sx = -Math.sin(s.yaw) * 0.62, sz = -Math.cos(s.yaw) * 0.62, ox = -Math.sin(o.yaw) * 0.62, oz = -Math.cos(o.yaw) * 0.62; let px = 0, pz = 0, block = 0;
+    for (const a of [1, -1]) for (const b of [1, -1]) { const dx = s.x + sx * a - o.x - ox * b, dz = s.z + sz * a - o.z - oz * b, l = Math.hypot(dx, dz) || 0.01; if (l >= 1.12) continue; const k = (1.12 - l) / l; px += dx * k; pz += dz * k; if (a === 1) block = Math.max(block, 1.12 - l); }
+    const l = Math.hypot(px, pz); if (l < 1e-4) return; const most = Math.min(l, 5.5 * dt) / l; s.x += px * most * 0.6; s.z += pz * most * 0.6; if (block > 0.25 && -(px * sx + pz * sz) > 0) s.v = Math.max(1.2, s.v - 16 * dt);
+  }
   private trample(s: Soldier, o: Soldier) { if (o.k.mount || o.st === 'down' || s.keep > this.time) return; s.keep = this.time + 0.45;
     // A man facing the horse behind a spear can stop it; a man with his back turned is simply ridden over.
     const facing = Math.cos(wrap(s.yaw - o.yaw)) < -0.3, braced = facing && o.k.way === 'spear' && o.st !== 'flee'; s.v *= braced ? 0.35 : facing ? 0.6 : 0.82; if (braced && this.rng() < 0.4) this.hurt(s, 2); if (this.rng() < (braced ? 0.08 : facing ? 0.2 : 0.5)) this.hurt(o, braced ? 1 : 2); this.cries.push({ type: 'clang', x: o.x, z: o.z, team: s.team }); }

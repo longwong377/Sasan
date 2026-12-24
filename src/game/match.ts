@@ -126,7 +126,7 @@ export class Match {
       case 'loose': sound.twang(e.pos); if (e.who === 0) eye.jolt(0.18); break;
       case 'stick': sound.stick(e.pos); break;
       case 'step': sound.step(e.pos); break;
-      case 'hoof': { const h = w.horses[e.horse]; sound.hoof(e.pos, e.hard); if (h.rider === 0 && e.hard > 0.5 && !this.demo) eye.jolt(0.06 * e.hard); break; }
+      case 'hoof': { const h = w.horses[e.horse]; if (h instanceof Elephant) { const d = Math.hypot(e.pos.x - this.me.pos.x, e.pos.z - this.me.pos.z); if (d < 14) { eye.jolt((0.35 + 0.4 * e.hard) * (1 - d / 14)); sound.thud(e.pos, 0.35 + 0.5 * e.hard); } break; } sound.hoof(e.pos, e.hard); if (h.rider === 0 && e.hard > 0.5 && !this.demo) eye.jolt(0.06 * e.hard); break; }
       case 'bound': sound.cloth(w.fighters[e.who].pos); if (e.who === 0) hud.say({ tone: 'good', text: 'Bound', detail: 'The worst of the bleeding is stopped.' }); break;
       case 'blaze': {
         if (e.what === 'burst') { sound.blaze(e.pos); if (Math.hypot(e.pos.x - this.me.pos.x, e.pos.z - this.me.pos.z) < 7) eye.jolt(0.7); } else if (e.what === 'toss') sound.effort(e.pos, e.who, 0.8);

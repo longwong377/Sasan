@@ -711,7 +711,8 @@ export class Fighter {
     if (this.phase === 'pickup') lean = 0.8 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI);
     lean += 0.1 * (1 - smooth(0, 0.5, this.stamina)) + 0.015 * Math.sin(this.breath * 2) + 0.3 * this.crouch * (1 - kneel) - 0.42 * this.leanZ + 0.25 * smooth(0, 0.22, this.landT);
     roll -= 0.5 * this.leanX; if (this.vit.spilled) lean += 0.18;
-    if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
+    if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + this.ride().lean + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
+    if (this.mount) roll += this.ride().roll;
     const tone = sup * (rising ? 0.9 : this.phase === 'stunned' ? 0.6 : 1) * (this.alive ? 1 : sinking ? 0.55 : 0.35);
     qa.setFromAxisAngle(X, -lean * (rising ? 0.75 - 0.35 * smooth(0.5, 1, up) : 0.4));
     qb.setFromAxisAngle(Y, twist * hips);
@@ -728,8 +729,10 @@ export class Fighter {
   }
 
   /** Hips to the saddle, moving as it moves. */
+  /** A rider is never still: he rolls at the walk, rises at the trot, and folds over the neck at the gallop. */
+  private ride() { const b = this.mount!.beat, busy = this.phase === 'ready' && !this.guarding ? 1 : 0.45; RIDE.lean = 0.17 * b.run * busy + 0.1 * b.run * Math.sin(b.c - 2.1) + 0.05 * b.trot * Math.sin(2 * b.c) + 0.03 * b.walk * Math.sin(2 * b.c); RIDE.roll = 0.06 * b.walk * Math.sin(b.c - 0.4) + 0.03 * b.trot * Math.sin(b.c); RIDE.up = 0.04 * b.trot * Math.max(0, Math.sin(2 * b.c + 0.6)) + 0.02 * b.run * (1 + Math.sin(b.c + 0.9)); return RIDE; }
   private saddle(dt: number) {
-    const h = this.mount!, pel = this.rig.parts.pelvis, at = h.seat(tmp1, tmp2), k = smooth(0, 1, this.seated); if (k < 1) { tmp3.copy(this.seatFrom).lerp(at, k); tmp3.y = Math.max(this.seatFrom.y + (at.y + 0.25 - this.seatFrom.y) * smooth(0, 0.6, this.seated), at.y * k); if (this.seated > 0.6) tmp3.y = at.y + 0.25 * (1 - smooth(0.6, 1, this.seated)); at.copy(tmp3); }
+    const h = this.mount!, pel = this.rig.parts.pelvis, at = h.seat(tmp1, tmp2), k = smooth(0, 1, this.seated); at.y += this.ride().up; if (k < 1) { tmp3.copy(this.seatFrom).lerp(at, k); tmp3.y = Math.max(this.seatFrom.y + (at.y + 0.25 - this.seatFrom.y) * smooth(0, 0.6, this.seated), at.y * k); if (this.seated > 0.6) tmp3.y = at.y + 0.25 * (1 - smooth(0.6, 1, this.seated)); at.copy(tmp3); }
     tmp3.copy(at).sub(pel.p).multiplyScalar(k < 1 ? 14 : 26); if (tmp3.length() > 7) tmp3.setLength(7); tmp3.add(tmp2).sub(pel.v).multiplyScalar(0.55);
     for (const n of BODY_PARTS) if (this.rig.has(n)) this.rig.parts[n].v.addScaledVector(tmp3, n === 'pelvis' ? 1 : n === 'chest' ? 0.85 : 0.7);
     for (const n of [...LEG_R.slice(1), ...LEG_L.slice(1)]) if (this.rig.has(n)) this.rig.parts[n].v.addScaledVector(tmp3, 0.6);
@@ -769,6 +772,7 @@ export class Fighter {
     chest.v.y += beat * 3.2 * dt;
   }
 
+  /** The fallen close by: nobody plants a foot on one if he can help it. */ readonly mess: Vector3[] = [];
   private driveLegs(dt: number, tone: number, kneel: number) {
     const parts = this.rig.parts, pel = parts.pelvis;
     const speed = Math.hypot(pel.v.x, pel.v.z);
@@ -779,6 +783,7 @@ export class Fighter {
       const st = this.stance, going = this.phase === 'release' && !this.weapon?.def.bow && !this.lameLegs, front = going ? 0.36 : this.phase === 'windup' ? 0.14 : this.phase === 'recover' ? 0.28 : st.step, lead = (s === this.side ? -front : going ? 0.26 : st.back) * (1 - 0.6 * Math.min(1, speed / (going ? 5 : 2)));
       tmp1.set(s * 0.13, 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
       tmp4.copy(this.shift).applyQuaternion(this.frameQ); tmp1.x += pel.p.x + pel.v.x * 0.115 - tmp4.x; tmp1.z += pel.p.z + pel.v.z * 0.115 - tmp4.z; tmp1.y = 0;
+      for (const m of this.mess) { const dx = tmp1.x - m.x, dz = tmp1.z - m.z, l = Math.hypot(dx, dz) || 0.01; if (l < 0.3) { tmp1.x += (dx / l) * (0.3 - l); tmp1.z += (dz / l) * (0.3 - l); } }
       const off = Math.hypot(tmp1.x - f.pos.x, tmp1.z - f.pos.z), turn = Math.abs(wrap(this.heading - f.yaw));
       if (this.rise >= 0) {
         // Rising, the feet are gathered under him one after the other instead of stepping.
@@ -1185,5 +1190,6 @@ function drive(r: Rigid, target: Quaternion, stiff: number, gain: number, maxDw:
   if (eB.length() > maxDw) eB.setLength(maxDw);
   r.w.add(eB);
 }
+const RIDE = { lean: 0, roll: 0, up: 0 };
 /** He has a bow in his hands. */
 function archer0(f: Fighter) { return !!f.weapon?.def.bow; }

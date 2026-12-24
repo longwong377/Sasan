@@ -166,6 +166,7 @@ export class World {
     for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
     for (const f of this.here) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
     for (const h of this.stable) { if (h instanceof Elephant) this.herdsman(h); h.step(DT); }
+    if (this.tick % 24 === 0) for (const f of this.here) { f.mess.length = 0; if (f.able) for (const o of this.here) if (o !== f && (o.phase === 'down' || o.phase === 'dead') && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 1.8) for (const n of ['pelvis', 'chest', 'head'] as const) if (o.rig.parts[n].p.y < 0.6) f.mess.push(o.rig.parts[n].p); }
   }
   /** An elephant looks for someone to hurt, and its trunk finds them. */
   private herdsman(h: Elephant) {
