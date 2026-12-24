@@ -70,7 +70,7 @@ export class Input {
   reset(yaw: number) { this.padL = this.padR = false; this.yaw = yaw; this.offset = this.pitch = this.mx = this.my = 0; this.lmb = this.rmb = this.mmb = false; }
   get attacking() { return this.L || this.M; }
   get guarding() { return this.R; }
-  get leaning() { return this.keys.has('KeyX') || this.keys.has('AltLeft') || this.keys.has('AltRight'); }
+  get leaning() { return this.keys.has('KeyX') || this.keys.has('AltLeft') || this.keys.has('AltRight') || (this.pad.live && this.pad.held.has('KeyX')); }
 
   read(me: Fighter, foe: Fighter | null, dt: number): Intent {
     const s = 0.0024 * this.sensitivity; let dx = this.mx, dy = this.my; this.mx = this.my = 0; const p = this.pad;

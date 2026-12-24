@@ -33,7 +33,17 @@ export class Hud {
   }
   /** Blows on their way from men you may not be looking at: a point over him, or on the rim of the picture when he is out of it. */
   private perils = Array.from({ length: 4 }, () => { const d = document.createElement('div'); d.className = 'peril'; d.hidden = true; d.innerHTML = '<i></i>'; $('hud').append(d); return d; });
+  /** A small gold point over men of your own, near enough to be struck by mistake. */
+  kin = true; private pals = Array.from({ length: 10 }, () => { const d = document.createElement('i'); d.className = 'pal'; d.hidden = true; $('hud').append(d); return d; });
+  private friends(w: World, cam: THREE.Camera, off: boolean) {
+    const me = w.fighters[0]; let n = 0; if (!off && this.kin) for (const f of w.here) {
+      if (f === me || f.team !== me.team || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z); if (d > 13) continue; const h = f.rig.parts.head.p, v = this.at.set(h.x, h.y + 0.34, h.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.98 || Math.abs(v.y) > 0.98) continue;
+      const e = this.pals[n++]; if (!e) break; e.hidden = false; e.style.transform = `translate(${((0.5 + v.x / 2) * innerWidth).toFixed(1)}px,${((0.5 - v.y / 2) * innerHeight).toFixed(1)}px)`; e.style.opacity = Math.min(0.9, (14 - d) / 6).toFixed(2);
+    }
+    for (; n < this.pals.length; n++) this.pals[n].hidden = true;
+  }
   private peril(w: World, cam: THREE.Camera, off: boolean) {
+    this.friends(w, cam, off);
     const me = w.fighters[0], L: { f: Fighter; k: number }[] = []; if (!off && this.tell && me.able) for (const f of w.here) {
       if (f.team === me.team || !f.able || (f.foe !== me && me.threat !== f)) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z), up = f.phase === 'windup', bow = f.weapon?.def.bow; let k = 0;
       if (bow) k = up && d < 45 ? 0.35 + 0.65 * f.pull : 0; else if (f.mount) k = d < 15 && Math.abs(f.mount.speed) > 3 && (up || d < 8) ? 1 - d / 22 : 0; else if ((up || f.phase === 'release') && d < 3.3) k = up ? 0.4 + 0.6 * Math.min(1, f.phaseT / f.windupTime) : 1;

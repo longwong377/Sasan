@@ -18,7 +18,9 @@ export class Pad {
     if (b.some((q) => q) || this.lx || this.ly || this.rx || this.ry) this.live = true; if (!this.live) return; this.held.clear();
     if (this.ask) { const n = b.findIndex((on, i) => on && !this.was[i]); this.was = b; if (n >= 0) { const f = this.ask; this.ask = null; f(n); } return; }
     this.cut = down('cut'); this.guard = down('guard'); this.thrust = down('thrust');
-    for (const k of Object.keys(at)) { const i = at[k], on = !!b[i], now = on && !this.was[i]; if (k === 'cut' || k === 'thrust' || k === 'guard') continue; const q = k === 'KeyF' && (this.cut || this.thrust) ? 'KeyQ' : k; if (k === 'orders') continue; if (on) this.held.add(q); if (now) this.fresh.push(q); }
+    for (const k of Object.keys(at)) { const i = at[k], on = !!b[i], now = on && !this.was[i]; if (k === 'cut' || k === 'thrust' || k === 'guard') continue; const q = k === 'KeyF' && (this.cut || this.thrust) ? 'KeyQ' : k; if (k === 'orders' || (i > 11 && i < 16 && b[at.orders])) continue; if (on) this.held.add(q); if (now) this.fresh.push(q); }
+    // The same button held turns the cross and the left stick to other uses: up looks out of the helmet, down frees the camera, the stick leans.
+    const more = down('orders'); if (more) { for (const [i, k] of [[12, 'KeyH'], [13, 'KeyV']] as const) if (b[i] && !this.was[i]) this.fresh.push(k); if (this.lx || this.ly) this.held.add('KeyX'); }
     // Orders: hold the button, push the right stick, and he has it at once. The stick turns nobody meanwhile.
     this.wheel = down('orders'); if (this.wheel) { const l = Math.hypot(this.rx, this.ry), w = l < 0.55 ? '' : Math.abs(this.rx) > Math.abs(this.ry) ? (this.rx < 0 ? 'Digit1' : 'Digit3') : this.ry > 0 ? 'Digit2' : 'Digit4'; if (w && w !== this.bid) this.fresh.push(w); if (l < 0.3) this.bid = ''; else if (w) this.bid = w; this.rx = this.ry = 0; } else this.bid = '';
     // Pages are walked with the cross, A and B, wherever the fight keeps its buttons.

@@ -458,6 +458,7 @@ export class Fighter {
       case 'ready':
         if (i.finish && this.prey && free) this.end(this.prey.foe, this.prey.kind);
         else if (this.holding && (i.attack || i.thrust)) { this.setPhase('punch'); this.kickDone = false; this.stamina -= 0.05; }
+        else if (this.bereft && !this.mount && this.spare.length && (this.weapon || this.canHold())) { this.bereft = false; this.setPhase(this.weapon ? 'swap' : 'pickup'); this.kickDone = false; }
         else if (this.weapon && i.swap && this.spare.length) { this.setPhase('swap'); this.kickDone = false; }
         else if (this.weapon?.def.bow && (i.attack || i.thrust)) { if (this.quiver > 0 && this.canHold(this.hand) && this.canHold(-this.hand)) { this.startWindup(false); this.emit({ type: 'draw', who: this.id }); } }
         else if (this.weapon && i.hurl) { this.setPhase('throw'); this.stamina -= 0.08; }
@@ -578,10 +579,14 @@ export class Fighter {
     this.letGo(); this.mount = h; this.pace = 0; this.seated = now ? 1 : 0; this.seatFrom.copy(this.pos); this.air = 0; this.crouch = 0; this.rig.setLimp(false);
     if (now) { const to = h.seat(tmp1).sub(this.pos), all: Rigid[] = [...this.rig.list]; if (this.weapon) all.push(this.weapon); if (this.shield) all.push(this.shield); for (const r of all) r.shift(to); }
   }
+  /** On foot without a fit weapon in his hand, and another at his belt: he draws it as soon as he can stand. */
+  private bereft = false;
   /** Out of the saddle, to the near side. */
   alight(thrown: boolean) {
     const h = this.mount!; this.mount = null; const s = this.id % 2 ? 1 : -1, out = tmp1.set((thrown ? s : -1) * (thrown ? 1.9 : 2.5), thrown ? 1.2 : 1.0, 0).applyQuaternion(yawQuat(h.heading, this.frameQ));
     for (const r of this.rig.main) { r.readVel(); r.v.add(out); if (thrown) r.w.z += s * 1.5; r.writeVel(); } this.heading = thrown ? this.heading : h.heading; this.air = thrown ? 0 : 1e-4; this.fallV = 0;
+    // A lance is no use on foot. Thrown, he loses it; getting down, he changes it for whatever hangs at his side.
+    if (this.weapon?.def.couch && this.able) { this.bereft = this.spare.length > 0; if (thrown) this.drop(); }
   }
   private nearest(loose: Weapon[]): Weapon | null {
     if (!this.canHold(1) && !this.canHold(-1)) return null;

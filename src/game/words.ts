@@ -1,4 +1,5 @@
 // Turns what physically happened into one plain sentence per exchange.
+import { WEAPONS } from '../sim/weapons';
 import type { FinishKind, SimEvent } from '../sim/types';
 import type { PartName } from '../sim/rig';
 
@@ -69,6 +70,13 @@ export function describeClash(e: Extract<SimEvent, { type: 'clash' }>, me: numbe
     case 'bind': return { text: 'Blades locked', detail: 'Kick, shove or pull away.', tone: 'plain' };
     default: return null;
   }
+}
+/** What changes in the hand when one weapon takes the place of another, so that nobody has to choose by its name. */
+export function versus(now: string, next: string): string {
+  const a = WEAPONS[now], b = WEAPONS[next]; if (!b) return ''; const kg = (d: typeof a) => d.pieces.reduce((n, p) => n + p.mass, 0);
+  const way = { mace: 'Breaks bones through mail and plates. No edge, no point.', oxmace: 'Slow, and nothing stops it: it breaks bones through any armour.', axe: 'Bites deeper than a sword and splits shields. Hits with one side only.', spear: 'Keeps a man at arm\u2019s length, and flies well. Cuts nothing off.', dagger: 'For the gaps, when you are close enough to smell him.', bow: 'Kills from across the field, and parries nothing.', lance: 'For the saddle.', spathion: 'Cuts and thrusts. A little quicker than a long sword.', 'sasanian-sword': 'Cuts and thrusts at the longest reach a sword has.' }[next] ?? '';
+  if (!a || a.bow || b.bow || next === 'shield' || next === 'scutum') return way; const l = Math.round((b.length - a.length) * 100), m = Math.round((kg(b) - kg(a)) * 20) * 50, bits = [Math.abs(l) > 2 && `${Math.abs(l)} cm ${l > 0 ? 'longer' : 'shorter'}`, Math.abs(m) >= 50 && `${Math.abs(m)} g ${m > 0 ? 'heavier' : 'lighter'}`].filter(Boolean);
+  return `${way}${bits.length ? ` ${cap(bits.join(' and '))} than yours.` : ''}`;
 }
 /** What a man is about to do that he is known for, and what to do about it. Said the first few times only. A lie is not announced. */
 export const ART_WORDS: Record<string, [string, string] | null> = {

@@ -149,7 +149,7 @@ export class Skeleton {
       if (f.p.y < -5 || f.p.distanceToSquared(root) > 1) { f.p.copy(root).addScaledVector(down, K); f.v.set(0, 0, 0); f.p2.copy(f.p).addScaledVector(down, H); f.v2.set(0, 0, 0); }
       // Upper piece.
       f.v.y -= 9.8 * h * 1.3; f.v.sub(go).multiplyScalar(Math.exp(-3.6 * h)).add(go); f.v.addScaledVector(t3.copy(root).addScaledVector(down, K).sub(f.p), 18 * h); f.p.addScaledVector(f.v, h);
-      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out, t4.set(0, -1, 0).applyQuaternion(P.q));
+      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out, t4.set(0, -1, 0).applyQuaternion(P.q), 0.34);
       f.p.copy(root).addScaledVector(d, K); f.v.addScaledVector(t3.copy(f.p).sub(was), 0.10 / Math.max(h, 1e-3)); f.v.addScaledVector(d, -f.v.dot(d));
     }
     // Cloth between two flaps spans them: no flap lags far behind its neighbours.
@@ -158,7 +158,7 @@ export class Skeleton {
       const f = this.skirt[i], d = D[i]; if (this.lean[i] > 0) d.addScaledVector(this.outs[i], this.lean[i]).normalize(); f.p.copy(R[i]).addScaledVector(d, K);
       // Lower piece hangs from the knuckle; cloth resists folding right back on itself.
       f.v2.y -= 9.8 * h * 1.5; f.v2.sub(go).multiplyScalar(Math.exp(-3.0 * h)).add(go); f.v2.addScaledVector(t3.copy(f.p).addScaledVector(d, H).sub(f.p2), 9 * h); f.p2.addScaledVector(f.v2, h);
-      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i], t4.set(0, -1, 0).applyQuaternion(P.q)); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
+      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i], t4.set(0, -1, 0).applyQuaternion(P.q), 0.5); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
       f.p2.copy(f.p).addScaledVector(e, H); f.v2.addScaledVector(t3.copy(f.p2).sub(was), 0.10 / Math.max(h, 1e-3)); f.v2.addScaledVector(e, -f.v2.dot(e));
     }
     for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.6 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
@@ -168,7 +168,7 @@ export class Skeleton {
     }
   }
   /** Keep a flap on the outer side of both legs: find the least angle, swinging out from the hips, at which its whole width clears them. */
-  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3, down: THREE.Vector3) {
+  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3, down: THREE.Vector3, fling: number) {
     sv.crossVectors(out, down).normalize(); let least = -0.14;
     for (const n of LEGS) {
       const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; a1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l, 0).applyQuaternion(T.q);
@@ -180,6 +180,8 @@ export class Skeleton {
     }
     const o = d.dot(out), dn = d.dot(down), w = d.dot(sv), now = Math.atan2(o, dn), flat = Math.hypot(o, dn); least = Math.min(least, 2.1);
     if (now < least) d.copy(sv).multiplyScalar(w).addScaledVector(out, Math.sin(least) * flat).addScaledVector(down, Math.cos(least) * flat).normalize();
+    // A coat with a mail skirt over it is heavy: thrown out by a turn, it swells and drops back, and never stands out like silk.
+    else if (down.y < -0.75) { const most = Math.max(least, 0) + fling; if (now > most) { const a = most + (now - most) * 0.22; d.copy(sv).multiplyScalar(w * 0.8).addScaledVector(out, Math.sin(a) * flat).addScaledVector(down, Math.cos(a) * flat).normalize(); } }
     // The ground holds up whatever would hang through it.
     if (root.y + d.y * L < 0.02) { d.y = Math.max(-1, Math.min(1, (0.02 - root.y) / L)); const k = Math.sqrt(Math.max(1e-6, 1 - d.y * d.y) / Math.max(1e-6, d.x * d.x + d.z * d.z)); d.x *= k; d.z *= k; d.normalize(); }
   }
