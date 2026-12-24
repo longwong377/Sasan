@@ -39,6 +39,8 @@ export interface WeaponDef {
   bow?: { speed: number; draw: number };
   /** Held in the off hand, face toward local -Z. `boards`: joules it takes before it comes apart. */
   shield?: { r: number; boards: number };
+  /** Levelled under the arm on horseback, with the horse's speed behind it. */
+  couch?: boolean;
 }
 
 export const SASANIAN_SWORD: WeaponDef = {
@@ -117,6 +119,9 @@ export const BOW: WeaponDef = {
   id: 'bow', name: 'Bow', length: 0.6, sharp: false, canThrust: false, edge: [0, 0], single: true, bow: { speed: 56, draw: 0.95 },
   pieces: [{ zone: 'haft', kind: 'box', half: [0.016, 0.06, 0.014], y: 0, mass: 0.25 }, { zone: 'haft', kind: 'box', half: [0.022, 0.24, 0.014], y: 0.3, x: -0.05, mass: 0.27 }, { zone: 'haft', kind: 'box', half: [0.022, 0.24, 0.014], y: -0.3, x: -0.05, mass: 0.27 }],
 };
+/** The horseman's long lance: ash shaft, long iron point, held in both hands. */
+export const LANCE: WeaponDef = { id: 'lance', name: 'Lance', length: 2.25, sharp: true, canThrust: true, thrusty: 1, couch: true, edge: [2.0, 2.25],
+  pieces: [{ zone: 'haft', kind: 'box', half: [0.016, 0.98, 0.016], y: 0.98, mass: 1.0 }, { zone: 'haft', kind: 'box', half: [0.017, 0.55, 0.017], y: -0.55, mass: 0.9 }, { zone: 'tip', kind: 'box', half: [0.016, 0.145, 0.006], y: 2.105, mass: 0.28 }] };
 const shield = (id: string, name: string, r: number, mass: number, boards: number): WeaponDef => ({
   id, name, length: r, sharp: false, canThrust: false, edge: [0, 0], shield: { r, boards },
   pieces: [{ zone: 'guard', kind: 'disc', half: [r, 0.009, r], y: 0, z: -0.05, mass: mass * 0.8 }, { zone: 'guard', kind: 'sphere', half: [0.062, 0.062, 0.062], y: 0, z: -0.058, mass: mass * 0.2 }],
@@ -124,7 +129,7 @@ const shield = (id: string, name: string, r: number, mass: number, boards: numbe
 /** Small, light and quick; and the big Roman boards. */
 export const PERSIAN_SHIELD = shield('shield', 'Shield', 0.29, 2.6, 360), ROMAN_SHIELD = shield('scutum', 'Round shield', 0.4, 4.6, 460);
 
-export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([PERSIAN_SHIELD, ROMAN_SHIELD, SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER, BOW].map((w) => [w.id, w]));
+export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([PERSIAN_SHIELD, ROMAN_SHIELD, SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER, BOW, LANCE].map((w) => [w.id, w]));
 
 export interface WeaponStats {
   mass: number;

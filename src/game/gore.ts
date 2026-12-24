@@ -1,6 +1,6 @@
 // What leaves a body and what the ground remembers: drops, pools, mist, entrails, loose helmets, footprints.
 import * as THREE from 'three/webgpu';
-import { attribute, mx_noise_float, smoothstep, uv, varying, vec3 } from 'three/tsl';
+import { attribute, mx_noise_float, smoothstep, uniform, uv, varying, vec3 } from 'three/tsl';
 import type { PartName, Rigid } from '../sim/rig';
 import type { Fighter } from '../sim/fighter';
 import type { Figure } from './figure';
@@ -13,21 +13,30 @@ export const gore = { get on() { return this.want; }, set on(v: boolean) { this.
 
 /** A picture of the ground seen from above. Red: blood. Green: trodden snow or scuffed dust. */
 export class GroundMap {
-  static readonly N = 1024; static readonly SPAN = 20;
+  static readonly N = 1024;
+  /** Metres covered. On wide ground the map travels with the player: it wraps round, and what falls off one edge is wiped before it comes back on the other. */
+  span = 20; private ci = 0; private cj = 0; readonly at_: any = uniform(new THREE.Vector3(0, 0, 20));
   private readonly data = new Uint8Array(GroundMap.N * GroundMap.N * 2); readonly tex: THREE.DataTexture;
   private dirty = false; private wait = 0; private pools: { x: number; z: number; vol: number; r: number; a: number; b: number; c: number }[] = [];
-  constructor() { const t = (this.tex = new THREE.DataTexture(this.data, GroundMap.N, GroundMap.N, THREE.RGFormat, THREE.UnsignedByteType)); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; }
+  constructor() { const t = (this.tex = new THREE.DataTexture(this.data, GroundMap.N, GroundMap.N, THREE.RGFormat, THREE.UnsignedByteType)); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
+  setup(span: number) { this.span = span; this.ci = this.cj = 0; this.at_.value.set(0, 0, span); this.clear(); }
+  /** Move the map so that this spot is near its middle. */
+  follow(x: number, z: number) {
+    const N = GroundMap.N, k = N / this.span, i = Math.round(x * k), j = Math.round(z * k), di = i - this.ci, dj = j - this.cj; if (Math.abs(di) < 24 && Math.abs(dj) < 24) return; if (Math.abs(di) >= N || Math.abs(dj) >= N) this.data.fill(0);
+    else { const m = (v: number) => ((v % N) + N) % N; for (let q = 0; q < Math.abs(di); q++) { const c = m(di > 0 ? this.ci + N / 2 + q : this.ci - N / 2 - 1 - q); for (let r = 0; r < N; r++) this.data[(r * N + c) * 2] = this.data[(r * N + c) * 2 + 1] = 0; } for (let q = 0; q < Math.abs(dj); q++) { const r = m(dj > 0 ? this.cj + N / 2 + q : this.cj - N / 2 - 1 - q); this.data.fill(0, r * N * 2, (r + 1) * N * 2); } }
+    this.ci = i; this.cj = j; this.at_.value.set(i / k, j / k, this.span); this.dirty = true;
+  }
   /** channel 0 blood, 1 trodden. The edge is lumpy; a, b, c fix its shape so a pool can grow without wobbling. */
   stamp(x: number, z: number, r: number, amount: number, ch = 0, a = Math.random() * 6.3, b = Math.random() * 6.3, c = Math.random() * 6.3, soft = 0.45) {
-    const N = GroundMap.N, k = N / GroundMap.SPAN, cx = (x / GroundMap.SPAN + 0.5) * N, cz = (z / GroundMap.SPAN + 0.5) * N, R = r * k, lim = Math.ceil(R * 1.4 + 1);
-    for (let j = Math.max(0, Math.floor(cz - lim)); j <= Math.min(N - 1, cz + lim); j++) for (let i = Math.max(0, Math.floor(cx - lim)); i <= Math.min(N - 1, cx + lim); i++) {
+    const N = GroundMap.N, k = N / this.span, cx = x * k, cz = z * k, R = r * k, lim = Math.ceil(R * 1.4 + 1);
+    for (let j = Math.max(this.cj - N / 2, Math.floor(cz - lim)); j <= Math.min(this.cj + N / 2 - 1, cz + lim); j++) for (let i = Math.max(this.ci - N / 2, Math.floor(cx - lim)); i <= Math.min(this.ci + N / 2 - 1, cx + lim); i++) {
       const dx = i + 0.5 - cx, dz = j + 0.5 - cz, d = Math.hypot(dx, dz), t = Math.atan2(dz, dx), edge = R * (1 + 0.16 * Math.sin(2 * t + a) + 0.11 * Math.sin(3 * t + b) + 0.07 * Math.sin(7 * t + c)) + 0.35;
       const v = Math.min(1, Math.max(0, (edge - d) / (edge * soft + 0.6))); if (v <= 0) continue;
-      const o = (j * N + i) * 2 + ch; this.data[o] = Math.min(255, Math.max(this.data[o], 0) + v * amount * 255 * (1 - (this.data[o] / 255) * 0.35));
+      const o = ((j & (N - 1)) * N + (i & (N - 1))) * 2 + ch; this.data[o] = Math.min(255, Math.max(this.data[o], 0) + v * amount * 255 * (1 - (this.data[o] / 255) * 0.35));
     }
     this.dirty = true;
   }
-  at(x: number, z: number, ch = 0) { const N = GroundMap.N, i = Math.floor((x / GroundMap.SPAN + 0.5) * N), j = Math.floor((z / GroundMap.SPAN + 0.5) * N); return i < 0 || j < 0 || i >= N || j >= N ? 0 : this.data[(j * N + i) * 2 + ch] / 255; }
+  at(x: number, z: number, ch = 0) { const N = GroundMap.N, k = N / this.span, i = Math.floor(x * k), j = Math.floor(z * k); return Math.abs(i - this.ci) >= N / 2 || Math.abs(j - this.cj) >= N / 2 ? 0 : this.data[((j & (N - 1)) * N + (i & (N - 1))) * 2 + ch] / 255; }
   /** Blood (litres) running out at one spot gathers in a pool that spreads. */
   pour(x: number, z: number, litres: number) {
     let p = this.pools.find((q) => Math.hypot(q.x - x, q.z - z) < 0.14 + q.r * 0.6);

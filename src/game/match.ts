@@ -18,7 +18,7 @@ import type { Sound } from './audio';
 import { gore, type View } from './view';
 import { cap, describe, describeClash } from './words';
 
-export interface Man { name: string; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
+export interface Man { name: string; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
 export interface Plan { mode: 'demo' | 'drill' | 'fight'; place: PlaceId; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */ sight?: number }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
 export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
@@ -31,11 +31,11 @@ export class Match {
 
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
-    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw })), plan.gap ?? 4.4);
-    await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, [...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])])]); world.mild = !gore.on;
+    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap ?? 4.4, plan.place);
+    await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, [...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount))]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
-    if (plan.mode !== 'demo') world.fighters[0].auto = false; await t.view.populate(world, kits); t.eye.reach = t.view.place.look.reach; t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); return m;
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; await t.view.populate(world, kits); { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); t.input.others = () => world.fighters; return m;
   }
   dispose() { this.world.dispose(); }
   get me() { return this.world.fighters[0]; }
@@ -48,11 +48,11 @@ export class Match {
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
     const speed = this.rate * (this.dummy ? this.pace : 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
-    if (!this.demo) { const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
+    if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       w.fighters.forEach((f, i) => { const m = this.minds[i]; if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.fighters) : idleIntent(f.heading); });
       this.measure?.before(); w.step(); this.acc -= DT; n++;
-      if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = false; }
+      if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = i.ride = false; }
       const events = w.drain(); this.measure?.after(events); for (const e of events) this.hear(e);
     }
     this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.sync(this.acc / DT, dt * speed);
@@ -82,6 +82,11 @@ export class Match {
       case 'loose': sound.twang(e.pos); if (e.who === 0) eye.jolt(0.18); break;
       case 'stick': sound.stick(e.pos); break;
       case 'step': sound.step(e.pos); break;
+      case 'hoof': { const h = w.horses[e.horse]; sound.hoof(e.pos, e.hard); if (h.rider === 0 && e.hard > 0.5 && !this.demo) eye.jolt(0.06 * e.hard); break; }
+      case 'beast': if (e.dead) { sound.neigh(e.pos, 1); setTimeout(() => sound.thud(e.pos, 1.4), 500); } else { if (e.stopped) sound.armour(e.pos, 0.8, false); else sound.flesh(e.pos, Math.min(1, e.harm * 1.5), false); if (e.harm > 0.05) sound.neigh(e.pos, 0.6); if (e.by === 0) eye.jolt(0.4); } line(describe(e, 0, this.name, w.horses[e.horse]?.rider)); break;
+      case 'mount': sound.cloth(w.fighters[e.who].pos); if (e.thrown) { sound.neigh(w.fighters[e.who].pos, 0.5); if (e.who === 0) eye.jolt(1); } line(describe(e, 0, this.name)); break;
+      case 'trample': sound.thud(e.pos, 0.8 + 0.6 * e.hard); if (e.by === 0 || e.who === 0) eye.jolt(0.5); line(describe(e, 0, this.name)); break;
+      case 'splash': sound.splash(e.pos); break;
       case 'land': sound.thud(w.fighters[e.who].pos, 0.25 + 0.5 * e.hard); break;
       case 'grab': case 'drop': if (!this.over && w.fighters[e.who].able) line(describe(e, 0, this.name)); break;
       case 'fall': { const p = w.fighters[e.who].pos; setTimeout(() => sound.thud(p, 0.9), 420); break; }

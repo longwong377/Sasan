@@ -9,7 +9,7 @@ export class Eye {
   readonly at = new V(0, 3, 6); readonly look = new V(0, 1.2, 0); private yaw = 0; private shake = 0; private want = new V(); private to = new V(); private rt = new V(); private fw = new V();
   /** Seen through the eyes of the man himself. */
   inside = false; private cine: { a: Fighter; b: Fighter; t: number; dur: number; side: number } | null = null; private bob = new V(); private rq = new THREE.Quaternion();
-  reach = 8.5; private near = 0;
+  reach: [number, number] = [8.5, 8.5]; private near = 0;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
   jolt(k: number) { this.shake = Math.max(this.shake, k); }
   reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = 0; }
@@ -38,8 +38,12 @@ export class Eye {
     }
     if (input.bow && a.able) {
       // Down the arrow: close behind the string hand, looking exactly where it will go.
-      const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch), draw = a.pull, R = 1.75 - 0.35 * draw, dk = (a.pos.y - 0.91) * 0.8; this.want.copy(a.pos).addScaledVector(fw, -R * cp).addScaledVector(rt, 0.72 - 0.08 * draw); this.want.y = 1.66 + dk - R * sp * 0.8;
+      const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch), draw = a.pull, R = (a.mount ? 2.5 : 1.75) - 0.35 * draw, dk = (a.pos.y - 0.91) * 0.8; this.want.copy(a.pos).addScaledVector(fw, -R * cp).addScaledVector(rt, 0.72 - 0.08 * draw); this.want.y = 1.66 + dk - R * sp * 0.8;
       this.to.copy(this.want).addScaledVector(fw, 6 * cp); this.to.y += 6 * sp; this.place(this.want, this.to, 22, dt, t, 52 - 16 * draw); return;
+    }
+    if (a.mount) {
+      // High and behind, further back the faster he goes.
+      const v = Math.min(1, Math.abs(a.mount.speed) / 11), R = 3.7 + 1.5 * v; this.want.copy(a.pos).addScaledVector(fw, -R).addScaledVector(rt, 0.55); this.want.y = 2.95 + 0.25 * v - input.pitch * 1.5; this.to.copy(a.pos).addScaledVector(fw, 3.2 + 2.5 * v).addScaledVector(rt, 0.25); this.to.y = 1.75 + input.pitch * 3; this.place(this.want, this.to, 13, dt, t, 52 + 12 * v); return;
     }
     // Step out to the side as the two men close, so neither hides the other: we on the left, he on the right.
     const duck = (a.pos.y - 0.91) * 0.7, d = input.lockOn && b ? Math.min(4.2, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 4.2;
@@ -54,7 +58,7 @@ export class Eye {
     return { x: o.x + d.x * far, y: o.y + d.y * far, z: o.z + d.z * far };
   }
   private place(p: THREE.Vector3, look: THREE.Vector3, k: number, dt: number, t: number, fov: number) {
-    const lim = this.reach; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);
+    const [lx, lz] = this.reach; p.x = Math.max(-lx, Math.min(lx, p.x)); p.z = Math.max(-lz, Math.min(lz, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);
   }
   private finish(t: number, dt: number, fov: number) {
     const c = this.cam; if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); } c.position.copy(this.at); this.shake *= Math.exp(-9 * dt); const s = this.shake * 0.035; c.position.x += Math.sin(t * 71) * s; c.position.y += Math.sin(t * 83) * s; c.lookAt(this.look);

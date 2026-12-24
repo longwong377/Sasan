@@ -142,6 +142,8 @@ export class Rigid {
     this.invInertiaMul(rx, ry);
     return 1 / (1 / this.mass + rx.dot(ry));
   }
+  /** Move bodily, keeping still relative to itself. */
+  shift(by: Vector3) { this.p.add(by); this.com.add(by); mover(this); this.save(); }
   impulse(j: Vector3, at?: Vector3) {
     if (at) this.body.AddImpulse(jv(j), jr(at)); else this.body.AddImpulse(jv(j));
     this.readVel();
@@ -164,6 +166,10 @@ export function initScratch() {
 export const jv = (a: Vector3) => { sv.Set(a.x, a.y, a.z); return sv; };
 export const jv2 = (a: Vector3) => { sv2.Set(a.x, a.y, a.z); return sv2; };
 export const jr = (a: Vector3) => { sr.Set(a.x, a.y, a.z); return sr; };
+
+let mover: (r: Rigid) => void = () => {};
+/** Lets bodies be moved without passing the physics engine round everywhere. */
+export const setMover = (bi: JoltNS.BodyInterface) => { mover = (r) => bi.SetPosition(r.body.GetID(), jr(r.p), J.EActivation_Activate); };
 
 export interface PhysCtx {
   system: JoltNS.PhysicsSystem; bi: JoltNS.BodyInterface;
@@ -194,7 +200,7 @@ function hullShape(points: Vector3[]): JoltNS.ShapeSettings {
   s.mMaxConvexRadius = 0.004; return s;
 }
 /** One shape from several convex lumps. Returns null when nothing solid is left. */
-function lumps(hulls: Vector3[][]): JoltNS.Shape | null {
+export function lumps(hulls: Vector3[][]): JoltNS.Shape | null {
   const good: JoltNS.Shape[] = [];
   for (const h of hulls) {
     if (h.length < 4) continue;
@@ -209,7 +215,7 @@ function lumps(hulls: Vector3[][]): JoltNS.Shape | null {
   const out = r.Get(); out.AddRef(); return out;
 }
 
-function makeBody(ctx: PhysCtx, shape: JoltNS.Shape, p: Vector3, q: Quaternion, layer: number, mass: number,
+export function makeBody(ctx: PhysCtx, shape: JoltNS.Shape, p: Vector3, q: Quaternion, layer: number, mass: number,
   group: number, sub: number, friction: number, restitution: number, filter = ctx.aliveFilter): JBody {
   const jq = new J.Quat(q.x, q.y, q.z, q.w);
   const s = new J.BodyCreationSettings(shape, jr(p), jq, J.EMotionType_Dynamic, layer);

@@ -5,6 +5,7 @@ import { Rig, Rigid, Weapon, twoBone, basis, yawQuat, DIM, type PartName, type P
 import { idleIntent, type FinishKind, type Intent, type SimEvent } from './types';
 import { Armour } from './armor';
 import { FULL, Vitals } from './vitals';
+import type { Horse } from './horse';
 
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
@@ -53,6 +54,21 @@ export class Fighter {
   /** The shield on his back while both hands are busy. */
   slung: string | null = null;
   stow: (w: Weapon) => void = () => {};
+  /** The horse under him, how settled he is in the saddle (0..1), and the pace he has asked for. */
+  mount: Horse | null = null; private seated = 1; private seatFrom = new Vector3(); pace = 0;
+  /** How far the ground reaches from the middle of the place. */
+  field: { x: number; z: number; drop?: boolean } = { x: 9, z: 9 }; /** Over the edge: 1 falling, 2 in the water. */ private plunging = 0;
+  /** Nothing underfoot but the river, seven metres down. */
+  private plunge() {
+    const p = this.rig.parts.pelvis; if (Math.abs(p.p.x) < this.field.x + 0.35) return; if (!this.plunging) { this.plunging = 1; if (this.able) this.fall(); } this.downT = 0; this.dropped = 0;
+    if (p.p.y < -7 && this.plunging === 1) { this.plunging = 2; this.emit({ type: 'splash', who: this.id, pos: { x: p.p.x, y: -7, z: p.p.z } }); if (this.alive) this.die('drowned in his armour'); }
+    if (p.p.y < -9) for (const r of this.rig.main) { r.v.set(0, 0, 0); r.w.set(0, 0, 0); r.writeVel(); }
+  }
+  dropped = 0;
+  /** Steps out of the saddle, or is thrown from it. */
+  unhorse: (thrown: boolean) => void = () => {};
+  /** A levelled lance with a running horse behind it. */
+  get lancing() { return !!this.weapon?.def.couch && !!this.mount && this.mount.speed > 3.2 && this.phase === 'windup' && this.phaseT > 0.4 && !this.struck.size; }
   intent: Intent;
 
   phase: Phase = 'ready';
@@ -207,13 +223,13 @@ export class Fighter {
   }
   /** Knock the fighter's poise. Below zero, they go down. */
   shake(amount: number) {
-    if (this.steady || this.pinned > 0) return;
+    if (this.steady || this.pinned > 0) return; if (this.mount) amount *= 0.75;
     this.balance -= (amount / this.gifts.poise) * (this.air > 0 ? 1.6 : 1) * (1 - 0.25 * this.crouch) * (1 - 0.15 * this.load);
     if (this.safe) { this.balance = Math.max(0.15, this.balance); return; }
     if (this.balance < 0 && this.able) this.fall();
   }
   fall() {
-    if (!this.able) return;
+    if (!this.able) return; if (this.mount) this.unhorse(true);
     this.letGo(); this.air = 0;
     this.setPhase('down'); this.downT = 0; this.balance = 0.35;
     this.rig.setLimp(true); this.buckle();
@@ -228,7 +244,7 @@ export class Fighter {
   /** `standing` keeps the body on its feet for a moment, as when the head is suddenly gone. */
   die(cause: string, standing = false) {
     if (!this.alive || this.warded(cause)) return;
-    const up = this.phase !== 'down' && this.support > 0.5;
+    const up = this.phase !== 'down' && this.support > 0.5; if (this.mount) this.unhorse(true);
     this.cause = cause; this.letGo();
     this.setPhase('dead'); this.air = 0;
     if (standing && up) this.fade = 0.55;
@@ -244,7 +260,7 @@ export class Fighter {
   }
   collapse(cause: string) {
     if (!this.alive || this.dying || this.warded(cause)) return;
-    const up = this.phase !== 'down'; this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.shed(); this.air = 0;
+    const up = this.phase !== 'down'; if (this.mount) this.unhorse(true); this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.shed(); this.air = 0;
     this.setPhase('down'); this.downT = 0; this.rig.setLimp(true); if (up) this.buckle();
     this.emit({ type: 'fall', who: this.id, dead: false }); this.emit({ type: 'collapse', who: this.id, cause });
   }
@@ -253,7 +269,7 @@ export class Fighter {
     if (this.heldBy) this.heldBy.letGo();
   }
   giveUp() {
-    if (!this.able) return;
+    if (!this.able) return; if (this.mount) this.unhorse(false);
     this.letGo(); this.drop(); this.shed(); this.yielded = true; this.setPhase('yield');
     this.emit({ type: 'yield', who: this.id });
   }
@@ -265,7 +281,7 @@ export class Fighter {
     this.setDir(i.dirX, i.dirY);
     this.windupScale = this.riposteT > 0 ? 0.62 : 1;
     this.riposteT = 0; this.charge = 0;
-    this.setPhase('windup'); this.swingId++;
+    this.setPhase('windup'); this.swingId++; if (this.weapon?.def.couch) this.struck.clear();
   }
   private setDir(x: number, y: number) {
     const l = Math.hypot(x, y); if (l < 0.01) return;
@@ -278,8 +294,9 @@ export class Fighter {
   }
 
   think(dt: number, loose: Weapon[]) {
+    if (this.field.drop) this.plunge();
     if (this.pinned > 0) this.pinned -= dt;
-    const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.intent;
+    const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     this.time += dt; this.phaseT += dt;
     this.riposteT = Math.max(0, this.riposteT - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
@@ -308,8 +325,8 @@ export class Fighter {
     const yaw = this.fin ? Math.atan2(-(this.fin.foe.rig.parts.chest.p.x - this.pos.x), -(this.fin.foe.rig.parts.chest.p.z - this.pos.z)) : i.yaw;
     const want = clamp(wrap(yaw - this.heading) * 14, -maxRate * lame, maxRate * lame);
     this.yawRate += clamp(want - this.yawRate, -60 * dt, 60 * dt);
-    this.heading += this.yawRate * dt;
-    this.pitch += clamp(clamp(i.pitch, -0.8, 0.5) - this.pitch, -3 * dt, 3 * dt);
+    this.heading += this.yawRate * dt; if (this.mount) this.hold(dt);
+    this.pitch += clamp(clamp(i.pitch, this.mount ? -1.15 : -0.8, 0.5) - this.pitch, -3 * dt, 3 * dt);
 
     const canGuard = this.phase === 'ready' || (this.phase === 'recover' && this.phaseT > this.recoverDur * 0.45);
     if (i.guard && canGuard && this.weapon && !this.weapon.def.bow) {
@@ -359,6 +376,7 @@ export class Fighter {
         // Holding a ready blow gathers a little more force, then only tires the arm.
         const over = this.phaseT - this.windupTime;
         if (over > 0) { this.charge = Math.min(1, over / 0.45); if (over > 0.6) this.stamina -= 0.09 * dt; }
+        if (this.weapon?.def.couch && this.mount) { if (!held) this.recover(0.15); break; } // the horse does the thrusting
         if ((!held && over >= 0) || over > (this.weapon?.def.bow ? 5 : 2.2)) {
           this.kickDone = false;
           this.setPhase('release'); this.struck.clear(); this.landed = false; this.peakTip = 0;
@@ -421,6 +439,22 @@ export class Fighter {
   }
   private setPhaseHeld() { if (this.phase !== 'down' && this.phase !== 'yield' && this.alive) { this.setPhase('stunned'); this.recoverDur = 0.2; } }
   recover(dur: number) { this.setPhase('recover'); this.recoverDur = dur; }
+  /** Reins and seat: the body can turn only so far from the way the horse is going. */
+  private hold(dt: number) {
+    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.45 : 1.9; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7);
+    if (i.reins) { h.reins.go = i.reins.go; h.reins.turn = i.reins.turn; this.pace = Math.max(0, i.reins.go); return; }
+    this.pace = clamp(this.pace + (i.moveZ > 0 ? (this.intent.run ? 1.1 : 0.55) * i.moveZ : i.moveZ < 0 ? 1.5 * i.moveZ : 0) * dt, 0, this.intent.run ? 1 : Math.max(0.56, this.pace)); h.reins.go = i.moveZ < -0.1 && this.pace <= 0 && h.speed < 0.6 ? -1 : this.pace; h.reins.turn = i.moveX;
+  }
+  /** Take the saddle: `now` starts him there. */
+  sit(h: Horse, now = false) {
+    this.letGo(); this.mount = h; this.pace = 0; this.seated = now ? 1 : 0; this.seatFrom.copy(this.pos); this.air = 0; this.crouch = 0; this.rig.setLimp(false);
+    if (now) { const to = h.seat(tmp1).sub(this.pos), all: Rigid[] = [...this.rig.list]; if (this.weapon) all.push(this.weapon); if (this.shield) all.push(this.shield); for (const r of all) r.shift(to); }
+  }
+  /** Out of the saddle, to the near side. */
+  alight(thrown: boolean) {
+    const h = this.mount!; this.mount = null; const s = this.id % 2 ? 1 : -1, out = tmp1.set((thrown ? s : -1) * (thrown ? 1.9 : 2.5), thrown ? 1.2 : 1.0, 0).applyQuaternion(yawQuat(h.heading, this.frameQ));
+    for (const r of this.rig.main) { r.readVel(); r.v.add(out); if (thrown) r.w.z += s * 1.5; r.writeVel(); } this.heading = thrown ? this.heading : h.heading; this.air = thrown ? 0 : 1e-4; this.fallV = 0;
+  }
   private nearest(loose: Weapon[]): Weapon | null {
     if (!this.canHold(1) && !this.canHold(-1)) return null;
     let best: Weapon | null = null, bd = 1.5;
@@ -478,6 +512,7 @@ export class Fighter {
     const height = DIM.pelvisY - 0.07 - 0.02 * Math.min(1, Math.hypot(i.moveX, i.moveZ)) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.03 : 0) - 0.03 * (1 - this.stamina);
     yawQuat(this.heading, this.frameQ);
 
+    if (this.mount) { this.saddle(dt); } else {
     // --- pelvis: walking, balance, height
     const wish = tmp1.set(0, 0, 0);
     if (this.fin) this.approach(wish);
@@ -527,6 +562,7 @@ export class Fighter {
       for (const n of BODY_PARTS) if (this.rig.has(n)) parts[n].v.y += lift * (n === 'pelvis' ? 1 : 0.8);
     }
 
+    }
     this.origin.set(pel.p.x, pel.p.y - DIM.pelvisY, pel.p.z);
 
     // --- torso pose
@@ -551,18 +587,35 @@ export class Fighter {
     if (this.phase === 'pickup') lean = 0.8 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI);
     lean += 0.1 * (1 - smooth(0, 0.5, this.stamina)) + 0.015 * Math.sin(this.breath * 2) + 0.3 * this.crouch * (1 - kneel) - 0.42 * this.leanZ + 0.25 * smooth(0, 0.22, this.landT);
     roll -= 0.5 * this.leanX; if (this.vit.spilled) lean += 0.18;
+    if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
     const tone = sup * (this.phase === 'stunned' ? 0.45 : 1) * (this.alive ? 1 : 0.35);
     qa.setFromAxisAngle(X, -lean * 0.4);
     qb.setFromAxisAngle(Y, twist * 0.35);
-    drive(pel, qc.copy(this.frameQ).multiply(qb).multiply(qa), 16, 0.35, 260 * tone * dt, this.yawRate);
+    if (this.mount) { const h = this.mount; qc.copy(h.body.q).multiply(qb.setFromAxisAngle(Y, wrap(this.heading - h.heading) * 0.62 + twist * 0.2)); } else qc.copy(this.frameQ).multiply(qb).multiply(qa);
+    drive(pel, qc, 16, 0.35, 260 * tone * dt, this.yawRate);
     qa.setFromAxisAngle(X, -lean); qb.setFromAxisAngle(Y, twist); qd.setFromAxisAngle(Z, roll);
     drive(chest, qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd), 18, 0.35, 260 * tone * dt, this.yawRate);
     qa.setFromAxisAngle(X, clamp(this.pitch * 0.5, -0.4, 0.3) - lean * 0.3 - (yielding ? 0.5 : 0));
     if (this.rig.has('head')) drive(parts.head, qc.copy(this.frameQ).multiply(qa), 14, 0.3, 200 * tone * dt, this.yawRate);
 
-    this.driveLegs(dt, tone, kneel);
+    if (this.mount) this.straddle(dt, tone); else this.driveLegs(dt, tone, kneel);
     this.driveArms(dt, tone);
     for (const r of main) r.writeVel();
+  }
+
+  /** Hips to the saddle, moving as it moves. */
+  private saddle(dt: number) {
+    const h = this.mount!, pel = this.rig.parts.pelvis, at = h.seat(tmp1, tmp2), k = smooth(0, 1, this.seated); if (k < 1) { tmp3.copy(this.seatFrom).lerp(at, k); tmp3.y = Math.max(this.seatFrom.y + (at.y + 0.25 - this.seatFrom.y) * smooth(0, 0.6, this.seated), at.y * k); if (this.seated > 0.6) tmp3.y = at.y + 0.25 * (1 - smooth(0.6, 1, this.seated)); at.copy(tmp3); }
+    tmp3.copy(at).sub(pel.p).multiplyScalar(k < 1 ? 14 : 26); if (tmp3.length() > 7) tmp3.setLength(7); tmp3.add(tmp2).sub(pel.v).multiplyScalar(0.55);
+    for (const n of BODY_PARTS) if (this.rig.has(n)) this.rig.parts[n].v.addScaledVector(tmp3, n === 'pelvis' ? 1 : n === 'chest' ? 0.85 : 0.7);
+    for (const n of [...LEG_R.slice(1), ...LEG_L.slice(1)]) if (this.rig.has(n)) this.rig.parts[n].v.addScaledVector(tmp3, 0.6);
+    for (const f of this.feet) { f.t = 1; f.pos.set(pel.p.x, 0, pel.p.z); }
+  }
+  /** Legs down the horse's sides; there are no stirrups yet, so the thighs do the holding. */
+  private straddle(dt: number, tone: number) {
+    const h = this.mount!, parts = this.rig.parts, pel = parts.pelvis, post = 0.03 * Math.sin(h.time * 9) * Math.min(1, h.speed / 3);
+    for (const s of [1, -1]) { const names = s > 0 ? LEG_R : LEG_L; if (!this.rig.has(names[0])) continue; const hip = tmp2.set(s * DIM.hipX, DIM.hipY - DIM.pelvisY, 0).applyQuaternion(pel.q).add(pel.p), ankle = tmp3.set(s * 0.335, 1.62 - 1.18 + 0.36 + post - 1.18, -0.16); ankle.y = 0.86 - 1.18 + post; ankle.applyQuaternion(h.body.q).add(h.body.p);
+      twoBone(hip, ankle, DIM.thigh, DIM.shin, tmp5.set(s * 0.55, 0.1, -1).applyQuaternion(h.body.q), true, qa, qb); drive(parts[names[0]], qa, 40, 0.6, 1300 * tone * dt, 0); if (this.rig.has(names[1])) drive(parts[names[1]], qb, 40, 0.6, 1300 * tone * dt, 0); if (this.rig.has(names[2])) drive(parts[names[2]], qc.copy(h.body.q).multiply(qd.setFromAxisAngle(Y, -s * 0.2)), 30, 0.5, 900 * tone * dt, 0); }
   }
 
   /** Walk to where a finishing move can be made from. */
@@ -662,6 +715,11 @@ export class Fighter {
       hand.set(s * 0.2, 1.02 - 0.06 * tired, -0.36).lerp(tmpB.set(s * 0.02 + sway, 1.45 + sway * 0.6, 0).addScaledVector(fwd, 0.66), drawn);
       blade.set(-s * 0.55, 0.62, -0.5).lerp(tmpB.set(-s * 0.12, Math.cos(p), Math.sin(p)), drawn).normalize(); edge.set(0, 0, -1).lerp(fwd, drawn);
       return drawn > 0.4 ? { torque: 34, force: 420, stiff: 20 } : { ...TUNE.hold, stiff: 13 };
+    }
+    if (this.weapon?.def.couch && ['ready', 'recover', 'windup', 'stunned'].includes(this.phase) && !this.guarding && (this.mount || this.phase !== 'windup')) {
+      // Carried upright; levelled under the arm for the charge.
+      const k = this.phase === 'windup' ? smooth(0, 0.42, this.phaseT) : 0; hand.set(s * 0.32, 1.02, -0.12).lerp(tmpB.set(s * 0.25, 1.14, -0.06), k); blade.set(s * 0.10, 0.94, -0.33).lerp(tmpB.copy(fwd).setX(-s * 0.055), k).normalize(); edge.set(1, 0, 0);
+      return k > 0.5 ? { torque: 150, force: 700, stiff: 15 } : { torque: 60, force: 420, stiff: 9 };
     }
     if (this.phase === 'windup' || this.phase === 'release') {
       const rel = this.phase === 'release';
@@ -906,6 +964,8 @@ export class Fighter {
       if (this.phase === 'release') oh.set(o * 0.2, 1.48 - 0.3 * sn, 0.14 + 0.12 * smooth(0, 0.1, this.phaseT)); else { const far = 0.52 - 0.6 * this.pull; oh.set(o * 0.03, 1.47 + sn * far, -c * far); if (k < 0.12) oh.lerp(tmpB.set(o * 0.3, 0.95, 0.05), 1 - k / 0.12); }
     }
     if (this.phase === 'swap') oh.set(o * 0.2, 0.98, -0.1);
+    if (w?.def.couch && !this.shield && this.phase !== 'pickup' && this.phase !== 'punch') { oh.copy(w.p).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(w.q), 0.42).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()); }
+    else if (this.mount && !this.shield && (this.phase === 'ready' || this.phase === 'release' || this.phase === 'recover' || (this.phase === 'windup' && !w?.def.bow))) oh.set(0, 1.62 - 0.36, -0.34).setY(1.04); // the rein hand
     if (this.shield) { this.carry(o, oh, dt, tone); return; }
     this.toWorld(oh);
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
@@ -969,7 +1029,7 @@ export function rotErr(from: Quaternion, to: Quaternion, out: Vector3): Vector3 
 }
 const qi2 = new Quaternion(), qe2 = new Quaternion();
 /** What a man held for the finish wants: nothing. */
-const HELD: Intent = idleIntent();
+const HELD: Intent = idleIntent(), SEAT: Intent = idleIntent();
 const [m1, m2, m3, m4] = Array.from({ length: 4 }, () => new Vector3());
 
 /** Muscle: turn a body toward a pose, changing its spin by at most `maxDw` this step. */

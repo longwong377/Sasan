@@ -7,7 +7,7 @@ import { geometry, pack, shape } from './assets';
 import { weaponMaterial } from './materials';
 import { arrowMesh, loadArrow } from './arrows';
 
-const FILES: Record<string, string> = { 'sasanian-sword': 'sword', spathion: 'spathion', mace: 'mace', oxmace: 'oxmace', axe: 'axe', spear: 'spear', dagger: 'dagger', shield: 'shield', scutum: 'scutum', bow: 'bow' };
+const FILES: Record<string, string> = { 'sasanian-sword': 'sword', spathion: 'spathion', mace: 'mace', oxmace: 'oxmace', axe: 'axe', spear: 'spear', dagger: 'dagger', shield: 'shield', scutum: 'scutum', bow: 'bow', lance: 'lance' };
 const geos = new Map<string, THREE.BufferGeometry>();
 export async function loadArms(ids: Iterable<string>) {
   if ([...ids].includes('bow')) await loadArrow();

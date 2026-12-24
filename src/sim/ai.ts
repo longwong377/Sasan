@@ -289,12 +289,49 @@ export class Archer implements Mind {
     }
     this.blade = false; const i = idleIntent(bearing(me, foe)); if (!bow) { i.swap = me.phase === 'ready' && me.spare[0] === 'bow'; if (me.phase === 'ready' && me.spare[0] !== 'bow') i.swap = true; return i; }
     // Lead him, and miss a little: more when hurried, less for a master.
-    const v = foe.rig.parts.pelvis.v, time = d / me.weapon.def.bow!.speed; this.wait -= dt;
+    const mine = me.rig.parts.pelvis.v, share = me.mount ? 0.2 : 1, v = { x: foe.rig.parts.pelvis.v.x - mine.x * share, z: foe.rig.parts.pelvis.v.z - mine.z * share }, time = d / me.weapon.def.bow!.speed; this.wait -= dt;
     if (me.phase === 'ready') {
       if (this.wait <= 0 && me.stamina > 0.25) { i.attack = true; this.hold = 0.05 + this.rng() * (0.5 + this.skill.reaction); const k = (0.05 + this.skill.slop * 0.55) * (0.35 + d / 14); this.err.set((this.rng() + this.rng() - 1) * k, (this.rng() + this.rng() - 1) * k, (this.rng() + this.rng() - 1) * k); }
       if (this.rng() < dt * 0.5) this.strafe = -this.strafe; i.moveX = this.strafe * 0.5; i.moveZ = d < 7 ? -0.8 : d > 20 ? 0.8 : 0;
     } else if (me.phase === 'windup') { i.attack = me.phaseT < me.windupTime + this.hold; if (!i.attack) this.wait = 0.5 + this.skill.tempo * (0.35 + 0.5 * this.rng()); }
     const c = foe.rig.parts.chest.p, tx = c.x + v.x * time + this.err.x, tz = c.z + v.z * time + this.err.z; i.aim = { x: tx, y: c.y - 0.02 + this.err.y, z: tz }; i.yaw = Math.atan2(-(tx - me.pos.x), -(tz - me.pos.z)); i.pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(i.aim.y - 1.45, d) + 4.9 * time * time / Math.max(d, 1)));
     return i;
+  }
+}
+
+/** A horseman: rides through his man, strikes in passing, wheels and comes again. With a bow he circles instead. */
+export class Rider implements Mind {
+  private foot: Mind; private state: 'charge' | 'past' | 'wheel' = 'charge'; private t = 0; private side = 1; private slack = 0;
+  constructor(readonly skill: Skill, private rng: Rng, archer = false) { this.foot = archer ? new Archer(skill, rng) : new Swordsman(skill, rng); this.slack = (rng() - 0.5) * 0.5; }
+  think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
+    const h = me.mount; if (!h || !me.weapon) { const i = this.foot.think(me, foe, loose, all); if (h) i.reins = this.steer(me, bearing(me, foe) + Math.PI, 0.5); return i; }
+    this.t += 1 / HZ; const face = bearing(me, foe), d = gap(me, foe), bow = !!me.weapon.def.bow;
+    if (bow) {
+      const i = this.foot.think(me, foe, loose, all), out = 15; i.moveX = i.moveZ = 0; const turn = Math.max(-1.1, Math.min(1.1, (out - d) * 0.12)); i.swap = me.quiver <= 0 && me.phase === 'ready';
+      if (me.quiver > 0) i.feint = false; i.reins = this.steer(me, face + this.side * (Math.PI / 2 + turn), d < 7 ? 0.85 : 0.5); return i;
+    }
+    if (me.quiver > 0 && me.spare[0] === 'bow' && d > 22 && me.phase === 'ready' && this.rng() < 0.002) { const i = idleIntent(face); i.swap = true; return i; }
+    const i = idleIntent(face), lance = !!me.weapon.def.couch, side = foe.mount ? 0.95 : lance ? 0.62 : 0.98, v = foe.rig.parts.pelvis.v, ahead = Math.min(1.2, d / Math.max(3, h.speed));
+    if (!foe.able) { i.reins = this.steer(me, d < 6 ? face + 1.9 : face + 1.2, 0.3); return i; }
+    const rel = Math.abs(wrap(face - h.heading));
+    if (this.state === 'charge') {
+      // Aim to put him just off the weapon side.
+      const px = foe.pos.x + v.x * ahead * 0.8, pz = foe.pos.z + v.z * ahead * 0.8, dx = px - me.pos.x, dz = pz - me.pos.z, l = Math.hypot(dx, dz) || 1, off = me.side * (side + this.slack * 0.3), tx = px + (dz / l) * off, tz = pz - (dx / l) * off;
+      i.reins = this.steer(me, Math.atan2(-(tx - me.pos.x), -(tz - me.pos.z)), rel > 1 ? 0.3 : d < 5 && h.speed < 2.5 ? 0.45 : lance || foe.mount ? 0.9 : 0.72); if ((d < 2.2 && rel > 1.35) || (d < 1.6 && h.speed > 3)) { this.state = 'past'; this.t = 0; }
+    } else if (this.state === 'past') { i.reins = this.steer(me, h.heading, 0.75); if (d > 11 + 5 * this.slack || this.t > 2.6) { this.state = 'wheel'; this.t = 0; this.side = this.rng() < 0.5 ? 1 : -1; } }
+    else { i.reins = this.steer(me, face, 0.36); if (rel < 0.35 || this.t > 4) { this.state = 'charge'; this.slack = (this.rng() - 0.5) * 0.6; } }
+    const c = foe.rig.parts[this.slack > 0.2 && !lance ? 'head' : 'chest'].p, sh = me.rig.parts.chest.p; i.pitch = Math.atan2(c.y - sh.y - 0.05, Math.max(0.6, d - 0.25)); if (!lance) i.pitch *= 0.95;
+    const reach = 0.5 + me.weapon.def.length, close = Math.max(0.5, h.speed * Math.cos(rel)), when = (d - reach * 0.8) / close;
+    if (lance) { i.attack = this.state === 'charge' && d < 22 && rel < 0.7 && !(me.phase === 'recover'); i.yaw = Math.atan2(-(c.x + v.x * 0.1 - sh.x), -(c.z + v.z * 0.1 - sh.z)) + me.side * 0.05; if (d < 3 && h.speed < 2.5 && me.spare.length && me.phase === 'ready') i.swap = true; return i; }
+    // A cut across his path: from the right for a man on the right.
+    i.dirX = -me.side * 0.75 * (rel > 1.9 ? -1 : 1); i.dirY = -0.62; if (me.phase === 'ready' && me.stamina > 0.12 && this.state !== 'wheel' && when < me.windupTime + 0.12 && when > -0.3) i.attack = true;
+    else if (me.phase === 'windup') { i.dirX = me.dir.x; i.dirY = me.dir.y; i.attack = !(when < 0.05 && me.phaseT > me.windupTime * 0.8) && me.phaseT < 1.9; }
+    else if (me.phase === 'ready' && (foe.phase === 'windup' || foe.phase === 'release') && d < 3) { i.guard = true; i.guardX = -foe.dir.x * 0.7; i.guardY = foe.dir.y * -0.6; }
+    return i;
+  }
+  /** Turn toward a heading, but never ride into a wall. */
+  private steer(me: Fighter, to: number, go: number) {
+    const h = me.mount!, room = 3 + Math.min(10, h.speed * 1.3), lx = me.field.x - room, lz = me.field.z - room, fx = -Math.sin(h.heading), fz = -Math.cos(h.heading), x = me.pos.x, z = me.pos.z; if ((Math.abs(x) > lx && x * fx > 0) || (Math.abs(z) > lz && z * fz > 0)) { to = Math.atan2(x, z); go = Math.min(go, 0.5); }
+    return { go, turn: Math.max(-1, Math.min(1, -wrap(to - h.heading) * 2.2)) };
   }
 }

@@ -13,7 +13,13 @@ export const FINISH_WORDS: Record<FinishKind, string> = { behead: 'take his head
 /** who: how to name each fighter, by index. */
 export type Names = (i: number) => string;
 
-export function describe(e: SimEvent, me: number, name: Names): Line | null {
+export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line | null {
+  if (e.type === 'beast') {
+    if (rider !== me && e.by !== me) return null; const mine = rider === me, whose = mine ? 'your' : rider >= 0 ? `${name(rider)}'s` : 'the', by = e.by >= 0 && !mine; if (e.dead) return { text: `${cap(whose)} horse is down`, detail: mine ? 'Get clear and get up.' : 'He is on his feet like you now, if he can stand.', tone: mine ? 'bad' : 'good' };
+    return e.stopped ? { text: `${cap(whose)} horse's armour turned it`, detail: by ? 'Strike behind the saddle, or at the legs.' : '', tone: mine ? 'good' : 'plain' } : e.harm > 0.04 ? { text: `${mine ? 'Your' : cap(whose)} horse is hurt`, detail: mine ? 'It will slow and it may throw you.' : '', tone: mine ? 'bad' : 'good' } : null;
+  }
+  if (e.type === 'mount') return e.thrown ? { text: e.who === me ? 'You are thrown from the saddle' : `${cap(name(e.who))} is out of the saddle`, detail: e.who === me ? 'Up, before he comes round again.' : 'Now, while he is down.', tone: e.who === me ? 'bad' : 'good' } : null;
+  if (e.type === 'trample') return e.by === me ? { text: `You rode ${name(e.who)} down`, detail: '', tone: 'good' } : e.who === me ? { text: 'You were ridden down', detail: 'Step aside late, and cut as he passes.', tone: 'bad' } : null;
   if (e.type === 'hit') {
     const mine = e.attacker === me; if (!mine && e.victim !== me) return null; const foe = name(mine ? e.victim : e.attacker), part = PART_WORDS[e.part];
     const shot = e.weapon === 'Arrow', verb = shot ? 'arrow' : { cut: 'cut', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind], whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);

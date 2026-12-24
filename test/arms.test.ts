@@ -37,3 +37,26 @@ describe('bow and shield', () => {
     for (let n = 0; n < HZ * 2; n++) { a.intent = idleIntent(0); a.intent.swap = n === 100; w.step(); } expect(a.weapon?.def.id).toBe('mace'); expect(a.side).toBe(1); expect(a.shield).toBeTruthy(); expect(a.spare).toEqual(['bow']); expect(w.weapons.length).toBe(3); w.dispose();
   });
 });
+
+describe('horses', () => {
+  const horse = { coat: 0, bard: false }, mail = ['quilted', 'mail', 'helm_persian'];
+  it('carries its rider at a gallop without shaking him loose', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'sasanian-sword', armour: mail, mount: horse, x: 0, z: 40, yaw: 0 }, { name: 'b', weapon: 'mace', x: 40, z: -40 }], 9, 'plain'), a = w.fighters[0]; let worst = 0;
+    for (let n = 0; n < 6 * HZ; n++) { a.intent = idleIntent(a.mount!.heading); a.intent.reins = { go: 1, turn: n > 3 * HZ ? 0.5 : 0 }; w.step(); worst = Math.max(worst, w.horses[0].seat(a.pos.clone()).distanceTo(a.pos)); }
+    expect(a.mount).toBe(w.horses[0]); expect(w.horses[0].speed).toBeGreaterThan(9); expect(worst).toBeLessThan(0.06); expect(a.rig.parts.chest.p.y).toBeGreaterThan(1.7); w.dispose();
+  });
+  it('drops its rider when it is killed, and he can get up again', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'sasanian-sword', armour: mail, mount: horse, x: 0, z: 40, yaw: 0 }, { name: 'b', weapon: 'mace', x: 40, z: -40 }], 9, 'plain'), a = w.fighters[0];
+    for (let n = 0; n < 2 * HZ; n++) { a.intent = idleIntent(0); a.intent.reins = { go: 0.6, turn: 0 }; w.step(); } w.horses[0].die(); let y = 0; for (let n = 0; n < 7 * HZ; n++) { a.intent = idleIntent(0); w.step(); y = a.pos.y; }
+    expect(a.mount).toBeNull(); expect(a.alive).toBe(true); expect(y).toBeGreaterThan(0.75); expect(w.horses[0].p.y).toBeLessThan(0.75); w.dispose();
+  });
+  it('a couched lance at speed goes through mail', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'lance', armour: mail, mount: horse, x: 0.4, z: 24, yaw: 0 }, { name: 'b', weapon: 'mace', armour: mail, x: 0, z: -12, yaw: Math.PI }], 9, 'plain'), [a, b] = w.fighters; let hard = 0;
+    for (let n = 0; n < 7 * HZ && !hard; n++) { const c = b.rig.parts.chest.p, s = a.rig.parts.chest.p, d = Math.hypot(c.x - s.x, c.z - s.z); a.intent = idleIntent(Math.atan2(-(c.x - s.x), -(c.z - s.z)) + 0.05); a.intent.pitch = Math.atan2(c.y - s.y, d); a.intent.attack = true; if (a.mount) a.intent.reins = { go: 0.9, turn: 0 }; b.intent = idleIntent(Math.PI); w.step(); for (const e of w.drain()) if (e.type === 'hit' && e.weapon === 'Lance') { hard = e.energy; expect(['deep', 'ruined', 'fatal']).toContain(e.severity); } }
+    for (let n = 0; n < 0.2 * HZ; n++) w.step(); expect(hard).toBeGreaterThan(300); expect(b.phase).toBe('down'); w.dispose();
+  });
+  it('a man pushed through the gap in the bridge is lost to the river', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'mace', x: 0, z: 0 }, { name: 'b', weapon: 'mace', x: -3.2, z: -2.6 }], 3, 'bridge'), b = w.fighters[1]; for (let n = 0; n < HZ * 0.5; n++) w.step(); for (const r of b.rig.main) { r.readVel(); r.v.x -= 5; r.v.y += 1; r.writeVel(); } b.shake(3);
+    let wet = false; for (let n = 0; n < 5 * HZ; n++) { w.step(); for (const e of w.drain()) if (e.type === 'splash') wet = true; } expect(wet).toBe(true); expect(b.alive).toBe(false); w.dispose();
+  });
+});

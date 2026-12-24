@@ -86,12 +86,12 @@ def texels(m, W, H):
     tri = np.full((H, W), -1, np.int32); bary = np.zeros((H, W, 3)); uv = m.uv.copy(); uv[:, 1] = 1 - uv[:, 1]; _raster(uv, m.f.astype(np.int64), W, H, tri, bary)
     r, c = np.nonzero(tri >= 0); f = m.f[tri[r, c]]; b = np.clip(bary[r, c], 0, 1); b /= b.sum(1, keepdims=True)
     g = lambda a: (a[f] * b[..., None]).sum(1)
-    n = g(m.n); n /= np.linalg.norm(n, axis=1, keepdims=True); t = g(m.t); t -= n * (t * n).sum(1, keepdims=True); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    n = g(m.n); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); t = g(m.t); t -= n * (t * n).sum(1, keepdims=True); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
     return r, c, g(m.v), n, t, m.w[f[:, 0]]
 
 def dilate(img, mask, n=8):
     """Bleed colours outward so seams never show the background."""
-    img = img.astype(np.float32); mask = mask.copy()
+    img = img.astype(np.float32); mask = mask & np.isfinite(img).all(-1); img[~mask] = 0
     for _ in range(n):
         s = np.zeros_like(img); k = np.zeros(mask.shape, np.float32)
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):

@@ -181,6 +181,11 @@ def spear():
     """A short heavy javelin: stab with it, or throw it."""
     def fn(x, y, z): r = np.sqrt(x * x + z * z + 1e-12); s = np.maximum(r - np.interp(np.clip(y, .60, .72), [.60, .72], [.0150, .0078]), np.maximum(.598 - y, y - .73)); return {'iron': s, 'bronze': np.minimum(np.sqrt((r - .0148) ** 2 + (y - .604) ** 2), np.sqrt((r - .0128) ** 2 + (y - .640) ** 2)) - .0028}
     w = lambda y: .0040 + .0165 * np.maximum(np.sin(np.clip((y - .705) / .175, 0, 1) ** .62 * np.pi), 0) ** .9; forge('spear', [Tube(-.62, -.10, lambda y: .0115 + 0 * y, 'wood', 5), Tube(-.10, .11, lambda y: .0127 + 0 * y, 'hide', 5, 10, 1.6), Tube(.11, .61, lambda y: .0115 + 0 * y, 'wood', 5), butt(-.625, .0130), Blade(.708, .886, lambda y: np.where(y > .884, 1e-5, w(y)), lerp([.70, .88], [.0062, .0022]), 14, (0, 0, 0), 1.5), Clump((-.019, .019), (.594, .735), (-.019, .019), .0011, 260, fn, 1.4)], 1024, 256)
+def lance():
+    """The horseman's long lance: ash shaft, long socketed iron point, bronze shoe."""
+    def fn(x, y, z): r = np.sqrt(x * x + z * z + 1e-12); s = np.maximum(r - np.interp(np.clip(y, 1.955, 2.10), [1.955, 2.10], [.0185, .0085]), np.maximum(1.95 - y, y - 2.11)); return {'iron': s, 'bronze': np.minimum(np.sqrt((r - .0180) ** 2 + (y - 1.96) ** 2), np.sqrt((r - .0155) ** 2 + (y - 2.005) ** 2)) - .0032}
+    w = lambda y: .0050 + .0170 * np.maximum(np.sin(np.clip((y - 2.085) / .19, 0, 1) ** .55 * np.pi), 0) ** .9; t = lambda y: .0135 + .0030 * np.clip((1.9 - np.abs(y)) / 1.9, 0, 1)
+    forge('lance', [Tube(-1.10, -.16, t, 'wood', 10), Tube(-.16, .62, lambda y: t(y) + .0014, 'hide', 9, 10, 1.4), Tube(.62, 1.96, t, 'wood', 13), butt(-1.105, .0155, 'bronze'), Blade(2.085, 2.25, lambda y: np.where(y > 2.248, 1e-5, w(y)), lerp([2.08, 2.24], [.0070, .0022]), 14, (0, 0, 0), 1.5), Clump((-.022, .022), (1.945, 2.115), (-.022, .022), .0012, 300, fn, 1.4)], 1024, 256)
 RED, CREAM, BLUE, OCHRE, INK = (np.array(c, float) for c in ((.33, .028, .020), (.62, .52, .36), (.030, .075, .16), (.46, .23, .045), (.022, .017, .016)))
 def persian_face(R):
     def f(p):

@@ -21,7 +21,7 @@ const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3()
 
 export interface Struck { fighter: Fighter; part: PartName; r: Rigid; slice: Slice; pos: Vector3; local: Vector3; d: Vector3; energy: number; speed: number }
 export class Shafts {
-  readonly list: Shaft[] = []; readonly marks: Mark[] = []; private next = 0; walls = 9;
+  readonly list: Shaft[] = []; readonly marks: Mark[] = []; private next = 0; walls: { x: number; z: number; drop?: boolean } = { x: 9, z: 9 };
   constructor(private max = 260) {}
   loose(p: Vector3, v: Vector3, by: number, team: number, might = 1): Shaft {
     const d = v.clone().normalize(), s: Shaft = { id: this.next++, p: p.clone(), v: v.clone(), d, prevP: p.clone(), prevD: d.clone(), by, team, might, age: 0, state: 'fly', in: null, at: new Vector3(), look: new Vector3() };
@@ -60,7 +60,7 @@ export class Shafts {
       if (take) { take(); continue; }
       s.p.addScaledVector(s.v, dt);
       if (s.p.y <= 0.02) { const k = (s.prevP.y - 0.02) / Math.max(1e-5, s.prevP.y - s.p.y); s.p.lerpVectors(s.prevP, s.p, Math.max(0, Math.min(1, k))); if (s.d.y > -0.16) { s.d.y = 0; s.d.normalize(); } else s.p.addScaledVector(s.d, 0.07); s.state = 'rest'; ground(s); }
-      else if (Math.max(Math.abs(s.p.x), Math.abs(s.p.z)) > this.walls || s.age > 6) { s.state = 'rest'; ground(s); }
+      else if ((!this.walls.drop && Math.abs(s.p.x) > this.walls.x) || Math.abs(s.p.z) > this.walls.z || s.age > 6) { s.state = 'rest'; ground(s); }
     }
   }
   /** A limb was cut: arrows standing past the cut go with it. */

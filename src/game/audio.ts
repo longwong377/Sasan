@@ -1,12 +1,13 @@
 // All sound is synthesised here, so there is nothing to license.
 type P = { x: number; y: number; z: number };
-type Air = 'yard' | 'temple' | 'vault' | 'dream';
+type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Mouth shapes as resonances (Hz). */
 const VOWELS = { a: [760, 1180, 2600], o: [470, 830, 2400], e: [520, 1700, 2500], u: [330, 720, 2250] };
 const AIRS: Record<Air, { wet: number; len: number; dull: number; wind: number; tone: number; fire: number }> = {
   yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.03, tone: 260, fire: 0 }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.075, tone: 420, fire: 0.5 },
-  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.018, tone: 180, fire: 0.16 }, dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, tone: 200, fire: 0 },
+  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.018, tone: 180, fire: 0.16 }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.05, tone: 330, fire: 0 }, town: { wet: 0.12, len: 0.9, dull: 2200, wind: 0.05, tone: 210, fire: 1 }, passage: { wet: 0.3, len: 2.2, dull: 2000, wind: 0.05, tone: 380, fire: 0.1 }, bridge: { wet: 0.06, len: 0.8, dull: 2200, wind: 0.085, tone: 520, fire: 0.05 }, garden: { wet: 0.12, len: 0.8, dull: 2800, wind: 0.02, tone: 420, fire: 0.05 },
+  dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, tone: 200, fire: 0 },
 };
 export class Sound {
   ctx: AudioContext | null = null; out!: GainNode; private dry!: GainNode; private room!: ConvolverNode; private wet!: GainNode; noise!: AudioBuffer; volume = 0.8; private air: Air = 'yard';
@@ -89,6 +90,15 @@ export class Sound {
   cloth(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.12); this.burst(n, 'bandpass', 1900, 0.8, 0.5, 0.16, 0, 900); }
   /** Horn and sinew under strain, the string let go, and an arrow going home. */
   creak(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.16); for (let k = 0; k < 9; k++) this.burst(n, 'bandpass', rnd(420, 900), 14, rnd(0.3, 0.9), 0.05, 0.1 + k * rnd(0.05, 0.085)); }
+  private hoofAt = 0;
+  /** A hoof: a hollow knock, a thump, and at speed the spray of what it throws up. */
+  hoof(p: P, hard: number) { if (!this.ctx) return; const now = this.ctx.currentTime; if (now - this.hoofAt < 0.022) return; this.hoofAt = now; const n = this.chain(p, 0.16 + 0.55 * hard), soft = this.air === 'plain' || this.air === 'temple' || this.air === 'garden', f = rnd(130, 175); this.tone(n, f, f * 0.45, 0.9, 0.09, 'triangle'); this.burst(n, 'lowpass', soft ? 420 : 900, 0.8, 0.7, 0.07); if (!soft) this.tone(n, rnd(760, 1000), 480, 0.35, 0.035); if (hard > 0.35) this.burst(n, 'bandpass', 1500, 0.7, 0.16 * hard, 0.14, 0.02); }
+  /** A horse's scream: a high broken note that falls and shakes. */
+  neigh(p: P, k: number) {
+    if (!this.ctx || !this.may(900, 0.8)) return; const c = this.ctx, t = c.currentTime, n = this.chain(p, 0.5 * k), o = c.createOscillator(), a = c.createGain(), v = c.createOscillator(), vg = c.createGain(), len = rnd(0.9, 1.4), f0 = rnd(850, 1050); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 0.6, t); o.frequency.linearRampToValueAtTime(f0, t + 0.12); o.frequency.exponentialRampToValueAtTime(f0 * 0.42, t + len); v.frequency.setValueAtTime(15, t); v.frequency.linearRampToValueAtTime(9, t + len); vg.gain.value = f0 * 0.09; v.connect(vg).connect(o.frequency);
+    a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(0.5, t + 0.08); a.gain.setValueAtTime(0.45, t + len * 0.5); a.gain.exponentialRampToValueAtTime(0.0005, t + len); for (const [f, q, g] of [[1100, 3, 1], [2300, 4, 0.7], [3600, 5, 0.35]]) { const b = c.createBiquadFilter(), h = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; h.gain.value = g; o.connect(b).connect(h).connect(a); } a.connect(n); o.start(t); v.start(t); o.stop(t + len + 0.05); v.stop(t + len + 0.05); this.burst(n, 'bandpass', 1800, 1, 0.12, len, 0, 900);
+  }
+  splash(p: P) { if (!this.ctx) return; const n = this.chain({ x: p.x, y: 0, z: p.z }, 0.9); this.burst(n, 'lowpass', 300, 0.7, 1.2, 0.35, 0, 1600); this.burst(n, 'bandpass', 1400, 0.6, 0.6, 1.1, 0.06, 500); for (let k = 0; k < 8; k++) this.tone(n, rnd(300, 700), rnd(700, 1300), 0.12, 0.06, 'sine', 0.25 + Math.random() * 0.7); }
   twang(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.55), f = rnd(135, 160); this.tone(n, f, f * 0.93, 0.7, 0.22, 'triangle'); this.tone(n, f * 2.02, f * 1.9, 0.3, 0.12, 'sawtooth'); this.burst(n, 'bandpass', 1500, 1.2, 0.7, 0.05); this.burst(n, 'highpass', 3000, 0.7, 0.25, 0.22, 0.02, 1200); }
   stick(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.5); this.tone(n, 230, 110, 0.7, 0.07, 'triangle'); this.burst(n, 'lowpass', 1400, 0.8, 0.8, 0.04); this.tone(n, 64, 58, 0.3, 0.3, 'sawtooth'); }
   drop(p: P) { this.armour(p, 0.5, false); this.clash(p, 0.12, false, false); }

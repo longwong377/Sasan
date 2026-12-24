@@ -31,6 +31,14 @@ def rubble(n=1024):
 def earth(n=1024):
     m = 3.0; a, b, f = nz(n, 4, 31, 5), nz(n, 22, 32, 5), nz(n, 160, 33, 3); d1, d2, ident, k = cells(n, m, 46, 34, 1, 1); r = pick(ident, k, 1, -.02, .017); peb = np.sqrt(np.maximum(1 - (d1 / np.maximum(r, 1e-4)) ** 2, 0)) * (r > .004); s1, _, i2, k2 = cells(n, m, 120, 35, 1, 1); r2 = pick(i2, k2, 2, -.006, .007); grit = np.sqrt(np.maximum(1 - (s1 / np.maximum(r2, 1e-4)) ** 2, 0)) * (r2 > .002)
     h = a * 9 + b * 5 + f * 1.4 + peb * np.maximum(r, 0) * 620 + grit * np.maximum(r2, 0) * 500; c = lerp(tint((n, n), (.36, .262, .165)), tint((n, n), (.475, .365, .245)), st(-.4, .5, a + .5 * b)); c = mott(c, (.16, f), (.12, b)); st_c = np.array([(.42, .37, .31), (.30, .26, .22), (.50, .43, .34)])[np.random.default_rng(3).integers(0, 3, k)[ident]]; c = lerp(c, st_c, np.clip(peb * 2, 0, .85)); c = lerp(c, tint((n, n), (.44, .38, .30)), np.clip(grit * 1.5, 0, .5)); save('earth', h, m * 1000, c)
+def steppe(n=1024):
+    """Dry grass lying every way over pale earth."""
+    from scipy.ndimage import gaussian_filter as G; m = 4.0; a, b, f = nz(n, 4, 131, 5), nz(n, 18, 132, 5), nz(n, 150, 133, 3); r = np.random.default_rng(17); H = np.zeros((n, n)); T = np.zeros((n, n))
+    for i in range(16000):
+        x, y = r.random(2) * n; t = r.normal(.9, 1.0); L = r.uniform(9, 30); k = np.arange(0, L, .6); c = r.normal(0, .02); X = (x + np.cos(t + c * k) * k).astype(int) % n; Y = (y + np.sin(t + c * k) * k).astype(int) % n; v = r.uniform(.35, 1); w = np.sin(np.pi * k / L) ** .5
+        if a[int(y), int(x)] + .5 * b[int(y), int(x)] < -.35 * r.random(): continue
+        H[Y, X] = np.maximum(H[Y, X], v * w); T[Y, X] = v
+    H = G(H, .7, mode='wrap'); T = G(T, .7, mode='wrap'); on = np.clip(H * 2.2, 0, 1); h = a * 8 + b * 4 + f * 1.2 + H * 9; base = lerp(tint((n, n), (.34, .27, .17)), tint((n, n), (.44, .355, .235)), st(-.4, .5, a + .5 * b)); gr = lerp(tint((n, n), (.36, .315, .155)), tint((n, n), (.60, .515, .30)), np.clip(T * 1.4 - .2, 0, 1)); gr = lerp(gr, tint((n, n), (.30, .325, .15)), st(.1, .6, nz(n, 5, 135, 4)) * .6); save('steppe', h, m * 1000, lerp(mott(base, (.14, f)), gr, on))
 def flags(n=1024):
     m = 3.6; x, y = grid(n, m); r = np.random.default_rng(41); e = .010 * nz(n, 9, 42, 3); H = np.array([.62, .50, .74, .56, .66, .52]); H = np.cumsum(H / H.sum() * m); j = np.searchsorted(H, np.clip(y, 0, m - 1e-6), side='right'); lo = np.concatenate([[0], H[:-1]])[j]; hi = H[j]; d = np.full((n, n), 9.); ident = np.zeros((n, n), int); num = 0
     for q in range(6):
@@ -135,6 +143,6 @@ def shield(n=512):
     x, y = grid(n, 1.); x, y = x * 2 - 1, 1 - y * 2; r, t = np.hypot(x, y), np.arctan2(y, x); f = nz(n, 7, 95, 5); c = tint((n, n), (.27, .040, .028)); k = 28; p = np.hypot(((t / 6.28318 * k) % 1 - .5) * 6.28318 / k * .84, r - .84) - .055; pet = r - (.30 + .22 * np.abs(np.cos(4 * t))); g = lambda q, w=.01: st(w, -w, q)
     for m_, col in ((g(np.abs(r - .84) - .10), (.045, .055, .12)), (g(p), (.58, .50, .36)), (g(np.abs(r - .73) - .014), (.52, .33, .09)), (g(np.abs(r - .95) - .014), (.52, .33, .09)), (g(pet), (.52, .33, .09)), (g(r - (.20 + .16 * np.abs(np.cos(4 * t + 1.5708)))), (.045, .055, .12))): c = lerp(c, tint((n, n), col), m_)
     wear = st(.25, .7, nz(n, 22, 96, 4) + .3 * f); c = lerp(mott(c, (.15, f)), tint((n, n), (.22, .15, .09)), wear * .8); h = nz(n, 30, 97) * .6 - wear * .5; save('shield', h, 840., c)
-ALL = ['leaf_cards', 'shield', 'brick', 'plaster', 'rubble', 'earth', 'flags', 'wood', 'marble', 'slab', 'heaven', 'snow', 'rock', 'rose', 'vine', 'palm', 'wings']
+ALL = ['leaf_cards', 'shield', 'brick', 'plaster', 'rubble', 'earth', 'steppe', 'flags', 'wood', 'marble', 'slab', 'heaven', 'snow', 'rock', 'rose', 'vine', 'palm', 'wings']
 if __name__ == '__main__':
     for f in (sys.argv[1:] or ALL): globals()[f]()

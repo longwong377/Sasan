@@ -15,6 +15,8 @@ export class Input {
   drag = { x: 0, y: 0 }; dir = { x: -0.8, y: -0.6 }; thrust = false; guard = { x: 0, y: 0 };
   /** A bow is in hand: the mouse looks freely and the left button draws. */
   bow = false;
+  /** An empty saddle stands within reach. */
+  steed = false;
   onPause = () => {}; onKey = (_: string) => {};
 
   constructor(private el: HTMLElement) {
@@ -47,7 +49,7 @@ export class Input {
 
   read(me: Fighter, foe: Fighter | null, dt: number): Intent {
     const s = 0.0024 * this.sensitivity; let dx = this.mx, dy = this.my; this.mx = this.my = 0;
-    const bow = (this.bow = !!me.weapon?.def.bow);
+    const bow = (this.bow = !!me.weapon?.def.bow), rides = !!me.mount;
     if (bow) { const k = me.phase === 'windup' ? 0.42 : 0.9; dx *= k; dy *= k; }
     else if (this.lmb && me.phase !== 'release') {
       const d = this.drag; d.x += dx; d.y -= dy; const l = Math.hypot(d.x, d.y); if (l > 90) { d.x *= 90 / l; d.y *= 90 / l; }
@@ -55,8 +57,8 @@ export class Input {
     } else if (this.rmb) {
       this.guard.x += dx / 85; this.guard.y -= dy / 85; const l = Math.hypot(this.guard.x, this.guard.y); if (l > 1) { this.guard.x /= l; this.guard.y /= l; dx *= 0.35; } else dx *= 0.08; dy *= 0.05;
     }
-    const turn = -dx * s; this.pitch = Math.max(-0.6, Math.min(bow ? 0.55 : 0.42, this.pitch - dy * s * (this.invert ? -0.8 : 0.8)));
-    if (this.lockOn && !bow && foe && foe.alive) {
+    const turn = -dx * s; this.pitch = Math.max(rides ? -1 : -0.6, Math.min(bow ? 0.55 : 0.42, this.pitch - dy * s * (this.invert ? -0.8 : 0.8)));
+    if (this.lockOn && !bow && !rides && foe && foe.alive) {
       const b = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z)); this.offset += turn; if (me.phase !== 'release') this.offset *= Math.exp(-(this.lmb ? 1 : 2.6) * dt);
       this.offset = Math.max(-1.7, Math.min(1.7, this.offset)); this.pitch *= Math.exp(-0.9 * dt); const to = wrap(b + this.offset - this.yaw); this.yaw += Math.abs(to) > 0.9 ? to * (1 - Math.exp(-12 * dt)) : to; // swing round to a new man, do not snap
     } else { this.yaw += turn; this.offset = 0; }
@@ -69,9 +71,19 @@ export class Input {
     i.attack = this.lmb; i.thrust = this.mmb || (this.lmb && this.thrust); i.dirX = this.dir.x; i.dirY = this.dir.y;
     i.guard = this.rmb; i.guardX = this.guard.x; i.guardY = this.guard.y; i.feint = t('KeyQ'); i.kick = t('KeyF'); i.jump = t('Space'); i.crouch = k('KeyC'); i.grab = t('KeyG'); i.hurl = t('KeyR') && !!me.weapon;
     i.swap = t('KeyZ') || t('Digit1');
-    i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && !me.prey && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon;
+    i.ride = t('KeyE') && !me.prey && (rides || (this.steed && !me.holding));
+    if (rides) this.assist(me, i, x);
+    i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && !me.prey && !i.ride && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon && !i.ride;
     return i;
   }
+  /** From the saddle: a blow finds the height of the man it is meant for, and a couched lance is steadied a little toward him. */
+  private assist(me: Fighter, i: Intent, turn: number) {
+    const h = me.mount!; if (!turn && !this.rmb) { /* the horse goes where it is pointed; only the keys turn it */ } let best: Fighter | null = null, bd = this.near; const lance = !!me.weapon?.def.couch, far = lance ? 14 : 3.4;
+    for (const f of this.others()) { if (f === me || f.team === me.team || !f.alive || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z), a = Math.abs(wrap(Math.atan2(-(f.pos.x - me.pos.x), -(f.pos.z - me.pos.z)) - this.yaw)); if (d > far || a > (lance ? 0.28 : 1.3)) continue; const s = d * (1 + a); if (s < bd) { bd = s; best = f; } }
+    if (!best || me.weapon?.def.bow || !(this.lmb || this.mmb || me.phase === 'release' || me.phase === 'windup')) return; const c = best.rig.parts.chest.p, sh = me.rig.parts.chest.p, d = Math.max(0.6, Math.hypot(c.x - sh.x, c.z - sh.z) - 0.2), to = Math.atan2(c.y + 0.05 - sh.y, d); i.pitch = i.pitch * 0.25 + to * 0.75;
+    if (lance && h.speed > 3) i.yaw += Math.max(-0.16, Math.min(0.16, wrap(Math.atan2(-(c.x - sh.x), -(c.z - sh.z)) + me.side * 0.05 - i.yaw))) * 0.75;
+  }
+  private readonly near = 99; others: () => Fighter[] = () => [];
   /** Key taps last until a simulation step has seen them. */
   consume() { this.taps.clear(); }
 }

@@ -3,8 +3,10 @@ import { Quaternion, Vector3 } from 'three';
 import { J, loadJolt } from './jolt';
 import { loadAnatomy } from './anatomy';
 import { FINISH_TIME, Fighter, PLAIN, type Gifts } from './fighter';
+import { groundOf, type Ground } from './grounds';
+import { Horse } from './horse';
 import { Shafts, lob, type Shaft, type Struck } from './shafts';
-import { Layer, NUM_LAYERS, PARTS, Weapon, initScratch, jr, makeFilters, type PartName, type PhysCtx, PART_NAMES, Rigid, type Split } from './rig';
+import { Layer, NUM_LAYERS, PARTS, Weapon, initScratch, setMover, jr, makeFilters, type PartName, type PhysCtx, PART_NAMES, Rigid, type Split } from './rig';
 import { crush, drive, under, type Crush, type Slice } from './strike';
 import type { FinishKind, HitKind, SimEvent, Vec } from './types';
 import { FULL } from './vitals';
@@ -16,7 +18,7 @@ export const HZ = 240;
 export const DT = 1 / HZ;
 export const YARD = 9;
 
-interface Ref { rigid: Rigid; fighter?: Fighter; part?: PartName; weapon?: Weapon }
+interface Ref { horse?: Horse; rigid: Rigid; fighter?: Fighter; part?: PartName; weapon?: Weapon }
 interface Touch { a: Ref; b: Ref; pos: Vector3; normal: Vector3; vel: Vector3; fresh: boolean }
 /** A blade inside a body. Until it is drawn out, or has gone right through, the two pass through each other. */
 interface Bite { w: Weapon; r: Rigid; vic: Fighter; point: boolean; yc: number; at: Vector3; u: Vector3; d: Vector3; stop: number; thick: number; through: boolean; t: number }
@@ -29,6 +31,7 @@ export interface FighterSpec {
   name: string; weapon: string; armour?: string[]; team?: number; x?: number; z?: number; yaw?: number; might?: number;
   /** More weapons at the belt. */ spare?: string[]; shield?: string;
   gifts?: Partial<Gifts>;
+  /** He comes on horseback. */ mount?: { coat: number; bard: boolean };
   /** Wounds carried in from an earlier fight, and how much blood he has (0..1). */ hurt?: Partial<Record<PartName, number>>; blood?: number;
 }
 
@@ -57,9 +60,11 @@ export class World {
   private lastSide = 0;
   ctx: PhysCtx;
 
-  static async create(specs: FighterSpec[], gap = 3.4) { await Promise.all([loadJolt(), loadAnatomy()]); return new World(specs, gap); }
+  readonly horses: Horse[] = [];
 
-  private constructor(specs: FighterSpec[], gap: number) {
+  static async create(specs: FighterSpec[], gap = 3.4, bound: number | string | Ground = YARD) { await Promise.all([loadJolt(), loadAnatomy()]); return new World(specs, gap, groundOf(bound)); }
+
+  private constructor(specs: FighterSpec[], gap: number, readonly bound: Ground) {
     initScratch();
     const s = new J.JoltSettings();
     s.mMaxBodies = 1024; s.mMaxBodyPairs = 8192; s.mMaxContactConstraints = 8192; s.mMaxWorkerThreads = 0;
@@ -83,10 +88,12 @@ export class World {
     const f = makeFilters();
     this.ctx = { system, bi: system.GetBodyInterface(), aliveFilter: f.alive, limpFilter: f.limp, nextGroup: 1000 };
 
-    // Ground and four walls.
-    this.box(0, -0.5, 0, YARD + 2, 0.5, YARD + 2);
-    this.box(YARD + 0.5, 2, 0, 0.5, 2.5, YARD + 1); this.box(-YARD - 0.5, 2, 0, 0.5, 2.5, YARD + 1);
-    this.box(0, 2, YARD + 0.5, YARD + 1, 2.5, 0.5); this.box(0, 2, -YARD - 0.5, YARD + 1, 2.5, 0.5);
+    setMover(this.ctx.bi); this.shafts.walls = bound; const { x: X, z: Z } = bound;
+    // Ground and four walls, or a drop to either side.
+    this.box(0, -0.5, 0, X + (bound.drop ? 0.45 : 2), 0.5, Z + 2);
+    if (!bound.drop) { this.box(X + 0.5, 2, 0, 0.5, 2.5, Z + 1); this.box(-X - 0.5, 2, 0, 0.5, 2.5, Z + 1); }
+    this.box(0, 2, Z + 0.5, X + 1, 2.5, 0.5); this.box(0, 2, -Z - 0.5, X + 1, 2.5, 0.5);
+    for (const [x0, x1, z0, z1, h] of bound.blocks ?? []) this.box((x0 + x1) / 2, h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
 
     this.listener = new J.ContactListenerJS();
     this.listener.OnContactValidate = () => J.ValidateResult_AcceptAllContactsForThisBodyPair;
@@ -110,12 +117,58 @@ export class World {
     for (const p of PART_NAMES) this.refs.set(fighter.rig.parts[p].ptr, { rigid: fighter.rig.parts[p], fighter, part: p });
     this.fighters.push(fighter);
     fighter.arm(this.forge(sp.weapon, new Vector3(x + 3, 1, z))); if (sp.shield) fighter.bear(this.forge(sp.shield, new Vector3(x - 3, 1, z)));
+    fighter.field = this.bound; fighter.unhorse = (thrown) => this.dismount(fighter, thrown); if (sp.mount) { const h = this.foal(x, z, yaw, { ...sp.mount, tack: true }); h.team = fighter.team; this.saddle(fighter, h, true); }
     return fighter;
   }
   /** Put a weapon into the world. */
   forge(id: string, p: Vector3, q = new Quaternion()): Weapon {
     const w = new Weapon(this.ctx, WEAPONS[id], 100000 + this.made++, p, q);
     this.refs.set(w.ptr, { rigid: w, weapon: w }); this.weapons.push(w); return w;
+  }
+
+  /** Bring a horse in. */
+  foal(x: number, z: number, yaw: number, look: Horse['look']): Horse {
+    const h = new Horse(this.ctx, this.horses.length, x, z, yaw, look, (e) => { this.events.push(e); if (e.type === 'hoof' && e.hard > 0.2) this.stamp(h, e); if (e.type === 'beast' && e.dead) { const r = this.fighters[h.rider]; if (r) { r.shake(0.4); if (r.mount) r.fall(); } } });
+    this.refs.set(h.body.ptr, { rigid: h.body, horse: h }); this.horses.push(h);
+    this.shafts.marks.push({ shot: (s, step) => { const k = h.shot(s.p, s.d, step); if (!k || (h.rider >= 0 && s.by === h.rider)) return -1; const at = tA.copy(s.p).addScaledVector(s.d, k.t), harm = h.hit(k.where, 0.36 * 0.052 * s.v.lengthSq(), 1, s.by, at); if (harm > 0.02 && !h.dead) this.shafts.stick(s, h.body, at.addScaledVector(s.d, 0.16)); else this.shafts.drop(s, tB.copy(s.d).multiplyScalar(-2).setY(1)); return k.t; } });
+    return h;
+  }
+  saddle(f: Fighter, h: Horse, now = false) { if (h.rider >= 0 || h.dead || !f.able) return; h.rider = f.id; h.tie(f.rig.group); f.sit(h, now); this.untied.delete(h); this.events.push({ type: 'mount', who: f.id, up: true, thrown: false }); }
+  /** What must wait until the physics step is over: bodies cannot be changed in the middle of it. */
+  private later: (() => void)[] = [];
+  private untied = new Map<Horse, number>();
+  dismount(f: Fighter, thrown: boolean) { const h = f.mount; if (!h) return; f.alight(thrown); h.rider = -1; h.reins.go = h.reins.turn = 0; this.untied.set(h, 0.55); if (thrown) h.startle(0.5); this.events.push({ type: 'mount', who: f.id, up: false, thrown }); }
+  /** The nearest empty saddle within reach. */
+  steed(f: Fighter, reach = 1.9) { let best: Horse | null = null, bd = reach; for (const h of this.horses) { if (h.dead || h.rider >= 0) continue; const d = Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z); if (d < bd) { bd = d; best = h; } } return best; }
+  private herd() {
+    for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
+    for (const f of this.fighters) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
+    for (const h of this.horses) h.step(DT);
+  }
+  private trod = new Map<string, number>();
+  /** A horse running into or over a man. */
+  private trample(h: Horse, f: Fighter, part: PartName, pos: Vector3, speed: number) {
+    if (h.dead || speed < 3 || f.id === h.rider) return; const key = `${h.id}:${f.id}`; if (this.time - (this.trod.get(key) ?? -9) < 0.7) return; this.trod.set(key, this.time);
+    const rider = this.fighters[h.rider], same = h.team === f.team; const energy = Math.min(300, 2.3 * speed * speed) * (same ? 0.15 : 1); this.events.push({ type: 'trample', who: f.id, by: h.rider, pos: vec(pos), hard: Math.min(1, speed / 10) });
+    if (!f.able) return; const r = f.rig.parts[part], dir = new Vector3(-Math.sin(h.heading), 0.1, -Math.cos(h.heading)), local = r.toLocal(pos, new Vector3());
+    this.blows.push({ att: rider ?? (NOBODY as Fighter), vic: f, part, r, name: 'Horse', kind: 'blunt', slice: null, crush: crush(part, f.armour, local, dir.clone().applyQuaternion(r.q.clone().conjugate()), energy / f.gifts.skin), local, speed, energy, edge: 0, pos: pos.clone(), dir, thrown: false, bite: null, why: 'in the way of a horse', sure: true, w: null });
+    f.shake(same ? 0.25 : 0.28 + speed * 0.09); f.stun(0.4);
+  }
+  /** An iron-hard hoof coming down on someone who is lying there. */
+  private stamp(h: Horse, e: Extract<SimEvent, { type: 'hoof' }>) {
+    for (const f of this.fighters) { if (f.id === h.rider || f.able || Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z) > 1.3) continue; for (const r of f.rig.main) if (r.p.y < 0.4 && Math.hypot(r.com.x - e.pos.x, r.com.z - e.pos.z) < 0.17) { const local = new Vector3(0, 0, 0), energy = 60 + 160 * e.hard; this.blows.push({ att: this.fighters[h.rider] ?? (NOBODY as Fighter), vic: f, part: r.part!, r, name: 'Hoof', kind: 'blunt', slice: null, crush: crush(r.part!, f.armour, local, new Vector3(0, -1, 0).applyQuaternion(r.q.clone().conjugate()), energy), local, speed: 6, energy, edge: 0, pos: r.com.clone(), dir: new Vector3(0, -1, 0), thrown: false, bite: null, why: 'under the hooves', sure: true, w: null }); r.impulse(tA.set(0, -30, 0)); return; } }
+  }
+  /** Steel against a horse. */
+  private gore(w: Weapon, h: Horse, pos: Vector3, vel: Vector3) {
+    if (h.dead || w.def.shield || w.def.bow) return; const held = w.holder >= 0, att = this.fighters[held ? w.holder : w.thrower]; if (!att || att.id === h.rider || att.mount === h || h.team === att.team) return; if (!(held && (att.phase === 'release' || att.lancing)) && w.flying <= 0) return;
+    const key = 'B' + h.id; let done = att.struck; if (!held) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); } if (done.has(key)) return; const speed = vel.length(); if (speed < 2.5) return; done.add(key);
+    const lance = held && att.lancing, dir = tC.copy(vel).normalize(), tip = Math.abs(dir.dot(tD.set(0, 1, 0).applyQuaternion(w.q))) > 0.7, e = 0.5 * (w.effMass(pos, dir) + (tip ? (lance ? 8 : 2.2) : 0)) * speed * speed * att.might + (tip ? 0 : 14 * att.strength), l = h.body.toLocal(pos, tE), where = l.z < -0.85 && l.y > 0.35 ? 'head' : l.z < -0.42 ? 'front' : 'body';
+    h.hit(where, e * (w.def.sharp ? (tip ? 1.7 : 1) : 0.8), w.def.sharp ? 1 : 0.1, att.id, pos); if (held) { if (!att.landed) { att.landed = true; att.landedAt = att.phaseT; } if (lance) att.recover(0.6); }
+  }
+  /** Blades swept low can reach a horse's legs, which have no bodies of their own while it stands. */
+  private hamstring() {
+    for (const f of this.fighters) { const w = f.weapon; if (!w || f.phase !== 'release' || f.mount) continue; const sp = f.tipVel.length(); if (sp < 5) continue; for (const h of this.horses) { if (h.dead || h.team === f.team || f.struck.has('B' + h.id) || Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z) > 2.6) continue; const B = h.pose(1), at = f.weapon!.toWorld(tA.set(0, w.def.length * 0.72, 0), tA);
+      for (let k = 0; k < 4; k++) { const n = [9, 21, 9, 21]; void n; const base = ([20, 12, 16, 8] as const)[k], a = B[base].p, b = B[base + 2].p, ab = tB.copy(b).sub(a), t = Math.max(0, Math.min(1, tC.copy(at).sub(a).dot(ab) / ab.lengthSq())), d = tC.copy(a).addScaledVector(ab, t).distanceTo(at); if (d < 0.13) { f.struck.add('B' + h.id); h.hit(k, 0.5 * w.mass * 0.35 * sp * sp + 16 * f.strength, w.def.sharp ? 1 : 0.1, f.id, tC.clone()); break; } } } }
   }
 
   /** Take a weapon out of the world: hung up, or cleared away. */
@@ -140,17 +193,17 @@ export class World {
     this.time += DT; this.tick++;
     this.clashCd -= DT; this.bindGap += DT;
     for (const f of this.fighters) f.save();
-    for (const w of this.weapons) w.save();
+    for (const w of this.weapons) w.save(); for (const h of this.horses) h.save();
     if (this.tick % 12 === 0) this.aim(false);
     this.watch();
     for (const f of this.fighters) f.think(DT, this.weapons);
-    for (const f of this.fighters) f.drive(DT);
-    this.strikes(); this.fly(); this.grip();
+    this.herd(); for (const f of this.fighters) f.drive(DT);
+    this.strikes(); if (this.horses.length) this.hamstring(); this.fly(); this.grip();
     this.touches.length = 0; this.blows.length = 0;
     this.jolt.Step(DT, 1);
     for (const f of this.fighters) f.read();
-    for (const w of this.weapons) w.read();
-    this.volley(); const met = this.resolve();
+    for (const w of this.weapons) w.read(); for (const h of this.horses) h.read();
+    for (const f of this.later.splice(0)) f(); this.volley(); const met = this.resolve();
     if (this.fighters.length === 2) this.watchTunnel(met);
   }
 
@@ -195,13 +248,14 @@ export class World {
     let a = this.refs.get(pa), b = this.refs.get(pb);
     if (!a || !b) return;
     if (!a.weapon) { const t = a; a = b; b = t; }
-    if (!a.weapon) return;
+    if (!a.weapon) { const h = a.horse ?? b.horse, f = a.fighter ?? b.fighter; if (!h || !f) return; const c = J.wrapPointer(pm, J.ContactManifold).GetWorldSpaceContactPointOn1(0), at = new Vector3(c.GetX(), c.GetY(), c.GetZ()); h.body.readVel(); const fx = -Math.sin(h.heading), fz = -Math.cos(h.heading), rel = h.body.v.x * fx + h.body.v.z * fz - (f.rig.parts.pelvis.v.x * fx + f.rig.parts.pelvis.v.z * fz); if (rel >= 3) { const part = (a.fighter ? a.part : b.part)!; this.later.push(() => this.trample(h, f, part, at, rel)); } return; }
     const m = J.wrapPointer(pm, J.ContactManifold);
     const c = m.GetWorldSpaceContactPointOn1(0);
     const pos = new Vector3(c.GetX(), c.GetY(), c.GetZ());
     // Speeds before the engine resolves the collision: this is what the blow carried.
     a.rigid.readVel(); b.rigid.readVel();
     const vel = a.rigid.velAt(pos, new Vector3()).sub(b.rigid.velAt(pos, new Vector3()));
+    if (b.horse) { const w = a.weapon, h = b.horse; this.later.push(() => this.gore(w, h, pos, vel)); return; }
     if (b.fighter) { if (this.enter(a.weapon, b, pos, vel)) J.wrapPointer(ps, J.ContactSettings).mIsSensor = true; return; }
     const n = m.mWorldSpaceNormal;
     this.touches.push({ a, b, pos, normal: new Vector3(n.GetX(), n.GetY(), n.GetZ()), vel, fresh });
@@ -215,7 +269,7 @@ export class World {
     if (att.fin?.foe === vic && held) return true; // finishing blows keep their own time
     const inside = this.bites.find((b) => b.w === w && b.vic === vic);
     if (inside?.r === r) return true;
-    const thrown = !held && w.flying > 0; if (w.def.bow) return false; if (!(held && att.phase === 'release') && !thrown) return !!inside;
+    const thrown = !held && w.flying > 0; if (w.def.bow) return false; const lance = held && att.lancing; if (!(held && att.phase === 'release') && !lance && !thrown) return !!inside;
     let done = att.struck; if (thrown) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); }
     const key = `${vic.id}${part}`; if (done.has(key) || done.size >= 3) return !!inside;
     const speed = vel.length(); if (speed < 2.5) return !!inside;
@@ -227,7 +281,7 @@ export class World {
     if (zone === 'tip' && def.sharp && along > 0.6) {
       kind = 'thrust';
       // Arm and shoulder follow a thrust in, so more than the blade's own weight is behind it.
-      energy = 0.5 * (w.mass + (held ? 2.2 : 0)) * lv.y ** 2 * might;
+      energy = 0.5 * (w.mass + (lance ? 7 : held ? 2.2 : 0)) * lv.y ** 2 * might;
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
       slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true, tough });
     } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {
@@ -259,7 +313,7 @@ export class World {
         const mw = w.effMass(c, d), mr = r.effMass(c, d), j = ((mw * mr) / (mw + mr)) * (v - to); w.impulse(tC.copy(d).multiplyScalar(-j), c); r.impulse(tC.copy(d).multiplyScalar(j), c);
       }
     }
-    this.blows.push({ att, vic, part, r, name: def.name, kind, slice, crush: hit, local, speed, energy, edge, pos, dir, thrown, bite, why: explain(att, vic, pos), sure: thrown, w });
+    this.blows.push({ att, vic, part, r, name: def.name, kind, slice, crush: hit, local, speed, energy, edge, pos, dir, thrown, bite, why: lance ? 'ridden down' : explain(att, vic, pos), sure: thrown || lance, w });
     return goesIn || !!inside;
   }
 
@@ -307,8 +361,8 @@ export class World {
   /** A blow meets a shield: boards take it, the arm feels it, and the striker is left open. */
   private block(t: Touch) {
     const s = t.a.weapon!.def.shield ? t.a.weapon! : t.b.weapon!, w = s === t.a.weapon ? t.b.weapon! : t.a.weapon!; if (w.def.shield) return;
-    const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); if (att.phase !== 'release' || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key);
-    const force = momentumAt(att, t.pos), fresh = def.guarding && def.guardT < 0.22, energy = 0.5 * w.effMass(t.pos, tA.copy(t.vel).normalize()) * speed * speed * att.might;
+    const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); const lance = att.lancing; if ((att.phase !== 'release' && !lance) || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key);
+    const force = lance ? 18 : momentumAt(att, t.pos), fresh = def.guarding && def.guardT < 0.22, energy = 0.5 * w.effMass(t.pos, tA.copy(t.vel).normalize()) * speed * speed * att.might;
     def.stamina -= (def.guarding ? 0.015 : 0.03) + force * 0.0045; const weak = force * (1.25 - 0.75 * def.stamina) > 10.5; def.shake(weak ? 0.2 : 0.03);
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
     if (weak) { def.stun(0.22); att.recover(0.4); } else { def.riposteT = fresh ? 0.75 : 0.45; att.recover(fresh ? 0.75 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; }
@@ -370,6 +424,9 @@ export class World {
 
   // ------------------------------------------------------------------ what a blow does
   private land(b: Blow) {
+    if (b.att.phase === 'windup' && b.att.weapon?.def.couch && b.w === b.att.weapon) { // the lance has gone home
+      const a = b.att, w = b.w; if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); b.vic.shake(0.85);
+    }
     const { att, vic, part, r, slice: s } = b, live = r.chunk === 0;
     const cut = !!s && s.depth > 0.004, sever = cut && s!.severs && !vic.safe;
     if (!b.thrown && att.phase === 'release' && !(s?.through && b.kind === 'cut')) { if (!att.landed) { att.landed = true; att.landedAt = att.phaseT; } }
@@ -440,7 +497,7 @@ export class World {
     if (i) aim.set(i.x, i.y, i.z); else { aim.set(0, Math.sin(f.pitch), -Math.cos(f.pitch)).applyAxisAngle(tC.set(0, 1, 0), f.heading).multiplyScalar(14).add(from); }
     // Nobody bends an arrow round his own back: the body must be more or less behind it.
     const vel = lob(from, aim, v, new Vector3()), face = tC.set(-Math.sin(f.heading), 0, -Math.cos(f.heading)); const flat = Math.hypot(vel.x, vel.z), turn = Math.acos(Math.min(1, (vel.x * face.x + vel.z * face.z) / (flat || 1))); if (turn > 0.5) { vel.x = face.x * flat; vel.z = face.z * flat; }
-    const sp = Math.hypot(f.rig.parts.pelvis.v.x, f.rig.parts.pelvis.v.z), loose = 0.004 + 0.012 * (1 - f.strength) + 0.006 * sp - 0.003 * f.charge, r = () => (this.dice() + this.dice() - 1) * loose * v; vel.x += r(); vel.y += r(); vel.z += r(); vel.add(tC.copy(f.rig.parts.pelvis.v));
+    const sp = Math.hypot(f.rig.parts.pelvis.v.x, f.rig.parts.pelvis.v.z), loose = 0.004 + 0.012 * (1 - f.strength) + 0.006 * sp - 0.003 * f.charge, r = () => (this.dice() + this.dice() - 1) * loose * v; vel.x += r(); vel.y += r(); vel.z += r(); vel.add(tC.copy(f.rig.parts.pelvis.v).multiplyScalar(f.mount ? 0.2 : 1)); // a trained rider allows for most of his own speed
     this.shafts.loose(from, vel, f.id, f.team, f.might * f.gifts.edge); this.events.push({ type: 'loose', who: f.id, pos: vec(from), pull: 1 });
   }
   private seed = 1234567; private dice() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }

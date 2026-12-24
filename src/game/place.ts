@@ -7,12 +7,12 @@ import { geometry, pack, shape, texture, type MeshInfo } from './assets';
 import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
-export type PlaceId = 'yard' | 'temple' | 'vault';
+export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
 export interface PlaceLook {
-  name: string; exposure: number; fog: [number, number, number]; ground: GroundLook; dust: THREE.Color; dusty: number; mist: THREE.Color; trail: THREE.Color; reach: number; lamps: Lamp[]; air: number; bloom: number;
+  name: string; exposure: number; fog: [number, number, number]; ground: GroundLook; dust: THREE.Color; dusty: number; mist: THREE.Color; trail: THREE.Color; /** How far the eye may go from the middle, across and along. */ reach: number | [number, number]; /** Wide ground: light and marks travel with the player. */ wide?: boolean; /** Tufts of grass: how many, their colours. */ grass?: { n: number; low: THREE.Color; high: THREE.Color; h: number }; lamps: Lamp[]; air: number; bloom: number;
   /** How much to lift the baked soft light and firelight. */
   soft: number; burn: number; fire: number;
 }
@@ -21,16 +21,21 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
   yard: { name: 'The family yard', exposure: 1.05, fog: [0xc2ab88, 26, 190], ground: { soak: 0.75 }, dust: C(0.42, 0.34, 0.24), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [], air: 0.5, bloom: 0.16, soft: 1, burn: 1, fire: 1.7 },
   temple: { name: 'The fire temple', exposure: 1.35, fog: [0x1a2433, 14, 120], ground: { soak: 1, snow: true }, dust: C(0.55, 0.62, 0.72), dusty: 0.3, mist: C(0.14, 0.01, 0.012), trail: C(0.7, 0.8, 1), reach: 11.6, lamps: [{ at: [0, 2.9, -16], tint: 0xff8a3a, power: 460, reach: 40, shadow: true }, { at: [7.6, 2.3, 12.2], tint: 0xff9a4c, power: 95, reach: 26 }], air: 1, bloom: 0.2, soft: 1.5, burn: 1.7, fire: 0.85 },
   vault: { name: 'The great vault of Ctesiphon', exposure: 1.05, fog: [0x8a7458, 24, 170], ground: { soak: 0.65 }, dust: C(0.4, 0.34, 0.26), dusty: 0.1, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [{ at: [5.5, 5.6, -9.5], tint: 0xffa656, power: 60, reach: 26 }], air: 0.8, bloom: 0.24, soft: 1.7, burn: 4.2, fire: 1.3 },
+  plain: { name: 'The plain before Ctesiphon', exposure: 1.02, fog: [0xcbb08a, 45, 330], ground: { soak: 0.9 }, dust: C(0.46, 0.37, 0.25), dusty: 0.3, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 57, wide: true, grass: { n: 9000, low: C(0.24, 0.185, 0.095), high: C(0.60, 0.50, 0.28), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
+  town: { name: 'The burning town', exposure: 1.45, fog: [0x2c1710, 12, 95], ground: { soak: 0.7 }, dust: C(0.30, 0.20, 0.13), dusty: 0.34, mist: C(0.13, 0.008, 0.006), trail: C(1, 0.8, 0.6), reach: [7.6, 21], wide: true, lamps: [{ at: [-10.4, 3.4, -6], tint: 0xff7a2c, power: 420, reach: 34, shadow: true }, { at: [10.4, 2.6, 9], tint: 0xff8a3a, power: 240, reach: 28 }, { at: [0, 2.6, -24], tint: 0xffa050, power: 120, reach: 18 }], air: 1.6, bloom: 0.26, soft: 1.8, burn: 1.7, fire: 0.95 },
+  passage: { name: 'A pass in the Zagros', exposure: 1.05, fog: [0xa9a291, 26, 190], ground: { soak: 0.7 }, dust: C(0.40, 0.36, 0.30), dusty: 0.22, mist: C(0.19, 0.012, 0.01), trail: C(1, 0.97, 0.9), reach: [5.9, 27], wide: true, lamps: [], air: 0.7, bloom: 0.16, soft: 1.25, burn: 1, fire: 1.3 },
+  bridge: { name: 'The great bridge at Shushtar', exposure: 1.02, fog: [0xc9a37a, 32, 260], ground: { soak: 0.4 }, dust: C(0.42, 0.35, 0.26), dusty: 0.1, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.93, 0.82), reach: [9, 27.5], wide: true, lamps: [], air: 0.4, bloom: 0.2, soft: 1.05, burn: 1, fire: 1.5 },
+  garden: { name: 'The garden of the great house', exposure: 0.98, fog: [0xbccbd2, 30, 220], ground: { soak: 0.35 }, dust: C(0.42, 0.40, 0.34), dusty: 0.06, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 13, grass: { n: 3400, low: C(0.05, 0.10, 0.02), high: C(0.24, 0.40, 0.10), h: 0.16 }, lamps: [], air: 0.35, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.4 },
 };
-interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; thin?: number; picture?: string; mesh: MeshInfo }
+interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; water?: number; thin?: number; picture?: string; mesh: MeshInfo }
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
 /** Ground that keeps the marks of the fight. */
 function marked(g: GroundMap, o: GroundLook, base: { color: any; normal: any; rough: any }, m: THREE.MeshStandardNodeMaterial) {
-  const w: any = positionWorld.xz, at = w.div(GroundMap.SPAN).add(0.5), d: any = tex(g.tex, at), n: any = mx_noise_float(vec3(w.mul(17), 1)).mul(0.6).add(mx_noise_float(vec3(w.mul(61), 4)).mul(0.4));
+  const w: any = positionWorld.xz, A: any = g.at_, at = w.div(A.z), off: any = abs(w.sub(A.xy)), here = step(max(off.x, off.y), A.z.mul(0.495)), d: any = (tex(g.tex, at) as any).mul(here), n: any = mx_noise_float(vec3(w.mul(17), 1)).mul(0.6).add(mx_noise_float(vec3(w.mul(61), 4)).mul(0.4));
   const k: any = wet, b = smoothstep(0.24, 0.42, d.r.add(n.mul(0.2).mul(step(0.03, d.r)))).mul(k), thick = smoothstep(0.5, 0.95, d.r), body: any = base.color;
-  const px = 1.6 / GroundMap.N, s = (x: number, z: number) => (tex(g.tex, at.add(vec2(x * px, z * px))) as any).g, slope = vec2(s(1, 0).sub(s(-1, 0)), s(0, 1).sub(s(0, -1))).mul(o.snow ? 0.9 : 0.22);
+  const px = 1.6 / GroundMap.N, s = (x: number, z: number) => (tex(g.tex, at.add(vec2(x * px, z * px))) as any).g.mul(here), slope = vec2(s(1, 0).sub(s(-1, 0)), s(0, 1).sub(s(0, -1))).mul(o.snow ? 0.9 : 0.22);
   const under = o.snow ? mix(body, body.mul(vec3(0.62, 0.68, 0.78)), d.g.mul(0.7)) : mix(body, body.mul(0.8), d.g.mul(0.6)), red = o.snow ? mix(vec3(0.42, 0.018, 0.016), vec3(0.10, 0.004, 0.005), thick) : mix(mix(FRESH, DARK, thick), body.mul(vec3(0.24, 0.026, 0.018)), o.soak * 0.6);
   m.colorNode = mix(under, red, b.mul(0.96)); m.roughnessNode = mix(base.rough, mix(float(0.16 + 0.5 * o.soak), float(0.07 + 0.2 * o.soak), thick), b); m.metalnessNode = float(0);
   // The normal here is world up, bent by footprints and by the surface's own relief.
@@ -40,23 +45,24 @@ const viewTurn: any = uniform(new THREE.Matrix3()).onRenderUpdate(({ camera }: a
 
 export class Place {
   readonly group = new THREE.Group(); readonly sun: THREE.DirectionalLight; sky!: THREE.Texture; fog: THREE.Fog; private env: THREE.Texture | null = null; private lamps: THREE.Light[] = [];
-  private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0;
+  private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
 
   static async load(id: PlaceId, ground: GroundMap, q: 'high' | 'low') {
-    const p = new Place(id, PLACES[id]), k = await pack('p_' + id), M = (p.meta = k.meta as Meta), s = p.sun;
+    const p = new Place(id, PLACES[id]); ground.setup(p.look.wide ? 40 : 20); p.box = id === 'plain' ? 17 : 12; const k = await pack('p_' + id), M = (p.meta = k.meta as Meta), s = p.sun;
     p.sky = texture('sky_' + id, true); p.sky.mapping = THREE.EquirectangularReflectionMapping; s.color.setRGB(...M.light.tint); s.intensity = M.light.power; s.position.set(...M.light.from).normalize().multiplyScalar(46); s.castShadow = true;
-    Object.assign(s.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
+    Object.assign(s.shadow.camera, { left: -p.box, right: p.box, top: p.box, bottom: -p.box, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
     for (const l of p.look.lamps) {
       const L = l.shadow ? new THREE.SpotLight(l.tint, l.power, l.reach, 0.95, 0.5, 2) : new THREE.PointLight(l.tint, l.power, l.reach, 2); L.position.set(...l.at); L.userData.power = l.power;
       if (l.shadow) { const S = L as THREE.SpotLight; S.target.position.set(0, 0.6, 0); S.castShadow = true; S.shadow.mapSize.set(1024, 1024); S.shadow.camera.near = 3; S.shadow.camera.far = 32; S.shadow.bias = -0.002; S.shadow.normalBias = 0.02; p.group.add(S.target); } p.lamps.push(L); p.group.add(L);
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
     for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
-    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); if (p.look.ground.snow) p.snowfall(); return p;
+    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') p.ashfall(); if (p.look.grass) p.meadow(p.look.grass, ground); return p;
   }
 
   private surface(o: Surf, lm: THREE.Texture, lx: THREE.Texture, ground: GroundMap | null) {
+    if (o.water) return this.river(o);
     const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_metre'), L: any = uv(), x: any = tex(lx, L), K = this.meta.lm; let nm: any = null, col: any, rough: any = float(o.rough), ao: any = float(1);
     if (o.size) { col = (tex(texture(o.c!, true), T.div(vec2(...o.size))) as any).rgb; if (o.weave) { const w: any = tex(texture('t_linen_n', false, true), T.mul(9)); nm = w; col = col.mul(w.b.mul(0.7).add(0.42)); } }
     else if (o.c) { const q = T.div(o.span!), t: any = tex(texture(o.c + '_c', true, true), q); nm = tex(texture(o.c + '_n', false, true), q); col = t.rgb.mul(v3(o.tint ?? [1, 1, 1])); }
@@ -73,7 +79,7 @@ export class Place {
     }
     if (!ground) col = mix(col, col.mul(vec3(0.60, 0.49, 0.37)), smoothstep(1.5, 0, positionWorld.y.add(x.b.mul(0.9))).mul(o.metal || o.gloss || snowy ? 0 : 0.6)).mul(x.b.sub(0.5).mul(0.22).add(1));
     // Soft light from the baked picture; sun and fire are live, with standing shadows from the second picture.
-    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI * this.look.soft), burn = x.g.mul(x.g).mul(K.fire * PI * this.look.burn).mul(this.flick).mul(vec3(1, 0.52, 0.22)), far = this.look.lamps.length ? 6.5 : 9.6, near = smoothstep(11, far, max(abs(positionWorld.x), abs(positionWorld.z))); m.lightMapNode = soft.add(ground ? burn.mul(mix(float(1), float(0.35), near)) : burn).mul(ao.mul(0.6).add(0.4));
+    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI * this.look.soft), burn = x.g.mul(x.g).mul(K.fire * PI * this.look.burn).mul(this.flick).mul(vec3(1, 0.52, 0.22)), rel: any = positionWorld.xz.sub(this.mid), far = this.look.wide ? this.box * 0.62 : this.look.lamps.length ? 6.5 : 9.6, near = smoothstep(this.look.wide ? this.box * 0.8 : 11, far, max(abs(rel.x), abs(rel.y))); m.lightMapNode = soft.add(ground ? burn.mul(mix(float(1), float(0.35), near)) : burn).mul(ao.mul(0.6).add(0.4));
     (m as any).receivedShadowNode = (s: any) => s.mul(mix(x.r, float(1), near)); // close by, the live shadow is sharper and enough on its own
      (m as any).setupEnvironment = () => null;
     if (ground) marked(ground, o.gloss ? { soak: 0.1 } : this.look.ground, { color: col, normal: vec2(nm.x.mul(2).sub(1), nm.y.mul(-2).add(1)).mul(o.gloss ? 0.25 : 1), rough }, m);
@@ -81,7 +87,7 @@ export class Place {
     if (o.metal || o.gloss) this.glossy.push({ m, n: col, k: o.metal ?? 0 }); if (o.glow) m.emissiveNode = v3(o.glow).mul(this.flick).mul(2.2); if (o.thin) m.side = THREE.DoubleSide; return m;
   }
   private leaves(g: THREE.BufferGeometry) {
-    const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'); m.colorNode = vec4(t.rgb.mul(c.r.mul(c.r)).mul(0.62), t.a); m.alphaTest = 0.45; m.roughnessNode = float(0.85); m.side = THREE.DoubleSide; m.normalNode = (viewTurn as any).mul(varying(attribute('normal', 'vec3'), 'v_leafn')).normalize(); m.alphaToCoverage = true;
+    const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'); m.colorNode = vec4(mix(t.rgb.mul(0.62), vec3(0.86, 0.66, 0.70).mul(t.g.mul(1.5).add(0.45)), step(c.g, c.r.mul(0.4))).mul(c.r.mul(c.r)), t.a); m.alphaTest = 0.45; m.roughnessNode = float(0.85); m.side = THREE.DoubleSide; m.normalNode = (viewTurn as any).mul(varying(attribute('normal', 'vec3'), 'v_leafn')).normalize(); m.alphaToCoverage = true;
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false; this.group.add(mesh);
   }
   /** Fire: overlapping sheets that always face the eye, torn upward by rising noise, with sparks above. */
@@ -101,6 +107,34 @@ export class Place {
     k.positionNode = H.xyz.add(vec3(L.z.sub(0.5).mul(0.3), age.mul(age.mul(0.5).add(1)).mul(2.1), L.w.sub(0.5).mul(0.3)).mul(H.w)).add(wob.mul(H.w)).add((this.right as any).mul(p.x.mul(sz))).add(vec3(0, 1, 0).mul(p.y.mul(sz).mul(1.6))); k.colorNode = vec3(1, 0.36, 0.06).mul(5); k.opacityNode = smoothstep(0.5, 0.1, uv().sub(0.5).length()).mul(varying(smoothstep(1, 0.4, age).mul(step(0.35, L.w)), 'v_life')); k.transparent = true; k.blending = THREE.AdditiveBlending; k.depthWrite = false; k.fog = false; const s2 = new THREE.Mesh(c, k); s2.frustumCulled = false; s2.renderOrder = 6; this.group.add(s2);
   }
 
+  /** Wind-stirred grass around the eye. Each tuft keeps its place in the world; the patch travels with the player. */
+  private meadow(o: NonNullable<PlaceLook['grass']>, ground: GroundMap) {
+    const V: number[] = [], U: number[] = [], ix: number[] = []; for (let k = 0; k < 7; k++) { const a = k * 2.4, r = 0.05 + 0.02 * k, x = Math.sin(a) * r, z = Math.cos(a) * r, w = 0.012 + 0.003 * (k % 3), h = 0.6 + 0.4 * ((k * 0.618) % 1), c = Math.cos(a * 1.7) * w, s = Math.sin(a * 1.7) * w, b = V.length / 3, bx = Math.sin(a) * 0.16, bz = Math.cos(a) * 0.16; V.push(x - c, 0, z - s, x + c, 0, z + s, x + bx * 0.35 - c * 0.7, h * 0.55, z + bz * 0.35 - s * 0.7, x + bx * 0.35 + c * 0.7, h * 0.55, z + bz * 0.35 + s * 0.7, x + bx, h, z + bz); U.push(0, 0, 0.55, 0.55, 1); ix.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('up', new THREE.Float32BufferAttribute(U, 1)); g.setIndex(ix); g.instanceCount = o.n; const r = new Float32Array(o.n * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random(); this.tufts = g;
+    const s: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(r, 4), 'vec4'), span = this.look.wide ? 46 : 30, c: any = this.look.wide ? this.mid : vec2(0, 0), low = c.sub(span / 2), p: any = s.xy.mul(span).sub(low).mod(vec2(span, span)).add(low), up: any = attribute('up', 'float'), P: any = positionGeometry, d = p.sub(c).length();
+    const clump = smoothstep(-0.25, 0.35, mx_noise_float(vec3(p.mul(0.16), 3)).add(mx_noise_float(vec3(p.mul(0.6), 8)).mul(0.4))), lane = this.look.wide ? float(1) : step(2.75, abs(p.x)).mul(step(2.75, abs(p.y))).mul(step(6.6, max(abs(p.x), abs(p.y)))).mul(step(max(abs(p.x), abs(p.y)), 14.5)), edge = this.look.wide ? smoothstep(span / 2, span / 2 - 5, d) : float(1);
+    const flat: any = (tex(ground.tex, p.div((ground.at_ as any).z)) as any).level(0), trod = smoothstep(0.75, 0.2, flat.g.add(flat.r)), size = s.z.mul(0.7).add(0.5).mul(o.h).mul(clump).mul(lane).mul(edge).mul(trod.mul(0.75).add(0.25)), turn: any = s.w.mul(6.283), ca = turn.cos(), sa = turn.sin(), wind = (time.mul(1.7).add(p.x.mul(0.35)).add(p.y.mul(0.22)) as any).sin().mul(0.10).add((time.mul(4.1).add(s.w.mul(20)) as any).sin().mul(0.03)).add(0.10);
+    const q = vec3(P.x.mul(ca).add(P.z.mul(sa)).mul(o.h * 2.4).add(wind.mul(up.mul(up)).mul(o.h * 2)), P.y.mul(size), P.z.mul(ca).sub(P.x.mul(sa)).mul(o.h * 2.4)), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = vec3(p.x, 0, p.y).add(q.mul(vec3(step(0.02, size), 1, step(0.02, size)))); m.normalNode = (viewTurn as any).mul(vec3(0.15, 1, 0.1)).normalize(); const k: any = varying(up.mul(s.z.mul(0.5).add(0.6)), 'v_up'), hue: any = varying(s.w, 'v_hue');
+    m.colorNode = mix(vec3(o.low.r, o.low.g, o.low.b), vec3(o.high.r, o.high.g, o.high.b).mul(hue.mul(0.5).add(0.7)), k.clamp(0, 1)); m.roughnessNode = float(0.9); m.side = THREE.DoubleSide; m.envMapIntensity = 0.6; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.grass = mesh;
+  }
+  private tufts: THREE.InstancedBufferGeometry | null = null; private grass: THREE.Mesh | null = null;
+  /** Sparks and ash on the hot wind of the burning town. */
+  private ashfall(n = 420) {
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const r = new Float32Array(n * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random();
+    const s: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(r, 4), 'vec4'), t: any = time, box = vec3(26, 9, 26), m = new THREE.MeshBasicNodeMaterial(), at = s.xyz.mul(box).add(vec3(0.9, 0.55, 0.4).mul(t.mul(s.w.mul(0.8).add(0.5)))).add(vec3((t.mul(s.w.add(1)).add(s.x.mul(40)) as any).sin().mul(0.4), 0, (t.mul(s.x.add(1.2)).add(s.z.mul(40)) as any).sin().mul(0.4))), c: any = cameraPosition, low = vec3(c.x.sub(13), 0, c.z.sub(13)), p: any = at.sub(low).mod(box).add(low), size = s.w.mul(0.008).add(0.004), e: any = positionGeometry, hot: any = varying(step(0.45, s.y), 'v_hot');
+    m.positionNode = p.add((this.right as any).mul(e.x.mul(size).mul(2))).add(vec3(0, 1, 0).mul(e.y.mul(size).mul(2))); m.colorNode = mix(vec3(0.10, 0.08, 0.07), vec3(2.6, 0.75, 0.12), hot); m.opacityNode = smoothstep(0.5, 0.2, uv().sub(0.5).length()).mul(smoothstep(0.6, 1.8, varying(p.sub(c).length(), 'v_af'))).mul(0.8); m.transparent = true; m.depthWrite = false; m.fog = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; this.group.add(mesh);
+  }
+  /** Moving water: ripples that bend the reflection, darker where you look straight down. */
+  private river(o: Surf) {
+    const m = new THREE.MeshStandardNodeMaterial(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
+    const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = tex(this.sky, vec2((R.z as any).atan(R.x).div(2 * PI).add(0.5), R.y.max(0.01).asin().div(PI).add(0.5)));
+    m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6) as any; return m;
+  }
+  /** On wide ground the live shadows, the grass and the marks underfoot travel with whoever is watched. */
+  follow(p: THREE.Vector3, ground: GroundMap) {
+    if (!this.look.wide) return; ground.follow(p.x, p.z); const texel = (this.box * 2) / this.sun.shadow.mapSize.x, d = this.sun.position.clone().sub(this.sun.target.position), r = new THREE.Vector3(0, 1, 0).cross(d).normalize(), u = d.clone().normalize().cross(r), a = Math.round(p.dot(r) / texel) * texel, b = Math.round(p.dot(u) / texel) * texel, f = p.dot(d.clone().normalize());
+    this.sun.target.position.copy(r.multiplyScalar(a)).addScaledVector(u, b).addScaledVector(d.clone().normalize(), f); this.sun.position.copy(this.sun.target.position).add(d); this.mid.value.set(p.x, p.z);
+  }
   /** Snow coming down: every flake's path is worked out on the graphics card. */
   private snowfall(n = 1400) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const r = new Float32Array(n * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random();
@@ -110,11 +144,11 @@ export class Place {
   }
   /** What polished things see: the place itself, from where the fight is. */
   reflections(r: THREE.WebGPURenderer) {
-    const home = this.group.parent, s = new THREE.Scene(); s.background = this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; s.add(this.group); this.group.updateMatrixWorld(true);
-    this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
+    const home = this.group.parent, s = new THREE.Scene(); s.background = this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
+    this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
     for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)); m.needsUpdate = true; } return this.env;
   }
-  setQuality(q: 'high' | 'low') { const n = q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
+  setQuality(q: 'high' | 'low') { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * (q === 'high' ? 1 : 0.4)); const n = q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
   update(t: number, dt: number, cam: THREE.Camera, motes: Motes) {
     const f = 1 + 0.13 * Math.sin(t * 11.3) * Math.sin(t * 4.1) + 0.09 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 2.3); this.flick.value = f; for (const l of this.lamps) l.intensity = l.userData.power * f; const e = cam.matrixWorld.elements; this.right.value.set(e[0], 0, e[2]).normalize();
     // Dust hanging in the light.
