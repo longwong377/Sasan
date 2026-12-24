@@ -10,7 +10,7 @@ import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { ALLIES, FOES, OWN, type Foe } from './people';
-import { ACTS, scene, SCENES, tale, TALES, type Deed, type Pick, type Row, type Scene, type Tale, type War, word } from './scenes';
+import { ACTS, LOST, scene, SCENES, tale, TALES, type Deed, type Pick, type Row, type Scene, type Tale, type War, word } from './scenes';
 
 export type Hurt = Partial<Record<PartName, number>>;
 export interface Horse { coat: number; bard: boolean; name: string }
@@ -28,7 +28,7 @@ export interface Saga {
   hero: Hero; gone: Gone[]; heirs: number; silver: number; fame: number; dread: number; men: Record<string, number>; friends: Friend[]; rivals: Rival[]; works: string[]; flags: string[];
   pots: number; linen: number; map: { nodes: Node[]; at: number; path: number[] }; stage: Stage; here: number; scene: string | null; seen: string[];
   goods: Good[]; dreams: string[]; told: string; next: Stage; draw: number; kills: number; fights: number; end: string | null; rested: boolean;
-  /** The last fight of the part just over. */ boss: string | null; /** Steps taken when somebody last came by. */ met: number; /** A fight that a meeting led to, off the map. */ side: string | null; /** Those who rode with the house and are dead. */ mourned: string[]; /** Who of the house was there, for each scene in somebody’s life. */ knew: Record<string, string>; /** What earlier houses have already been through, so that this one meets something else. */ old: string[]; /** The house before this one, and how it came out. */ lore: Lore | null;
+  /** The last fight of the part just over. */ boss: string | null; /** Steps taken when somebody last came by. */ met: number; /** A fight that a meeting led to, off the map. */ side: string | null; /** Those who rode with the house and are dead. */ mourned: string[]; /** Who of the house was there, for each scene in somebody’s life. */ knew: Record<string, string>; /** What earlier houses have already been through, so that this one meets something else. */ old: string[]; /** The house before this one, and how it came out. */ lore: Lore | null; /** A great day that was lost, and has not been told yet. */ day?: string | null; /** What the house swore when it was founded. */ vow?: string | null;
 }
 // ------------------------------------------------------------------ the house
 export const HOUSES: { id: string; name: string; text: string; unlock: number; weapon: string; spare?: string[]; shield?: string; harness?: string[]; men: Record<string, number>; silver: number; horse?: Horse; livery: Livery }[] = [
@@ -40,13 +40,18 @@ export const DYES: [string, Omit<Livery, 'helm'>][] = [
   ['Madder and gold', { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58 }], ['Indigo and bone', { ground: 0x1d3f6e, main: 0xe8dcc0, second: 0x8a1f16, legs: 0x3a2c22 }], ['Hill green', { ground: 0x24452f, main: 0xd9c08a, second: 0x7a2a1c, legs: 0x4a4536 }],
   ['Black and brass', { ground: 0x16161c, main: 0xd8b45a, second: 0x8a1a16, legs: 0x1a1a20 }], ['Saffron', { ground: 0xb9791c, main: 0x5a1512, second: 0x1f4a3a, legs: 0x3a2430 }], ['Purple of Tyre', { ground: 0x4a1040, main: 0xf0e2c0, second: 0x1f5a48, legs: 0x2a1426 }], ['White for the temple', { ground: 0xd8d0be, main: 0x8a1a16, second: 0x1d3f6e, legs: 0x8a8070 }],
 ];
+/** Sworn at the gate, for those who have done this before. */
+export const VOWS: Record<string, { name: string; text: string }> = {
+  mercy: { name: 'Nobody who begs', text: 'You will never kill a man who has asked you not to. Do it once and the vow is broken.' }, last: { name: 'The last of the house', text: 'There are no heirs, and there will not be any.' },
+  sword: { name: 'My father’s weapon', text: 'You carry what you set out with, to the end. No other will be offered.' }, bare: { name: 'No more iron', text: 'Helmet and mail, and nothing else, ever.' }, alone: { name: 'Nobody else', text: 'No men, no friends. You go to every battle by yourself, and fight beside strangers.' },
+};
 export const HELMS: [string, string][] = [['helm_persian', 'Ridged helmet'], ['helm_guard', 'Guard’s helmet'], ['helm_steppe', 'Steppe helmet'], ['helm_roman', 'Roman helmet']];
 export const WORKS: Record<string, { name: string; text: string; price: number }> = {
   forge: { name: 'A forge', text: 'Everything you wear turns a tenth more.', price: 90 }, stable: { name: 'Stables', text: 'There is always a horse for whoever rides out, and barding costs half.', price: 80 },
   butts: { name: 'Archery butts', text: 'Six bowmen join you now, and six at the start of each part.', price: 80 }, granary: { name: 'A granary', text: 'Six spearmen join you now, and six at the start of each part.', price: 70 },
   altar: { name: 'A fire altar', text: 'Four figures come to every dream, not three.', price: 100 }, books: { name: 'The book chest', text: 'An heir keeps two dreams, not one.', price: 70 }, infirmary: { name: 'A physician’s room', text: 'Two more dressings in every fight. Half as many of your men die of their wounds.', price: 85 },
 };
-const NAMES = ['Mihrdad', 'Narseh', 'Adurbad', 'Farrukh', 'Peroz', 'Mardan', 'Yazdin', 'Rashn', 'Dadmihr', 'Zurvandad', 'Gushnasp', 'Ohrmazd', 'Artabaz', 'Shahpur', 'Vahram', 'Kavad'];
+const NAMES = ['Mihrdad', 'Narseh', 'Adurbad', 'Farrukh', 'Peroz', 'Mardan', 'Yazdin', 'Rashn', 'Dadmihr', 'Zurvandad', 'Farnbag', 'Ohrmazd', 'Artabaz', 'Shahpur', 'Vahram', 'Kavad'];
 const MARES = ['Shabdiz', 'Golgun', 'Rakhshan', 'Simin', 'Tundar', 'Zarrin', 'Shabrang', 'Behzad'];
 export const HEIRS = 3, FIRST_HARNESS = ['quilted', 'helm_persian', 'mail'];
 export const ARMOUR_NAMES: Record<string, [string, string, number]> = {
@@ -57,6 +62,8 @@ const ALSO: Record<string, string[]> = { longcoat: ['cuirass', 'greaves'], neckm
 export const WEAPON_NAMES: Record<string, string> = { shield: 'small shield', scutum: 'round shield', 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger', bow: 'horn bow', lance: 'lance' };
 const PRICE: Record<string, number> = { 'sasanian-sword': 45, spathion: 35, mace: 40, axe: 30, spear: 20, bow: 45, shield: 20, scutum: 30 };
 export const MEN_NAMES: Record<string, [string, string, string]> = { spearman: ['spearman', 'spearmen', 'Hold a line. Stop horses.'], bowman: ['bowman', 'bowmen', 'Shoot over the line. Useless in a hug.'], daylamite: ['Daylamite', 'Daylamites', 'Axes and painted shields. They like it up close.'], savar: ['savar', 'savaran', 'Armoured horse. They go through things.'], guard: ['guardsman', 'guardsmen', 'Gilded, masked, and hard to kill.'], rebel: ['old rebel', 'old rebels', 'They fought for Bahram. They fight for you now.'] };
+/** Keeping to what was sworn. */
+const bound = (s: Saga) => { if (s.vow === 'alone') { s.men = {}; s.friends = []; } if (s.vow === 'last') s.heirs = 0; };
 /** Which armour each kind of man wears, for picking over afterwards. Kept in step with kits.ts by a test. */
 export const KIT_PIECES: Record<string, string[]> = {
   levy: [], archer: ['quilted'], bully: ['vambraces'], daylamite: ['mail', 'greaves'], hephthalite: ['longcoat', 'vambraces', 'neckmail'], boukellarios: ['mail', 'cuirass', 'neckmail'], arab: [], mubariz: ['mail'], roman: ['mail'],
@@ -74,10 +81,10 @@ export function born(s: { seed: number; gone: Gone[]; act: number }, weapon: str
 }
 /** Everyone in the family is a different sort of person, until there are no sorts left. */
 export function temper(s: { seed: number; gone: Gone[] }) { const had = new Set(s.gone.map((g) => g.trait)), left = TRAITS.filter((t) => !had.has(t.id)), a = left.length ? left : TRAITS; return a[Math.floor(makeRng(s.seed * 31 + s.gone.length * 7 + 5)() * a.length)].id; }
-export function newSaga(seed: number, houseId = 'burzen', cycle = 0, livery?: Livery, weapon?: string, old: string[] = [], lore: Lore | null = null): Saga {
+export function newSaga(seed: number, houseId = 'burzen', cycle = 0, livery?: Livery, weapon?: string, old: string[] = [], lore: Lore | null = null, vow: string | null = null): Saga {
   const H = HOUSES.find((h) => h.id === houseId) ?? HOUSES[0], base = { seed, gone: [] as Gone[], act: 0 }, hero = born(base, weapon ?? H.weapon); hero.shield = H.shield ?? null; if (H.spare && !weapon) hero.spare = [...H.spare]; if (H.horse) hero.horse = { ...H.horse };
-  const s: Saga = { v: 3, seed, cycle, act: 0, house: H.name, livery: livery ?? { ...H.livery }, oath: null, hero, gone: [], heirs: HEIRS - 1, silver: H.silver, fame: 0, dread: 0, men: { ...H.men }, friends: [], rivals: [], works: [], flags: [], pots: 0, linen: 2, map: { nodes: [], at: -1, path: [] }, stage: 'act', here: -1, scene: null, seen: [], goods: [], dreams: [], told: '', next: 'map', draw: 0, kills: 0, fights: 0, end: null, rested: false, boss: null, met: 0, side: null, mourned: [], knew: {}, old, lore };
-  return s;
+  const s: Saga = { v: 3, seed, cycle, act: 0, house: H.name, livery: livery ?? { ...H.livery }, oath: null, hero, gone: [], heirs: HEIRS - 1, silver: H.silver, fame: 0, dread: 0, men: { ...H.men }, friends: [], rivals: [], works: [], flags: [], pots: 0, linen: 2, map: { nodes: [], at: -1, path: [] }, stage: 'act', here: -1, scene: null, seen: [], goods: [], dreams: [], told: '', next: 'map', draw: 0, kills: 0, fights: 0, end: null, rested: false, boss: null, met: 0, side: null, mourned: [], knew: {}, old, lore, day: null, vow };
+  bound(s); return s;
 }
 // ------------------------------------------------------------------ the map
 const suits = (s: Saga, q: Scene) => q.acts.includes(s.act) && (!q.when || q.when(s));
@@ -90,10 +97,12 @@ function refFor(s: Saga, kind: Row, g: Rng, used: Set<string>, year: number): st
   const pick = <T extends { id: string }>(...lots: T[][]) => { for (const all of lots) for (const ok of [(q: T) => !used.has(q.id) && !s.seen.includes(q.id) && !s.old.includes(q.id), (q: T) => !used.has(q.id) && !s.seen.includes(q.id)]) { const a = all.filter(ok); if (a.length) { const q = from(a, g); used.add(q.id); return q.id; } } const all = lots.find((l) => l.length)!, rest = all.filter((q) => !used.has(q.id)), q = from(rest.length ? rest : all, g); used.add(q.id); return q.id; };
   if (kind === 'boss' && s.act === ACTS.length - 1) return 'last'; if (!['event', 'duel', 'fight', 'battle', 'boss'].includes(kind)) return kind;
   if (kind === 'event') { const own = threads(s).filter((t) => !used.has(t.id)), all = TALES.filter((t) => t.acts.includes(s.act) && (!t.when || t.when(s))), now = all.filter((t) => between(t, year)); return own.length && g() < (own.some((t) => !s.old.includes(t.id)) ? 0.35 : 0.12) ? pick(own) : pick(...(g() < 0.6 ? [now.filter(rare)] : []), now, all); }
-  const all = SCENES.filter((q) => q.row === kind && suits(s, q) && !FIXED.has(q.id)), now = all.filter((q) => between(q, year)); return pick(...(g() < 0.4 ? [now.filter(rare)] : []), now, all);
+  const all = SCENES.filter((q) => q.row === kind && suits(s, q) && !FIXED.has(q.id)), now = all.filter((q) => between(q, year)), mine = now.filter((q) => q.own && !used.has(q.id) && !s.seen.includes(q.id)); if (mine.length && g() < 0.75) return pick(mine); return pick(...(g() < 0.4 ? [now.filter(rare)] : []), now, all);
 }
 /** Battles that have their own day are never dealt for another. */
-const FIXED = new Set(ACTS.flatMap((a) => Object.values(a.fixed ?? {}) as string[]));
+const FIXED = new Set(ACTS.flatMap((a) => Object.values(a.fixed ?? {}).flat()));
+/** The same day may be told from another place, if an earlier house has already stood where most people stood. */
+const dayOf = (s: Saga, row: number, g: Rng): string | undefined => { const all = ACTS[s.act].fixed?.[row]; if (!all) return undefined; const fresh = all.filter((id) => !s.old.includes(id)); return fresh[0] ?? from(all, g); };
 /** Things that belong to one time, or follow from something you did, go before things that could happen to anybody. */
 const rare = (q: { years?: unknown; when?: unknown }) => !!q.years || !!q.when;
 /** What you have done gets about: further along the road, somebody may now be waiting who was not there when you set out. */
@@ -106,7 +115,7 @@ function stir(s: Saga) {
 }
 export function draw(s: Saga) {
   const g = rngOf(s, 11), fresh = s.act === 0 && !s.flags.includes('veteran'), rows = [...ACTS[s.act].rows.map((r) => shuffle(r, g)), ['boss'] as Row[]], nodes: Node[] = [], used = new Set<string>(), ids: number[][] = []; /** Nobody's first fight is against two. */ const easy = shuffle(['gate', 'collector'], g); if (fresh) { rows[0] = ['duel', 'duel']; for (const k of easy) used.add(k); }
-  rows.forEach((r, row) => { ids.push(r.map((kind, k) => { const n: Node = { id: nodes.length, row, x: r.length === 1 ? 0.5 : 0.14 + (0.72 * (k + 0.5 + (g() - 0.5) * 0.4)) / r.length, kind, ref: fresh && row === 0 ? easy[k] : ACTS[s.act].fixed?.[row] ?? refFor(s, kind, g, used, ACTS[s.act].dates[row]), to: [] }; nodes.push(n); return n.id; })); });
+  rows.forEach((r, row) => { ids.push(r.map((kind, k) => { const n: Node = { id: nodes.length, row, x: r.length === 1 ? 0.5 : 0.14 + (0.72 * (k + 0.5 + (g() - 0.5) * 0.4)) / r.length, kind, ref: fresh && row === 0 ? easy[k] : dayOf(s, row, g) ?? refFor(s, kind, g, used, ACTS[s.act].dates[row]), to: [] }; nodes.push(n); return n.id; })); });
   for (let r = 0; r + 1 < ids.length; r++) {
     const A = ids[r], B = ids[r + 1]; for (let i = 0; i < A.length; i++) { const j = Math.min(B.length - 1, Math.round(((i + 0.5) / A.length) * B.length - 0.5)); nodes[A[i]].to.push(B[j]); if (B[j + 1] !== undefined && g() < 0.55) nodes[A[i]].to.push(B[j + 1]); else if (B[j - 1] !== undefined && g() < 0.35 && !(i && nodes[A[i - 1]].to.some((t) => t > B[j - 1]))) nodes[A[i]].to.unshift(B[j - 1]); }
     for (let j = 0; j < B.length; j++) if (!A.some((a) => nodes[a].to.includes(B[j]))) { const i = Math.max(0, Math.min(A.length - 1, Math.round(((j + 0.5) / B.length) * A.length - 0.5))); nodes[A[i]].to.push(B[j]); nodes[A[i]].to.sort((a, b) => a - b); }
@@ -117,7 +126,7 @@ export function draw(s: Saga) {
 export function open(s: Saga): number[] { const m = s.map; return m.at < 0 ? m.nodes.filter((n) => n.row === 0).map((n) => n.id) : m.nodes[m.at].to; }
 /** The year a battle was fought, for those fought outside a story. */
 const DATED: Record<string, number> = { blarathon: 591, blarathonr: 591, nineveh: 627, nahrawan: 628, rostam631: 631, dhiqar: 609 };
-export const fought = (q: Scene): number => { if (DATED[q.id]) return DATED[q.id]; for (const a of ACTS) for (const [row, id] of Object.entries(a.fixed ?? {})) if (id === q.id) return Math.floor(a.dates[+row]); return Math.floor(q.years?.[0] ?? ACTS[q.acts[0] ?? 0].dates[0]); };
+export const fought = (q: Scene): number => { if (DATED[q.id]) return DATED[q.id]; for (const a of ACTS) for (const [row, id] of Object.entries(a.fixed ?? {})) if (id.includes(q.id)) return Math.floor(a.dates[+row]); return Math.floor(q.years?.[0] ?? ACTS[q.acts[0] ?? 0].dates[0]); };
 export const yearOf = (s: Saga, row?: number) => { const d = ACTS[s.act].dates, r = row ?? (s.map.at < 0 ? 0 : s.map.nodes[s.map.at].row); return Math.floor(d[Math.min(r, d.length - 1)]); };
 /** The part begins: the letters first, then the road. */
 export function setOut(s: Saga) {
@@ -142,7 +151,7 @@ const BOASTS = ['This? I had it from %. He held it badly.', 'You have his chin. 
 const GRUDGES = ['You should have finished it. I would have.', 'Do you know what they call me now? No. You would not. You had already left.', 'I practised. I want you to know that. Every morning, at that one thing you did.', 'I wanted to thank you first. And then this.'];
 const FOUND: Record<string, [Scene['place'], Scene['sky']]> = { levy: ['yard', undefined], hephthalite: ['temple', undefined], karin: ['garden', undefined], roman: ['shore', undefined], arab: ['desert', 'dusk'], mubariz: ['desert', 'dusk'], guard: ['vault', undefined], daylamite: ['passage', undefined], archer: ['valley', undefined], rebel: ['valley', 'dusk'] };
 const RIVAL = (r: Rival): Scene => { const k = [...r.name + r.from].reduce((a, c) => a + c.charCodeAt(0), 0), [place, sky] = FOUND[r.foe] ?? ['passage', undefined]; return { id: 'rival', acts: [], row: 'duel', title: r.name, place, sky, men: [r.foe], text: r.why === 'killer' ? `He killed ${r.from}. He has the ${WEAPON_NAMES[r.weapon]} to prove it, and has been showing it to people.` : r.from ? r.from : 'He was on his knees in front of you once, and you put your weapon away. He has not slept well since.', says: r.why === 'killer' ? BOASTS[k % BOASTS.length].replace('%', r.from) : GRUDGES[k % GRUDGES.length], after: r.why === 'killer' ? `The ${WEAPON_NAMES[r.weapon]} goes home. Somebody has scratched a line on the grip, and then another beside it, to make it look like more.` : 'He asks you, near the end, why you did not do this the first time. You do not have a good answer. He seems to find that funny.', mercy: 'You do it again. You put the weapon away, and he shuts his eyes. “I wish that you would stop that,” he says. But when you look back from the road he is still sitting there, and after a while he takes off his helmet.', pay: 40, fame: 5 }; };
-export const sceneOf = (s: Saga): Scene => { if (s.scene === 'rival') return RIVAL(s.rivals[0]); const q = scene(s.scene!); return q.id === 'end_stand' && s.flags.includes('sha:mill') ? { ...q, men: ['mahoe'] } : q; };
+export const sceneOf = (s: Saga): Scene => { if (s.scene === 'rival') return RIVAL(s.rivals[0]); const q = scene(s.scene!); return q.id === 'end_stand' && s.flags.includes('sha:mill') ? { ...q, men: ['mahoe'] } : q.id === 'end_sell' && s.flags.includes('den:king') ? { ...q, names: ['Denag', 'The cook'], who: { title: 'gyan-avspar', about: 'She has told you often enough what she would do to a man who came for the King.' } } : q; };
 export const sceneById = scene;
 /** The men of a scene, named, armed, and as strong as the times require. */
 export function opponents(s: Saga): Opponent[] {
@@ -152,7 +161,7 @@ export function opponents(s: Saga): Opponent[] {
   return (q.men ?? []).map((id, i) => {
     const f = FOES[id]; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], style: { manner: f.style?.manner, arts: ['lie', 'rush', 'flurry'] }, might: (f.might ?? 1) * hard * 1.08, /* he has thought about nothing else since */ gifts: { ...f.gifts, poise: (f.gifts?.poise ?? 1) * 1.2, breath: (f.gifts?.breath ?? 1) * 1.15, skin: (f.gifts?.skin ?? 1) * 1.08 }, bot: !s.act && !up ? (f.bot === 'novice' ? 'soldier' : f.bot) : f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : 'master' }; }
     let name = q.names?.[i] ?? from(f.names, g); for (let k = 0; used.has(name) && k < 9; k++) name = f.names[(f.names.indexOf(name) + 1) % f.names.length]; used.add(name);
-    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 0 && f.bot === 'novice' ? 'soldier' : s.act > 1 && f.bot === 'soldier' ? 'swordsman' : s.act > 2 && f.bot === 'swordsman' && !many ? 'master' : f.bot, tough = 1 + 0.05 * s.act; return { ...f, id, name, bot, might: (f.might ?? 1) * hard, gifts: { ...f.gifts, skin: (f.gifts?.skin ?? 1) * tough, poise: (f.gifts?.poise ?? 1) * tough } };
+    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 0 && f.bot === 'novice' ? 'soldier' : s.act > 1 && f.bot === 'soldier' ? 'swordsman' : s.act > 2 && f.bot === 'swordsman' && !many ? 'master' : f.bot, tough = 1 + 0.05 * s.act; return { ...f, title: q.who?.title ?? f.title, about: q.who?.about ?? f.about, id, name, bot, might: (f.might ?? 1) * hard, gifts: { ...f.gifts, skin: (f.gifts?.skin ?? 1) * tough, poise: (f.gifts?.poise ?? 1) * tough } };
   });
 }
 /** Everything the hero's dreams, house and name add up to. */
@@ -180,8 +189,10 @@ const DIED: Record<string, string> = { sergios: 'ser:dead', denag: 'den:dead', w
 function witnessed(s: Saga, n = 1): string[] { const out: string[] = []; for (const f of s.friends) f.hard = (f.hard ?? 0) + n; s.friends = s.friends.filter((f) => { const v = voiceOf(f); if ((f.hard ?? 0) * 2.2 < v.limit) return true; out.push(v.goes); return false; }); return out; }
 /** What those with you, and you yourself, have to say about it. */
 export function said(s: Saga, when: 'before' | 'after'): { name: string; text: string }[] {
-  const g = rngOf(s, when === 'before' ? 61 : 62), out: { name: string; text: string }[] = [], t = trait(s.hero.trait), own = from(when === 'before' ? t.sets : t.wins, g), with_ = when === 'before' ? company(s) : s.friends.filter((f) => !f.sore).slice(0, 2);
-  if (own) out.push({ name: s.hero.name, text: own }); for (const f of with_) out.push({ name: f.name, text: from(voiceOf(f)[when], g) }); return out.slice(0, 3);
+  // Each of them goes through everything he has to say before he says any of it again.
+  const turn = (lines: string[], who: number) => shuffle(lines, makeRng(s.seed * 31 + who * 7 + (when === 'before' ? 1 : 2)))[Math.max(0, s.fights - (when === 'after' ? 1 : 0)) % lines.length];
+  const out: { name: string; text: string }[] = [], t = trait(s.hero.trait), own = turn(when === 'before' ? t.sets : t.wins, s.gone.length), with_ = when === 'before' ? company(s) : s.friends.filter((f) => !f.sore).slice(0, 2);
+  if (own) out.push({ name: s.hero.name, text: own }); with_.forEach((f) => out.push({ name: f.name, text: turn(voiceOf(f)[when], [...f.name].reduce((a, c) => a + c.charCodeAt(0), 3)) })); return out.slice(0, 3);
 }
 /** An evening in the camp, when two of them are at one fire. */
 export function evening(s: Saga): string { if (s.friends.length < 2) return ''; const g = rngOf(s, 63), [a, b] = shuffle(s.friends, g), t = talkOf(a.id, b.id); return t.length ? from(t, g) : ''; }
@@ -195,17 +206,17 @@ export function won(s: Saga, foes: Opponent[], rep: Report) {
   const q = sceneOf(s), h = s.hero, last = foes[Math.max(0, rep.by)] ?? foes[0], wasElephant = q.war && s.flags.includes('elephant') && !!warOf(s)?.beasts?.some((b) => b.team === 0 && b.x === -9); buried(s, rep); if (wasElephant) s.flags = s.flags.filter((f) => f !== 'elephant'); h.hurt = { ...rep.wounds }; h.blood = rep.blood; s.draw++; const g = rngOf(s, 50);
   const pay = Math.round(q.pay * (0.9 + 0.2 * g())); s.silver += pay; s.fame += Math.round(q.fame * (trait(h.trait).fame ?? 1)); const left: string[] = []; if (s.scene === s.side) s.side = null; const notes = [pay ? `${pay} silver` : ''];
   if (s.scene === 'rival') { const r = s.rivals.shift()!; s.scene = null; if (r.why === 'killer') { h.weapon = r.weapon; h.heirloom = r.from; } }
-  else if (rep.yielded && last) { if (rep.spared) { if (q.settled || q.row === 'boss') { /* that was all there was to say */ } else if (g() < 0.35 && q.row === 'duel') s.rivals.push({ foe: last.id, name: last.name, weapon: last.weapon === 'lance' || last.weapon === 'bow' ? 'sasanian-sword' : last.weapon, from: '', why: 'spared' }); else if (s.friends.length < 3 && !last.gifts?.ward) { s.friends.push({ id: 'x' + s.draw, foe: last.id, name: last.name, line: 'You had your weapon at his throat and put it away. He is still thinking about why.', sore: 1 }); notes.push(`${last.name} will ride with you`); } s.fame += 1; } else { s.dread++; left.push(...witnessed(s)); } }
+  else if (rep.yielded && last) { if (rep.spared) { if (q.settled || q.row === 'boss') { /* that was all there was to say */ } else if (g() < 0.35 && q.row === 'duel') s.rivals.push({ foe: last.id, name: last.name, weapon: last.weapon === 'lance' || last.weapon === 'bow' ? 'sasanian-sword' : last.weapon, from: '', why: 'spared' }); else if (s.friends.length < 3 && !last.gifts?.ward) { s.friends.push({ id: 'x' + s.draw, foe: last.id, name: last.name, line: 'You had your weapon at his throat and put it away. He is still thinking about why.', sore: 1 }); notes.push(`${last.name} will ride with you`); } s.fame += 1; } else { s.dread++; left.push(...witnessed(s)); if (s.vow === 'mercy') { s.vow = null; s.flags.push('vow:broken'); left.push('You swore something once, at the gate. You remember the words quite well.'); } } }
   s.told = notes.filter(Boolean).join(', '); if (s.told) s.told = cap(s.told) + '.'; const lives = rep.yielded && rep.spared, mark = lives ? q.marks?.spared : q.marks?.killed; if (mark && !s.flags.includes(mark)) s.flags.push(mark); s.told = [word(lives && q.mercy ? q.mercy : q.after, s), ...left, s.told].filter(Boolean).join('\n');
   if (rep.maimed) { pass(s, { how: `won, but lost ${rep.maimed}`, by: '', alive: true }); if (s.stage === 'heir') s.next = q.row === 'boss' ? 'act' : 'map'; if (q.row === 'boss') { s.flags.push('turn'); s.boss = q.id; } return; }
-  if (q.end) { s.end = q.end; s.stage = 'crowned'; return; }
+  bound(s); if (q.end) { s.end = q.end; s.stage = 'crowned'; return; }
   s.goods = spoils(s, foes, g); s.stage = 'spoils';
 }
 function spoils(s: Saga, foes: Opponent[], g: Rng): Good[] {
   const h = s.hero, out: Good[] = [], worn = new Set(h.harness), pool = new Set<string>(), w = warOf(s), kits = foes.length ? foes.map((f) => f.kit) : w ? w.squads.filter((q) => q.team === 1).map((q) => ({ rebel: 'daylamite', rebelrider: 'karin', roman: 'boukellarios', romansword: 'boukellarios', bucellarius: 'boukellarios', arab: 'mubariz', arabsword: 'mubariz', turk: 'hephthalite', guard: 'guard', bowman: 'archer' } as Record<string, string>)[q.kind] ?? 'levy') : [];
-  for (const k of kits) for (const p of KIT_PIECES[k] ?? []) for (const q of ALSO[p] ?? [p]) if (ARMOUR_NAMES[q] && !worn.has(q)) pool.add(q);
+  for (const k of kits) for (const p of KIT_PIECES[k] ?? []) for (const q of ALSO[p] ?? [p]) if (ARMOUR_NAMES[q] && !worn.has(q) && s.vow !== 'bare') pool.add(q);
   for (const p of shuffle([...pool], g).slice(0, 2)) out.push({ id: 'a:' + p, kind: 'armour', what: p, title: ARMOUR_NAMES[p][0], text: ARMOUR_NAMES[p][1], price: 0 });
-  const have = foes.length ? foes.flatMap((f) => [f.weapon, ...(f.spare ?? [])]) : ['mace', 'axe', 'sasanian-sword', 'spathion', 'bow'], wp = shuffle([...new Set(have)].filter((q) => PRICE[q] !== undefined && q !== h.weapon && !h.spare.includes(q)), g)[0]; if (wp || have.includes('oxmace') && h.weapon !== 'oxmace') { const v = have.includes('oxmace') && h.weapon !== 'oxmace' ? 'oxmace' : wp; out.push({ id: 'w:' + v, kind: 'weapon', what: v, title: cap(WEAPON_NAMES[v]), text: h.heirloom ? `You would hang up the one from ${h.heirloom}.` : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.`, price: 0 }); }
+  const have = foes.length ? foes.flatMap((f) => [f.weapon, ...(f.spare ?? [])]) : ['mace', 'axe', 'sasanian-sword', 'spathion', 'bow'], wp = shuffle([...new Set(have)].filter((q) => PRICE[q] !== undefined && q !== h.weapon && !h.spare.includes(q)), g)[0]; if (s.vow !== 'sword' && (wp || (have.includes('oxmace') && h.weapon !== 'oxmace'))) { const v = have.includes('oxmace') && h.weapon !== 'oxmace' ? 'oxmace' : wp; out.push({ id: 'w:' + v, kind: 'weapon', what: v, title: cap(WEAPON_NAMES[v]), text: h.heirloom ? `You would hang up the one from ${h.heirloom}.` : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.`, price: 0 }); }
   const sh = foes.map((f) => f.shield).find((q) => q && q !== h.shield) ?? (w && g() < 0.4 && !h.shield ? 'shield' : undefined); if (sh) out.push({ id: 's:' + sh, kind: 'shield', what: sh, title: cap(WEAPON_NAMES[sh]), text: 'Covers your weapon-free side while you strike. Heavy blows and axes split it.', price: 0 });
   if (!h.horse && (foes.some((f) => f.mount) || w?.squads.some((q) => q.team === 1 && ['bucellarius', 'rebelrider', 'arabrider', 'turk'].includes(q.kind)))) out.push({ id: 'h', kind: 'horse', title: 'A riderless horse', text: 'She has stopped at the edge of the field and is waiting for someone to be in charge.', price: 0 });
   const sore = Object.keys(h.hurt).length > 0 || h.blood < 0.95; out.push({ id: 'r', kind: 'rest', title: sore ? 'Stay and heal' : 'Stay a while', text: sore ? 'Leave the dead what they have. Your wounds close and your blood comes back.' : 'You take nothing. Someone will speak well of it.', price: 0 }); return out;
@@ -217,7 +228,7 @@ function own(s: Saga, q: Good) {
 const foal = (s: Saga): Horse => { const g = rngOf(s, 77); return { coat: Math.floor(g() * 5), bard: false, name: from(MARES, g) }; };
 export function take(s: Saga, id: string) {
   const q = s.goods.find((k) => k.id === id); if (!q || s.stage !== 'spoils') return; own(s, q); if (q.kind === 'rest') { mend(s.hero, 0.08, 1); if (!Object.keys(s.hero.hurt).length) s.fame++; } else mend(s.hero, 0.5, 0.45);
-  s.goods = []; s.told = ''; sleep(s);
+  bound(s); s.goods = []; s.told = ''; sleep(s);
 }
 /** Night: figures from the old book come and offer. */
 export function sleep(s: Saga) {
@@ -229,10 +240,12 @@ export function onward(s: Saga) {
   const n = s.map.nodes[s.map.at]; s.scene = null; s.told = ''; if (n?.kind !== 'boss') { s.stage = 'map'; stir(s); visit(s); return; }
   if (s.act >= ACTS.length - 1) { s.stage = 'choice'; return; } s.boss = n.ref; s.stage = 'close';
 }
+/** Told to one house, and not told over again to the next: it has other people to meet. */
+const ONCE = new Set(['khosrow', 'boar1']);
 /** Somebody comes by. Those you know already come first. */
 function visit(s: Saga) {
   const n = s.map.path.length, call = (id: string) => { s.met = n; saw(s, id); s.scene = id; s.stage = 'tale'; s.told = ''; }; if (!n) return;
-  for (const [id, k] of ACTS[s.act].hinge ?? []) { if (n < k) continue; if (!id.includes(':')) { if (!s.seen.includes(id)) { call(id); return; } continue; } const own = threads(s).filter((t) => part(t.id) === id), t = own.filter((q) => !s.old.includes(q.id)); if (own.length) { call(from(t.length ? t : own, rngOf(s, 18)).id); return; } }
+  for (const [id, k] of ACTS[s.act].hinge ?? []) { if (n < k) continue; if (!id.includes(':')) { if (!s.seen.includes(id) && !(ONCE.has(id) && s.old.includes(id))) { call(id); return; } continue; } const own = threads(s).filter((t) => part(t.id) === id), t = own.filter((q) => !s.old.includes(q.id)); if (own.length) { call(from(t.length ? t : own, rngOf(s, 18)).id); return; } }
   if (n - s.met < 1 || (n - s.met < 2 && rngOf(s, 16)() < 0.35)) return; const ahead = new Set(open(s).map((i) => part(s.map.nodes[i].ref))), due = new Set((ACTS[s.act].hinge ?? []).map(([id]) => id)), all = threads(s).filter((t) => !ahead.has(part(t.id)) && !due.has(part(t.id))); if (!all.length) return;
   // A house that has heard it all before is more likely to be told something new.
   if (all.every((t) => s.old.includes(t.id)) && rngOf(s, 20)() < 0.6) { const year = yearOf(s), on = new Set(s.map.nodes.map((q) => q.ref)), lot = TALES.filter((t) => t.acts.includes(s.act) && between(t, year) && (!t.when || t.when(s)) && !on.has(t.id) && !s.seen.includes(t.id) && !s.old.includes(t.id)); if (lot.length) { call(from(lot, rngOf(s, 21)).id); return; } }
@@ -240,15 +253,22 @@ function visit(s: Saga) {
 }
 /** The part is over, and has been read. */
 export function close(s: Saga) { if (s.stage === 'close') { s.boss = null; nextAct(s); } }
-export const LAST = ['end_stand', 'end_terms', 'end_east'];
+export const LAST = ['end_stand', 'end_terms', 'end_east', 'end_hills', 'end_sell'];
 /** The way the story ends is chosen, not dealt. */
-export const barred = (s: Saga, id: string): string => (id === 'end_terms' && !s.flags.includes('terms') && s.fame < 90 ? 'They do not know your name well enough to offer you anything.' : id === 'end_east' && !s.flags.includes('east') && !s.hero.horse ? 'Without a horse, or anyone who knows the passes, the boy would be dead in a week.' : '');
+export const barred = (s: Saga, id: string): string => {
+  const f = (...q: string[]) => q.some((k) => s.flags.includes(k)), cruel = s.dread >= 6;
+  if (id === 'end_terms') return cruel && !f('sal:gate') ? 'They have asked about you in the villages along the road. They will take the valley, they say. They would rather that you were not in it.' : f('terms', 'sal:gate') || (s.fame >= 110 && !f('noarmy')) ? '' : f('noarmy') ? 'There is no army left behind you, and you have never sat down with one of them. They see no reason to come to your gate and talk.' : 'They do not know your name well enough to offer you anything.';
+  if (id === 'end_east') return f('sold') ? 'The boy’s father was chased down a road once, for money, when he was five. He has found out whose money. He will not hand you another child.' : f('east') || (s.hero.horse && s.fame >= 60) ? '' : 'You do not know the passes, or anybody who does. The boy would be dead in a week.';
+  if (id === 'end_hills') return s.house === 'Lashkar' || f('ni:room') || (s.men.daylamite ?? 0) >= 6 || s.friends.some((q) => q.id === 'shirzil') ? (cruel ? 'The hill people have heard about you. They have begun to pile up stones.' : '') : 'You have nobody up there. They roll rocks on people whom they do not know.';
+  if (id === 'end_sell') return f('sold') || s.dread >= 5 ? '' : 'Nobody has asked you. It would not occur to them.'; return '';
+};
 export function choose(s: Saga, id: string) { if (s.stage !== 'choice' || !LAST.includes(id) || barred(s, id)) return; s.scene = id; s.stage = 'ready'; if (id === 'end_stand' && s.flags.includes('den:king') && !s.flags.includes('den:dead') && !s.friends.some((f) => f.id === 'denag')) { s.friends = [{ ...ALLIES.find((q) => q.id === 'denag')!, sore: 0 }, ...s.friends.slice(0, 3)]; } }
 function nextAct(s: Saga) {
-  s.act++; s.stage = 'act'; s.map = { nodes: [], at: -1, path: [] }; s.heirs = Math.min(HEIRS, s.heirs + 1); s.linen = Math.max(s.linen, 2); mend(s.hero, 0, 1);
+  s.act++; s.stage = 'act'; s.day = null; s.map = { nodes: [], at: -1, path: [] }; s.heirs = Math.min(HEIRS, s.heirs + 1); s.linen = Math.max(s.linen, 2); mend(s.hero, 0, 1);
   if (s.works.includes('granary')) s.men.spearman = (s.men.spearman ?? 0) + 6; if (s.works.includes('butts')) s.men.bowman = (s.men.bowman ?? 0) + 6; if (s.oath === 'rebel' && s.act === 1) s.men.rebel = (s.men.rebel ?? 0) + 6;
   // Twenty-five years of war: the sword goes from hand to hand.
   if (s.act === 2) { s.friends = s.friends.filter((f) => f.id === 'denag'); const old = s.hero; s.gone.push({ name: old.name, kin: old.kin, trait: old.trait, act: 1, year: 628, where: 'at home', how: 'grew old in the saddle, and handed over the keys', by: '', alive: true }); const h = (s.hero = born(s, old.weapon)); h.kin = 'eldest child'; h.harness = [...old.harness]; h.spare = [...old.spare]; h.shield = old.shield; h.horse = old.horse; h.heirloom = old.name; const kept = Object.entries(old.boons).sort((a, b) => b[1] - a[1]).slice(0, s.works.includes('books') ? 5 : 4); h.boons = Object.fromEntries(kept); }
+  bound(s);
 }
 // ------------------------------------------------------------------ losing one
 function pass(s: Saga, end: { how: string; by: string; alive: boolean }) {
@@ -257,16 +277,24 @@ function pass(s: Saga, end: { how: string; by: string; alive: boolean }) {
 /** Who a man from the ranks turns out to be, when he has killed one of yours and is somebody at last. */
 export const RANKS: Record<string, string> = { spearman: 'levy', rebel: 'rebel', rebelrider: 'karin', savar: 'karin', roman: 'roman', romansword: 'roman', bucellarius: 'roman', arab: 'arab', arabsword: 'mubariz', arabrider: 'arab', turk: 'hephthalite', guard: 'guard', bowman: 'archer', daylamite: 'daylamite' };
 export function fell(s: Saga, foes: Opponent[], rep: Report) {
-  const by = foes[Math.max(0, rep.by)] ?? null, name = by?.name ?? rep.byName ?? ''; buried(s, rep); const rival = s.scene === 'rival'; pass(s, { how: rep.how, by: name, alive: false }); const w = s.hero.weapon;
+  const by = foes[Math.max(0, rep.by)] ?? null, name = by?.name ?? rep.byName ?? ''; buried(s, rep); const rival = s.scene === 'rival', lost = !rival && !s.side && LOST[s.scene ?? ''] ? s.scene! : null; pass(s, { how: rep.how, by: name, alive: false }); const w = s.hero.weapon; if (lost) { s.flags.push('lost:' + lost); if (s.stage === 'heir') s.day = lost; }
   if (rep.byKind && RANKS[rep.byKind]) { const id = RANKS[rep.byKind]; if (s.stage === 'heir' && !rival && sceneOf(s).row !== 'boss') s.rivals.unshift({ foe: id, name: from(FOES[id].names, rngOf(s, 71)), weapon: w === 'bow' || w === 'lance' ? 'sasanian-sword' : w, from: s.hero.name, why: 'killer' }); return; }
   // The killer keeps what he took.
   if (s.stage === 'heir' && !rival && by && !by.gifts?.ward && sceneOf(s).row !== 'boss') s.rivals.unshift({ foe: by.mount ? 'karin' : by.id, name, weapon: w === 'bow' || w === 'lance' ? 'sasanian-sword' : w, from: s.hero.name, why: 'killer' });
+}
+/** A great day is fought once. It was lost, and the world goes on from there, and somebody has come to fetch him. */
+function beaten(s: Saga) {
+  const id = s.day!, L = LOST[id], here = s.map.nodes[s.map.at], cousin = /nephew|brother/.test(s.hero.kin + s.gone[s.gone.length - 1].kin); s.day = null; s.scene = id; s.next = 'map'; s.told = word(L.text, s).replaceAll('your brother', cousin ? 'your cousin' : 'your brother').replaceAll('Your brother', cousin ? 'Your cousin' : 'Your brother');
+  s.silver = Math.floor(s.silver * (L.purse ?? 1)); for (const k of Object.keys(s.men)) s.men[k] = Math.floor(s.men[k] * 0.6); deed(s, L.get ?? {}); s.next = 'map'; s.stage = 'told';
+  for (const [row, ref, kinds] of L.roads ?? []) { const all = s.map.nodes.filter((n) => n.row === row && n.row > (here?.row ?? -1)), some = all.filter((n) => (kinds ?? ['battle', 'fight']).includes(n.kind)); for (const n of some.length ? some : all.slice(0, 1)) { n.kind = 'battle'; n.ref = ref; } }
+  if (L.ends) { s.seen.push('twobridges'); s.flags.push('go:' + L.ends); const b = s.map.nodes.find((n) => n.kind === 'boss'); if (b) b.ref = L.ends; }
 }
 /** The next of the house takes up some of the dreams of the one before, and a little of his harness. */
 export function rise(s: Saga, keep: string[], weapon = 'sasanian-sword') {
   if (s.stage !== 'heir') return; const old = s.hero, last = s.gone[s.gone.length - 1]; s.draw++; const g = rngOf(s, 70); s.heirs--; const h = (s.hero = born(s, last.alive ? old.weapon : weapon)), turn = s.flags.includes('turn');
   if (last.alive) { h.spare = [...old.spare]; h.heirloom = old.heirloom; h.harness = [...old.harness]; h.shield = old.shield; h.horse = old.horse; } else { h.harness.push(...shuffle(old.harness.filter((p) => !FIRST_HARNESS.includes(p)), g).slice(0, 3)); s.silver = Math.floor(s.silver * 0.7); } if (!h.horse && s.works.includes('stable')) h.horse = foal(s); s.linen = Math.max(2, s.linen);
   for (const k of keep.slice(0, s.works.includes('books') ? 2 : 1)) if (old.boons[k]) h.boons[k] = last.alive ? old.boons[k] : Math.max(1, old.boons[k] - 1); s.dreams = []; if (turn) { s.flags = s.flags.filter((f) => f !== 'turn'); if (s.act >= ACTS.length - 1) { s.stage = sceneOf(s).end ? 'crowned' : 'choice'; s.end = sceneOf(s).end ?? null; } else { s.scene = null; s.stage = 'close'; } return; }
+  if (s.day) { beaten(s); return; }
   if (s.side) { s.side = null; s.scene = null; s.stage = 'map'; rivals(s); return; }
   // He has to do again what the last one failed to do, unless it was won.
   s.scene = null; s.stage = 'map'; if (!last.alive) { const m = s.map, n = m.nodes[m.at]; if (n) { m.path.pop(); m.at = m.path[m.path.length - 1] ?? -1; if (n.ref === 'rival' || LAST.includes(last.where)) { /* the same men, waiting */ } if (s.rivals[0]?.why === 'killer' && n.kind !== 'boss') { n.ref = 'rival'; n.kind = 'duel'; } } if (s.act === ACTS.length - 1 && n?.kind === 'boss') { s.map.at = n.id; m.path.push(n.id); s.stage = 'choice'; } }
@@ -277,13 +305,13 @@ export function rise(s: Saga, keep: string[], weapon = 'sasanian-sword') {
 export const fits = (s: Saga, p: Pick) => (!p.need?.flag || s.flags.includes(p.need.flag)) && (!p.need?.notflag || !s.flags.includes(p.need.notflag));
 export const can = (s: Saga, p: Pick) => fits(s, p) && (p.need?.silver ?? 0) <= s.silver && (p.need?.men ?? 0) <= (s.men.spearman ?? 0);
 export function answer(s: Saga, k: number) {
-  const t = tale(s.scene!), p = t?.picks[k]; if (s.stage !== 'tale' || !p || !can(s, p)) return; s.draw++; const bad = p.risk !== undefined && rngOf(s, 21)() < p.risk - (trait(s.hero.trait).luck ?? 0); s.told = bad ? p.badly! : word(p.then, s); s.next = 'map'; deed(s, (bad ? p.bad : p.get) ?? {}); s.stage = 'told';
+  const t = tale(s.scene!), p = t?.picks[k]; if (s.stage !== 'tale' || !p || !can(s, p)) return; s.draw++; const bad = p.risk !== undefined && rngOf(s, 21)() < p.risk - (trait(s.hero.trait).luck ?? 0); s.told = bad ? p.badly! : word(p.then, s); s.next = 'map'; deed(s, (bad ? p.bad : p.get) ?? {}); bound(s); s.stage = 'told'; if (p.on && !bad) { s.scene = p.on; s.seen.push(p.on); s.stage = 'tale'; }
 }
 function deed(s: Saga, d: Deed) {
   const h = s.hero, g = rngOf(s, 31); if ((d.dread ?? 0) > 0) { const l = witnessed(s, d.dread!); if (l.length) s.told += '\n' + l.join('\n'); } s.silver = Math.max(0, s.silver + (d.silver ?? 0)); s.fame = Math.max(0, s.fame + (d.fame ?? 0)); s.dread = Math.max(0, s.dread + (d.dread ?? 0)); s.linen = Math.max(0, s.linen + (d.linen ?? 0)); s.pots += d.pots ?? 0; s.heirs = Math.min(4, s.heirs + (d.heir ?? 0)); for (const [k, n] of Object.entries(d.men ?? {})) s.men[k] = (s.men[k] ?? 0) + n;
-  if (d.heal) mend(h, 1 - d.heal, 1); if (d.hurt) { const p = from(['chest', 'upperArmL', 'thighL', 'shinR'] as PartName[], g); h.hurt[p] = Math.min(0.7, (h.hurt[p] ?? 0) + d.hurt); h.blood = Math.max(0.6, h.blood - d.hurt * 0.4); } if (d.horse && !h.horse) h.horse = foal(s); if (d.boon) h.boons[d.boon] = (h.boons[d.boon] ?? 0) + 1; if (d.heirloom) h.heirloom = d.heirloom; if (d.oath) { s.oath = d.oath; s.next = 'act'; } for (const f of [d.flag, ...(d.flags ?? [])]) if (f && !s.flags.includes(f)) { s.flags.push(f); if (f.startsWith('go:')) { const b = s.map.nodes.find((n) => n.kind === 'boss'); if (b) b.ref = f.slice(3); } } clampMen(s); if (d.work && !s.works.includes(d.work)) raiseWork(s, d.work);
+  if (d.heal) mend(h, 1 - d.heal, 1); if (d.hurt) { const p = from(['chest', 'upperArmL', 'thighL', 'shinR'] as PartName[], g); h.hurt[p] = Math.min(0.7, (h.hurt[p] ?? 0) + d.hurt); h.blood = Math.max(0.6, h.blood - d.hurt * 0.4); } if (d.horse && !h.horse) h.horse = foal(s); if (d.boon) h.boons[d.boon] = (h.boons[d.boon] ?? 0) + 1; if (d.heirloom) h.heirloom = d.heirloom; if (d.oath) { s.oath = d.oath; s.next = 'act'; } for (const f of [d.flag, ...(d.flags ?? [])]) if (f && !s.flags.includes(f)) { s.flags.push(f); if (f.startsWith('go:')) { const b = s.map.nodes.find((n) => n.kind === 'boss'); if (b) b.ref = f.slice(3); } /* and one can choose which side of a great day to stand on */ if (f.startsWith('day:')) { const b = s.map.nodes.find((n) => n.row > (s.map.nodes[s.map.at]?.row ?? -1) && FIXED.has(n.ref)); if (b) b.ref = f.slice(4); } } clampMen(s); if (d.work && !s.works.includes(d.work)) raiseWork(s, d.work);
   if (d.friend && !s.friends.some((f) => f.id === d.friend)) { const a = ALLIES.find((q) => q.id === d.friend)!; if (s.friends.length > 3) s.friends.shift(); s.friends.push({ ...a, sore: 0 }); s.told += ` ${a.name} rides with you now.`; } if (d.fight) { s.side = d.fight; s.next = 'ready'; }
-  if (d.weapon) { h.spare = [h.weapon, ...h.spare].slice(0, 2); h.weapon = d.weapon; h.heirloom = null; } if (d.armour) { const left = Object.keys(ARMOUR_NAMES).filter((p) => !h.harness.includes(p)); if (left.length) { const p = from(left, g); h.harness.push(p); s.told += ` You have a ${ARMOUR_NAMES[p][0].toLowerCase()}.`; } else { s.silver += 40; s.told += ' You sell it on for 40.'; } }
+  if (d.weapon && s.vow === 'sword') { s.silver += 40; s.told += ' It is not the one that you swore to carry. You sell it for 40.'; } else if (d.weapon) { h.spare = [h.weapon, ...h.spare].slice(0, 2); h.weapon = d.weapon; h.heirloom = null; } if (d.armour) { const left = s.vow === 'bare' ? [] : Object.keys(ARMOUR_NAMES).filter((p) => !h.harness.includes(p)); if (left.length) { const p = from(left, g); h.harness.push(p); s.told += ` You have a ${ARMOUR_NAMES[p][0].toLowerCase()}.`; } else { s.silver += 40; s.told += ' You sell it on for 40.'; } }
   if (d.ally) { const a = shuffle(ALLIES.filter((q) => !OWN.includes(q.id) && !s.friends.some((f) => f.id === q.id) && !s.seen.includes('ally:' + q.id)), g)[0]; if (a && s.friends.length < 3) { s.friends.push({ ...a, sore: 0 }); s.seen.push('ally:' + a.id); s.told += ` ${a.name} rides with you now.`; } else { s.men.spearman = (s.men.spearman ?? 0) + 3; s.told += ' Three spearmen come with the message.'; } } if (d.foe) s.rivals.push({ foe: d.foe, name: from(FOES[d.foe].names, g), weapon: FOES[d.foe].weapon, from: '', why: 'spared' }); if (d.dream) s.next = 'dream';
 }
 /** The page has been read. */
@@ -295,10 +323,10 @@ function rivals(s: Saga) {
   if (!s.rivals.length || s.stage !== 'map' || s.map.nodes.some((n) => n.ref === 'rival' && !s.map.path.includes(n.id))) return; const n = open(s).map((i) => s.map.nodes[i]).flatMap((k) => k.to.map((t) => s.map.nodes[t])).find((k) => k && (k.kind === 'duel' || k.kind === 'fight' || k.kind === 'event')); if (n) { n.kind = 'duel'; n.ref = 'rival'; } }
 function stock(s: Saga): Good[] {
   const g = rngOf(s, 41), h = s.hero, out: Good[] = [], k = 0.9 + 0.25 * g(), price = (p: number) => Math.round((p * k) / 5) * 5;
-  for (const p of shuffle(Object.keys(ARMOUR_NAMES).filter((q) => !h.harness.includes(q)), g).slice(0, 2)) out.push({ id: 'a:' + p, kind: 'armour', what: p, title: ARMOUR_NAMES[p][0], text: ARMOUR_NAMES[p][1], price: price(ARMOUR_NAMES[p][2]) });
-  const w = shuffle(Object.keys(PRICE).filter((q) => q !== h.weapon && !h.spare.includes(q) && q !== h.shield), g)[0]; out.push({ id: 'w:' + w, kind: w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', what: w, title: cap(WEAPON_NAMES[w]), text: w === 'shield' || w === 'scutum' ? 'Covers your weapon-free side.' : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.`, price: price(PRICE[w]) });
+  for (const p of s.vow === 'bare' ? [] : shuffle(Object.keys(ARMOUR_NAMES).filter((q) => !h.harness.includes(q)), g).slice(0, 2)) out.push({ id: 'a:' + p, kind: 'armour', what: p, title: ARMOUR_NAMES[p][0], text: ARMOUR_NAMES[p][1], price: price(ARMOUR_NAMES[p][2]) });
+  const w = shuffle(Object.keys(PRICE).filter((q) => q !== h.weapon && !h.spare.includes(q) && q !== h.shield && (s.vow !== 'sword' || q === 'shield' || q === 'scutum')), g)[0]; if (w) out.push({ id: 'w:' + w, kind: w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', what: w, title: cap(WEAPON_NAMES[w]), text: w === 'shield' || w === 'scutum' ? 'Covers your weapon-free side.' : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.`, price: price(PRICE[w]) });
   if (!h.horse) out.push({ id: 'h', kind: 'horse', title: 'A horse', text: 'Four legs and most of her teeth.', price: price(75) }); else if (!h.horse.bard) out.push({ id: 'b', kind: 'bard', title: `Barding for ${h.horse.name}`, text: 'Scales to the chest. Arrows and spears turn; so does she, a little slower.', price: price(s.works.includes('stable') ? 45 : 90) });
-  const men = shuffle([['spearman', 6, 30], ['bowman', 5, 35], ['daylamite', 4, 40], ['savar', 3, 80]] as [string, number, number][], g).slice(0, 2); for (const [m, n, p] of men) out.push({ id: 'm:' + m, kind: 'men', what: m, n, title: `${cap(['', 'one', 'two', 'three', 'four', 'five', 'six'][n])} ${MEN_NAMES[m][1]}`, text: MEN_NAMES[m][2], price: price(p) });
+  const men = s.vow === 'alone' ? [] : shuffle([['spearman', 6, 30], ['bowman', 5, 35], ['daylamite', 4, 40], ['savar', 3, 80]] as [string, number, number][], g).slice(0, 2); for (const [m, n, p] of men) out.push({ id: 'm:' + m, kind: 'men', what: m, n, title: `${cap(['', 'one', 'two', 'three', 'four', 'five', 'six'][n])} ${MEN_NAMES[m][1]}`, text: MEN_NAMES[m][2], price: price(p) });
   out.push({ id: 'l', kind: 'linen', n: 2, title: 'Two dressings', text: 'Clean linen. Hold {KeyB} in a fight to bind the worst of your wounds.', price: 10 }); if (s.act) out.push({ id: 'p', kind: 'pots', n: 2, title: 'Two fire pots', text: 'Naphtha. {KeyT} throws one.', price: 20 }); return out;
 }
 /** What a thing on the stall would change, set beside what he has now. */
@@ -327,6 +355,6 @@ function raiseWork(s: Saga, id: string) { s.works.push(id); if (id === 'granary'
 export function rest(s: Saga) { if (s.stage !== 'home' || s.rested) return; s.rested = true; mend(s.hero, 0, 1); for (const f of s.friends) f.sore = 0; }
 /** Take another weapon in hand from what hangs at the belt. */
 export function hold(s: Saga, w: string) { const h = s.hero; if (!h.spare.includes(w)) return; h.spare = [h.weapon, ...h.spare.filter((q) => q !== w)]; h.weapon = w; h.heirloom = null; }
-export const score = (s: Saga) => s.fame * 10 + s.kills * 5 + s.silver + s.works.length * 40 + s.act * 200 + (s.end ? 600 : 0) + s.cycle * 300;
+export const score = (s: Saga) => s.fame * 10 + s.kills * 5 + s.silver + s.works.length * 40 + s.act * 200 + (s.end ? 600 : 0) + s.cycle * 300 + (s.vow && s.end ? 500 : 0);
 export const save = (s: Saga) => JSON.stringify(s);
-export function load(t: string | null): Saga | null { if (!t) return null; try { const s = JSON.parse(t) as Saga; if (!s || s.v !== 3 || !s.hero || !ACTS[s.act]) return null; s.boss ??= null; s.met ??= 0; s.side ??= null; s.mourned ??= []; s.knew ??= {}; s.old ??= []; s.lore ??= null; s.hero.trait ??= temper(s); return s; } catch { return null; } }
+export function load(t: string | null): Saga | null { if (!t) return null; try { const s = JSON.parse(t) as Saga; if (!s || s.v !== 3 || !s.hero || !ACTS[s.act]) return null; s.boss ??= null; s.met ??= 0; s.side ??= null; s.mourned ??= []; s.knew ??= {}; s.old ??= []; s.lore ??= null; s.day ??= null; s.vow ??= null; s.hero.trait ??= temper(s); return s; } catch { return null; } }

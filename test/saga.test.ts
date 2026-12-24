@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, arms, build, buy, can, choose, close, company, sceneById, said, evening, draw, dream, fell, FIRST_HARNESS, gifts, go, hold, HOUSES, KIT_PIECES, LAST, barred, leave, load, newSaga, onward, open, opponents, read, rest, rise, save, sceneOf, SCOUT, setOut, take, warOf, won, WORKS, type Report, type Saga } from '../src/game/saga';
-import { ACTS, SCENES, tale, TALES, word } from '../src/game/scenes';
+import { ACTS, LOST, SCENES, tale, TALES, word } from '../src/game/scenes';
 import { CAST, fateOf, THREADS, verse } from '../src/game/cast';
 import { ALLIES, FOES } from '../src/game/people';
 import { BOONS } from '../src/game/legends';
@@ -38,7 +38,7 @@ describe('the people in it', () => {
   it('do not forgive everything', () => { const s = newSaga(3); s.oath = 'king'; s.stage = 'tale'; s.scene = 'deserters'; s.friends = [{ id: 'sergios', foe: 'roman', name: 'Sergios', line: '', sore: 0, hard: 2 }]; draw(s); s.map.at = 0; answer(s, 2); expect(s.friends).toHaveLength(0); expect(s.told).toContain('saint'); });
 });
 describe('the long game', () => {
-  it('always reaches an end, whatever is chosen, for a winner', () => { const ends = new Set<string>(); let fights = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, HOUSES[k % 3].id, 1); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.end) ends.add(s.end); fights += s.fights; } expect([...ends].sort()).toEqual(['east', 'stand', 'terms']); expect(fights / 120).toBeGreaterThan(12); expect(fights / 120).toBeLessThan(30); });
+  it('always reaches an end, whatever is chosen, for a winner', () => { const ends = new Set<string>(); let fights = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, HOUSES[k % 3].id, 1); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.end) ends.add(s.end); fights += s.fights; } expect([...ends].sort()).toEqual(['east', 'hills', 'sell', 'stand', 'terms']); expect(fights / 120).toBeGreaterThan(12); expect(fights / 120).toBeLessThan(30); });
   it('and for someone who loses a good deal', () => { let won = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, 'burzen', 0.8); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.stage === 'crowned') won++; else expect(s.gone.length).toBeGreaterThan(0); } expect(won).toBeGreaterThan(5); expect(won).toBeLessThan(115); });
   it('every place on the map can be reached, and paths do not cross', () => {
     for (let seed = 0; seed < 80; seed++) for (let act = 0; act < 4; act++) { const s = newSaga(seed); s.oath = seed % 2 ? 'king' : 'rebel'; s.act = act; draw(s); const N = s.map.nodes; for (const n of N) { if (n.row < ACTS[act].rows.length) expect(n.to.length).toBeGreaterThan(0); if (n.row) expect(N.some((m) => m.to.includes(n.id))).toBe(true); }
@@ -60,17 +60,27 @@ describe('the long game', () => {
 });
 describe('the calendar', () => {
   it('keeps its order, its fixed days and its people, and never deals the same thing twice', () => {
-    const days = ACTS.flatMap((a) => [...Object.values(a.fixed ?? {}), ...(a.hinge ?? []).map((h) => h[0])]) as string[];
+    const days = ACTS.flatMap((a) => (a.hinge ?? []).map((h) => h[0])) as string[], great = ACTS.flatMap((a) => Object.values(a.fixed ?? {}));
     for (let k = 0; k < 90; k++) {
       const { s, log } = walk(k + 1, HOUSES[k % 3].id), ids = log.map((l) => l.id).filter((i) => i !== 'rival'); expect(s.stage).toBe('crowned');
       expect(ids.filter((i, n) => ids.indexOf(i) !== n)).toEqual([]); for (let i = 1; i < log.length; i++) expect(log[i].year, log[i].id).toBeGreaterThanOrEqual(log[i - 1].year);
-      for (const d of days) if (d !== 'shahrak:4') expect(ids.some((i) => i === d || (d.includes(':') && i.startsWith(d))), d).toBe(true);
-      for (const [a, b] of [['constantinople', 'nineveh'], ['boar', 'hazarmard'], ['rostam', 'qadisiyya'], ['qadisiyya', 'madain'], ['madain', 'nihavand']]) if (ids.includes(b)) { expect(ids).toContain(a); expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b)); }
+      for (const g of great) expect(ids.filter((i) => g.includes(i) || (g.includes('boar') && i === 'boarguard'))).toHaveLength(1); for (const d of days) if (d !== 'shahrak:4') expect(ids.some((i) => i === d || (d.includes(':') && i.startsWith(d))), d).toBe(true);
+      for (const [a, b] of [['constantinople', 'nineveh'], ['rostam', 'qadisiyya'], ['qadisiyya', 'madain'], ['madain', 'nihavand']]) if (ids.includes(b)) { expect(ids).toContain(a); expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b)); }
     }
   }, 30000);
+  it('a great day that is lost is told, is not fought again, and sends the road another way', () => {
+    for (const [id, L] of Object.entries(LOST)) {
+      const act = ACTS.findIndex((a) => Object.values(a.fixed ?? {}).flat().includes(id)), a = act >= 0 ? act : id.startsWith('blarathon') ? 0 : id.startsWith('n') ? 1 : 2, s = newSaga(9); s.oath = id === 'blarathonr' ? 'rebel' : 'king'; s.act = a; draw(s); const row = Object.entries(ACTS[a].fixed ?? {}).find(([, v]) => v.includes(id))?.[0], n = s.map.nodes.find((q) => (row !== undefined ? q.row === +row : id === 'boarguard' ? q.row === 3 : q.kind === 'boss'))!;
+      n.ref = id; s.map.at = n.id; s.map.path = [n.id]; s.scene = id; s.stage = 'ready'; s.silver = 100; s.men = { spearman: 10 }; const dead = s.hero.name; fell(s, opponents(s), { ...good, won: false, byKind: 'spearman', dead: [], left: undefined }); expect(s.stage).toBe('heir'); rise(s, []); expect(s.hero.name).not.toBe(dead); expect(s.stage, id).toBe('told'); expect(s.told.length).toBeGreaterThan(200); expect(s.flags).toContain('lost:' + id); expect(s.men.spearman).toBeLessThan(10);
+      for (const [r, ref] of L.roads ?? []) expect(s.map.nodes.some((q) => q.row === r && q.ref === ref), ref).toBe(true); read(s); if (n.kind === 'boss') { expect(s.stage).toBe('close'); expect(word(sceneById(s.boss!).closing, s).length).toBeGreaterThan(40); } else expect(['map', 'tale']).toContain(s.stage);
+    }
+  });
+  it('what a house has been decides how it can end', () => { const s = newSaga(3); s.act = 3; s.flags = ['terms', 'east']; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_terms', 'end_east']); s.dread = 8; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_east', 'end_sell']); s.flags.push('sold'); expect(barred(s, 'end_east')).toBeTruthy(); });
+  it('keeps what was sworn', () => { const s = newSaga(3, 'burzen', 0, undefined, undefined, [], null, 'alone'); expect(s.men).toEqual({}); const t = newSaga(3, 'burzen', 0, undefined, undefined, [], null, 'last'); expect(t.heirs).toBe(0); });
+  it('conversations lead somewhere', () => { for (const t of [...TALES, ...THREADS]) for (const p of t.picks) if (p.on) expect(tale(p.on), p.on).toBeTruthy(); });
   it('tells a later house what the last one did not hear', () => {
     const turns = new Set(['oath', ...ACTS.flatMap((a) => (a.hinge ?? []).map((h) => h[0] as string))]); // the turning points come to every house
-    let same = 0, all = 0; for (let k = 0; k < 20; k++) { let old: string[] = []; for (let h = 0; h < 2; h++) { const ids = [...new Set(walk(500 + k * 3 + h, 'burzen', old).log.map((l) => l.id))].filter((i) => !turns.has(i) && TALES.some((t) => t.id === i)); if (h) { all += ids.length; same += ids.filter((i) => old.includes(i)).length; } old = [...old, ...ids]; } } expect(same / all).toBeLessThan(0.1);
+    let same = 0, all = 0; for (let k = 0; k < 20; k++) { let old: string[] = []; for (let h = 0; h < 2; h++) { const ids = [...new Set(walk(500 + k * 3 + h, 'burzen', old).log.map((l) => l.id))].filter((i) => !turns.has(i.replace(/_?[a-z]$/, '')) && !turns.has(i) && TALES.some((t) => t.id === i)); if (h) { all += ids.length; same += ids.filter((i) => old.includes(i)).length; } old = [...old, ...ids]; } } expect(same / all).toBeLessThan(0.1);
   }, 30000);
   it('at the mill, the lord of Merv stands alone if Shahrak has done his part', () => { const s = newSaga(3); s.scene = 'end_stand'; s.stage = 'ready'; expect(sceneOf(s).men).toContain('levy'); s.flags.push('sha:mill'); expect(sceneOf(s).men).toEqual(['mahoe']); });
 });

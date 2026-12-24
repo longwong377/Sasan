@@ -22,6 +22,7 @@ export const DEEDS: Deed[] = [
   { id: 'part', name: 'Another king', text: 'See the second part of the story.', key: 'part', need: 1, gift: `${WORKS.forge.name} in the yard`, give: (s) => { s.works.push('forge'); } },
   { id: 'throne', name: 'The empty throne', text: 'See the third part of the story.', key: 'part', need: 2, gift: 'One more heir', give: (s) => { s.heirs++; } },
   { id: 'crown', name: 'Someone lived', text: 'Reach any ending.', key: 'crowns', need: 1, gift: 'The old man’s weapon, which bites deeper', give: (s) => { s.hero.heirloom = 'his forefather'; } },
+  { id: 'vow', name: 'As it was sworn', text: 'Swear something at the gate, and keep it to the end.', key: 'vows', need: 1, gift: 'Two dreams, and forty silver', give: (s) => { s.hero.boons.mihr = 1; s.hero.boons.tahmuras = 1; s.silver += 40; } },
 ];
 export const deed = (id: string) => DEEDS.find((d) => d.id === id);
 /** Adds a fight to the totals and names the deeds it finished. */

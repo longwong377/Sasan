@@ -13,7 +13,7 @@ export function walk(seed: number, house: string, old: string[] = [], lore: any 
     else if (s.stage === 'told') G.read(s);
     else if (s.stage === 'ready') { log.push({ id: s.scene!, act: s.act, year: G.yearOf(s) }); const foes = G.opponents(s), yes = g() < luck, r = { ...good, won: yes, yielded: g() < 0.4, spared: g() < 0.6 }; yes ? G.won(s, foes, r) : G.fell(s, foes, r); }
     else if (s.stage === 'spoils') G.take(s, any(s.goods).id); else if (s.stage === 'dream') G.dream(s, any(s.dreams)); else if (s.stage === 'market' || s.stage === 'home') { if (s.stage === 'home') G.rest(s); G.leave(s); }
-    else if (s.stage === 'heir') G.rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice') G.choose(s, any(G.LAST.filter((i) => !G.barred(s, i)))); s = G.load(G.save(s))!;
+    else if (s.stage === 'heir') G.rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice' && (G.LAST.forEach((i) => !G.barred(s, i) && add('open ' + i)), true)) G.choose(s, any(G.LAST.filter((i) => !G.barred(s, i)))); s = G.load(G.save(s))!;
   }
   return { s, log };
 }
@@ -26,7 +26,7 @@ if (process.argv[1]?.endsWith('walk.ts')) {
   // Three houses one after another: how much of the third has been seen before?
   let same = 0, all = 0; for (let k = 0; k < N / 5; k++) { let old: string[] = []; for (let h = 0; h < 3; h++) { const { s, log } = walk(1000 + k * 7 + h, G.HOUSES[h].id, old), ids = [...new Set(log.map((l) => l.id))].filter((i) => TALES.some((t) => t.id === i) || THREADS.some((t) => t.id === i)); if (h === 2) { all += ids.length; same += ids.filter((i) => old.includes(i)).length; } old = [...new Set([...old, ...ids, ...((s as any).seen ?? [])])]; } }
   for (const [k, v] of Object.entries(c).sort()) console.log(k.padEnd(52), (v / N).toFixed(2)); console.log('meetings in a third house already met in the first two', (same / all).toFixed(2));
-  const fixed = ACTS.flatMap((a) => [...Object.values(a.fixed ?? {}), ...(a.hinge ?? []).map((h) => h[0])]) as string[]; console.log('\nmust happen:', fixed.map((f) => `${f} ${((f.includes(':') ? Object.entries(met).filter(([k]) => k.startsWith(f)).reduce((a, [, v]) => a + v, 0) : met[f] ?? 0) / N).toFixed(2)}`).join(', '));
+  const fixed = ACTS.flatMap((a) => [...Object.values(a.fixed ?? {}).flat(), ...(a.hinge ?? []).map((h) => h[0])]) as string[]; console.log('\nmust happen:', fixed.map((f) => `${f} ${((f.includes(':') ? Object.entries(met).filter(([k]) => k.startsWith(f)).reduce((a, [, v]) => a + v, 0) : met[f] ?? 0) / N).toFixed(2)}`).join(', '));
   console.log('\nnever met:', [...SCENES, ...TALES, ...THREADS].filter((q) => !met[q.id]).map((q) => q.id).join(', ')); console.log('\nseldom:', Object.entries(met).filter(([, v]) => v / N < 0.06).map(([k, v]) => `${k} ${(v / N).toFixed(2)}`).join(', ')); console.log('\nfights:', SCENES.filter((q) => met[q.id]).map((q) => `${q.id} ${(met[q.id] / N).toFixed(2)}`).join(', '));
 }
 void first;
