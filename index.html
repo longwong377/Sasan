@@ -13,6 +13,7 @@
 <div id="hud" hidden>
   <div id="hurt"></div>
   <svg id="aim" viewBox="-60 -60 120 120" aria-hidden="true">
+    <path id="back" d="" fill="none"/>
     <path id="warn" d="" fill="none"/>
     <circle r="2.2" id="dot"/>
     <path id="arc" d="" fill="none"/>
@@ -21,7 +22,10 @@
   <div id="task" aria-live="polite"></div>
   <div id="goal" hidden aria-hidden="true"><i></i><span></span></div>
   <div id="field" hidden><span class="bar left"><i id="ours"></i></span><b id="felled"></b><span class="bar right"><i id="theirs"></i></span></div>
+  <svg id="from" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M-34 -80A87 87 0 0 1 34 -80L26 -66A71 71 0 0 0 -26 -66Z"/></svg>
   <div id="breath"><i></i></div>
+  <div id="mine" class="state"></div>
+  <div id="his" class="state" hidden><b id="hisname"></b></div>
   <ol id="log" aria-live="polite"></ol>
   <section id="drills" aria-label="Practice" hidden></section>
   <section id="lesson" aria-live="polite" hidden></section>
@@ -55,10 +59,10 @@
     </nav>
   </section>
   <section class="panel wide" data-page="fight"><h2 tabindex="-1">A single fight</h2>
-    <fieldset><legend>The man you face</legend><div class="row grid" id="foes"></div></fieldset>
-    <fieldset><legend>Your weapon</legend><div class="row grid" id="weapons"></div></fieldset>
-    <fieldset><legend>In the other hand</legend><div class="row" id="offs"></div></fieldset>
-    <div class="ends"><button id="go" type="button">Fight</button><button class="quiet back" type="button">Back</button></div>
+    <div class="halves"><fieldset><legend>The man you face</legend><div class="row grid" id="foes"></div></fieldset>
+    <div class="arming"><fieldset><legend>Your weapon</legend><div class="row stack" id="weapons"></div></fieldset>
+    <fieldset><legend>In the other hand</legend><div class="row stack" id="offs"></div></fieldset>
+    <div class="ends"><button id="go" type="button">Fight</button><button class="quiet back" type="button">Back</button></div></div></div>
   </section>
   <section class="panel wide" data-page="war"><h2 tabindex="-1">A battle</h2><p>Whole lines of men on both sides, and one of them is you. Orders: 1 follow, 2 hold, 3 advance, 4 charge.</p>
     <fieldset><legend>Where</legend><div class="row grid" id="wars"></div></fieldset>
@@ -69,10 +73,10 @@
   <section class="panel wide" data-page="houses"><h2 tabindex="-1">Your houses</h2><p>Three stories can be under way at once.</p><div id="houses"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
   <section class="panel wide" data-page="credits"><h2 tabindex="-1">Credits</h2><div id="credits"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
   <section class="panel wide" data-page="sets"><h2 tabindex="-1">Settings</h2><div id="sets"></div><div class="ends"><button id="full" class="quiet" type="button">Full screen</button><button class="quiet back" type="button">Back</button></div></section>
-  <section class="panel wide" data-page="keys"><h2 tabindex="-1">Controls</h2><dl id="keys"></dl><h3>Change a key</h3><div id="binds"></div><h3>Gamepad</h3><dl id="padkeys"></dl><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="keys"><h2 tabindex="-1">Controls</h2><dl id="keys"></dl><h3>Change a key</h3><div id="binds"></div><h3>Gamepad</h3><dl id="padkeys"></dl><div id="padbinds"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
 </main>
 <div id="book" hidden></div>
-<div id="veil" hidden><p></p></div>
+<div id="veil" hidden><p></p><i id="bar"></i></div>
 <script type="module" src="/src/game/main.ts"></script>
 </body>
 </html>

@@ -22,6 +22,26 @@ export const STEPS: Step[] = [
   { title: 'Get out of the way', text: (i) => `Some blows are too heavy to stop. Hold ${i.pad.live ? 'the left stick' : i.label('KeyA')} to one side and tap ${i.label('ShiftLeft')}.`, need: 2, drill: 'attack', line: 2, heard: (e) => e.type === 'whiff' && e.who === 1 },
   { title: 'The boot', text: (i) => `A man behind a good guard still has knees. Step close and press ${i.label('KeyF')}.`, need: 2, drill: 'guard', line: 0, heard: (e) => e.type === 'kick' && e.who === 0 && e.landed },
 ];
+/** In the first real fight of anybody's story: three things to do, ticked off as they are done. When the other man strikes, time thickens until the guard is where it should be. */
+export class Coach {
+  over = false; private cuts = 0; private stops = 0; private answers = 0; private stopped = -9; private shown = ''; private after = 0;
+  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); box.hidden = false; }
+  private hear(e: SimEvent) {
+    if (this.over) return; const now = this.m.world.time; const n = this.cuts + this.stops + this.answers;
+    if (e.type === 'hit' && e.attacker === 0) { this.cuts = Math.min(2, this.cuts + 1); if (now - this.stopped < 1.8) this.answers = 1; } else if (e.type === 'clash' && e.defender === 0 && (e.result === 'parry' || e.result === 'perfect' || e.result === 'shield')) { this.stopped = now; this.stops = Math.min(2, this.stops + 1); }
+    if (this.cuts + this.stops + this.answers > n) this.good();
+  }
+  close() { if (this.over) return; this.over = true; this.m.heard = null; this.m.ease = 1; this.box.hidden = true; this.box.classList.remove('coach'); }
+  skip() { this.close(); this.end(); }
+  frame(dt: number) {
+    if (this.over) return; const m = this.m, me = m.me, foe = me.foe; if (m.over) { this.close(); return; }
+    const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.stops < 1 ? 0.3 : this.stops < 2 ? 0.5 : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
+    if (this.cuts > 1 && this.stops > 1 && this.answers) { this.after += dt; if (this.after > 0.8) { this.close(); this.end(); return; } }
+    const row: [string, number, number, string, boolean][] = [['Cut', this.cuts, 2, `${cut(this.input)}, and let go. The blade goes the way you moved.`, !coming && this.cuts < 2], ['Stop his blow', this.stops, 2, `${guard(this.input)} to the red arc. For a red diamond, keep it in the middle.`, coming || (this.cuts > 1 && this.stops < 2)], ['Answer', this.answers, 1, 'The moment you have stopped him, cut.', this.cuts > 1 && this.stops > 1 && !coming]];
+    const key = JSON.stringify([row, this.input.pad.live]); if (key === this.shown) return; this.shown = key; const el = (t: string, c: string, ...x: (Node | string)[]) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
+    this.box.replaceChildren(...row.map(([t, n, of, text, on]) => { const pips = el('span', 'pips'); for (let i = 0; i < of; i++) pips.append(el('i', i < n ? 'on' : '')); return el('div', on ? 'now' : n >= of ? 'done' : '', el('b', '', t), pips, el('p', '', on ? text : '')); }), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`));
+  }
+}
 export class Lesson {
   at = 0; done = 0; over = false; private said = 0; private note = ''; private walked = 0; private px = 0; private pz = 0; private counted = new Set<SwingReport>(); private guarded = -9; private shown = '';
   constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); m.dummy!.follows = true; this.begin(); }

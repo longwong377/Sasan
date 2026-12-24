@@ -7,6 +7,7 @@ import { groundOf } from '../sim/grounds';
 import { makeRng, type Rng } from '../sim/rng';
 import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
+import { WEAPONS, weaponStats } from '../sim/weapons';
 import { ALLIES, FOES, OWN, type Foe } from './people';
 import { ACTS, scene, SCENES, tale, TALES, type Deed, type Pick, type Row, type Scene, type Tale, type War, word } from './scenes';
 
@@ -30,8 +31,8 @@ export interface Saga {
 // ------------------------------------------------------------------ the house
 export const HOUSES: { id: string; name: string; text: string; unlock: number; weapon: string; spare?: string[]; shield?: string; harness?: string[]; men: Record<string, number>; silver: number; horse?: Horse; livery: Livery }[] = [
   { id: 'burzen', name: 'Burzen', text: 'Four fields, a yard, and a name. Your father’s sword, his mail, and a good helmet.', unlock: 0, weapon: 'sasanian-sword', men: { spearman: 6 }, silver: 30, livery: { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' } },
-  { id: 'daylam', name: 'Lashkar', text: 'Hill people who came down once and stayed. An axe, a painted shield, and eight cousins who fight like nine.', unlock: 1, weapon: 'axe', spare: ['spear'], shield: 'shield', men: { daylamite: 8 }, silver: 15, livery: { ground: 0x24452f, main: 0xd9c08a, second: 0x7a2a1c, legs: 0x4a4536, helm: 'helm_steppe' } },
-  { id: 'gurgan', name: 'Gurgan', text: 'Border riders from the long wall. A bow, a mare, and no opinion of infantry.', unlock: 2, weapon: 'bow', spare: ['sasanian-sword'], men: { bowman: 6 }, silver: 20, horse: { coat: 2, bard: false, name: 'Shabrang' }, livery: { ground: 0x1d3f6e, main: 0xe8dcc0, second: 0x8a1f16, legs: 0x3a2c22, helm: 'helm_persian' } },
+  { id: 'daylam', name: 'Lashkar', text: 'Hill people who came down once and stayed. An axe, a painted shield, and eight cousins who fight like nine.', unlock: 0, weapon: 'axe', spare: ['spear'], shield: 'shield', men: { daylamite: 8 }, silver: 15, livery: { ground: 0x24452f, main: 0xd9c08a, second: 0x7a2a1c, legs: 0x4a4536, helm: 'helm_steppe' } },
+  { id: 'gurgan', name: 'Gurgan', text: 'Border riders from the long wall. A bow, a mare, and no opinion of infantry.', unlock: 1, weapon: 'bow', spare: ['sasanian-sword'], men: { bowman: 6 }, silver: 20, horse: { coat: 2, bard: false, name: 'Shabrang' }, livery: { ground: 0x1d3f6e, main: 0xe8dcc0, second: 0x8a1f16, legs: 0x3a2c22, helm: 'helm_persian' } },
 ];
 export const DYES: [string, Omit<Livery, 'helm'>][] = [
   ['Madder and gold', { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58 }], ['Indigo and bone', { ground: 0x1d3f6e, main: 0xe8dcc0, second: 0x8a1f16, legs: 0x3a2c22 }], ['Hill green', { ground: 0x24452f, main: 0xd9c08a, second: 0x7a2a1c, legs: 0x4a4536 }],
@@ -85,8 +86,8 @@ function refFor(s: Saga, kind: Row, g: Rng, used: Set<string>, along = 0.5): str
   if (kind === 'boss' && s.act === ACTS.length - 1) return 'last'; if (kind === 'event') { const own = threads(s).filter((t) => !used.has(t.id)); return own.length && g() < 0.5 ? pick(own) : pick(TALES.filter((t) => t.acts.includes(s.act) && (!t.when || t.when(s)))); } if (kind === 'duel' || kind === 'fight' || kind === 'battle' || kind === 'boss') { const all = SCENES.filter((q) => q.row === kind && suits(s, q)), here = all.filter((q) => !q.way || (along >= q.way[0] - 0.01 && along <= q.way[1] + 0.01)); return pick(here.some((q) => !used.has(q.id)) ? here : all); } return kind;
 }
 export function draw(s: Saga) {
-  const g = rngOf(s, 11), rows = [...ACTS[s.act].rows.map((r) => shuffle(r, g)), ['boss'] as Row[]], nodes: Node[] = [], used = new Set<string>(), ids: number[][] = [];
-  rows.forEach((r, row) => { ids.push(r.map((kind, k) => { const n: Node = { id: nodes.length, row, x: r.length === 1 ? 0.5 : 0.14 + (0.72 * (k + 0.5 + (g() - 0.5) * 0.4)) / r.length, kind, ref: ACTS[s.act].fixed?.[row] ?? refFor(s, kind, g, used, row / (rows.length - 1)), to: [] }; nodes.push(n); return n.id; })); });
+  const g = rngOf(s, 11), fresh = s.act === 0 && !s.flags.includes('veteran'), rows = [...ACTS[s.act].rows.map((r) => shuffle(r, g)), ['boss'] as Row[]], nodes: Node[] = [], used = new Set<string>(), ids: number[][] = []; /** Nobody's first fight is against two. */ const easy = shuffle(['gate', 'collector'], g); if (fresh) { rows[0] = ['duel', 'duel']; for (const k of easy) used.add(k); }
+  rows.forEach((r, row) => { ids.push(r.map((kind, k) => { const n: Node = { id: nodes.length, row, x: r.length === 1 ? 0.5 : 0.14 + (0.72 * (k + 0.5 + (g() - 0.5) * 0.4)) / r.length, kind, ref: fresh && row === 0 ? easy[k] : ACTS[s.act].fixed?.[row] ?? refFor(s, kind, g, used, row / (rows.length - 1)), to: [] }; nodes.push(n); return n.id; })); });
   for (let r = 0; r + 1 < ids.length; r++) {
     const A = ids[r], B = ids[r + 1]; for (let i = 0; i < A.length; i++) { const j = Math.min(B.length - 1, Math.round(((i + 0.5) / A.length) * B.length - 0.5)); nodes[A[i]].to.push(B[j]); if (B[j + 1] !== undefined && g() < 0.55) nodes[A[i]].to.push(B[j + 1]); else if (B[j - 1] !== undefined && g() < 0.35 && !(i && nodes[A[i - 1]].to.some((t) => t > B[j - 1]))) nodes[A[i]].to.unshift(B[j - 1]); }
     for (let j = 0; j < B.length; j++) if (!A.some((a) => nodes[a].to.includes(B[j]))) { const i = Math.max(0, Math.min(A.length - 1, Math.round(((j + 0.5) / B.length) * A.length - 0.5))); nodes[A[i]].to.push(B[j]); nodes[A[i]].to.sort((a, b) => a - b); }
@@ -271,6 +272,19 @@ function stock(s: Saga): Good[] {
   if (!h.horse) out.push({ id: 'h', kind: 'horse', title: 'A horse', text: 'Four legs and most of her teeth.', price: price(75) }); else if (!h.horse.bard) out.push({ id: 'b', kind: 'bard', title: `Barding for ${h.horse.name}`, text: 'Scales to the chest. Arrows and spears turn; so does she, a little slower.', price: price(s.works.includes('stable') ? 45 : 90) });
   const men = shuffle([['spearman', 6, 30], ['bowman', 5, 35], ['daylamite', 4, 40], ['savar', 3, 80]] as [string, number, number][], g).slice(0, 2); for (const [m, n, p] of men) out.push({ id: 'm:' + m, kind: 'men', what: m, n, title: `${cap(['', 'one', 'two', 'three', 'four', 'five', 'six'][n])} ${MEN_NAMES[m][1]}`, text: MEN_NAMES[m][2], price: price(p) });
   out.push({ id: 'l', kind: 'linen', n: 2, title: 'Two dressings', text: 'Clean linen. Hold B in a fight to bind the worst of your wounds.', price: 10 }); if (s.act) out.push({ id: 'p', kind: 'pots', n: 2, title: 'Two fire pots', text: 'Naphtha. T throws one.', price: 20 }); return out;
+}
+/** What a thing on the stall would change, set beside what he has now. */
+export function beside(s: Saga, q: Good): string {
+  const h = s.hero, a = arms(s), kg = (w: string) => `${weaponStats(WEAPONS[w]).mass.toFixed(1)} kg`, long = (w: string) => `${Math.round(WEAPONS[w].length * 100)} cm`;
+  if (q.kind === 'armour') { const on = h.harness.filter((p) => ARMOUR_NAMES[p]).length; return `You wear nothing better there. ${on ? `${on} of ${Object.keys(ARMOUR_NAMES).length} pieces of a full harness so far.` : 'So far you have the padded coat and the helmet.'}`; }
+  if (q.kind === 'weapon' && q.what && WEAPONS[q.what]) return WEAPONS[q.what].bow ? `Beside your ${WEAPON_NAMES[a.weapon]}: reaches across a field.` : WEAPONS[a.weapon].bow ? `${long(q.what)}, ${kg(q.what)}. You carry a bow now.` : `${long(q.what)}, ${kg(q.what)}. Yours: ${long(a.weapon)}, ${kg(a.weapon)}.`;
+  if (q.kind === 'shield' && q.what) return h.shield ? `${kg(q.what)}. Yours: ${WEAPON_NAMES[h.shield]}, ${kg(h.shield)}.` : `${kg(q.what)}. You carry none, and stop blows with the blade.`;
+  if (q.kind === 'men' && q.what) return `You have ${s.men[q.what] ?? 0} now.`; if (q.kind === 'linen') return `You have ${dressings(s)}.`; if (q.kind === 'pots') return `You have ${s.pots}.`; return '';
+}
+/** How much trouble a place is likely to be, 1 to 5, for a man as he is now. */
+export function danger(n: Node, s: Saga): number {
+  if (['event', 'market', 'home', 'dream'].includes(n.kind)) return 0; if (n.ref === 'last' || n.kind === 'boss') return 5; if (n.kind === 'battle') return Math.min(5, 3 + (s.act > 1 ? 1 : 0)); const ids = n.ref === 'rival' ? [s.rivals[0]?.foe ?? 'levy'] : scene(n.ref).men ?? [];
+  const w = ids.reduce((t, id) => t + ({ novice: 0.6, soldier: 1.3, swordsman: 2.1, master: 3.1 } as Record<string, number>)[FOES[id]?.bot ?? 'soldier'] * (0.7 + 0.3 * (FOES[id]?.might ?? 1)) || t + 1.6, 0) * (ids.length > 1 ? 1.15 : 1); return Math.max(1, Math.min(5, Math.round(w)));
 }
 export function buy(s: Saga, id: string) { const q = s.goods.find((k) => k.id === id); if (s.stage !== 'market' || !q || q.price > s.silver) return; s.silver -= q.price; own(s, q); s.goods = s.goods.filter((k) => k !== q); }
 export function leave(s: Saga) { if (s.stage !== 'market' && s.stage !== 'home') return; s.goods = []; onward(s); rivals(s); }

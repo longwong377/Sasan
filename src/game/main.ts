@@ -8,7 +8,8 @@ import { planFor, reportOf, single, seasoned } from './campaign';
 import { Hud, row } from './hud';
 import { Input, keyName } from './input';
 import { heroKit } from './kits';
-import { Lesson } from './lesson';
+import { progress } from './assets';
+import { Coach, Lesson } from './lesson';
 import { Match, type Plan } from './match';
 import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
 import { Music, type Theme } from './music';
@@ -17,9 +18,9 @@ import { FOES as PEOPLE } from './people';
 import * as G from './saga';
 import type { Saga } from './saga';
 import { ACTS, SCENES, word } from './scenes';
-import { buildKeys, buildSettings } from './settings';
+import { buildKeys, buildPad, buildSettings } from './settings';
 import { gore, View, type Quality } from './view';
-import { cap } from './words';
+import { cap, hands } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -32,12 +33,13 @@ const keeps = () => { if (desk) return true; try { localStorage.setItem('sasan:t
 // WebGL 2 is the path that has been looked at.
 const view = new View($('stage'), !params.has('webgpu')), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
 const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true, fps: false, cap: 0 };
+hands.key = (k) => input.label(k); hands.strike = () => (input.pad.live ? input.pad.name('cut').toLowerCase() : input.swapped ? 'right button' : 'left button');
 const tools = { view, sound, hud, eye, input, slow: () => opt.slow };
 
 // ---- choices
 const pick = (box: string, name: string, items: [string, string, string][], first: string) => {
   const want = params.get(name) ?? store.get(name), sel = items.some((i) => i[0] === want) ? want : first;
-  $(box).innerHTML = items.map(([v, t, d]) => `<label class="pick"><input type="radio" name="${name}" value="${v}"${v === sel ? ' checked' : ''}><span><b>${t}</b>${d}</span></label>`).join('');
+  $(box).innerHTML = items.map(([v, t, d]) => `<label class="pick"><input type="radio" name="${name}" value="${v}"${v === sel ? ' checked' : ''}><span>${box === 'foes' ? `<img src="assets/d_f_${({ amir: "arab", lancer: "karin" } as Record<string, string>)[v] ?? v}.webp" alt="" loading="lazy">` : ''}<b>${t}</b>${d}</span></label>`).join('');
 };
 const chosen = (n: string) => (document.querySelector(`input[name=${n}]:checked`) as HTMLInputElement).value, heft = (id: string) => `${weaponStats(WEAPONS[id]).mass.toFixed(1)} kg`;
 pick('weapons', 'weapon', WEAPON_PICKS.map(([v, t, d]) => [v, t, `${d}. ${heft(v)}`]), 'sasanian-sword');
@@ -48,9 +50,9 @@ const SINGLE = Object.keys(TITLE); pick('foes', 'foe', SINGLE.map((k) => [k, TIT
 const WARS = SCENES.filter((q) => q.war); pick('wars', 'war', WARS.filter((q) => q.id !== 'blarathonr').map((q) => [q.id, q.title, word(q.text, G.newSaga(1))]), 'nightcamp');
 const KEYS: [string, string][] = [
   ['Hold left mouse', 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust. Holding longer hits harder.'], ['Hold right mouse', 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
-  ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['W A S D', 'Step. Shift forward runs; Shift with any other step springs that way.'], ['Space, C', 'Jump. Crouch: high cuts pass over you.'], ['X or Alt + step', 'Lean with your feet planted.'], ['Q, F', 'Call off a swing. Kick.'], ['E', 'Shove, finish a beaten man, take up a weapon, climb into a saddle.'],
+  ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['In time', 'A guard raised at the last moment, in the right place, throws his weapon wide. After stopping a blow your own next one is faster.'], ['Cut after cut', 'A cut from the other side follows on quicker than the same one again.'], ['Against a shover', 'Stand with your guard up or crouched, and he falls over himself.'], ['W A S D', 'Step. Shift forward runs; Shift with any other step springs that way.'], ['Space, C', 'Jump. Crouch: high cuts pass over you.'], ['X or Alt + step', 'Lean with your feet planted.'], ['Q, F', 'Call off a swing. Kick: it opens a guard, but you must be close.'], ['E', 'Shove, finish a beaten man, take up a weapon, climb into a saddle.'],
   ['Wheel or Z', 'Next weapon. Bow: hold left mouse to draw, let go to shoot, right mouse eases the string.'], ['G, R, T', 'Seize him. Throw your weapon. Throw a fire pot.'], ['Hold B', 'Bind your worst wounds.'], ['Tab, V, H', 'Next foe. Free the camera. Look through the helmet.'], ['1 2 3 4', 'In a battle: follow me, hold, advance, charge.'],
-], PADS: [string, string][] = [['Right trigger', 'Hold, push the right stick the way the blade should travel, let go.'], ['Right bumper', 'Hold and let go to thrust.'], ['Left trigger', 'Guard. The right stick places it.'], ['Sticks', 'Left walks, right turns.'], ['Left bumper', 'Run, or spring aside.'], ['A, B', 'Jump. Kick, or call off a swing.'], ['X, Y', 'Shove, finish, take up, mount. Next weapon.'], ['Cross', 'Up seizes, left throws your weapon, right throws fire, down binds a wound.'], ['Press the sticks', 'Left crouches, right turns to the next foe.'], ['Back, Start', 'Give the next order in a battle. Pause.']];
+], PADS: [string, string][] = [['Cut', 'Hold, push the right stick the way the blade should travel, let go.'], ['Thrust', 'Hold and let go.'], ['Guard', 'Hold. The right stick places it.'], ['Sticks', 'Left walks, right turns.']];
 const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); $('keys').innerHTML = table(KEYS); $('padkeys').innerHTML = table(PADS);
 
 // ---- the bout
@@ -60,12 +62,12 @@ function temper(p: Plan): Plan {
   if (p.mode !== 'fight') return p; const up = fierce - 1, q = seasoned(p, fierce);
   return { ...q, men: q.men.map((m, i) => (i === 0 || !up || m.team === 0 || !LADDER.includes(m.bot ?? 'swordsman') ? m : { ...m, bot: LADDER[Math.max(0, Math.min(3, LADDER.indexOf(m.bot ?? 'swordsman') + up))], might: (m.might ?? 1) * (1 + 0.06 * up) })) };
 }
-let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null;
+let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null, coach: Coach | null = null;
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu. Of several asked for at once only the last is built.
 let queue: Promise<void> = Promise.resolve(), asked = 0;
 function begin(plan: Plan) {
   busy = true; const mine = ++asked, run = queue.then(async () => {
-    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
+    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; coach?.close(); coach = null; hud.name = next.name; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
     if (match.dummy) { if (was) { match.dummy.drill = was.d.drill; match.dummy.line = was.d.line; match.tiring = was.tiring; match.me.tireless = !was.tiring; } seenNumbers = -1; redraw(); }
     $('drills').hidden = $('numbers').hidden = !match.dummy; $('lesson').hidden = true; busy = false;
   });
@@ -93,7 +95,7 @@ function play(plan: Plan): Promise<void> {
 }
 /** Say what went wrong, and what can be done about it. */
 function trouble(t: string, ...ways: [string, () => void][]) { veil(t); $('veil').append(...ways.map(([w, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = w; b.addEventListener('click', f, { once: true }); return b; })); $('veil').querySelector('button')?.focus(); }
-const veil = (t: string) => { for (const b of $('veil').querySelectorAll('button')) b.remove(); $('veil').hidden = false; $('veil').firstElementChild!.textContent = t; };
+const since = { done: 0, total: 0 }, veil = (t: string) => { since.done = progress.done; since.total = progress.total; $('bar').style.transform = 'scaleX(0)'; for (const b of $('veil').querySelectorAll('button')) b.remove(); $('veil').hidden = false; $('veil').firstElementChild!.textContent = t; };
 // ---- the story
 const SLOTS = ['saga', 'saga1', 'saga2']; let slot = Math.max(0, Math.min(2, Number(store.get('slot')) || 0)), unread = '';
 /** A story from a newer or older game that cannot be read is put aside, never written over. */
@@ -107,11 +109,11 @@ function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
   void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: heroKit(harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 const book = new Book($('book'), {
-  fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); keep(); }, found: (id, livery) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; keep(); book.show(saga, null); },
+  fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); keep(); }, found: (id, livery) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); keep(); book.show(saga, null); },
   close: () => { book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {
-  if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); }, () => {});
+  if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); }, () => {});
 }
 /** A fight in the story is over: write it down, then open the book. */
 function settle() {
@@ -163,11 +165,14 @@ $('learn').addEventListener('click', () => void start(lessonPlan).then(teach));
 function teach() {
   $('drills').hidden = $('numbers').hidden = true; $('lesson').hidden = false; lesson = new Lesson(match!, input, $('lesson'), () => sound.page(), () => { store.set('learned', '1'); $('lesson').hidden = true; hud.call('That is all anyone can teach you', 2600); setTimeout(() => { if (match?.dummy && playing) { lesson = null; hud.call('Now a man who means it', 2200); lastPlan = first; void play(first()); } }, 2700); });
 }
+/** Help inside a real fight, until each thing has been done once. */
+function advise() { const m = match!; m.me.gifts.luck = Math.max(m.me.gifts.luck, 1); coach = new Coach(m, input, $('lesson'), () => sound.page(), () => { store.set('learned', '1'); hud.call('Good. The rest is practice', 2200); }); }
 /** The lesson's last page: one hungry levy, gently. */
 const first = (): Plan => ({ mode: 'fight', place: 'yard', gap: 4.4, opening: 'A levy at the gate', men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword', gifts: { skin: 1.2, clot: 1.3 } }, { name: 'the levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.9 }] });
 input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
   if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); } return; } const m = match;
+  if (coach && !coach.over && (k === 'Backspace' || (input.pad.live && k.startsWith('Digit')))) { coach.skip(); return; }
   if (lesson && !lesson.over) { if (k === 'Backspace' || (input.pad.live && k.startsWith('Digit'))) { lesson.skip(); return; } }
   else if (m.dummy) { if (MODE_KEYS[k]) { m.dummy.choose(MODE_KEYS[k]); redraw(); return; } if (k === 'KeyT') { m.pace = PACES[(PACES.indexOf(m.pace) + 1) % PACES.length]; redraw(); return; } if (k === 'KeyB') { m.tiring = !m.tiring; m.me.tireless = !m.tiring; redraw(); return; } if (k === 'Backspace') { void play(m.plan); return; } }
   if (m.battle) { const o = ({ Digit1: 'follow', Digit2: 'hold', Digit3: 'advance', Digit4: 'charge' } as const)[k as 'Digit1']; if (o) { m.order(o); return; } }
@@ -178,10 +183,10 @@ let asks = 'auto'; const rung = () => (store.get('auto') ?? guess()) as Quality;
 /** A first guess from the graphics chip's own name; the game steps down by itself if that was too kind. */
 function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'medium' : 'high'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return /hd graphics [2-5]\d{3}|mali|adreno|powervr/.test(c) ? 'low' : 'medium'; return few ? 'medium' : 'high'; }
 buildSettings($('sets'), store, {
-  foeskill: (v) => (fierce = +v), tell: (v) => (hud.tell = v === '1'), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
+  foeskill: (v) => (fierce = +v), tell: (v) => (hud.tell = v === '1'), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), swapped: (v) => (input.swapped = v === '1'), look: (v) => (input.pad.look = +v), slack: (v) => (input.pad.slack = +v), fx: (v) => sound.setFx(+v), mark: (v) => document.documentElement.style.setProperty('--warn', v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
   sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
 });
-const drawKeys = buildKeys($('binds'), store, input); void drawKeys; void keyName;
+buildKeys($('binds'), store, input); buildPad($('padbinds'), store, input);
 view.onSlow = () => { if (asks !== 'auto' || view.quality === 'low') return; const q: Quality = view.quality === 'high' ? 'medium' : 'low'; store.set('auto', q); view.setQuality(q); };
 $('leave').hidden = !desk; $('leave').addEventListener('click', () => desk?.quit());
 $('full').addEventListener('click', () => { if (desk) return desk.full(); const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else d.documentElement.requestFullscreen?.().catch(() => {}); });
@@ -218,7 +223,7 @@ function broken() { stop(); view.renderer.setAnimationLoop(null); $('menu').hidd
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : undefined), now); }
   if (!match || busy || (book.open && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
-  if (paused) m.still(); else m.frame(dt); if (playing && lesson) lesson.frame(dt);
+  if (paused) m.still(); else m.frame(dt); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt);
   if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
   if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.fallen.rig.parts.chest.p, time, dt); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
   if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);
@@ -235,7 +240,7 @@ const CREDITS: [string, string][] = [
 ];
 $('credits').replaceChildren(...CREDITS.flatMap(([a, b]) => { const h = document.createElement('h3'), p = document.createElement('p'); h.textContent = a; p.textContent = b; return [h, p]; }), (() => { const h = document.createElement('h3'), p = document.createElement('pre'); h.textContent = 'Software used, with its licences'; void fetch('licences.txt').then((r) => (r.ok ? r.text() : '')).then((t) => (p.textContent = t)).catch(() => {}); const d = document.createElement('div'); d.append(h, p); return d; })());
 async function boot() {
-  void sound.forge(); const road = $<HTMLButtonElement>('road'), rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
+  void sound.forge(); const road = $<HTMLButtonElement>('road'); progress.onchange = () => { if (road.disabled) road.textContent = `Loading ${Math.floor((100 * progress.done) / Math.max(progress.total, 60))}%`; const n = progress.total - since.total; $('bar').style.transform = `scaleX(${n > 4 ? ((progress.done - since.done) / Math.max(1, progress.total - since.done)).toFixed(3) : 0})`; }; const rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
   try {
     await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); $('hint').textContent = `${keyName('Escape')} pauses`; road.focus({ preventScroll: true });
     // Small window into the running game, for automated checks.

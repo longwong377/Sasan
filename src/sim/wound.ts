@@ -66,8 +66,8 @@ export function bruise(vic: Fighter, part: PartName, c: Crush, at: Vector3, chun
     if (c.bone === 'skull' && (f > 1.35 || total > 1.35)) { fatal = 'the skull was crushed'; if (live) v.brain = 0; notes.push('crushed the skull'); }
     else if (c.bone === 'neck' && f > 1.4) { fatal = 'the neck was broken'; notes.push('broke the neck'); }
     else if (total > 0.95) { collapse = 'knocked senseless'; notes.push(c.broke ? `cracked the ${c.bone}` : 'knocked him senseless'); }
-    else notes.push(c.broke ? `broke the ${c.bone}` : f > 0.35 ? 'rang his skull' : 'a glancing knock');
-  } else if (limb) { harm = c.broke ? 0.85 + 0.25 * (f - 1) : 0.5 * f ** 1.6; notes.push(c.broke ? `broke the ${c.bone}` : 'bruised'); }
+    else notes.push(c.broke ? `broke the ${c.bone}` : f > 0.35 ? 'rang his skull' : 'glanced off the skull');
+  } else if (limb) { harm = c.broke ? 0.85 + 0.25 * (f - 1) : 0.5 * f ** 1.6; notes.push(c.broke ? `broke the ${c.bone}` : 'left a bruise'); }
   else {
     harm = 0.5 * f ** 1.4;
     if (c.broke) { notes.push(c.bone === 'belly' ? 'burst something inside' : c.bone === 'ribs' ? 'stove in the ribs' : `broke the ${c.bone}`); if (live) { if (c.bone === 'ribs') { const k = at.x > 0 ? 1 : 0; v.lungs[k] = Math.max(0.2, v.lungs[k] - 0.35 * f); } v.leak({ part, chunk, at: at.clone(), dir: at.clone().normalize(), rate: 0.012 * f, clot: 300, artery: false }); } }

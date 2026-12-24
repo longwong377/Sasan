@@ -29,7 +29,7 @@ const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
 const tongueOf = (k: string): Tongue => (/roman|skout|legion|emperor|akrit|exc/i.test(k) ? 'roman' : /arab|amir|mubariz|bedu|camel/i.test(k) ? 'arab' : 'persian');
 export class Match {
-  over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
+  over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; /** Time runs at this share while somebody is being shown the ropes. */ ease = 1; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
   simMs = 0; steps = 0; onEnd: (o: Outcome) => void = () => {};
   private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) {}
 
@@ -63,7 +63,7 @@ export class Match {
 
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
-    const speed = this.rate * (this.dummy ? this.pace : 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
+    const speed = this.rate * (this.dummy ? this.pace : 1) * this.ease; this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
     if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       if (this.battle && this.beat++ % 4 === 0) this.field(1 / 60); this.battle?.think();
@@ -107,7 +107,7 @@ export class Match {
       case 'hit': {
         if (e.victim === 0 && e.attacker > 0) this.killer = e.attacker;
         const pw = POWER[e.severity], mine = e.victim === 0 || e.attacker === 0, metal = e.met.some((m) => !['cloth', 'leather'].includes(m.word)); if (metal) sound.armour(e.pos, Math.min(1, e.energy / 160), e.met.some((m) => m.word === 'helmet'), e.met.some((m) => m.word === 'mail')); if (!metal || (e.gash?.depth ?? 0) > 0.004 || e.kind === 'blunt') sound.flesh(e.pos, pw, e.kind === 'blunt' || e.kind === 'flat');
-        if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (mine) eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); if (mine && e.severity === 'deep') this.slow(0.3, 0.05); if (mine && (e.severity === 'ruined' || e.severity === 'fatal')) this.slow(0.2, 0.16); break;
+        if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (e.victim === 0 && !this.demo) { const a = w.fighters[e.attacker]?.pos ?? { x: w.fighters[0].pos.x - e.dir.x, z: w.fighters[0].pos.z - e.dir.z }; hud.struck(w.fighters[0], a.x, a.z); } if (mine) eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); if (mine && e.severity === 'deep') this.slow(0.3, 0.05); if (mine && (e.severity === 'ruined' || e.severity === 'fatal')) this.slow(0.2, 0.16); break;
       }
       case 'split': sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.6); break;
       case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
@@ -116,6 +116,7 @@ export class Match {
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (e.who !== 0 && !this.demo && Math.random() < 0.10 + 0.2 * f.charge) sound.shout(f.pos, e.who, this.tongue(e.who), 0.9); else if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
       case 'escape': { hud.call(e.who === 0 ? 'You throw him off' : 'He throws you off', 1100); sound.effort(w.fighters[e.who].pos, e.who); sound.thud(w.fighters[e.foe].pos, 0.7); eye.drop(); break; }
       case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
+      case 'art': { const f = w.fighters[e.who]; if (e.who === 0 || this.demo) break; if (e.art !== 'lie' && e.art !== 'stone') sound.shout(f.pos, e.who, this.tongue(e.who), 1.3); if (f.foe === this.me) hud.art(e.art); break; }
       case 'kick': if (e.landed) { sound.thud((w.fighters[e.who].foe ?? w.fighters[e.who]).pos, 0.7); if (e.who === 0) eye.jolt(0.4); } line(describe(e, 0, this.name)); break;
       case 'draw': sound.creak(w.fighters[e.who].pos); break;
       case 'loose': sound.twang(e.pos); if (e.who === 0) eye.jolt(0.18); break;
@@ -151,12 +152,14 @@ export class Match {
     const { hud } = this.t, w = this.world; if (this.dummy) return;
     if (cause.includes('throat') || cause.includes('drowned')) this.t.sound.gurgle(w.fighters[who].pos); else if (!/beheaded|skull|spine|neck/.test(cause)) this.t.sound.groan(w.fighters[who].pos, who);
     if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } return; }
-    if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 3200); return; }
+    if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
-    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) hud.call(begs ? 'He begs for mercy. End him, or press Enter to spare him' : cap(cause), 3600); }
+    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); } }
     else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
   }
+  /** How you died, and at whose hand. */
+  private death(cause: string) { const by = this.world.fighters[this.killer], own = !by || this.killer === 0; return `${cap(cause)}${own ? '' : `. It was ${this.name(this.killer)}, with ${by.weapon ? `the ${by.weapon.def.name.toLowerCase()}` : 'his hands'}`}`; }
   /** What the hero carries away: wounds, blood, and anything he has lost for good. */
   toll() { const f = this.me, lost = (['foreArmR', 'foreArmL', 'shinR', 'shinL'] as const).filter((p) => !f.rig.has(p) || (p.startsWith('fore') && !f.rig.hasHand(p.endsWith('R')))); const w = lost[0]; return { wounds: Object.fromEntries(Object.entries(f.wounds).filter(([, v]) => v > 0.05)) as Partial<Record<PartName, number>>, blood: f.blood, maimed: w ? `${w.endsWith('R') ? 'his right' : 'his left'} ${w.startsWith('fore') ? 'hand' : 'leg'}` : null }; }
   private end(won: boolean, how: string, begs: boolean, last: Fighter) { this.over = 0.001; this.won = won; this.how = how; this.yielded = begs; this.last = last; }
