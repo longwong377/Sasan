@@ -3,6 +3,7 @@
 // One tune belongs to the house and comes back everywhere: whole at the start and the end, in pieces when things go badly.
 import { makeRng, type Rng } from '../sim/rng';
 import type { Sound } from './audio';
+import { phrase, string, type Tone, type Wind } from './phrase';
 
 export type Mood = 'title' | 'book' | 'dream' | 'fight' | 'won' | 'lost' | 'off';
 /** Which fight, or which part of the story. */
@@ -30,60 +31,80 @@ const PIECES: Record<Theme | 'title' | 'dream' | 'won' | 'lost', Piece> = {
   boss: { mode: 'dusk', tonic: 103.8, beat: 0.185, bar: 7, drums: ['K..D.D.', 'K.tD.Dt'], hard: ['KttDtDD', 'KtKDtDD', 'KKKDDDD'], low: '0.3 0.2 1.2 0.3 -2.2 -1.2', drone: 0.06, verses: [[{ by: 'horn', at: '0.7 4.7 3.3 2.2 1.2 0.7', g: 0.12 }], [{ by: 'choir', at: '4.7 5.7 3.7 4.7', g: 0.18 }, { by: 'lute', at: '0.1 0.1 0.1 1.1 0.1 2.1 1.1 0.1 0.1 0.1 1.1 0.1 3.1 2.1', g: 0.28 }], [{ by: 'zurna', at: '7.3 8.2 9.2 8.3 7.2 5.2 6.3 5.2 4.2 5.7', g: 0.06, heat: 0.3 }, { by: 'horn', at: '0.14 -2.14', g: 0.10 }], [{ by: 'choir', at: '7.7 6.7 5.7 4.7', g: 0.18 }, { by: 'horn', at: '4.3 3.2 4.2 5.7 4.3 2.2 3.2 1.7', g: 0.12, up: -7 }]] },
   last: { mode: 'dusk', tonic: 98, beat: 0.24, bar: 10, drums: ['K....k....', 'K....k..d.'], hard: ['K..D.K.D.t', 'K..D.K.DDD'], low: '0.10 -2.10 -3.10 0.10', drone: 0.08, verses: [[{ by: 'choir', at: '4.10 5.10 3.10 4.10', g: 0.17 }], [{ by: 'horn', at: HOUSE_A, g: 0.11 }, { by: 'choir', at: '0.20 -2.20', g: 0.14 }], [{ by: 'ney', at: HOUSE_C, g: 0.13, up: 7 }, { by: 'choir', at: '0.10 2.10 1.10 0.10', g: 0.15 }], [{ by: 'horn', at: HOUSE_B, g: 0.12 }, { by: 'zurna', at: HOUSE_B, g: 0.04, up: 7, heat: 0.4 }]] },
 };
-interface Playing { line: Line; notes: { d: number | null; len: number; roll: boolean }[]; i: number; wait: number }
-const read = (s: string) => s.split(' ').map((w) => { const roll = w.endsWith('~'), k = w.lastIndexOf('.'), d = w.slice(0, k); return { d: d === '-' ? null : +d, len: parseInt(w.slice(k + 1)), roll }; });
+interface Note { d: number | null; len: number; roll: boolean }
+interface Playing { line: Line; notes: Note[]; i: number; wait: number; /** Blown and sung lines are one breath from end to end, worked out beforehand. */ whole?: AudioBuffer; voice?: GainNode }
+/** A verse made ready: its tempo is settled when it is prepared, so that everything in it agrees. */
+interface Ready { n: number; unit: number; lines: Playing[]; done: boolean }
+const read = (s: string): Note[] => s.split(' ').map((w) => { const roll = w.endsWith('~'), k = w.lastIndexOf('.'), d = w.slice(0, k); return { d: d === '-' ? null : +d, len: parseInt(w.slice(k + 1)), roll }; });
+const plucked = (v: Voice): v is 'lute' | 'harp' => v === 'lute' || v === 'harp';
+const LOUD: Record<Wind, number> = { ney: 1.05, horn: 1.55, zurna: 1.9, choir: 1.5 };
 export class Music {
-  private bus: GainNode | null = null; private droneG!: GainNode; private droneF!: BiquadFilterNode; private oscs: OscillatorNode[] = []; private strings = new Map<string, AudioBuffer>();
-  private next = 0; private step = 0; private rng: Rng = makeRng(7); private mood: Mood = 'off'; private theme: Theme = 'duel'; private heat = 0; private P: Piece = PIECES.title; private verse = -1; private lines: Playing[] = []; private low: Playing | null = null; private left = 0;
+  private bus: GainNode | null = null; private wet!: GainNode; private droneG!: GainNode; private droneF!: BiquadFilterNode; private oscs: OscillatorNode[] = []; private strings = new Map<string, AudioBuffer>();
+  private next = 0; private step = 0; private rng: Rng = makeRng(7); private mood: Mood = 'off'; private theme: Theme = 'duel'; private heat = 0; private P: Piece = PIECES.title; private verse = -1; private lines: Playing[] = []; private low: Playing | null = null; private left = 0; private unit = 0.2; private coming: Ready | null = null; private bench: Generator<void, void> | null = null; private sounding = new Set<GainNode>();
   constructor(private s: Sound) {}
 
   private wake() {
-    const c = this.s.ctx; if (!c || this.bus) return !!c; const n = Math.floor(c.sampleRate * 2.2), b = c.createBuffer(2, n, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.32; d[i] = lp * Math.exp((-5 * i) / n) * 0.5; } }
-    const room = c.createConvolver(), wet = c.createGain(); room.buffer = b; wet.gain.value = 0.5; this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.s.out); this.bus.connect(room).connect(wet).connect(this.s.out);
+    const c = this.s.ctx; if (!c || this.bus) return !!c; const n = Math.floor(c.sampleRate * 2.8), b = c.createBuffer(2, n, c.sampleRate);
+    // A room of its own for the players: a few early walls, then a long soft tail that loses its edge as it goes.
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const u = i / n; lp += (Math.random() * 2 - 1 - lp) * (0.55 * Math.exp(-3 * u) + 0.04); d[i] = lp * Math.exp(-5.4 * u) * Math.min(1, i / (0.02 * c.sampleRate)) * 0.42; } for (const [ms, g] of [[11, 0.5], [19, -0.4], [27, 0.33], [41, -0.26], [58, 0.2]]) d[Math.floor(((ms + ch * 3.1) / 1000) * c.sampleRate)] += g * 0.5; }
+    const room = c.createConvolver(), wet = this.wet = c.createGain(); room.buffer = b; wet.gain.value = 0.5; this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.s.out); this.bus.connect(room).connect(wet).connect(this.s.out);
     this.droneF = c.createBiquadFilter(); this.droneF.type = 'lowpass'; this.droneF.frequency.value = 340; this.droneG = c.createGain(); this.droneG.gain.value = 0; this.droneF.connect(this.droneG).connect(this.bus);
     for (const k of [0.5, 0.5015, 0.75, 1.0008]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 110 * k; const g = c.createGain(); g.gain.value = k === 0.75 ? 0.35 : 0.6; o.connect(g).connect(this.droneF); o.start(); this.oscs.push(o); } return true;
   }
-  /** A string plucked near the bridge: a burst of noise going round and round, losing its edge (Karplus and Strong's method). */
-  private string(f: number, bright: number) {
-    const c = this.s.ctx!, key = `${f.toFixed(1)}${bright}`, had = this.strings.get(key); if (had) return had; const sr = c.sampleRate, len = Math.floor(sr * Math.min(2.6, 1.0 + 160 / f)), b = c.createBuffer(1, len, sr), out = b.getChannelData(0);
-    for (const cents of [0, 5]) { // two strings to a course, never quite agreeing
-      const P = sr / (f * 2 ** (cents / 1200)), n = Math.floor(P - 0.5), frac = P - 0.5 - n, line = new Float32Array(n + 2), al = (1 - frac) / (1 + frac), r = makeRng(cents + 3); let lp = 0, ax = 0, ay = 0, prev = 0; for (let i = 0; i < n; i++) { lp += (r() * 2 - 1 - lp) * bright; line[i] = lp; }
-      const pick = Math.floor(n * 0.17), raw = line.slice(0, n); for (let i = 0; i < n; i++) line[i] = raw[i] - raw[(i + n - pick) % n]; const loss = 0.5 ** (P / sr / (0.42 + 70 / f));
-      for (let i = 0, k = 0; i < len; i++, k = (k + 1) % n) { const v = line[k]; out[i] += v * 0.5; const a = (v + prev) * 0.5 * loss; prev = v; const y = al * a + ax - al * ay; ax = a; ay = y; line[k] = y; }
+  private hold(k: { l: Float32Array; r?: Float32Array }) { const b = new AudioBuffer({ length: k.l.length, numberOfChannels: k.r ? 2 : 1, sampleRate: 44100 }); b.copyToChannel(k.l as Float32Array<ArrayBuffer>, 0); if (k.r) b.copyToChannel(k.r as Float32Array<ArrayBuffer>, 1); return b; }
+  private hz(P: Piece, d: number) { return P.tonic * 2 ** (Math.floor(d / 7) + MODES[P.mode][((d % 7) + 7) % 7] / 12); }
+  private key(by: 'lute' | 'harp' | 'bass', f: number) { return `${by}${f.toFixed(1)}`; }
+  private *strung(by: 'lute' | 'harp' | 'bass', f: number): Generator<void, void> { const key = this.key(by, f); if (!this.strings.has(key)) this.strings.set(key, this.hold(yield* string(f, by === 'harp' ? 0.36 : by === 'bass' ? 0.2 : 0.62, by === 'harp'))); }
+  /** Work out the next verse a sliver at a time, while the one before it plays. */
+  private *prepare(P: Piece, R: Ready): Generator<void, void> {
+    if (P.low) for (const n of read(P.low)) if (n.d !== null) yield* this.strung('bass', this.hz(P, n.d - 7));
+    for (const l of R.lines) {
+      const up = l.line.up ?? 0, by = l.line.by; if (plucked(by)) { for (const n of l.notes) if (n.d !== null) { yield* this.strung(by, this.hz(P, n.d + up)); if (by === 'harp' && n.len > 5) yield* this.strung(by, this.hz(P, n.d + up) * 2); } continue; }
+      const oct = by === 'zurna' && P.tonic < 125 ? 7 : 0, tones: Tone[] = l.notes.map((n) => ({ f: n.d === null ? null : this.hz(P, n.d + up + oct), up: n.d === null ? 1 : this.hz(P, n.d + up + oct + 1), s: n.len * R.unit, roll: n.roll })); l.whole = this.hold(yield* phrase(Math.floor(Math.random() * 1e9), by, tones));
     }
-    let m = 0; for (let i = 0; i < len; i++) m = Math.max(m, Math.abs(out[i])); for (let i = 0; i < len; i++) out[i] *= (0.8 / (m || 1)) * Math.min(1, (len - i) / (sr * 0.1)); this.strings.set(key, b); return b;
+    R.done = true;
   }
-  private play(b: AudioBuffer | null, t: number, rate: number, g: number, pan = 0, hold = 0) {
-    if (!b) return; const c = this.s.ctx!, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; p.pan.value = pan; a.gain.setValueAtTime(g, t); if (hold && hold < b.duration / rate) { a.gain.setValueAtTime(g, t + hold); a.gain.linearRampToValueAtTime(0, t + hold + 0.12); } s.connect(a).connect(p).connect(this.bus!); s.start(t); if (hold) s.stop(t + hold + 0.14);
+  private plan(n: number) { const P = this.P, fight = this.mood === 'fight', R: Ready = { n, unit: P.beat * (fight ? 1.08 - 0.18 * this.heat : 1), done: false, lines: P.verses[n].map((line) => ({ line, notes: read(line.at), i: 0, wait: 0 })) }; this.coming = R; this.bench = this.prepare(P, R); }
+  private play(b: AudioBuffer | null | undefined, t: number, rate: number, g: number, pan = 0, hold = 0) {
+    if (!b) return; const c = this.s.ctx!, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; p.pan.value = pan; a.gain.setValueAtTime(g, t); if (hold && hold < b.duration / rate) { a.gain.setValueAtTime(g, t + hold); a.gain.linearRampToValueAtTime(0, t + hold + 0.12); } s.connect(a).connect(p).connect(this.bus!); s.start(t); if (hold) s.stop(t + hold + 0.14); s.onended = () => p.disconnect();
   }
-  private note(by: Voice, t: number, f: number, len: number, g: number, roll: boolean) {
-    const s = this.s, r = this.rng, k = g * (0.85 + 0.3 * r()); if (by === 'lute' || by === 'harp') {
-      const harp = by === 'harp', b = this.string(f, harp ? 0.36 : 0.62), pan = harp ? 0.25 : -0.2; this.play(b, t, 1, k, pan); if (harp && len > 5) this.play(this.string(f * 2, 0.3), t + 0.03, 1, k * 0.25, pan); if (roll) for (let q = 0.13; q < len; q += 0.105) this.play(b, t + q, 1, k * (0.18 + 0.28 * Math.sin((q / len) * Math.PI)), pan); else if (!harp && r() < 0.15) this.play(this.string(f * 1.122, 0.6), t - 0.05, 1, k * 0.3, pan); return;
-    }
-    if (by === 'choir') { this.play(s.take(r() < 0.5 ? 'choirA' : 'choirO', Math.floor(r() * 2)), t, f / 110, k, 0, len + 0.15); return; }
-    const root = by === 'horn' ? 110 : 440, long = len > (by === 'horn' ? 0.9 : by === 'ney' ? 0.65 : 0.42), name = by === 'horn' ? 'karnay' : by; this.play(s.take(name, long ? 0 : 1), t, f / root, k, by === 'horn' ? 0.1 : by === 'zurna' ? 0.35 : -0.1, len * 0.96);
+  /** A whole phrase, whose loudness can still follow the fight while it sounds. */
+  private blow(l: Playing, t: number, g: number) {
+    const c = this.s.ctx!, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner(), by = l.line.by; s.buffer = l.whole!; p.pan.value = by === 'horn' ? 0.1 : by === 'zurna' ? 0.35 : by === 'ney' ? -0.15 : 0; a.gain.value = g; s.connect(a).connect(p).connect(this.bus!); s.start(t); l.voice = a; this.sounding.add(a); s.onended = () => { this.sounding.delete(a); p.disconnect(); };
+  }
+  private pluck(by: 'lute' | 'harp', t: number, f: number, len: number, steps: number, g: number, roll: boolean, above: number) {
+    const r = this.rng, k = g * (0.82 + 0.3 * r()), b = this.strings.get(this.key(by, f)), harp = by === 'harp', pan = harp ? 0.25 : -0.2; if (!b) return; const pull = 1 + (r() - 0.5) * 0.0016; this.play(b, t, pull, k, pan);
+    if (harp && steps > 5) this.play(this.strings.get(this.key(by, f * 2)), t + 0.03, 1, k * 0.25, pan); if (roll) for (let q = 0.13, m = 0; q < len; q += 0.098 + 0.014 * r(), m++) this.play(b, t + q, pull, k * (0.16 + 0.30 * Math.sin((q / len) * Math.PI)) * (m % 2 ? 0.8 : 1), pan);
+    else if (!harp && r() < 0.18) this.play(b, t - 0.055, above / f, k * 0.3, pan); /* the note above, touched on the way */ else if (harp && steps > 3 && r() < 0.25) this.play(b, t + len * 0.5, pull, k * 0.35, pan);
   }
   private hit(ch: string, t: number, g: number) { const s = this.s, k = Math.floor(this.rng() * 3), q = ch === ch.toLowerCase() && ch !== 't' ? 0.45 : 1, C = ch.toUpperCase(); const n = C === 'K' ? 'kettle' : C === 'D' ? 'dum' : 'tek'; this.play(s.take(n, k), t, 0.97 + this.rng() * 0.06, g * q * (C === 'K' ? 0.62 : C === 'D' ? 0.42 : 0.2) * (0.8 + 0.3 * this.rng()), C === 'K' ? 0 : C === 'D' ? -0.25 : 0.3); }
+  private call(t: number, f: number, len: number, g: number) { const b = this.s.take('karnay', len > 0.9 ? 0 : 1); this.play(b, t, f / 110, g, 0.1, len * 0.96); }
 
   set(m: Mood, theme: Theme = this.theme) {
-    if (m === this.mood && theme === this.theme) return; if (!this.wake()) return; const c = this.s.ctx!, t = c.currentTime; this.mood = m; this.theme = theme; this.verse = -1; this.lines = []; this.low = null; this.left = 0; this.step = 0; this.next = t + 0.25; this.rng = makeRng(Math.floor(Math.random() * 1e6)); if (m === 'off') return;
-    this.P = PIECES[m === 'fight' || (m === 'book' && theme.startsWith('part')) ? theme : m === 'book' ? 'part0' : m]; this.oscs.forEach((o, i) => o.frequency.setTargetAtTime(this.P.tonic * [0.5, 0.5015, 0.75, 1.0008][i], t, 0.4)); const T = this.P.tonic;
-    if (m === 'fight') { this.note('horn', t + 0.2, T, 1.7, 0.16, false); if (theme !== 'night') this.note('horn', t + 1.5, T * 1.5, 1.9, 0.14, false); this.hit('K', t + 0.2, 0.8); this.next = t + 2.2; } else if (m === 'won') { this.note('horn', t, T / 1, 0.6, 0.13, false); this.note('horn', t + 0.6, T * 1.5, 1.8, 0.15, false); this.next = t + 2.4; } else if (m === 'lost') { this.hit('K', t, 1); this.next = t + 2.6; }
+    if (m === this.mood && theme === this.theme) return; if (!this.wake()) return; const c = this.s.ctx!, t = c.currentTime; for (const a of this.sounding) a.gain.setTargetAtTime(0, t, 0.35); this.sounding.clear(); this.mood = m; this.theme = theme; this.verse = -1; this.lines = []; this.low = null; this.left = 0; this.step = 0; this.next = t + 0.25; this.coming = this.bench = null; this.rng = makeRng(Math.floor(Math.random() * 1e6)); if (m === 'off') return;
+    this.P = PIECES[m === 'fight' || (m === 'book' && theme.startsWith('part')) ? theme : m === 'book' ? 'part0' : m]; this.oscs.forEach((o, i) => o.frequency.setTargetAtTime(this.P.tonic * [0.5, 0.5015, 0.75, 1.0008][i], t, 0.4)); const T = this.P.tonic; if (this.strings.size > 90) this.strings.clear(); this.plan(0); this.unit = this.coming!.unit; this.wet.gain.setTargetAtTime(m === 'fight' ? 0.22 : 0.5, t, 0.5);
+    if (m === 'fight') { this.call(t + 0.2, T, 1.7, 0.16); if (theme !== 'night') this.call(t + 1.5, T * 1.5, 1.9, 0.14); this.hit('K', t + 0.2, 0.8); this.next = t + 2.2; } else if (m === 'won') { this.call(t, T, 0.6, 0.13); this.call(t + 0.6, T * 1.5, 1.8, 0.15); this.next = t + 2.4; } else if (m === 'lost') { this.hit('K', t, 1); this.next = t + 2.6; }
   }
   /** Called every frame. `heat` 0 to 1: how bad things are. */
   frame(heat: number, dt: number) {
-    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * 1.1 : 0, t, on ? 0.5 : 0.8); if (!on) { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
-    const P = this.P, fight = this.mood === 'fight', h = this.heat; this.droneG.gain.setTargetAtTime(P.drone * (fight ? 0.6 + h : 1), t, 0.6); this.droneF.frequency.setTargetAtTime(280 + 90 * Math.sin(t * 0.21) + (fight ? 600 * h : 0), t, 0.3);
+    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * (this.mood === 'fight' ? 1.1 : 1.7) : 0, t, on ? 0.5 : 0.8); if (!on) { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
+    // The bench: never more than a sliver of a frame, a larger one while nothing is moving on the screen.
+    if (this.bench) { const until = performance.now() + (this.mood === 'fight' ? 0.9 : 3); while (this.bench && performance.now() < until) if (this.bench.next().done) this.bench = null; }
+    const P = this.P, fight = this.mood === 'fight', h = this.heat; this.droneG.gain.setTargetAtTime(P.drone * (fight ? 0.35 + 0.6 * h : 0.55), t, 0.6); this.droneF.frequency.setTargetAtTime(280 + 90 * Math.sin(t * 0.21) + (fight ? 600 * h : 0), t, 0.3);
+    if (fight) for (const l of this.lines) if (l.voice && this.sounding.has(l.voice)) l.voice.gain.setTargetAtTime(this.weight(l.line, true, h), t, 0.4);
     if (this.next < t - 0.5) this.next = t + 0.05; // the page was asleep
-    while (this.next < t + 0.24) { this.beat(this.next, P, fight, h); this.next += P.beat * (fight ? 1.08 - 0.18 * h : 1) * (1 + (this.rng() - 0.5) * 0.015); this.step++; }
+    while (this.next < t + 0.24) { this.beat(this.next, P, fight, h); this.next += this.unit * (1 + (this.rng() - 0.5) * 0.004); this.step++; }
   }
+  private weight(l: Line, fight: boolean, h: number) { const g = l.g * LOUD[l.by as Wind]; return !fight ? g : (l.heat ?? 0) > h + 0.05 ? 0 : g * (0.75 + 0.45 * h); }
   private beat(t: number, P: Piece, fight: boolean, h: number) {
-    const i = this.step % P.bar, bar = Math.floor(this.step / P.bar), hz = (d: number) => P.tonic * 2 ** (Math.floor(d / 7) + MODES[P.mode][((d % 7) + 7) % 7] / 12), unit = P.beat * (fight ? 1.08 - 0.18 * h : 1);
+    const i = this.step % P.bar, bar = Math.floor(this.step / P.bar);
     // Verse by verse. When a verse has run out there is a bar or two of drums alone, and then the next.
-    if (i === 0 && this.lines.every((l) => l.i >= l.notes.length && l.wait <= 0)) { if (this.left-- <= 0) { this.verse = (this.verse + 1) % P.verses.length; this.lines = P.verses[this.verse].map((line) => ({ line, notes: read(line.at), i: 0, wait: 0 })); this.left = fight ? (h < 0.3 ? 2 : 0) : this.verse === P.verses.length - 1 ? 3 : 1; } }
-    const set = fight && h > 0.5 && P.hard ? P.hard : P.drums, ch = set[bar % 4 === 3 ? set.length - 1 : bar % Math.max(1, set.length - 1)][i]; if (ch !== '.' && !(fight && h < 0.12 && ch === 't')) this.hit(ch, t, fight ? 0.45 + 0.6 * h : 0.4);
-    if (P.low) { this.low ??= { line: { by: 'lute', at: P.low, g: 0 }, notes: read(P.low), i: 0, wait: 0 }; const l = this.low; if (l.wait-- <= 0) { const n = l.notes[l.i++ % l.notes.length]; l.wait = n.len - 1; if (n.d !== null && !(fight && h < 0.15)) this.play(this.string(hz(n.d - 7), 0.5), t, 1, fight ? 0.18 + 0.24 * h : 0.2, 0); } }
-    for (const l of this.lines) { if (l.wait-- > 0 || l.i >= l.notes.length) continue; const n = l.notes[l.i++]; l.wait = n.len - 1; if (n.d === null || (l.line.heat ?? 0) > h) continue; this.note(l.line.by, t + 0.004 + 0.012 * this.rng(), hz(n.d + (l.line.up ?? 0)), n.len * unit, l.line.g * (fight ? 0.75 + 0.45 * h : 1), n.roll); }
+    if (i === 0 && this.lines.every((l) => l.i >= l.notes.length && l.wait <= 0)) { if (this.left-- <= 0 && this.coming?.done) { const R = this.coming; this.verse = R.n; this.lines = R.lines; this.unit = R.unit; this.left = fight ? (h < 0.3 ? 2 : 0) : this.verse === P.verses.length - 1 ? 3 : 1; this.plan((this.verse + 1) % P.verses.length); } }
+    const set = fight && h > 0.5 && P.hard ? P.hard : P.drums, ch = set[bar % 4 === 3 ? set.length - 1 : bar % Math.max(1, set.length - 1)][i]; if (ch !== '.' && !(fight && h < 0.12 && ch === 't')) this.hit(ch, t + 0.006 * this.rng(), (fight ? 0.45 + 0.6 * h : 0.4) * (i === 0 ? 1.08 : 1));
+    if (P.low) { this.low ??= { line: { by: 'lute', at: P.low, g: 0 }, notes: read(P.low), i: 0, wait: 0 }; const l = this.low; if (l.wait-- <= 0) { const n = l.notes[l.i++ % l.notes.length]; l.wait = n.len - 1; if (n.d !== null && !(fight && h < 0.15)) this.play(this.strings.get(this.key('bass', this.hz(P, n.d - 7))), t, 1, fight ? 0.18 + 0.24 * h : 0.2, 0); } }
+    for (const l of this.lines) {
+      if (l.whole && l.i === 0) this.blow(l, t, this.weight(l.line, fight, h)); if (l.wait-- > 0 || l.i >= l.notes.length) continue; const n = l.notes[l.i++], by = l.line.by; l.wait = n.len - 1; if (!plucked(by) || n.d === null || (l.line.heat ?? 0) > h) continue; const d = n.d + (l.line.up ?? 0);
+      this.pluck(by, t + 0.004 + 0.012 * this.rng(), this.hz(P, d), n.len * this.unit, n.len, l.line.g * (fight ? 0.75 + 0.45 * h : 1) * (i === 0 ? 1.12 : i % 2 ? 0.92 : 1), n.roll, this.hz(P, d + 1));
+    }
   }
 }

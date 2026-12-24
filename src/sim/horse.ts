@@ -77,7 +77,7 @@ export class Horse {
     this.fear = Math.max(0, this.fear - 0.25 * dt); this.toss = Math.max(0, this.toss - 1.4 * dt); this.rear = Math.max(0, this.rear - dt);
     const lame = Math.max(...this.legs), hurt = (1 - 0.55 * lame) * (0.6 + 0.4 * this.life), go = this.rear > 0 ? 0 : this.rider < 0 && this.fear > 0.05 ? 0.6 : this.reins.go;
     const want = (go < 0 ? 1.4 * go : go * this.k.top * (0.62 + 0.38 * smooth(0, 0.3, this.wind))) * hurt, fast = Math.abs(this.speed);
-    this.wind = clamp(this.wind + dt * (fast > 7 ? -0.045 : fast > 4.5 ? -0.004 : 0.06), 0, 1);
+    this.wind = clamp(this.wind + dt * (fast > 7 ? -0.034 : fast > 5 ? -0.012 : 0.07), 0, 1);
     this.speed += clamp(want - this.speed, -(this.speed > 0 ? 6.5 : 2) * dt, (this.k.push - 0.12 * fast) * dt);
     const rate = this.k.turn / (1 + 0.14 * fast), wantTurn = this.rear > 0 ? 0 : -this.reins.turn * rate; this.yawRate += clamp(wantTurn - this.yawRate, -7 * dt, 7 * dt); this.heading = wrap(this.heading + this.yawRate * dt);
     // What pushed us back since the last step slows us for real.

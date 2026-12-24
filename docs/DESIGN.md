@@ -24,6 +24,9 @@ One rule above the rest: **the blade decides**. What a blow does follows from wh
 
 - A guard on the right side turns nearly every cut; a guard held in the middle turns nearly every thrust. `tools/guardmap.ts` and `tools/thrusts.ts` measure both, and `test/duel.test.ts` holds them there.
 - One swing has one purse of energy. What it spends on the first thing it meets it does not have for the second.
+- A held blow is strongest after a moment, then the arm tires: the blow weakens, breath runs out, and in the end it falls by itself. Men who see you waiting kick, rush, or step away.
+- A heavy blow that armour stops still breaks off what a man was doing, and costs him breath and balance.
+- A lance driven home at full speed breaks. A galloping horse gets winded.
 - On Gentle and Fair, a blow that would have ended you may only floor you, a counted number of times per fight, and the game says so when it happens. On Merciless it never does.
 - A man on the ground can fight off the killing blow.
 - In a battle, men near you fight harder and hold longer while you stand.

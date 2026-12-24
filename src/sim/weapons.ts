@@ -68,7 +68,7 @@ export const SPATHION: WeaponDef = {
 };
 
 export const MACE: WeaponDef = {
-  id: 'mace', name: 'Iron mace', length: 0.8, sharp: false, canThrust: false, edge: [0, 0],
+  id: 'mace', name: 'Iron mace', length: 0.8, sharp: false, canThrust: false, edge: [0, 0], bite: 0.72,
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.06 },
     { zone: 'haft', kind: 'cylinder', half: [0.015, 0.4, 0.015], y: 0.28, mass: 0.45 },
@@ -78,7 +78,7 @@ export const MACE: WeaponDef = {
 
 /** The ox-headed mace of the old stories: heavier, and worse to be hit by. */
 export const OX_MACE: WeaponDef = {
-  id: 'oxmace', name: 'Ox-headed mace', length: 0.86, sharp: false, canThrust: false, edge: [0, 0],
+  id: 'oxmace', name: 'Ox-headed mace', length: 0.86, sharp: false, canThrust: false, edge: [0, 0], bite: 0.78,
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.08 },
     { zone: 'haft', kind: 'cylinder', half: [0.015, 0.4, 0.015], y: 0.28, mass: 0.48 },

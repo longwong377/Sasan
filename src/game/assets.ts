@@ -1,6 +1,7 @@
 // Loads bodies, armour, surfaces and places, and counts progress for the loading screen.
 import * as THREE from 'three/webgpu';
 import { openPack, type Pack, type Ref } from '../data/pack';
+import { canSqueeze, squeeze } from './squeeze';
 
 const BASE = 'assets/';
 export interface MeshInfo {
@@ -36,6 +37,7 @@ async function decode(b: Blob): Promise<ImageBitmap> {
   const o: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, i = await createImageBitmap(b, o); if (share >= 1 || Math.min(i.width, i.height) < 512) return i;
   const w = Math.round(i.width * share), h = Math.round(i.height * share); i.close(); return createImageBitmap(b, { ...o, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
 }
+/** Skies show every step, and a few surfaces carry a different thing in each colour: these stay as they are. */ const AS_IS = /^(sky_|d_|t_strands|t_mail_n|p_(?!yard|vault|temple)\w+_x)/;
 let turn = 0; const LASTING = /^(t_|o_|man)/;
 /** A new bout begins: whatever nobody has asked for since the bout before last may go. */
 export function nextTurn() { turn++; }
@@ -46,8 +48,11 @@ export function texture(name: string, srgb = false, repeat = false): THREE.Textu
   const key = `${name}|${srgb}|${repeat}`;
   let t = textures.get(key);
   if (!t) {
-    const q = (t = new THREE.Texture()); q.flipY = false; q.userData.name = name;
-    const w: Promise<unknown> = track(file(name, '.webp').then((b) => decode(b)).then((i) => { if (q.userData.gone) { i.close(); return; } q.image = i; q.needsUpdate = true; }));
+    const small = !AS_IS.test(name) && canSqueeze(), q: THREE.Texture = (t = small ? new THREE.CompressedTexture([], 4, 4, THREE.RGBA_BPTC_Format as THREE.CompressedPixelFormat) : new THREE.Texture()); q.flipY = false; q.userData.name = name;
+    const w: Promise<unknown> = track(file(name, '.webp').then((b) => decode(b)).then(async (i) => {
+      const p = small ? await squeeze(i, srgb).catch(() => null) : null; if (q.userData.gone) { i.close(); return; }
+      if (p) { i.close(); q.mipmaps = p as never; q.image = { width: p[0].width, height: p[0].height }; } else { if (small) { (q as { isCompressedTexture?: boolean }).isCompressedTexture = false; q.format = THREE.RGBAFormat; q.generateMipmaps = true; } q.image = i; } if (p) { q.minFilter = THREE.LinearMipmapLinearFilter; } q.needsUpdate = true;
+    }));
     waits.add(w); w.then(() => waits.delete(w), () => { textures.delete(key); setTimeout(() => waits.delete(w), 0); });
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;

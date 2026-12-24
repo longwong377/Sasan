@@ -12,7 +12,7 @@ const late = (r: SwingReport) => (r.who !== 1 || met(r) ? '' : !r.guard ? 'Your 
 export const STEPS: Step[] = [
   { title: 'Stand up straight', text: (i) => (i.pad.live ? 'Walk round him with the left stick.' : `Walk round him with ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => i.label(k)).join(' ')}. The mouse turns you.`), need: 4, walk: true, drill: 'stand' },
   { title: 'A cut from your right', text: (i) => `${cut(i)} to the left, and let go. The blade goes the way you moved.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x < -0.4, hint: (r) => (r.who === 0 && r.hits.length && r.dir.x > 0.2 ? 'That one came from the other side.' : missed(r)) },
-  { title: 'And one from your left', text: (i) => `${cut(i)} to the right, and let go. Hold it longer and it hits harder.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x > 0.4, hint: missed },
+  { title: 'And one from your left', text: (i) => `${cut(i)} to the right, and let go. Hold it a moment and it hits harder; hold it too long and your arm tires.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x > 0.4, hint: missed },
   { title: 'The point', text: (i) => (i.pad.live ? 'Hold the right bumper and let go to thrust.' : 'Hold the left button, push the mouse up, let go. A thrust is the fastest way through mail.'), need: 2, drill: 'stand', swing: (r) => hit(r) && r.thrust, hint: missed },
   { title: 'Guard your left', text: (i) => `He will cut at your left side. ${guard(i)} left, to the red arc.`, need: 2, drill: 'attack', line: 0, swing: met, hint: late },
   { title: 'Guard your right', text: () => 'The same, from the other side.', need: 2, drill: 'attack', line: 1, swing: met, hint: late },

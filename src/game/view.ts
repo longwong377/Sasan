@@ -195,9 +195,8 @@ export class View {
       case 'blaze': if (e.what === 'burst') this.blaze?.burst(e.pos); break;
       case 'tusker': if (e.what === 'quake') { for (let k = 0; k < 5; k++) setTimeout(() => this.dust({ x: e.pos.x + rnd(1.6), y: 0.1, z: e.pos.z + rnd(1.6) }, 26, 2.6), 500 + k * 90); } else if (e.what === 'tower') { this.chips(e.pos, 30); setTimeout(() => { this.dust({ ...e.pos, y: 0.1 }, 30, 2); this.chips({ ...e.pos, y: 0.6 }, 40); }, 750); } else if (e.what === 'trunk' && gore.on) this.spray(e.pos, t3.set(rnd(), 0.6, rnd()), 60, 2.6, -1); else if (e.what === 'swat') this.dust(e.pos, 8, 1.2); break;
       case 'trample': this.dust(e.pos, 6, 1); break;
-      case 'snap': this.chips(e.pos, 22); break;
       case 'stick': if (e.into === 'ground') this.dust(e.pos, 2, 0.4); else this.chips(e.pos, 3); break;
-      case 'split': { this.chips(e.pos, 34); for (const [k, { arm }] of this.arms) if (k.broken) arm.mesh.visible = false; break; }
+      case 'splinter': case 'split': { this.chips(e.pos, e.type === 'split' ? 34 : 60); for (const [k, { arm }] of this.arms) if (k.broken) arm.mesh.visible = false; break; }
       case 'step': {
         const b = this.ground.at(e.pos.x, e.pos.z), was = this.feet.get(e.who) ?? 0, now = b > 0.35 ? 1 : was * 0.72, who = w.fighters[e.who]; this.feet.set(e.who, now);
         const y = who.heading, fx = -Math.sin(y), fz = -Math.cos(y); for (const s of [-0.055, 0.02, 0.085]) { this.ground.stamp(e.pos.x + fx * s, e.pos.z + fz * s, s < 0 ? 0.036 : 0.044, 0.75, 1, 0, 0, 0, 0.6); if (now > 0.16 && gore.on && b < 0.35) this.ground.stamp(e.pos.x + fx * s, e.pos.z + fz * s, 0.036, 0.5 * now); }

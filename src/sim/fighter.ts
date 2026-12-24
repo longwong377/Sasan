@@ -362,7 +362,7 @@ export class Fighter {
   get windupTime() {
     if (this.weapon?.def.bow) return this.weapon.def.bow.draw / Math.sqrt(this.strength) / this.gifts.quick;
     const inertia = this.weapon ? this.weapon.stats.swingInertia : 0.3;
-    return TUNE.windup * this.windupScale * (this.shield ? 1 + 0.045 * Math.max(0, this.shield.def.shield!.r - 0.29) / 0.05 : 1) /* big boards get in the way of your own arm */ * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
+    /* However quick a foe is, his blow can be seen coming. */ return Math.max(this.auto ? 0.31 : 0, TUNE.windup * this.windupScale * (this.shield ? 1 + 0.045 * Math.max(0, this.shield.def.shield!.r - 0.29) / 0.05 : 1) /* big boards get in the way of your own arm */ * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick);
   }
 
   /** Strips of clean linen, and how far along he is with binding a wound. */ linen = 0; binding = 0;
@@ -457,9 +457,9 @@ export class Fighter {
         }
         // Holding a ready blow gathers a little more force, then only tires the arm.
         const over = this.phaseT - this.windupTime;
-        if (over > 0) { this.charge = Math.min(1, over / 0.45); if (over > 0.6) this.stamina -= 0.09 * dt; }
+        if (over > 0) { /* Drawn back it gathers for half a second; after that the arm only tires, and what was gathered leaks away. */ this.charge = over < 0.95 ? Math.min(1, over / 0.45) : Math.max(0, 1 - (over - 0.95) / 0.5); if (over > 0.6 && !this.weapon?.def.bow) this.stamina -= (0.1 + 0.16 * smooth(0.6, 1.4, over)) * dt; }
         if (this.weapon?.def.couch && this.mount) { if (!held) this.recover(0.15); break; } // the horse does the thrusting
-        if ((!held && over >= 0) || over > (this.weapon?.def.bow ? 5 : 2.2)) {
+        if ((!held && over >= 0) || over > (this.weapon?.def.bow ? 5 : 2)) {
           this.kickDone = false;
           this.setPhase('release'); this.struck.clear(); this.landed = false; this.peakTip = 0;
           this.swingAngle = -TUNE.startAngle; this.stamina -= 0.06;
@@ -562,7 +562,7 @@ export class Fighter {
     let best: Weapon | null = null, bd = 1.5;
     for (const w of loose) {
       const d = Math.hypot(w.com.x - this.pos.x, w.com.z - this.pos.z);
-      if (w.holder < 0 && w.flying <= 0 && !w.def.shield && d < bd) { bd = d; best = w; }
+      if (w.holder < 0 && w.flying <= 0 && !w.def.shield && !w.snapped && d < bd) { bd = d; best = w; }
     }
     return best;
   }
@@ -634,7 +634,7 @@ export class Fighter {
     if (this.fin) this.approach(wish);
     else if (this.able && this.phase !== 'stunned' && this.phase !== 'pickup') {
       let sp = i.moveZ > 0 ? (i.run && this.phase === 'ready' && !this.guarding && !this.crouch ? 4.1 - 0.5 * this.load : 2.3) : 1.85;
-      if (this.phase === 'windup') sp *= this.weapon?.def.bow ? 0.5 : 0.8; else if (this.phase === 'release') sp *= 1.05; else if (this.phase === 'recover') sp *= 0.55;
+      if (this.phase === 'windup') sp *= this.weapon?.def.bow ? 0.5 : 0.8 - 0.22 * smooth(0.2, 0.8, this.phaseT - this.windupTime); else if (this.phase === 'release') sp *= 1.05; else if (this.phase === 'recover') sp *= 0.55;
       else if (this.phase === 'kick' || this.phase === 'shove') sp *= 0.4;
       if (this.guarding) sp *= 0.75;
       sp *= (1 - 0.45 * this.crouch) * (this.holding || this.heldBy ? 0.4 : 1) * (1 - 0.06 * this.load);

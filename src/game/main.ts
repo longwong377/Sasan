@@ -3,6 +3,7 @@ import type { BotName } from '../sim/bout';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { Sound } from './audio';
 import { Book, WEAPON_PICKS, type House } from './book';
+import { hero } from './materials';
 import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
 import { deed, DEEDS, reckon, type Deed, type Tally } from './deeds';
@@ -85,7 +86,7 @@ let demoN = 0; const demo = () => begin(DEMOS[demoN++ % DEMOS.length]);
 const US = () => ({ name: 'you', kit: 'savar', weapon: chosen('weapon'), shield: chosen('off') || undefined, spare: ['spear', 'bow'].includes(chosen('weapon')) ? ['sasanian-sword'] : ['bow'] });
 function duel(): Plan {
   const id = chosen('foe'), f = PEOPLE[id], ride = !!f.mount, me = US(), name = TITLE[id].replace(/^The /, 'the ').replace(/,.*/, '');
-  return { mode: 'fight', place: PLACES[id] ?? 'yard', gap: 4.4, opening: `${cap(name)}. ${ride ? 'Watch the point of his lance' : 'Watch his weapon hand'}`, men: [{ ...me, ...(ride ? { weapon: 'lance', shield: undefined, spare: [me.weapon === 'bow' ? 'sasanian-sword' : me.weapon], mount: { coat: 0, bard: true }, x: 0, z: 26, yaw: 0 } : {}) }, { name, dress: dressed(id), kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, gifts: f.gifts, bot: f.bot, mount: f.mount, ...(ride ? { x: 2, z: -26, yaw: Math.PI } : {}) }] };
+  return { mode: 'fight', place: PLACES[id] ?? 'yard', gap: 4.4, opening: `${cap(name)}. ${ride ? 'Watch the point of his lance' : 'Watch his weapon hand'}`, men: [{ ...me, ...(ride ? { weapon: 'lance', shield: undefined, spare: [me.weapon === 'bow' ? 'sasanian-sword' : me.weapon], mount: { coat: 0, bard: true }, x: 0, z: 26, yaw: 0 } : {}) }, { name, dress: dressed(id), kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, gifts: f.gifts, style: f.style, pots: f.pots, bot: f.bot, mount: f.mount, ...(ride ? { x: 2, z: -26, yaw: Math.PI } : {}) }] };
 }
 const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [US(), { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
 const lessonPlan = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.4, men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword' }, { name: 'the dummy', kit: 'levy', weapon: 'spathion' }] });
@@ -226,6 +227,11 @@ function tick(now: number) {
   if (opt.cap) { if (now < due - 2) return; due = Math.max(now, due) + 1000 / opt.cap - (now > due + 50 ? 0 : Math.min(8, Math.max(0, now - due))); }
   try { frame(now); bad = 0; } catch (e) { console.error(e); if (++bad === 20) broken(); }
 }
+/** Tell the surfaces where the hero stands, so that whoever comes between him and the eye is seen through. */
+function shown(m: Match) {
+  const a = m.world.fighters[0], c = a?.rig.parts.chest?.p; if (!playing || m.demo || m.plan.still || m.over || eye.inside || eye.watching || !a?.alive || !c) { hero.value.w = 0; return; }
+  view.camera.updateMatrixWorld(); const v = rt.set(c.x, c.y + 0.1, c.z).applyMatrix4(view.camera.matrixWorldInverse); hero.value.set(v.x, v.y, v.z, a.mount ? 2.3 : 0.8);
+}
 function broken() { stop(); view.renderer.setAnimationLoop(null); $('menu').hidden = true; book.hide(); trouble('Something in the game broke. Your story was saved before this fight.', ['Start again', () => location.reload()]); }
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : undefined), now); }
@@ -237,7 +243,7 @@ function frame(now: number) {
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
   view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood
-  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } view.adapt(dt * 1000); view.render(); // in this order: changing resolution wipes the picture, so draw after it
+  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } view.adapt(dt * 1000); shown(m); view.render(); // in this order: changing resolution wipes the picture, so draw after it
 }
 
 const CREDITS: [string, string][] = [

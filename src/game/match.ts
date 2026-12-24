@@ -117,6 +117,7 @@ export class Match {
           if (e.severity === 'deep') this.slow(0.35, 0.1); if (e.severity === 'ruined' || e.severity === 'fatal') this.slow(0.22, 0.24);
         } break;
       }
+      case 'splinter': sound.chop(e.pos); sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.8); break;
       case 'split': sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.6); break;
       case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
       case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;

@@ -310,6 +310,8 @@ export class World {
     const thrown = !held && w.flying > 0; if (w.def.bow) return false; const lance = held && att.lancing; if (!(held && att.phase === 'release') && !lance && !thrown) return !!inside;
     let done = att.struck; if (thrown) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); }
     const key = `${vic.id}${part}`; if (done.has(key) || done.size >= 3) return !!inside;
+    // In a chase the horses close slowly, and it is the arm that sends the lance home.
+    if (lance && vel.length() < 6) vel = vel.clone().addScaledVector(tA.set(0, 1, 0).applyQuaternion(w.q), 3.6);
     const speed = vel.length(); if (speed < 2.5) return !!inside;
     // One swing has one purse: what the first wound cost is not there for the second.
     const purse = done.size && [...done].some((q) => q.startsWith(`${vic.id}`)) ? 0.42 : 1;
@@ -321,7 +323,7 @@ export class World {
     if (zone === 'tip' && def.sharp && along > 0.6) {
       kind = 'thrust';
       // Arm and shoulder follow a thrust in, so more than the blade's own weight is behind it.
-      energy = 0.5 * (w.mass + (lance ? 7 : held ? 1.9 : 0)) * lv.y ** 2 * might * purse;
+      energy = 0.5 * (w.mass + (lance ? 7 : held ? 1.9 : 0)) * lv.y ** 2 * might * purse; if (lance) energy = Math.min(energy, 150); // ash bends and splinters before it can carry more than that
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
       slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true, tough });
     } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {
@@ -337,7 +339,7 @@ export class World {
         slice = drive({ part, keep: r.keep, armour: vic.armour, c: r.toLocal(c, new Vector3()), u: blade.clone().applyQuaternion(toR), d: d.applyQuaternion(toR), lo: def.edge[0] - yc, /* The arm goes on reaching as the blade goes through. */ hi: def.edge[1] - yc + (held ? 0.05 : 0), joules: energy * (1 + 0.25 * draw), drag: 1 + 3.2 * Math.sin(edge) ** 2, tough });
       }
     } else {
-      kind = 'blunt'; energy = (0.5 * m * speed * speed + 9 * arm) * (zone === 'head' ? 1.15 : 0.35) * blunt;
+      kind = 'blunt'; energy = (0.5 * m * speed * speed + 9 * arm) * (zone === 'head' ? 1.15 * (def.sharp ? 1 : def.bite ?? 1) : 0.35) * blunt * purse;
       hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), energy / tough);
     }
     if (energy < 5) return !!inside;
@@ -468,7 +470,7 @@ export class World {
   private land(b: Blow) {
     b.vic.lastBy = b.att.id ?? -1;
     if (b.att.phase === 'windup' && b.att.weapon?.def.couch && b.w === b.att.weapon) { // the lance has gone home
-      const a = b.att, w = b.w; if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); b.vic.shake(0.85);
+      const a = b.att, w = b.w; if (b.energy >= 150) { a.drop(); w.snapped = true; b.bite = null; this.events.push({ type: 'splinter', who: a.id, pos: vec(b.pos) }); } else if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); b.vic.shake(0.85);
     }
     const { att, vic, part, r, slice: s } = b, live = r.chunk === 0;
     const cut = !!s && s.depth > 0.004, sever = cut && s!.severs && !vic.safe;
@@ -499,9 +501,11 @@ export class World {
     if (o.collapse && !vic.safe) { vic.collapse(o.collapse); return; }
     // Scratches sting; real wounds stagger, and losing a limb is a shock the whole body feels.
     const h = Math.min(1.2, o.harm), blunt = !cut, ruined = o.severity === 'ruined' || (vic.wounds[part] >= 1 && before < 1);
-    const poise = h * (blunt ? 0.8 : 0.42) * (part === 'head' ? 1.7 : 1) * (open ? 1.2 : 1) + (b.crush ? Math.min(0.3, b.energy * 0.0016) : 0);
+    const poise = h * (blunt ? 0.8 : 0.42) * (part === 'head' ? 1.7 : 1) * (open ? 1.2 : 1) + (b.crush && blunt ? Math.min(0.3, b.energy * 0.0016) : Math.min(0.24, b.energy * 0.0024));
     if (h > 0.18) vic.stun((0.12 + 0.5 * Math.min(1, h)) * (blunt ? 1.35 : 1) + (ruined ? 0.35 : 0));
-    vic.stamina -= 0.12 * Math.min(1, h) + (ruined ? 0.25 : 0);
+    // Armour that holds still passes the blow on: it knocks a raised arm off its line, takes the wind, and moves the feet.
+    else if (b.energy > 28 && (vic.phase === 'windup' || vic.phase === 'recover') && !(vic.heavy && b.energy < 75)) vic.stun(0.1 + Math.min(0.16, b.energy * 0.0014));
+    vic.stamina -= 0.12 * Math.min(1, h) + (ruined ? 0.25 : 0) + (h > 0.5 ? 0 : Math.min(0.13, b.energy * 0.0014));
     // Men of the line do not fight on through what a champion would: they go down, or throw up their hands.
     if (vic.grit < 1 && !vic.safe && wasUp) { vic.pain += h + (blunt ? Math.min(0.35, b.energy * 0.002) : 0); if (vic.pain > vic.grit * 0.75) { if (h > 0.3 || vic.id % 3) vic.collapse('shock'); else vic.giveUp(); return; } }
     if (vic.weapon && !vic.canHold()) vic.drop(); if (vic.shield && !vic.canHold(-vic.side)) vic.shed();

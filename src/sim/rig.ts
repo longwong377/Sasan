@@ -399,7 +399,7 @@ export class Weapon extends Rigid {
   private stuck: JoltNS.Constraint | null = null; stuckIn: Rigid | null = null;
   private grip: JoltNS.Constraint | null = null;
   /** What a shield can still take, in joules. */
-  boards: number; get broken() { return !!this.def.shield && this.boards <= 0; }
+  boards: number; snapped = false; get broken() { return this.snapped || (!!this.def.shield && this.boards <= 0); }
   constructor(private ctx: PhysCtx, readonly def: WeaponDef, readonly looseGroup: number, p: Vector3, q: Quaternion) {
     const cs = new J.StaticCompoundShapeSettings();
     const id = new J.Quat(0, 0, 0, 1);

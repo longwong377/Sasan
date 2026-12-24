@@ -3,13 +3,17 @@
 // layer is opened along the same line by the same blade.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool,
+  Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool, min,
 } from 'three/tsl';
 import { texture } from './assets';
 import type { Looks } from './faces';
-/** Melts whatever is so near the eye that it would only block the view. `from`..`to` metres. */
+/** The hero as the eye sees him (x, y, z in front of the lens), and how much room to leave before him. Nothing melts while w is 0. */
+export const hero: any = uniform(new THREE.Vector4());
+/** 1 where a surface may stay, near 0 where it stands between the eye and the hero. */
+export const stands = (): any => { const l: any = (hero.xyz as any).length().max(0.01), dir = hero.xyz.div(l), p: any = positionView, t = p.dot(dir), off = p.sub(dir.mul(t)).length(); return max(max(smoothstep(0.26, 0.55, off), smoothstep(l.sub(hero.w), l.sub(hero.w).add(0.25), t)), step(hero.w, 0.001)).mul(0.84).add(0.16); };
+/** Melts whatever is so near the eye that it would only block the view, or hides the man you are playing. `from`..`to` metres. */
 export function clearView<T extends THREE.NodeMaterial>(m: T, from: number, to: number): T {
-  const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029))) as any); m.maskNode = smoothstep(from, to, d).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
+  const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029))) as any); m.maskNode = min(smoothstep(from, to, d), stands()).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
 }
 import { BOX } from './box';
 import { Gashes, groove, inside, slit } from './flesh';

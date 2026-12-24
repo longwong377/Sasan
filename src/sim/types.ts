@@ -87,7 +87,7 @@ export type SimEvent =
   | { type: 'bound'; who: number }
   | { type: 'blaze'; what: 'burst' | 'alight' | 'out' | 'toss'; pos: Vec; who: number }
   | { type: 'tusker'; horse: number; what: 'trumpet' | 'mad' | 'tower' | 'trunk' | 'blind' | 'crew' | 'quake' | 'swat'; pos: Vec; who?: number }
-  | { type: 'mount'; who: number; up: boolean; thrown: boolean } | { type: 'snap'; who: number; pos: Vec } | { type: 'trample'; who: number; by: number; pos: Vec; hard: number }
+  | { type: 'mount'; who: number; up: boolean; thrown: boolean } | { type: 'trample'; who: number; by: number; pos: Vec; hard: number }
   | { type: 'splash'; who: number; pos: Vec }
   | { type: 'jump'; who: number } | { type: 'land'; who: number; hard: number }
   | { type: 'finish'; who: number; foe: number; kind: FinishKind }
@@ -96,6 +96,8 @@ export type SimEvent =
       result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch' | 'shield';
     }
   | { type: 'split'; who: number; pos: Vec }
+  /** A lance has gone to pieces. */
+  | { type: 'splinter'; who: number; pos: Vec }
   | { type: 'kick'; who: number; landed: boolean; shove: boolean; /** He was set for it, and it rebounded. */ braced?: boolean; tackle?: boolean; foe?: number }
   /** Something he is known for, about to come. */
   | { type: 'art'; who: number; art: Art }

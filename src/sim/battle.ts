@@ -26,7 +26,7 @@ export interface Soldier {
   id: number; k: Kind; team: 0 | 1; squad: Squad; slot: number; x: number; z: number; px: number; pz: number; yaw: number; pyaw: number; v: number; hp: number; st: State; t: number; seed: number;
   foe: Soldier | null; look: number; wait: number; hitDone: boolean; clip: string; at: number; f: Fighter | null; chief: boolean; /** Frozen at the pose he fell in: the picture side keeps it. */ still: number; riderless: boolean; mind: Mind | null; keep: number;
 }
-export interface Squad { id: number; plan: SquadPlan; k: Kind; team: 0 | 1; men: Soldier[]; x: number; z: number; yaw: number; order: Order; morale: number; broken: boolean; size: number; t: number; wide: number; next: number; /** On the field yet. */ come: boolean }
+export interface Squad { id: number; plan: SquadPlan; k: Kind; team: 0 | 1; men: Soldier[]; x: number; z: number; yaw: number; order: Order; morale: number; broken: boolean; size: number; t: number; wide: number; next: number; /** On the field yet. */ come: boolean; /** How far off the nearest enemy squad is. */ near: number }
 export type Cry = { type: 'fresh' | 'engine' | 'clang' | 'fall' | 'volley' | 'rout' | 'horse' | 'shirk'; x: number; z: number; team: 0 | 1; squad?: Squad; /** Struck down by the player's own hand. */ mine?: boolean };
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), q1 = new Quaternion();
@@ -40,7 +40,7 @@ export class Battle {
   constructor(readonly w: World, readonly plan: BattlePlan, private pieces: (kit: string) => string[], seed = 1) {
     this.rng = makeRng(seed * 31 + 7);
     for (const p of plan.squads) {
-      const k = KINDS[p.kind], yaw = p.yaw ?? (p.team ? Math.PI : 0), q: Squad = { id: this.squads.length, plan: p, k, team: p.team, men: [], x: p.x, z: p.z, yaw, order: p.order ?? 'advance', morale: 1, broken: false, size: p.n, t: 0, wide: p.wide ?? Math.ceil(Math.sqrt(p.n * 3)), next: 2 + this.rng() * 3, come: !p.enter && !p.step }; this.squads.push(q);
+      const k = KINDS[p.kind], yaw = p.yaw ?? (p.team ? Math.PI : 0), q: Squad = { id: this.squads.length, plan: p, k, team: p.team, men: [], x: p.x, z: p.z, yaw, order: p.order ?? 'advance', morale: 1, broken: false, size: p.n, t: 0, wide: p.wide ?? Math.ceil(Math.sqrt(p.n * 3)), next: 2 + this.rng() * 3, come: !p.enter && !p.step, near: 99 }; this.squads.push(q);
       for (let i = 0; i < p.n; i++) { const [x, z] = this.place(q, i), s: Soldier = { id: this.men.length, k, team: p.team, squad: q, slot: i, x, z, px: x, pz: z, yaw, pyaw: yaw, v: 0, hp: k.hp, st: p.enter || p.step ? 'gone' : 'stand', t: this.rng() * 3, seed: this.rng(), foe: null, look: this.rng() * 0.4, wait: this.rng() * 2, hitDone: false, clip: 'idle', at: this.rng() * 5, f: null, chief: !!p.chief && i === (q.wide >> 1), still: -1, riderless: false, mind: null, keep: 0 }; if (s.chief) s.hp *= 2; this.men.push(s); q.men.push(s); }
     }
     w.shafts.marks.push({ shot: (s, step) => this.shot(s, step) });
@@ -121,7 +121,7 @@ export class Battle {
     if (!q.broken && (q.morale < 0.22 || live.length < q.size * 0.12)) { q.broken = true; this.cries.push({ type: 'rout', x: q.x, z: q.z, team: q.team, squad: q }); for (const o of this.squads) if (o !== q) o.morale += o.team === q.team ? -0.12 : 0.08; for (const m of live) if (!m.f && m.k.way !== 'bow') { m.st = 'flee'; m.t = 0; } else if (!m.f) m.st = 'flee'; }
     if (q.broken) return; let mx = 0, mz = 0; for (const m of live) { mx += m.x; mz += m.z; } mx /= live.length; mz /= live.length;
     const wait = q.plan.wait ?? 0, held = q.t < wait && this.strength(q.team) > 0.75; let speed = 0, foe: Squad | null = null, fd = 1e9;
-    for (const o of this.squads) { if (o.team === q.team || o.broken) continue; let ox = 0, oz = 0, n = 0; for (const m of o.men) if (this.up(m)) { ox += m.x; oz += m.z; n++; } if (!n) continue; const d = Math.hypot(ox / n - mx, oz / n - mz); if (d < fd) { fd = d; foe = o; a1.set(ox / n, 0, oz / n); } }
+    q.near = 99; for (const o of this.squads) { if (o.team === q.team || o.broken) continue; let ox = 0, oz = 0, n = 0; for (const m of o.men) if (this.up(m)) { ox += m.x; oz += m.z; n++; } if (!n) continue; const d = Math.hypot(ox / n - mx, oz / n - mz); if (d < fd) { fd = q.near = d; foe = o; a1.set(ox / n, 0, oz / n); } }
     // With nobody left to face, they come for the last man standing.
     if (!foe && q.team === 1 && this.me.able) { fd = Math.hypot(this.me.pos.x - mx, this.me.pos.z - mz); foe = q; a1.set(this.me.pos.x, 0, this.me.pos.z); }
     if (q.order === 'follow') { const me = this.me, back = q.k.mount ? 5 : 2.4; q.yaw += wrap(me.heading - q.yaw) * Math.min(1, dt * 1.5); q.x = me.pos.x + Math.sin(me.heading) * back; q.z = me.pos.z + Math.cos(me.heading) * back; }
@@ -136,7 +136,7 @@ export class Battle {
   }
   private act(s: Soldier, dt: number) {
     if (s.st === 'gone' || s.f) return; s.px = s.x; s.pz = s.z; s.pyaw = s.yaw; s.t += dt; s.at += dt; const k = s.k, q = s.squad; if (s.st === 'down') { this.clip(s, s.k.mount ? 'die' : ['die', 'die2', 'die3'][Math.floor(s.seed * 3)]); return; }
-    let tx = s.x, tz = s.z, pace = 0, face = s.yaw; const B = this.w.bound;
+    let tx = s.x, tz = s.z, pace = 0, face = s.yaw, back = false; const B = this.w.bound;
     if (s.st === 'flee' || s.riderless) { const out = s.team ? -1 : 1; tx = s.x * 1.02 + (s.seed - 0.5) * 2; tz = s.z + out * 6; pace = k.run * (0.9 + 0.2 * s.seed); if (Math.abs(s.z) > B.z - 2) { s.st = 'gone'; return; } }
     else if (this.over && s.team === (this.won ? 0 : 1)) { this.clip(s, k.mount ? 'idle' : 'cheer'); s.st = 'cheer'; s.v = 0; return; }
     else {
@@ -149,16 +149,20 @@ export class Battle {
         // Against someone with a real body, wait your turn at the edge of the ring.
         const ring = f.f || f.id < 0 ? 3.1 + s.seed * 1.4 : reach * 0.86; face = Math.atan2(-(f.x - s.x), -(f.z - s.z)); if (s.st !== 'fight') { s.st = 'fight'; s.t = 0; s.wait = 0.3 + this.rng() * 1.4; }
         if (k.mount) { tx = f.x + (f.x - s.x) * 2; tz = f.z + (f.z - s.z) * 2; pace = k.run * 0.8; if (d < 2.4 && s.wait < s.t) { s.st = 'swing'; s.t = 0; s.hitDone = false; } }
-        else if (d > ring) { tx = f.x; tz = f.z; pace = d > 3 && !f.f ? k.run : k.walk; } else if (d < ring - 0.7) { tx = s.x - (f.x - s.x); tz = s.z - (f.z - s.z); pace = 0.9; }
+        else if (d > ring) { tx = f.x; tz = f.z; pace = d > 3 && !f.f ? k.run : k.walk; } else if (d < ring - 0.7) { tx = s.x - (f.x - s.x); tz = s.z - (f.z - s.z); pace = 0.9; back = true; }
+        // The ones waiting their turn do not stand and watch: they shift along the ring, and make as if to come in.
+        else if (!k.mount && (f.f || f.id < 0)) { if (s.t > s.wait + 0.9) { s.st = 'swing'; s.t = 0; s.hitDone = true; s.v = 0; s.wait = 0; return; } const w = s.seed > 0.5 ? 1 : -1; tx = s.x - (f.z - s.z) * w; tz = s.z + (f.x - s.x) * w; pace = 0.55; back = true; }
         if (!k.mount && d < reach + 0.2 && s.t > s.wait && !f.f) { s.st = 'swing'; s.t = 0; s.hitDone = false; s.v = 0; return; }
-      } else { const [x, z] = this.place(q, s.slot), gap = Math.hypot(x - s.x, z - s.z); tx = x; tz = z; face = q.yaw; s.st = gap > 0.35 ? 'move' : 'stand'; pace = gap > 0.35 ? Math.min(gap > 3.5 ? k.run : k.walk * 1.15, gap * 2.2) : 0; }
+      } else { const [x, z] = this.place(q, s.slot), gap = Math.hypot(x - s.x, z - s.z); tx = x; tz = z; face = q.yaw; s.st = gap > 0.35 ? 'move' : 'stand'; pace = gap > 0.35 ? Math.min(gap > 3.5 ? k.run : k.walk * 1.15, gap * 2.2) : 0;
+        // Nobody turns his back on men who are close enough to stab it: he looks at them, and finds his place backwards.
+        if (f && d < 14) { face = Math.atan2(-(f.x - s.x), -(f.z - s.z)); if (!k.mount && gap < 5) { back = true; pace = Math.min(pace, k.walk * 1.1); } } else if (!k.mount && q.near < 18 && gap < 4) { back = true; pace = Math.min(pace, k.walk * 1.2); } }
     }
-    this.go(s, tx, tz, pace, face, dt);
+    this.go(s, tx, tz, pace, face, dt, true, back);
   }
   /** Horses keep moving while their riders strike. */
   private ride(s: Soldier, dt: number) { this.go(s, s.x - Math.sin(s.yaw) * 5, s.z - Math.cos(s.yaw) * 5, Math.max(3, s.v), s.yaw, dt, false); }
-  private go(s: Soldier, tx: number, tz: number, pace: number, face: number, dt: number, show = true) {
-    const k = s.k, dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz) || 1, m = !!k.mount; s.v += Math.max(-dt * (m ? 6 : 9), Math.min(dt * (m ? 3.4 : 5), pace - s.v)); if (pace > 0.6) face = Math.atan2(-dx, -dz);
+  private go(s: Soldier, tx: number, tz: number, pace: number, face: number, dt: number, show = true, back = false) {
+    const k = s.k, dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz) || 1, m = !!k.mount; s.v += Math.max(-dt * (m ? 6 : 9), Math.min(dt * (m ? 3.4 : 5), pace - s.v)); if (pace > 0.6 && !back) face = Math.atan2(-dx, -dz);
     const most = dt * (m ? 1.9 / (1 + 0.05 * s.v) : 5); s.yaw += Math.max(-most, Math.min(most, wrap(face - s.yaw))); let mx = m ? -Math.sin(s.yaw) : dx / d, mz = m ? -Math.cos(s.yaw) : dz / d; mx *= s.v * dt; mz *= s.v * dt;
     // Elbow room.
     const R = m ? 1.7 : 0.78; this.near(s.x, s.z, m ? 2.4 : 1.8, (o) => { if (o === s) return; const ox = s.x - o.x, oz = s.z - o.z, l = Math.hypot(ox, oz) || 0.01, r = Math.max(R, o.k.mount ? 1.25 : 0.78); if (m && o.k.mount) { this.rump(s, o, dt); return; } if (l < r) { const p = ((r - l) / l) * Math.min(1, dt * (o.st === 'real' ? 7 : 4)); mx += ox * p; mz += oz * p; } if (m && s.v > 4.5 && o.team !== s.team && l < 1.1 && !o.f && this.up(o)) this.trample(s, o); });
