@@ -39,7 +39,7 @@ function wary(f: Fighter, i: Intent, w: World, b: Battle | null) {
   i.moveX = i.moveX * (1 - t) + (x * c - z * q) * t; i.moveZ = i.moveZ * (1 - t) + (-x * q - z * c) * t; return i;
 }
 async function fight(s: G.Saga, bot: BotName, seed: number) {
-  const q = G.sceneOf(s), plan = seasoned(planFor(s, false), 1), w = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: (m.dress ?? KITS[m.kit]).pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap, plan.place);
+  const q = G.sceneOf(s), plan = seasoned(planFor(s, false), 1), w = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: (m.dress ?? KITS[m.kit]).pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, style: m.style, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap, plan.place);
   const b = plan.battle ? new Battle(w, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, me = plan.men[0].mount ? (plan.men[0].weapon === 'bow' ? 'horsebow' : 'knight') : plan.men[0].weapon === 'bow' ? 'archer' : bot, minds = plan.men.map((m, i) => makeMind(i ? m.bot ?? 'swordsman' : (me as BotName), seed * 7 + i + 1)); w.fighters.forEach((f, i) => { f.linen = i ? 0 : plan.linen ?? 0; });
   let won: boolean | null = null, killer = 1, how = '', yielded = false; const max = (b ? 200 : 120) * HZ;
   for (let n = 0; n < max && won === null; n++) {

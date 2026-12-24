@@ -121,13 +121,13 @@ export const sceneOf = (s: Saga): Scene => (s.scene === 'rival' ? RIVAL(s.rivals
 export const sceneById = scene;
 /** The men of a scene, named, armed, and as strong as the times require. */
 export function opponents(s: Saga): Opponent[] {
-  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = (1 + 0.02 * s.act + 0.05 * up) * [1, 1, 0.95, 0.91, 0.89][Math.min(4, q.men?.length ?? 1)];
+  const q = sceneOf(s), g = rngOf(s, 3), used = new Set<string>(), up = s.cycle, hard = (1 + 0.035 * s.act + 0.05 * up) * [1, 1, 0.95, 0.91, 0.89][Math.min(4, q.men?.length ?? 1)];
   // Men who come in numbers are each a step less skilled: two masters at once is not a fight, it is an execution.
   const step: Partial<Record<BotName, BotName>> = { master: 'swordsman', swordsman: 'soldier', soldier: 'novice', ...(s.act < 2 ? { novice: 'levy' } : {}) }, many = (q.men?.length ?? 0) > 1;
   return (q.men ?? []).map((id, i) => {
-    const f = FOES[id]; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], might: (f.might ?? 1) * hard * 1.05, bot: f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : f.bot }; }
+    const f = FOES[id]; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], style: { manner: f.style?.manner, arts: ['lie', 'rush', 'flurry'] }, might: (f.might ?? 1) * hard * 1.05, bot: f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : f.bot }; }
     let name = from(f.names, g); for (let k = 0; used.has(name) && k < 9; k++) name = f.names[(f.names.indexOf(name) + 1) % f.names.length]; used.add(name);
-    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 1 && f.bot === 'novice' ? 'soldier' : f.bot; return { ...f, id, name, bot, might: (f.might ?? 1) * hard };
+    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 0 && f.bot === 'novice' ? 'soldier' : s.act > 1 && f.bot === 'soldier' ? 'swordsman' : s.act > 2 && f.bot === 'swordsman' && !many ? 'master' : f.bot, tough = 1 + 0.05 * s.act; return { ...f, id, name, bot, might: (f.might ?? 1) * hard, gifts: { ...f.gifts, skin: (f.gifts?.skin ?? 1) * tough, poise: (f.gifts?.poise ?? 1) * tough } };
   });
 }
 /** Everything the hero's dreams, house and name add up to. */

@@ -116,7 +116,7 @@ export const DAGGER: WeaponDef = {
 
 /** Short, stiff, recurved: made of horn, wood and sinew, and meant for the saddle. */
 export const BOW: WeaponDef = {
-  id: 'bow', name: 'Bow', length: 0.6, sharp: false, canThrust: false, edge: [0, 0], single: true, bow: { speed: 56, draw: 0.95 },
+  id: 'bow', name: 'Bow', length: 0.6, sharp: false, canThrust: false, edge: [0, 0], single: true, bow: { speed: 56, draw: 1.2 },
   pieces: [{ zone: 'haft', kind: 'box', half: [0.016, 0.06, 0.014], y: 0, mass: 0.25 }, { zone: 'haft', kind: 'box', half: [0.022, 0.24, 0.014], y: 0.3, x: -0.05, mass: 0.27 }, { zone: 'haft', kind: 'box', half: [0.022, 0.24, 0.014], y: -0.3, x: -0.05, mass: 0.27 }],
 };
 /** The horseman's long lance: ash shaft, long iron point, held in both hands. */

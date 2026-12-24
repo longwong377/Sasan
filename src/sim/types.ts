@@ -30,6 +30,8 @@ export interface Intent {
   aim: Vec | null;
   /** Climb into the nearest empty saddle, or out of this one. */
   ride: boolean;
+  /** A trained man's trick: `quick` shortens the gathering of this blow, `heavy` puts so much behind it that no guard holds. */
+  quick?: number; heavy?: boolean;
   /** What a rider asks of his horse; without it, stepping forward and back sets the pace. */
   reins: { go: number; turn: number } | null;
 }
@@ -40,6 +42,7 @@ export const idleIntent = (yaw = 0): Intent => ({
   pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false, pot: false, tend: false, swap: false, aim: null, ride: false, reins: null,
 });
 
+export type Art = 'smash' | 'flurry' | 'lie' | 'rush' | 'stone' | 'cast';
 export type HitKind = 'cut' | 'thrust' | 'blunt' | 'flat';
 export type FinishKind = 'behead' | 'impale' | 'open' | 'crush' | 'throat' | 'cleave';
 export type Severity = 'graze' | 'cut' | 'deep' | 'ruined' | 'fatal';
@@ -93,7 +96,9 @@ export type SimEvent =
       result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch' | 'shield';
     }
   | { type: 'split'; who: number; pos: Vec }
-  | { type: 'kick'; who: number; landed: boolean; shove: boolean }
+  | { type: 'kick'; who: number; landed: boolean; shove: boolean; /** He was set for it, and it rebounded. */ braced?: boolean; tackle?: boolean; foe?: number }
+  /** Something he is known for, about to come. */
+  | { type: 'art'; who: number; art: Art }
   | { type: 'feint'; who: number }
   | { type: 'step'; who: number; pos: Vec }
   | { type: 'drop'; who: number }

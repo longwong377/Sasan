@@ -2,11 +2,12 @@
 // TRYING to do; mass, contact, wounds and tiredness decide what actually happens.
 import { Quaternion, Vector3 } from 'three';
 import { Rig, Rigid, Weapon, twoBone, basis, yawQuat, DIM, type PartName, type PhysCtx, PART_NAMES } from './rig';
-import { idleIntent, type FinishKind, type Intent, type SimEvent } from './types';
+import { idleIntent, type Art, type FinishKind, type Intent, type SimEvent } from './types';
 import { Armour } from './armor';
 import { FULL, Vitals } from './vitals';
 import type { Horse } from './horse';
 
+export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer'; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[] }
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
@@ -94,7 +95,7 @@ export class Fighter {
   guarding = false;
   guardT = 0;
   gx = 0.3; gy = 0.2;
-  riposteT = 0;
+  riposteT = 0; /** How much quicker the answer to a parry comes; a perfect one pays best. */ sharpen = 0.62;
   comboFrom = 0;
 
   stamina = 1;
@@ -145,6 +146,13 @@ export class Fighter {
   crouch = 0; leanX = 0; leanZ = 0;
   air = 0; private leap = false; private landT = 0; private jumpCd = 0; private fallV = 0;
   tackle = false;
+  /** Seconds in which he is ready for another hand on him: nobody is pushed over twice the same way. */ firm = 0;
+  /** Seconds in which his guard is flung wide and cannot be brought back. */ wide = 0;
+  /** This blow has everything behind it: a guard slows it, no more. */ heavy = false;
+  /** How long he has been running, and since when his last guard dropped. */ private ran = 0; private eased = 9;
+  /** The blade ends one cut where the opposite one begins; for a moment the next comes quicker. */ private flowT = 0; private flowX = 0;
+  /** A press that came a moment too soon is remembered for as long as this. */ private early: { do: 'attack' | 'thrust' | 'kick' | 'shove' | 'grab' | 'dodge' | 'finish' | 'swap' | 'hurl'; t: number } | null = null; private was = { attack: false, thrust: false };
+  /** The man himself, not his armour: what he is known for. */ style: Style = {};
   /** How well the current guard covers the incoming blow, 0..1. */
   cover = 0;
   kickDone = false;
@@ -176,7 +184,10 @@ export class Fighter {
   get alive() { return this.phase !== 'dead'; }
   get able() { return this.phase !== 'dead' && this.phase !== 'yield' && this.phase !== 'down'; }
   get pos() { return this.rig.parts.pelvis.p; }
+  tell(art: Art) { this.emit({ type: 'art', who: this.id, art }); }
   get blood() { return this.vit.blood; }
+  /** How near a man is to the end of his strength: blood, shock, breath and the worst of his wounds. */
+  get worn() { let worst = 0; for (const p of PART_NAMES) worst = Math.max(worst, this.wounds[p]); return Math.max(0, 1 - this.blood) * 1.1 + this.vit.shock * 0.6 + Math.max(0, 0.3 - this.stamina) * 0.8 + Math.min(1, worst) * 0.5 + (this.lameLegs ? 0.4 : 0) + (1 - Math.min(1, this.grit)) * 0.55; }
   /** On the ground, on his knees, or reeling: open to being ended. */
   get helpless() { return this.alive && (this.phase === 'down' || this.phase === 'yield' || this.dying); }
   get weaponFore(): PartName { return this.side > 0 ? 'foreArmR' : 'foreArmL'; }
@@ -229,7 +240,7 @@ export class Fighter {
   }
 
   stun(t: number) {
-    if (!this.able || this.steady || this.pinned > 0) return; t /= Math.sqrt(this.gifts.poise);
+    if (!this.able || this.steady || this.pinned > 0) return; t /= Math.sqrt(this.gifts.poise); this.heavy = false;
     if (this.phase === 'stunned') { this.recoverDur = Math.max(this.recoverDur - this.phaseT, t); this.phaseT = 0; return; }
     this.setPhase('stunned'); this.recoverDur = t;
   }
@@ -296,7 +307,8 @@ export class Fighter {
     const i = this.intent;
     this.thrust = thrust && !!this.weapon?.def.canThrust;
     this.setDir(i.dirX, i.dirY);
-    this.windupScale = this.riposteT > 0 ? 0.62 : 1;
+    const flows = this.flowT > 0 && !this.thrust && i.dirX * this.flowX < -0.1;
+    this.windupScale = (this.riposteT > 0 ? this.sharpen : flows ? 0.76 : 1) * (i.quick ?? 1); this.heavy = !!i.heavy; this.flowT = 0;
     this.riposteT = 0; this.charge = 0;
     this.setPhase('windup'); this.swingId++; if (this.weapon?.def.couch) this.struck.clear();
   }
@@ -319,11 +331,11 @@ export class Fighter {
 
   think(dt: number, loose: Weapon[]) {
     if (this.field.drop) this.plunge();
-    if (this.pinned > 0) { this.pinned -= dt; this.struggle(dt); } else { this.slayer = null; this.tug = 0; }
-    const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
+    if (this.pinned > 0) { this.pinned -= dt; this.struggle(dt); } else { this.slayer = null; if (!this.heldBy) this.tug = 0; }
+    this.remember(dt); const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
     this.time += dt; this.phaseT += dt * (this.fin?.slow && this.fin.step === 0 ? 0.42 : 1);
-    this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt);
+    this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt); this.firm = Math.max(0, this.firm - dt); this.wide = Math.max(0, this.wide - dt); this.flowT = Math.max(0, this.flowT - dt); this.eased += dt; this.ran = i.run && i.moveZ > 0.5 && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.4 ? this.ran + dt : 0;
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
     this.breath += dt * (1.6 + 5 * (1 - this.stamina));
@@ -355,10 +367,11 @@ export class Fighter {
     this.pitch += clamp(clamp(i.pitch, this.mount ? -1.15 : -0.8, 0.5) - this.pitch, -3 * dt, 3 * dt);
 
     const canGuard = this.phase === 'ready' || (this.phase === 'recover' && this.phaseT > this.recoverDur * 0.45);
-    if (i.guard && canGuard && this.weapon && !this.weapon.def.bow) {
-      if (!this.guarding) { this.guarding = true; this.guardT = 0; if (this.phase === 'recover') this.setPhase('ready'); this.guarding = true; }
+    if (i.guard && canGuard && this.wide <= 0 && this.weapon && !this.weapon.def.bow) {
+      // Flapping the guard up and down does not make every parry a perfect one.
+      if (!this.guarding) { this.guarding = true; this.guardT = this.eased < 0.4 ? 0.23 : 0; if (this.phase === 'recover') this.setPhase('ready'); this.guarding = true; }
       this.guardT += dt;
-    } else if (this.guarding) this.guarding = false;
+    } else if (this.guarding) { this.guarding = false; this.eased = 0; }
     const g = Math.min(1, dt * 16);
     this.gx += (clamp(i.guardX, -1, 1) - this.gx) * g; this.gy += (clamp(i.guardY, -1, 1) - this.gy) * g;
 
@@ -382,7 +395,7 @@ export class Fighter {
         else if (this.weapon && (i.attack || i.thrust)) this.startWindup(i.thrust);
         else if (!this.weapon && (i.attack || i.thrust) && this.canHold()) { this.setPhase('punch'); this.kickDone = false; this.stamina -= 0.05; }
         else if (i.kick && !this.lameLegs && this.air <= 0) { this.setPhase('kick'); this.kickDone = false; this.stamina -= 0.07; }
-        else if (i.shove) { this.tackle = i.run && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.6; this.setPhase('shove'); this.kickDone = false; this.stamina -= this.tackle ? 0.12 : 0.06; }
+        else if (i.shove) { this.tackle = this.ran > 0.32; this.setPhase('shove'); this.kickDone = false; this.stamina -= this.tackle ? 0.17 : 0.08; }
         else if (i.grab && free && !this.holding) { this.setPhase('grab'); this.kickDone = false; this.stamina -= 0.05; }
         else if (i.pickup && !this.weapon && ((this.spare.length && this.canHold()) || this.nearest(loose))) this.setPhase('pickup');
         break;
@@ -394,7 +407,7 @@ export class Fighter {
           this.setDir(i.dirX, i.dirY);
         }
         if (this.weapon?.def.bow) { this.pull = smooth(0.12, 1, this.phaseT / this.windupTime); if (this.phaseT > this.windupTime + 1.4) this.stamina -= 0.1 * dt; }
-        if (i.feint || i.guard) {
+        if ((i.feint || i.guard) && !this.heavy) {
           this.pull = 0;
           this.stamina -= 0.045; this.setPhase('ready'); this.emit({ type: 'feint', who: this.id });
           break;
@@ -418,7 +431,7 @@ export class Fighter {
         const bitten = this.landed && this.phaseT > this.landedAt + 0.13;
         if (done || bitten || this.phaseT > 0.75) {
           if (!this.landed && !this.struck.size) { this.emit({ type: 'whiff', who: this.id }); this.stamina -= 0.04; }
-          this.recover(this.landed || this.struck.size ? TUNE.recoverHit : TUNE.recover);
+          this.recover((this.landed || this.struck.size ? TUNE.recoverHit : TUNE.recover * (this.heavy ? 1.7 : 1)) * (i.quick && i.attack ? 0.4 : 1)); if (!this.thrust) { this.flowT = this.recoverDur + 0.3; this.flowX = this.dir.x; } this.heavy = false;
         }
         break;
       }
@@ -429,7 +442,7 @@ export class Fighter {
         if (this.phaseT > this.recoverDur && this.pinned <= 0) this.setPhase('ready');
         break;
       case 'kick': if (this.phaseT > 0.62) this.setPhase('ready'); break;
-      case 'shove': if (this.phaseT > (this.tackle ? 0.62 : 0.5)) { this.tackle = false; this.setPhase('ready'); } break;
+      case 'shove': if (this.phaseT > (this.tackle ? 0.85 : 0.52)) { this.tackle = false; this.setPhase('ready'); } break;
       case 'grab': if (this.phaseT > 0.42) this.setPhase('ready'); break;
       case 'punch': if (this.phaseT > 0.46) this.setPhase('ready'); break;
       case 'finish': if (!this.fin || this.phaseT > FINISH_TIME[this.fin.kind]) this.recover(0.2); break;
@@ -448,22 +461,34 @@ export class Fighter {
         if (this.phaseT > 0.7) this.setPhase('ready');
         break;
     }
+    if (this.heldBy && i.shove && !this.pushed) { this.tug += (0.2 + 0.2 * this.stamina) * this.gifts.grip / this.heldBy.gifts.grip; if (this.tug >= 1) { const k = this.heldBy; this.tug = 0; k.letGo(); k.shake(0.12); k.stun(0.25); } } else if (!this.heldBy && this.pinned <= 0) this.tug = 0; this.pushed = i.shove;
     if (this.holding) {
       this.holdT += dt; const h = this.holding; this.stamina -= 0.05 * dt; h.stamina -= 0.05 * dt;
       // A hold lasts as long as the holder's strength beats the other's.
       if (this.holdT > (1.3 + 1.6 * this.stamina * (1.2 - 0.6 * h.stamina)) * this.gifts.grip / h.gifts.grip || !h.alive || !this.able) this.letGo();
     }
+    if (this.lent) { this.intent[this.lent] = false; this.lent = null; }
     if (this.stamina < rested) this.stamina = rested - (rested - this.stamina) / this.gifts.wind;
     this.stamina = Math.max(0, this.stamina);
     this.stand(dt);
   }
   /** The man about to finish this one, and how nearly he has been thrown off. */
-  slayer: Fighter | null = null; tug = 0;
+  slayer: Fighter | null = null; tug = 0; private pushed = false;
   /** A man who still has breath can fight off the last blow, until it falls. */
   private struggle(dt: number) {
     const k = this.slayer; if (!k?.fin?.slow || k.fin.foe !== this || k.fin.step > 0) return; this.tug = Math.max(0, this.tug - 0.55 * dt); if (!this.intent.shove && !this.intent.kick) return;
     this.tug += (0.24 + 0.16 * this.stamina) * this.gifts.poise; if (this.tug < 1) return;
     this.pinned = 0; this.tug = 0; this.slayer = null; this.stamina = Math.max(0, this.stamina - 0.12); this.balance = Math.max(this.balance, 0.6); k.setPhase('stunned'); k.recoverDur = 0.7; if (this.phase === 'stunned') this.recoverDur = Math.min(this.recoverDur, this.phaseT + 0.1); this.emit({ type: 'escape', who: this.id, foe: k.id });
+  }
+  /** Hands are quicker than bodies: what a player asks for a moment too soon is done as soon as it can be. */
+  private lent: 'attack' | 'thrust' | 'kick' | 'shove' | 'grab' | 'dodge' | 'finish' | 'swap' | 'hurl' | null = null;
+  private remember(dt: number) {
+    if (this.auto) return; const i = this.intent, busy = this.phase !== 'ready' || this.air > 0, w = this.was; if (this.early && (this.early.t -= dt) <= 0) this.early = null;
+    if (busy && this.able) {
+      if (this.phase === 'windup' || this.phase === 'release') { if (i.dodge) this.early = { do: 'dodge', t: 0.3 }; } else if (i.attack && !w.attack) this.early = { do: 'attack', t: 0.3 }; else if (i.thrust && !w.thrust) this.early = { do: 'thrust', t: 0.3 };
+      for (const k of ['kick', 'shove', 'grab', 'finish', 'swap', 'hurl'] as const) if (i[k] && !(k === 'shove' && this.heldBy)) this.early = { do: k, t: 0.26 }; if (i.dodge && this.phase !== 'windup') this.early = { do: 'dodge', t: 0.26 };
+    } else if (this.early && this.able) { const k = this.early.do; this.early = null; if (k === 'finish' && !this.prey) { i.shove = true; this.lent = 'shove'; } else if (!i[k]) { i[k] = true; this.lent = k; } }
+    w.attack = i.attack; w.thrust = i.thrust;
   }
   /** Begin a finishing move on a beaten man. */
   end(foe: Fighter, kind: FinishKind, slow = !foe.auto) {

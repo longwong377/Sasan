@@ -1,7 +1,7 @@
 // Opponents that see what a person could see, late, and fight with the same Intent as the player.
-import type { Fighter, Phase } from './fighter';
+import type { Fighter, Phase, Style } from './fighter';
 import { wrap } from './fighter';
-import { idleIntent, type Intent } from './types';
+import { idleIntent, type Art, type Intent } from './types';
 import type { Weapon } from './rig';
 import type { Rng } from './rng';
 import { HZ } from './world';
@@ -36,17 +36,23 @@ export interface Skill {
   finish: number;
   /** Will he beg for his life when beaten? */
   yields: number;
+  /** What years of drill do to the arm itself: how fast it gathers a blow and how much is behind it. */
+  quick: number; hand: number;
+  /** Chance to see a man coming with his hands or his shoulder, and do something about it. */
+  wary: number;
+  /** Chance to follow one blow with the next. */
+  combo: number;
 }
 
 export const SKILLS: Record<'levy' | 'novice' | 'soldier' | 'swordsman' | 'master', Skill> = {
-  levy: { name: 'Levy', reaction: 0.42, read: 0.3, slop: 0.7, tempo: 4.4, feint: 0, riposte: 0.1, punish: 0.12, kick: 0.05, turnIn: 0, slip: 0, eye: 0.05, grab: 0, finish: 0.2, yields: 1 },
-  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0, slip: 0.05, eye: 0.15, grab: 0, finish: 0.3, yields: 1 },
-  soldier: { name: 'Soldier', reaction: 0.29, read: 0.72, slop: 0.32, tempo: 2.3, feint: 0.06, riposte: 0.48, punish: 0.42, kick: 0.2, turnIn: 0.2, slip: 0.1, eye: 0.35, grab: 0.05, finish: 0.5, yields: 0.85 },
-  swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4, slip: 0.15, eye: 0.6, grab: 0.12, finish: 0.7, yields: 0.7 },
-  master: { name: 'Master', reaction: 0.19, read: 0.95, slop: 0.1, tempo: 1.15, feint: 0.28, riposte: 0.92, punish: 0.9, kick: 0.35, turnIn: 0.8, slip: 0.3, eye: 0.9, grab: 0.25, finish: 1, yields: 0.15 },
+  levy: { name: 'Levy', reaction: 0.42, read: 0.3, slop: 0.7, tempo: 4.4, feint: 0, riposte: 0.1, punish: 0.12, kick: 0.05, turnIn: 0, slip: 0, eye: 0.05, grab: 0, finish: 0.2, yields: 1, quick: 0.8, hand: 0.86, wary: 0.3, combo: 0 },
+  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0, slip: 0.05, eye: 0.15, grab: 0, finish: 0.3, yields: 1, quick: 0.87, hand: 0.92, wary: 0.5, combo: 0.05 },
+  soldier: { name: 'Soldier', reaction: 0.29, read: 0.72, slop: 0.32, tempo: 2.3, feint: 0.06, riposte: 0.48, punish: 0.42, kick: 0.2, turnIn: 0.2, slip: 0.1, eye: 0.35, grab: 0.05, finish: 0.5, yields: 0.85, quick: 0.98, hand: 1, wary: 0.75, combo: 0.2 },
+  swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4, slip: 0.15, eye: 0.6, grab: 0.12, finish: 0.7, yields: 0.7, quick: 1.09, hand: 1.06, wary: 0.92, combo: 0.4 },
+  master: { name: 'Master', reaction: 0.19, read: 0.95, slop: 0.1, tempo: 1.15, feint: 0.28, riposte: 0.92, punish: 0.9, kick: 0.35, turnIn: 0.8, slip: 0.3, eye: 0.9, grab: 0.25, finish: 1, yields: 0.15, quick: 1.19, hand: 1.1, wary: 1, combo: 0.6 },
 };
 
-interface Seen { phase: Phase; t: number; dx: number; dy: number; thrust: boolean; guard: boolean; gx: number; gy: number; swing: number; stamina: number; armed: boolean }
+interface Seen { phase: Phase; t: number; dx: number; dy: number; thrust: boolean; guard: boolean; gx: number; gy: number; swing: number; stamina: number; armed: boolean; /** Coming on at a run, and how near. */ rush: boolean; d: number; bow: number }
 
 export interface Mind { think(me: Fighter, foe: Fighter, loose: Weapon[], all?: Fighter[]): Intent }
 
@@ -84,25 +90,41 @@ function seek(me: Fighter, i: Intent, loose: Weapon[]): boolean {
 }
 
 export class Swordsman implements Mind {
+  readonly skill: Skill;
   private past: Seen[] = [];
   private head = 0;
   private readonly delay: number;
-  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number } | null = null;
+  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number; /** Thrown as fast as he can, without setting himself. */ snap?: boolean } | null = null;
   private planT = 0;
   private after = 0; private friends = 0; private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
   private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
-  constructor(readonly skill: Skill, private rng: Rng) {
+  /** Moves he is known for: which one he is about, how far he has got, and when he may try again. */
+  private art: { kind: Art; n: number; t: number; dx: number; held?: boolean } | null = null; private artT = 0; private ready = false; private manner: NonNullable<Style['manner']> = 'fencer';
+  /** How often this man has come with his hands, so that nobody falls for it for ever. */
+  private hands = 0; private hand = false; private rushed = false; private brace = 0; private chain = 0; private dash = 1; private dashT = 0; private cross = 0; private lines: number[] = [0, 0, 0];
+  constructor(skill: Skill, private rng: Rng) {
+    this.skill = { ...skill };
     this.delay = Math.max(1, Math.round(skill.reaction * HZ)); this.cool = 1.7 + rng() * 1.1; // nobody swings before he has had a look
+  }
+  /** Is he running at me? */
+  private comes(me: Fighter, foe: Fighter) { const v = foe.rig.parts.pelvis.v, dx = me.pos.x - foe.pos.x, dz = me.pos.z - foe.pos.z, d = Math.hypot(dx, dz) || 1; return foe.tackle || (foe.intent.run && (v.x * dx + v.z * dz) / d > 2.3 && !foe.mount); }
+  /** What he is like, from what he carries, and what drill has made of him. */
+  private settle(me: Fighter) {
+    this.ready = true; const s = this.skill, w = me.weapon?.def, m = this.manner = me.style.manner ?? (me.shield ? 'wall' : w && w.length > 1.2 ? 'reach' : w && !w.sharp ? 'crusher' : s.punish < 0.3 ? 'rash' : 'fencer');
+    if (me.auto) { me.gifts.quick *= s.quick; me.might *= s.hand; }
+    const by: Partial<Record<typeof m, Partial<Skill>>> = { rash: { tempo: s.tempo * 0.6, read: s.read * 0.75, combo: s.combo + 0.3, feint: 0 }, wall: { tempo: s.tempo * 1.35, riposte: Math.min(1, s.riposte + 0.15), kick: s.kick + 0.3, slip: s.slip * 0.3 }, reach: { tempo: s.tempo * 0.9, grab: 0, kick: s.kick * 0.5 }, crusher: { kick: s.kick + 0.35, tempo: s.tempo * 1.1, feint: s.feint * 0.6, combo: s.combo * 0.6 }, dancer: { slip: s.slip + 0.3, tempo: s.tempo * 0.8, combo: s.combo + 0.25, grab: 0 } };
+    Object.assign(s, by[m] ?? {}); this.artT = 4 + this.rng() * 3;
   }
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
 
   think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
     const dt = 1 / HZ, s = this.skill;
-    this.t += dt; this.cool -= dt; this.kickCd -= dt;
+    if (!this.ready) this.settle(me); this.t += dt; this.cool -= dt; this.kickCd -= dt; this.artT -= dt;
     this.past[this.head % this.delay] = {
       phase: foe.phase, t: foe.phaseT, dx: foe.dir.x, dy: foe.dir.y, thrust: foe.thrust, guard: foe.guarding, gx: foe.gx, gy: foe.gy,
       swing: foe.swingId, stamina: foe.stamina, armed: !!foe.weapon,
+      rush: this.comes(me, foe), d: gap(me, foe), bow: foe.weapon?.def.bow && foe.phase === 'windup' ? foe.pull : 0,
     };
     this.head++;
     const see = this.past[this.head % this.delay] ?? this.past[0];
@@ -116,7 +138,7 @@ export class Swordsman implements Mind {
     }
     const fear = foe.gifts.dread; if (me.blood < 0.3 * fear || me.vit.shock > 1 / fear || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields * fear ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
     if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && s.finish >= 0.7 && (foe.blood < 0.55 || foe.vit.shock > 0.6 || foe.lameLegs > 0) && this.rng() < 0.012 * s.finish) { i.finish = true; return i; }
-    if (me.heldBy && this.rng() < 0.02) { i.shove = true; return i; }
+    if (me.heldBy && this.rng() < 0.012 + 0.02 * s.wary) { i.shove = true; return i; }
     if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
     // On fire: throw yourself about until it is out. In someone else's fire: get out of it.
     if (me.aflame > 0.4) { if (this.rng() < 0.03) { i.dodge = true; i.moveX = this.rng() < 0.5 ? 1 : -1; } else { i.moveZ = -0.4; i.moveX = this.circle; } i.crouch = me.aflame > 2; return i; }
@@ -143,11 +165,39 @@ export class Swordsman implements Mind {
     if (me.pots > 0 && d > 4 && d < 9 && me.phase === 'ready' && Math.abs(wrap(face - me.heading)) < 0.1 && this.rng() < 0.006) { i.pot = true; i.pitch = 0.16 + (d - 6.5) * 0.09; return i; }
     if (me.spare.length && (me.weapon.def.throwSpeed ?? 0) > 14 && me.phase === 'ready' && d > 2.7 && d < 7 && Math.abs(wrap(face - me.heading)) < 0.12 && this.t > 0.9 && this.rng() < (me.grit < 1 ? 0.0015 : 0.008)) { i.hurl = true; i.pitch = Math.atan2(foe.pos.y + 0.25 - 1.35, d); return i; }
 
+    // --- a man who comes with his shoulder or his hands
+    const shoves = foe.phase === 'shove' || foe.phase === 'kick' || foe.phase === 'grab'; if (shoves && !this.hand) this.hands++; this.hand = shoves;
+    const near = see.rush && d < 3.4 && !foe.mount; if (near && !this.rushed && me.phase !== 'release') {
+      if (this.rng() < s.wary * 0.75 + 0.12 * this.hands) {
+        const w = this.rng(), point = me.weapon.def.canThrust && me.phase === 'ready' && d > reach + 0.35;
+        if (point && w < 0.25 + 0.4 * s.punish) { this.answer = null; this.plan = { y: 1.3, dx: this.circle, dy: -0.3, thrust: true, hold: 0, feint: false, commit: true, snap: true }; this.planT = 0; }
+        else if (w < 0.72 && !me.lameLegs) this.dashT = this.t + 0.9; else this.brace = this.t + 0.9;
+      }
+    }
+    this.rushed = near;
+    if (this.dashT > this.t && !this.plan) { i.moveX = this.circle; i.moveZ = -0.3; if (d < 1.75) { i.dodge = true; i.moveZ = 0; this.dashT = 0; this.cool = Math.min(this.cool, 0.12); } return i; }
+    if (this.brace > this.t && !this.plan) { i.guard = true; i.guardX = 0; i.guardY = 0; i.crouch = d < 1.9; i.moveZ = 0.2; return i; }
+    // He keeps shoving: stay out of his reach, and cut at the arms he gives you.
+    if (this.hands > 2 && see.phase === 'ready' && d < 1.45 && !this.plan && me.phase === 'ready') { if (this.rng() < 0.02 * s.wary) { this.choose(see, false); this.plan!.commit = true; this.plan!.snap = true; } else { i.moveZ = -1; i.moveX = this.circle; i.guard = true; i.guardX = i.guardY = 0; return i; } }
+
+    // --- a drawn bow: never walk straight into it
+    if (foe.weapon?.def.bow && d < 1.6 && me.phase === 'ready' && this.kickCd <= 0 && this.rng() < 0.05) { i.shove = i.run = true; i.moveZ = 1; this.kickCd = 1.4; return i; }
+    if (foe.weapon?.def.bow && d < reach + 0.45 && !this.plan && me.phase === 'ready' && this.rng() < 0.03 + 0.1 * s.punish) { this.choose(see, false); this.plan!.commit = true; this.plan!.snap = true; }
+    if (foe.weapon?.def.bow && !this.plan && d > reach + 0.1) {
+      if (this.cross <= 0) { this.cross = 0.16 + this.rng() * 0.42; this.dash = this.rng() < 0.62 ? -this.dash : this.dash; } this.cross -= dt;
+      if (me.shield) { i.guard = true; i.guardX = 0; i.guardY = 0.35; i.crouch = see.bow > 0.5; i.moveZ = 1; i.moveX = this.dash * 0.25; i.run = see.bow < 0.4; return i; }
+      i.run = true; i.moveZ = 1; i.moveX = this.dash * (d > 4 ? 0.6 + 0.4 * s.wary : 0.35); if (see.bow > 0.75 && this.rng() < 0.028 * s.wary && d < 13) { i.dodge = true; i.moveZ = 0.35; i.moveX = this.dash; } return i;
+    }
+    if (this.perform(me, foe, i, see, d, reach, face, dt, mates.length)) return i;
+
     // --- defend against what we have had time to see
-    const coming = !this.plan?.commit && (see.phase === 'windup' || see.phase === 'release') && see.armed && d < foeReach + 0.55;
+    const first = me.phase === 'windup' && see.phase === 'windup' && see.t < 0.22 && me.phaseT > me.windupTime * (1 - 0.5 * s.punish); // my blow gets there before his
+    const coming = !this.plan?.commit && !first && (see.phase === 'windup' || see.phase === 'release') && see.armed && !foe.weapon?.def.bow && d < foeReach + 0.55;
     if (coming && see.swing !== this.threat && me.phase !== 'release') {
       this.threat = see.swing;
-      const reads = this.rng() < s.read * (0.85 + 0.15 * me.stamina);
+      // A line used again and again is a line expected.
+      const L = see.thrust ? 2 : see.dx > 0 ? 1 : 0; for (let k = 0; k < 3; k++) this.lines[k] *= 0.75; this.lines[L]++;
+      const reads = this.rng() < Math.min(0.98, (s.read + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
       const wild = this.rng();
       if (reads && !see.thrust && this.rng() < s.slip && me.phase !== 'windup' && foe.air <= 0) {
         // Flat and high: go under it. Low: jump it. Steep: lean away.
@@ -224,7 +274,7 @@ export class Swordsman implements Mind {
           this.choose({ ...see, guard: true, gx: p.dx, gy: -p.dy }, false);
           return i;
         }
-        const ready = me.phaseT > me.windupTime + p.hold;
+        i.quick = p.snap ? 0.8 : undefined; const ready = me.phaseT > me.windupTime + p.hold;
         // Wait for range rather than swinging at air, but not forever.
         const hold = !ready || (d > reach + 0.02 && me.phaseT < 1.1);
         if (p.thrust) i.thrust = hold; else i.attack = hold;
@@ -232,9 +282,14 @@ export class Swordsman implements Mind {
         if (s.turnIn && !p.thrust) i.yaw = face - p.dx * 0.35 * s.turnIn;
         i.moveZ = d > reach - 0.1 ? Math.max(0.4, i.moveZ) : 0;
       } else if (me.phase === 'ready') {
-        if (p.thrust) i.thrust = true; else i.attack = true;
+        i.quick = p.snap ? 0.8 : undefined; if (p.thrust) i.thrust = true; else i.attack = true;
       } else if (me.phase !== 'recover') this.plan = null;
-      if (this.plan && (me.phase === 'recover' || this.planT > 3)) { this.plan = null; this.cool = s.tempo * (0.5 + this.rng()); }
+      if (this.plan && (me.phase === 'recover' || this.planT > 3)) {
+        // Where one cut ends the next one begins.
+        const more = !p.thrust && me.riposteT <= 0 && this.chain < 2 && me.stamina > 0.35 && see.phase !== 'windup' && this.rng() < s.combo;
+        if (more) { this.chain++; this.planT = 0; this.plan = { ...p, dx: -p.dx || (this.rng() < 0.5 ? 1 : -1), dy: this.rng() < 0.5 ? p.dy : -0.3, hold: 0, feint: false, commit: true, y: 1.1 + this.rng() * 0.45 }; }
+        else { this.chain = 0; this.plan = null; this.cool = s.tempo * (0.5 + this.rng()) * (me.worn > 0.4 && this.manner === 'rash' ? 0.6 : 1); }
+      }
     } else if (this.cool > 0 && d < foeReach + 0.25) {
       // Carry the blade ready between exchanges instead of standing open.
       if (Math.sin(this.t * 1.3 + this.circle) > 0.1) { i.guard = true; i.guardX = Math.sin(this.t * 0.9) * 0.6; i.guardY = 0.1 + Math.sin(this.t * 0.6) * 0.4; }
@@ -243,6 +298,36 @@ export class Swordsman implements Mind {
     i.pitch = this.plan ? Math.max(-0.7, Math.min(0.35, Math.atan2(this.plan.y - 0.95 + foe.pos.y + 0.07 - (me.pos.y + 0.07 - 0.95) - 1.33, Math.max(0.7, d - 0.1)))) * (this.plan.thrust ? 1 : 0.85) : Math.max(-0.35, Math.min(0.2, foe.pos.y - me.pos.y)) * 0.6;
     return i;
   }
+  /** The moves a man is known for. Each can be seen coming, and each has an answer. True while it lasts. */
+  private perform(me: Fighter, foe: Fighter, i: Intent, see: Seen, d: number, reach: number, face: number, dt: number, mates: number): boolean {
+    const all = me.style.arts; if (!all?.length) return false; const hurt = me.worn > 0.3 || me.gifts.ward < (this.wards ??= me.gifts.ward);
+    if (!this.art) {
+      if (this.artT > 0 || this.plan || this.answer || me.phase !== 'ready' || me.stamina < 0.35 || (mates && this.rng() < 0.7) || (see.phase === 'windup' || see.phase === 'release')) return false;
+      const k = all[Math.floor(this.rng() * (hurt ? all.length : Math.max(1, Math.ceil(all.length / 2))))], far = k === 'rush' || k === 'cast' ? d > 2.1 : k === 'stone' ? d < 3 : d < reach + 1.1; if (!far || (k === 'cast' && (!me.spare.length || me.weapon!.def.length > 0.9))) { this.artT = 0.3; return false; }
+      this.art = { kind: k, n: 0, t: 0, dx: this.rng() < 0.5 ? 1 : -1 }; me.tell(k);
+    }
+    const a = this.art; a.t += dt; const end = (rest: number) => { this.art = null; this.plan = null; this.artT = (hurt ? 3.2 : 5.5) + this.rng() * 3; this.cool = Math.max(this.cool, rest); };
+    if (me.phase === 'stunned' || !me.weapon || a.t > 4.5) { end(0.5); return false; } i.yaw = face; i.guard = false;
+    const step = Math.max(-0.6, Math.min(1, (d - reach + 0.1) * 3));
+    switch (a.kind) {
+      case 'smash': // gathers for the better part of a second, then comes down with everything
+        i.dirX = 0; i.dirY = -1; i.heavy = true; i.quick = 1.2; if (me.phase === 'ready' && a.n) { end(0.7); return true; }
+        if (me.phase === 'ready') i.attack = true; else if (me.phase === 'windup') { a.n = 1; i.attack = me.phaseT < me.windupTime + 0.38; i.moveZ = Math.min(0.75, step); if (!i.attack && !me.lameLegs && d < reach + 1.2) i.jump = d > reach - 0.2; } else i.moveZ = 0.5; return true;
+      case 'flurry': // three cuts on one breath
+        i.quick = a.n ? 0.62 : 0.95; if (me.phase === 'windup') { i.dirX = a.dx; i.dirY = a.n === 2 ? -0.9 : -0.15; i.attack = me.phaseT < me.windupTime; i.moveZ = step; } else if (me.phase === 'release') { i.dirX = a.dx; i.moveZ = step; i.attack = true; if (!a.held) { a.held = true; a.n++; } } else if (me.phase === 'ready') { if (a.n >= 3) { end(1.1); return true; } i.attack = true; a.dx = a.held ? -a.dx : a.dx; a.held = false; i.dirX = a.dx; i.dirY = a.n === 2 ? -0.9 : -0.15; i.moveZ = step; } else i.moveZ = step * 0.6; return true;
+      case 'lie': // shows two cuts he does not mean, and then the point
+        if (a.n < 2) { i.dirX = a.dx; i.dirY = -0.3; if (me.phase === 'windup') { i.attack = true; if (me.phaseT > me.windupTime * 0.55) { i.attack = false; i.feint = true; a.n++; a.dx = -a.dx; } } else if (me.phase === 'ready') i.attack = true; i.moveZ = Math.max(-0.4, Math.min(0.6, d - reach - 0.1)); return true; }
+        i.quick = 0.66; if (me.phase === 'ready' && a.held) { end(0.5); return true; } if (me.phase === 'ready' || me.phase === 'windup') { const pt = me.weapon.def.canThrust; i.dirX = a.dx; i.dirY = -0.7; const on = me.phase === 'ready' || me.phaseT < me.windupTime; if (pt) i.thrust = on; else i.attack = on; if (!on) a.held = true; i.moveZ = 1; } else i.moveZ = 0.6; return true;
+      case 'rush': // behind the shoulder, at a run
+        i.moveZ = 1; i.run = true; if (me.phase === 'shove') { a.held = true; return true; } if (a.held || a.t > 2.6) { end(0.35); return true; } if (d < 1.5 && a.t > 0.4) i.shove = true; return true;
+      case 'stone': // stands like a post, and answers whatever touches him
+        if (me.phase === 'recover' || me.phase === 'release') return true; if (me.riposteT > 0 && me.phase === 'ready') { this.art = null; this.artT = 5; this.answer = null; this.choose(see, false); this.plan!.commit = true; return false; }
+        { const on = foe.phase === 'windup' || foe.phase === 'release', late = foe.phase === 'windup' && foe.phaseT < foe.windupTime * 0.78; i.moveZ = d > reach + 0.5 ? 0.35 : d < 1.3 ? -0.4 : 0; if (on && !late) { i.guard = true; i.guardX = foe.thrust ? 0.1 : foe.dir.x; i.guardY = foe.thrust ? -0.1 : -foe.dir.y; } } if (a.t > 3.4) end(0.2); return true;
+      default: // lets fly what is in his hand, and draws the next as he comes
+        if (!a.n) { if (me.phase === 'ready') { i.hurl = true; i.pitch = Math.atan2(foe.pos.y + 0.25 - 1.35, d); a.n = 1; } return true; } end(0.1); return false;
+    }
+  }
+  private wards: number | null = null;
   private wob(k: number) { return Math.sin(this.t * (3.1 + k) + this.threat * 2.7 * k); }
 
   private choose(see: Seen, feint: boolean) {
@@ -284,7 +369,7 @@ export class Masher implements Mind {
 /** A bowman: keeps his distance, shoots ahead of a moving man, and draws a blade when the distance is gone. */
 export class Archer implements Mind {
   private sword: Swordsman; private t = 0; private wait = 1.2; private hold = 0; private strafe = 1; private err = new Vector3(); private blade = false;
-  constructor(readonly skill: Skill, private rng: Rng) { this.sword = new Swordsman(skill, rng); }
+  constructor(readonly skill: Skill, private rng: Rng) { this.sword = new Swordsman({ ...skill }, rng); }
   think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
     const dt = 1 / HZ, d = gap(me, foe); this.t += dt; const bow = !!me.weapon?.def.bow, close = d < (this.blade ? 6 : 3.4);
     if (!me.able || !foe.able || !me.weapon) return this.sword.think(me, foe, loose, all);
