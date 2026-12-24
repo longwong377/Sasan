@@ -127,9 +127,9 @@ input.onKey = (k) => {
 };
 bind('foeskill', (e) => (fierce = +e.value)); bind('sens', (e) => (input.sensitivity = +e.value)); bind('invert', (e) => (input.invert = e.checked)); bind('vol', (e) => sound.setVolume(+e.value)); bind('tune', (e) => (sound.tune = +e.value)); bind('gore', (e) => { gore.on = e.checked; if (match) match.world.mild = !e.checked; });
 bind('slow', (e) => (opt.slow = e.checked)); bind('tell', (e) => (hud.tell = e.checked)); {
-  const c = $<HTMLInputElement>('webgpu'); c.checked = !plainGl; c.addEventListener('input', () => { store.set('webgpu', c.checked ? '1' : '0'); location.href = location.pathname; });
+  const c = $<HTMLInputElement>('webgpu'); c.checked = !plainGl; c.addEventListener('input', () => { store.set('webgpu', c.checked ? '1' : '0'); location.reload(); });
   // If the graphics device dies mid-fight, come back once on the older, sturdier path.
-  view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); if (!plainGl) { store.set('webgpu', '0'); location.href = location.pathname; } };
+  view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); if (!plainGl) { store.set('webgpu', '0'); location.reload(); } };
 }
 bind('high', (e) => view.setQuality(e.checked ? 'high' : 'low'));
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
