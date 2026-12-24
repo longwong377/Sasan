@@ -9,7 +9,8 @@ from mathutils import Vector
 from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-HERE = os.path.dirname(os.path.abspath(__file__)); IRON = ('mail', 'lamellar', 'scale', 'bands')
+HERE = os.path.dirname(os.path.abspath(__file__)); IRON = ('mail', 'lamellar', 'scale', 'bands'); WEAVE = ('mail', 'lamellar', 'bands', 'quilt', 'linen', 'leather')  # the order of the layers in crowd.ts
+SPAN = dict(mail=96, lamellar=208, scale=80, bands=150, linen=24, leather=60, quilt=160)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); hexa = lambda h: lin(np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.)
 def pack(name):
     d = json.load(open(f'{M.OUT}/{name}.json')); raw = gzip.decompress(base64.b64decode(d['data'])); T = dict(u8='u1', i8='i1', u16='<u2', i16='<i2', u32='<u4', f32='<f4'); return d['meta'], lambda r: np.frombuffer(raw, T[r[0]], r[2], r[1])
@@ -17,7 +18,7 @@ _p = {}; WORN = set()
 def piece(name, key='mesh'):
     if name in _p: return _p[name]
     m, g = pack(name); m = m[key]; s = lambda k, lo, hi, n: np.array(lo) + g(m[k]).reshape(-1, n) / 65535. * (np.array(hi) - np.array(lo)); v = s('pos', m['lo'], m['hi'], 3); n = g(m['nrm']).reshape(-1, 4)[:, :3] / 127.
-    r = dict(v=v, n=n, uv=s('uv', m['uvlo'], m['uvhi'], 2), f=g(m['idx']).reshape(-1, 3).astype(int), j=g(m['joints']).reshape(-1, 4) if 'joints' in m else None, w=g(m['weights']).reshape(-1, 4) / 255. if 'weights' in m else None); _p[name] = r; return r
+    r = dict(v=v, n=n, uv=s('uv', m['uvlo'], m['uvhi'], 2), tile=s('tile', m['tlo'], m['thi'], 2) if 'tile' in m else None, f=g(m['idx']).reshape(-1, 3).astype(int), j=g(m['joints']).reshape(-1, 4) if 'joints' in m else None, w=g(m['weights']).reshape(-1, 4) / 255. if 'weights' in m else None); _p[name] = r; return r
 def pic(name, uv, blur=4):
     f = f'{M.OUT}/{name}.webp'
     if not os.path.exists(f): return None
@@ -68,14 +69,16 @@ def make(k, bones, tris):
     for p in ps:  # what is worn underneath draws in
         t = .028 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and any(q['id'] in ('mail', 'quilted') for q in ps) else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - .50) / .12, 0, 1)
-    ids = [p['id'] for p in ps]; share = [SHARE.get(i.split('_')[0] if i.startswith('helm') else i, .05) for i in ids]; tot = sum(share); V, F, N, C, X, J, W, UV = [], [], [], [], [], [], [], []; at = 0
+    ids = [p['id'] for p in ps]; share = [SHARE.get(i.split('_')[0] if i.startswith('helm') else i, .05) for i in ids]; tot = sum(share); V, F, N, C, X, J, W, UV, K = [], [], [], [], [], [], [], [], []; at = 0
     fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values()); few = bones.index('jaw'); remap[few:] = bones.index('head')  # faces stay still in a crowd; the bones after the last of the body are the two hands' weapons
-    def add(v, f, n, c, me, ro, j, w, uv=None): nonlocal at; UV.append(np.full((len(v), 2), -1.) if uv is None else uv); V.append(v); F.append(f + at); N.append(n); C.append(c); X.append(np.stack([me, ro], 1)); J.append(j); W.append(w); at += len(v)
+    def add(v, f, n, c, me, ro, j, w, uv=None, kind=0): nonlocal at; K.append(np.full(len(v), kind)); UV.append(np.full((len(v), 2), -1.) if uv is None else uv); V.append(v); F.append(f + at); N.append(n); C.append(c); X.append(np.stack([me, ro], 1)); J.append(j); W.append(w); at += len(v)
     for i, p in enumerate(ps):
         f = shed(p, [q for q in ps[i + 1:] if q['id'] not in ('belt', 'belt_war', 'scabbard', 'hair', 'beard')]) if tris > 1000 or p['id'] in ('man', 'tunic', 'trousers', 'mail') else p['f']
         if tris < 1000 and p['id'] in ('belt', 'belt_war', 'scabbard', 'neckmail'): continue
         if not len(f): continue
-        c, me, ro = look(p['name'], p, p['o'], p['tint']); v, f, near = thin(p, f, int(tris * share[i] / tot)); j = remap[p['j'][near]].astype(int); add(v, f, p['n'][near], c[near], me[near], ro[near], j, p['w'][near])
+        c, me, ro = look(p['name'], p, p['o'], p['tint']); v, f, near = thin(p, f, int(tris * share[i] / tot)); o = p['o']; kind = WEAVE.index('lamellar' if o['tile'] == 'scale' else o['tile']) + 1 if o and p['tile'] is not None and tris > 1000 else 0
+        if kind: v, f, near = onpaint(p, v, f)
+        j = remap[p['j'][near]].astype(int); add(v, f, p['n'][near], c[near], me[near], ro[near], j, p['w'][near], p['tile'][near] * [1, -1] * 1000 / SPAN[o['tile']] / o.get('scale', 1) if kind else None, kind)
     if tris > 1000:  # eyes, set in open lids
         import face; r, u = face.BALL if np.isscalar(face.BALL) else .0118, np.linspace(0, 2 * np.pi, 9)[:-1]
         for s in (-1, 1):
@@ -88,10 +91,12 @@ def make(k, bones, tris):
         p = piece('w_' + wid); c, me, ro = look('w_' + wid, p, None, 0xffffff); v, f, near = thin(p, p['f'], CAP[wid] if tris > 1000 else CAP[wid] // 3)
         if b: v, f, near = onpaint(p, v, f)
         n = len(v); j = np.zeros((n, 4), int); j[:, 0] = few + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(v, f, p['n'][near], c[near], me[near], ro[near], j, w, p['uv'][near] if b else None)
-    return [np.concatenate(a) for a in (V, F, N, C, X, J, W, UV)]
+    return [np.concatenate(a) for a in (V, F, N, C, X, J, W, UV, K)]
 def store(P, a):
-    v, f, n, c, x, j, w, uv = a; lo, hi = v.min(0), v.max(0); w = np.round(w * 255).astype(int); w[:, 0] += 255 - w.sum(1); s = lambda q: np.round(np.clip(M.to_srgb(q), 0, 1) * 255).astype('u1')
-    return dict(lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n, np.zeros((len(v), 1))], 1) * 127).astype('i1')), col=P.array(s(c)), mat=P.array(np.round(np.clip(x, 0, 1) * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()), uv=P.array(np.round((uv + 1) / 2 * 65535).astype('<u2')), joints=P.array(j.astype('u1')), weights=P.array(w.astype('u1')))
+    v, f, n, c, x, j, w, uv, k = a; t = k > 0; uv = uv.copy(); span = 1.;
+    if t.any(): uv[t] -= np.floor(uv[t].min(0)); span = float(np.ceil(uv[t].max())); uv[t] = uv[t] / span * 2 - 1
+    lo, hi = v.min(0), v.max(0); w = np.round(w * 255).astype(int); w[:, 0] += 255 - w.sum(1); s = lambda q: np.round(np.clip(M.to_srgb(q), 0, 1) * 255).astype('u1')
+    return dict(span=span, lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, k[:, None]], 1)).astype('i1')), col=P.array(s(c)), mat=P.array(np.round(np.clip(x, 0, 1) * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()), uv=P.array(np.round((uv + 1) / 2 * 65535).astype('<u2')), joints=P.array(j.astype('u1')), weights=P.array(w.astype('u1')))
 if __name__ == '__main__':
     bones = pack('man')[0]['bones']; want = sys.argv[1:]
     for k in json.load(open(f'{HERE}/kinds.json')):

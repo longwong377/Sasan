@@ -3,6 +3,7 @@
 import type { BotName } from '../sim/bout';
 import type { Gifts } from '../sim/fighter';
 import type { PartName } from '../sim/rig';
+import { DUELISTS } from './duelists';
 import { groundOf } from '../sim/grounds';
 import { KINDS } from '../sim/ranks';
 import { makeRng, type Rng } from '../sim/rng';
@@ -159,9 +160,9 @@ export function opponents(s: Saga): Opponent[] {
   // Men who come in numbers are each a step less skilled: two masters at once is not a fight, it is an execution.
   const step: Partial<Record<BotName, BotName>> = { knight: 'rider', master: 'swordsman', swordsman: 'soldier', soldier: 'novice', ...(s.act < 2 ? { novice: 'levy' } : {}) }, many = (q.men?.length ?? 0) > 1;
   return (q.men ?? []).map((id, i) => {
-    const f = FOES[id]; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], style: { manner: f.style?.manner, arts: ['lie', 'rush', 'flurry'] }, might: (f.might ?? 1) * hard * 1.08, /* he has thought about nothing else since */ gifts: { ...f.gifts, poise: (f.gifts?.poise ?? 1) * 1.2, breath: (f.gifts?.breath ?? 1) * 1.15, skin: (f.gifts?.skin ?? 1) * 1.08 }, bot: !s.act && !up ? (f.bot === 'novice' ? 'soldier' : f.bot) : f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : 'master' }; }
+    const f = i ? FOES[id] : { ...FOES[id], ...DUELISTS[q.id], gifts: { ...FOES[id].gifts, ...DUELISTS[q.id]?.gifts } }; if (s.scene === 'rival') { const r = s.rivals[0]; return { ...f, id, name: r.name, weapon: r.weapon, spare: [], style: { manner: f.style?.manner, arts: ['lie', 'rush', 'flurry'] }, might: (f.might ?? 1) * hard * 1.08, /* he has thought about nothing else since */ gifts: { ...f.gifts, poise: (f.gifts?.poise ?? 1) * 1.2, breath: (f.gifts?.breath ?? 1) * 1.15, skin: (f.gifts?.skin ?? 1) * 1.08 }, bot: !s.act && !up ? (f.bot === 'novice' ? 'soldier' : f.bot) : f.bot === 'novice' ? 'soldier' : f.bot === 'soldier' ? 'swordsman' : 'master' }; }
     let name = q.names?.[i] ?? from(f.names, g); for (let k = 0; used.has(name) && k < 9; k++) name = f.names[(f.names.indexOf(name) + 1) % f.names.length]; used.add(name);
-    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 0 && f.bot === 'novice' ? 'soldier' : s.act > 1 && f.bot === 'soldier' ? 'swordsman' : s.act > 2 && f.bot === 'swordsman' && !many ? 'master' : f.bot, tough = 1 + 0.05 * s.act; return { ...f, title: q.who?.title ?? f.title, about: q.who?.about ?? f.about, id, name, bot, might: (f.might ?? 1) * hard, gifts: { ...f.gifts, skin: (f.gifts?.skin ?? 1) * tough, poise: (f.gifts?.poise ?? 1) * tough } };
+    const bot: BotName = up > 0 && (f.bot === 'novice' || f.bot === 'soldier') ? 'swordsman' : up > 1 && f.bot === 'swordsman' ? 'master' : many && !up && (q.row !== 'boss' || i) ? step[f.bot] ?? f.bot : s.act > 0 && f.bot === 'novice' ? 'soldier' : s.act > 1 && f.bot === 'soldier' ? 'swordsman' : s.act > 2 && f.bot === 'swordsman' && !many ? 'master' : f.bot, tough = 1 + 0.05 * s.act; return { ...f, title: q.who?.title ?? f.title, about: q.who?.about ?? f.about, id, name, bot, might: (f.might ?? 1) * hard, gifts: { ...f.gifts, /* A duel has a first half and a second. */ ward: f.gifts?.ward ?? (q.row === 'duel' && f.style?.turn && (s.act > 0 || up || q.id === 'hillman' || q.id === 'thirdson') ? 1 : 0), skin: (f.gifts?.skin ?? 1) * tough, poise: (f.gifts?.poise ?? 1) * tough } };
   });
 }
 /** Everything the hero's dreams, house and name add up to. */

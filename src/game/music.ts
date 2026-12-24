@@ -47,7 +47,7 @@ export class Music {
     const c = this.s.ctx; if (!c || this.bus) return !!c; const n = Math.floor(c.sampleRate * 2.8), b = c.createBuffer(2, n, c.sampleRate);
     // A room of its own for the players: a few early walls, then a long soft tail that loses its edge as it goes.
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const u = i / n; lp += (Math.random() * 2 - 1 - lp) * (0.55 * Math.exp(-3 * u) + 0.04); d[i] = lp * Math.exp(-5.4 * u) * Math.min(1, i / (0.02 * c.sampleRate)) * 0.42; } for (const [ms, g] of [[11, 0.5], [19, -0.4], [27, 0.33], [41, -0.26], [58, 0.2]]) d[Math.floor(((ms + ch * 3.1) / 1000) * c.sampleRate)] += g * 0.5; }
-    const room = c.createConvolver(), wet = this.wet = c.createGain(); room.buffer = b; wet.gain.value = 0.5; this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.s.out); this.bus.connect(room).connect(wet).connect(this.s.out);
+    const room = c.createConvolver(), wet = this.wet = c.createGain(); room.buffer = b; wet.gain.value = 0.5; this.bus = c.createGain(); this.bus.gain.value = 0; this.bus.connect(this.s.score); this.bus.connect(room).connect(wet).connect(this.s.score);
     this.droneF = c.createBiquadFilter(); this.droneF.type = 'lowpass'; this.droneF.frequency.value = 340; this.droneG = c.createGain(); this.droneG.gain.value = 0; this.droneF.connect(this.droneG).connect(this.bus);
     for (const k of [0.5, 0.5015, 0.75, 1.0008]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 110 * k; const g = c.createGain(); g.gain.value = k === 0.75 ? 0.35 : 0.6; o.connect(g).connect(this.droneF); o.start(); this.oscs.push(o); } return true;
   }
@@ -88,9 +88,10 @@ export class Music {
     this.P = PIECES[m === 'fight' || (m === 'book' && theme.startsWith('part')) ? theme : m === 'book' ? 'part0' : m]; this.oscs.forEach((o, i) => o.frequency.setTargetAtTime(this.P.tonic * [0.5, 0.5015, 0.75, 1.0008][i], t, 0.4)); const T = this.P.tonic; if (this.strings.size > 90) this.strings.clear(); this.past = []; this.plan(0); this.unit = this.coming!.unit; this.wet.gain.setTargetAtTime(m === 'fight' ? 0.22 : 0.5, t, 0.5);
     if (m === 'fight') { this.call(t + 0.2, T, 1.7, 0.16); if (theme !== 'night') this.call(t + 1.5, T * 1.5, 1.9, 0.14); this.hit('K', t + 0.2, 0.8); this.next = t + 2.2; } else if (m === 'won') { this.call(t, T, 0.6, 0.13); this.call(t + 0.6, T * 1.5, 1.8, 0.15); this.next = t + 2.4; } else if (m === 'lost') { this.hit('K', t, 1); this.next = t + 2.6; }
   }
+  /** Turned down while the game is stopped, and never started again from the top. */ hush = false;
   /** Called every frame. `heat` 0 to 1: how bad things are. */
   frame(heat: number, dt: number) {
-    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * (this.mood === 'fight' ? 1.1 : 1.7) : 0, t, on ? 0.5 : 0.8); if (!on) { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
+    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * (this.mood === 'fight' ? 1.1 : 1.7) * (this.hush ? 0.28 : 1) : 0, t, on ? (this.hush ? 0.12 : 0.5) : 0.8); if (!on) { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
     // The bench: never more than a sliver of a frame, a larger one while nothing is moving on the screen.
     if (this.bench) { const until = performance.now() + (this.mood === 'fight' ? 0.9 : 3); while (this.bench && performance.now() < until) if (this.bench.next().done) this.bench = null; }
     const P = this.P, fight = this.mood === 'fight', h = this.heat; this.droneG.gain.setTargetAtTime(P.drone * (fight ? 0.35 + 0.6 * h : 0.55), t, 0.6); this.droneF.frequency.setTargetAtTime(280 + 90 * Math.sin(t * 0.21) + (fight ? 600 * h : 0), t, 0.3);

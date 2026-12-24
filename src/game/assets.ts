@@ -37,6 +37,7 @@ async function decode(b: Blob): Promise<ImageBitmap> {
   const o: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, i = await createImageBitmap(b, o); if (share >= 1 || Math.min(i.width, i.height) < 512) return i;
   const w = Math.round(i.width * share), h = Math.round(i.height * share); i.close(); return createImageBitmap(b, { ...o, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
 }
+/** A picture to be read point by point, the same way up as the rest. */ export const picture = (name: string) => file(name, '.webp').then(decode);
 /** Skies show every step, and a few surfaces carry a different thing in each colour: these stay as they are. */ const AS_IS = /^(sky_|d_|t_strands|t_mail_n|p_(?!yard|vault|temple)\w+_x)/;
 let turn = 0; const LASTING = /^(t_|o_|man)/;
 /** A new bout begins: whatever nobody has asked for since the bout before last may go. */

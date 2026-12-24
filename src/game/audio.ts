@@ -15,6 +15,7 @@ const AIRS: Record<Air, Look> = {
   garden: { wet: 0.12, len: 0.8, dull: 2800, wind: 0.03, fire: 0.05, floor: 'stone', hoof: 'stone', beds: [['birds', 0.16], ['river', 0.03]] }, dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, fire: 0, floor: 'stone', hoof: 'stone' },
 };
 export type Tongue = 'persian' | 'roman' | 'arab';
+const BLOWS = /^(steel|broad|small|axe|haft|maul|slide|board|helmet|cut|deep|stab|blow|crush|sever|bone|skull|fall|crash)/;
 export class Sound {
   ctx: AudioContext | null = null; out!: GainNode; private dry!: GainNode; private room!: ConvolverNode; private wet!: GainNode; noise!: AudioBuffer; volume = 0.8; private air: Air = 'yard';
   private whoosh: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }[] = []; private inOut = 0; private gasp = false; private echo!: GainNode; private beds = new Map<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode; to: number }>(); private takes = new Map<string, AudioBuffer[]>(); private used = new Map<string, number>(); private live = 0; dark = false; private beatAt = 0; private last = new Map<number, number>();
@@ -31,9 +32,12 @@ export class Sound {
   play(name: string, p: P, gain: number, o: { rate?: number; wait?: number; vary?: number } = {}) {
     this.heard?.(name, p);
     const c = this.ctx, l = this.takes.get(name); if (!c || !l?.length) return; const e = this.ear(p), g0 = gain * e.near; if (g0 < 0.004 || (this.live > 36 && g0 < 0.12) || this.live > 60) return; const was = this.used.get(name) ?? 0, k = l.length > 1 ? (was + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length : 0; this.used.set(name, k);
-    const s = c.createBufferSource(), g = c.createGain(), n = c.createStereoPanner(), v = o.vary ?? 0.06; s.buffer = l[k]; s.playbackRate.value = (o.rate ?? 1) * rnd(1 - v, 1 + v); g.gain.value = g0; n.pan.value = e.pan; s.connect(g); let out: AudioNode = g; if (e.far > 5 || (e.behind ?? 0) > 0.2) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(700, 17000 * Math.exp(-Math.max(0, e.far - 5) / 17) * (1 - 0.72 * (e.behind ?? 0))); g.connect(f); out = f; } /* ears face forward: what is behind you is duller */ out.connect(n); n.connect(this.dry);
+    const s = c.createBufferSource(), g = c.createGain(), n = this.place(e), v = o.vary ?? 0.06; if (g0 > 0.3 && BLOWS.test(name)) this.duck(Math.min(1, g0)); s.buffer = l[k]; s.playbackRate.value = (o.rate ?? 1) * rnd(1 - v, 1 + v); g.gain.value = g0; s.connect(g); let out: AudioNode = g; if (e.far > 5 || (e.behind ?? 0) > 0.2) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(700, 17000 * Math.exp(-Math.max(0, e.far - 5) / 17) * (1 - 0.72 * (e.behind ?? 0))); g.connect(f); out = f; } /* ears face forward: what is behind you is duller */ out.connect(n); n.connect(this.dry);
     if (e.far > 9) { const w = c.createGain(); w.gain.value = Math.min(1.5, (e.far - 9) / 20); n.connect(w).connect(this.echo); } this.live++; s.onended = () => { this.live--; n.disconnect(); }; s.start(c.currentTime + (o.wait ?? 0) + (e.far > 8 ? e.far / 340 : 0));
   }
+  /** A place in the air around the head: what is beside you reaches the near ear first. */
+  private place(e: { pan: number; behind?: number }): AudioNode { const c = this.ctx!; if (Math.abs(e.pan) < 0.12 && !(e.behind! > 0.3)) { const n = c.createStereoPanner(); n.pan.value = e.pan; return n; } const n = c.createPanner(), x = Math.max(-1, Math.min(1, e.pan * 1.25)), z = Math.sqrt(Math.max(0.02, 1 - x * x)) * ((e.behind ?? 0) > 0.3 ? 1 : -1); n.panningModel = 'HRTF'; n.distanceModel = 'linear'; n.rolloffFactor = 0; n.positionX.value = x; n.positionY.value = 0; n.positionZ.value = z; return n; }
+  /** The music stands back for a blow. */ private ducked = 0; private duck(k: number) { const c = this.ctx!, t = c.currentTime; if (t < this.ducked) return; this.ducked = t + 0.09; const g = this.score.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.62 * k, t, 0.012); g.setTargetAtTime(1, t + 0.16, 0.3); }
   private bed(name: string, to: number, cut = 18000) { const c = this.ctx!; let b = this.beds.get(name); if (!b) { const l = this.takes.get(name); if (!l || to <= 0) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = l[0]; s.loop = true; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = 0; s.connect(f).connect(g).connect(this.sfx); s.start(0, Math.random() * l[0].duration); b = { g, f, s, to: -1 }; this.beds.set(name, b); } if (Math.abs(b.to - to) > 0.002) { b.to = to; b.g.gain.setTargetAtTime(to, c.currentTime, 0.7); } b.f.frequency.setTargetAtTime(cut, c.currentTime, 0.5); }
   take(name: string, k: number) { const l = this.takes.get(name); return l?.length ? l[k % l.length] : null; }
   /** The noise of an army: how hard it is fighting around you, 0 to 1, and how much of it is on the move. */
@@ -41,8 +45,8 @@ export class Sound {
   start() {
     if (this.ctx) { void this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }
-    const c = this.ctx, comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16;
-    this.out = c.createGain(); this.out.gain.value = this.volume; this.out.connect(comp).connect(c.destination); this.sfx = c.createGain(); this.sfx.gain.value = this.fx; this.sfx.connect(this.out); this.dry = c.createGain(); this.dry.connect(this.sfx); this.room = c.createConvolver(); this.wet = c.createGain(); this.echo = c.createGain(); this.dry.connect(this.room).connect(this.wet).connect(this.sfx); this.echo.connect(this.room);
+    const c = this.ctx, comp = c.createDynamicsCompressor(), last = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 9; comp.ratio.value = 4; comp.attack.value = 0.006; comp.release.value = 0.14; last.threshold.value = -2.5; last.knee.value = 0; last.ratio.value = 20; last.attack.value = 0.001; last.release.value = 0.08;
+    this.out = c.createGain(); this.out.gain.value = this.volume; this.out.connect(last).connect(c.destination); this.sfx = c.createGain(); this.sfx.gain.value = this.fx; this.sfx.connect(comp).connect(this.out); this.score = c.createGain(); this.score.connect(this.out); this.dry = c.createGain(); this.dry.connect(this.sfx); this.room = c.createConvolver(); this.wet = c.createGain(); this.echo = c.createGain(); this.dry.connect(this.room).connect(this.wet).connect(this.sfx); this.echo.connect(this.room);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (type: BiquadFilterType, f: number, q: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.loopStart = Math.random(); const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g); s.start(); return { f: b, g }; };
     for (let i = 0; i < 4; i++) { const l = loop('bandpass', 500, 1.1), p = c.createStereoPanner(); l.g.connect(p).connect(this.dry); this.whoosh.push({ ...l, p }); }
@@ -54,6 +58,7 @@ export class Sound {
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; const k = 1 - Math.exp((-6.283 * o.dull) / c.sampleRate); for (let i = 0; i < n; i++) { const t = i / n; lp += (Math.random() * 2 - 1 - lp) * k * (1 - 0.7 * t); d[i] = lp * Math.exp(-5.2 * t) * (i < 400 ? i / 400 : 1); } for (let e = 0; e < 5; e++) d[Math.floor(rnd(0.008, 0.06) * c.sampleRate)] += rnd(-0.6, 0.6); }
     this.room.buffer = b; this.wet.gain.value = o.wet; const want = new Map<string, number>([['wind', o.wind * 1.6], ['fire', o.fire * 0.42], ...(o.beds ?? []).map(([n, g]) => [this.dark && n === 'birds' ? 'night' : n, g * 1.6] as [string, number])]); for (const n of new Set([...this.beds.keys(), ...want.keys()])) this.bed(n, want.get(n) ?? 0);
   }
+  /** The music comes in here, past the blows and not through them. */ score!: GainNode;
   /** Everything but the music. */ private fx = 1; private sfx!: GainNode; setFx(v: number) { this.fx = v; if (this.ctx) this.sfx.gain.value = v; }
   setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.value = v; }
   private chain(p: P, gain: number) { const c = this.ctx!, e = this.ear(p), g = c.createGain(), s = c.createStereoPanner(); s.pan.value = e.pan; g.gain.value = gain * e.near; if (e.far > 5) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(800, 17000 * Math.exp(-(e.far - 5) / 17)); g.connect(f).connect(s); } else g.connect(s); s.connect(this.dry); return g; }
@@ -64,25 +69,25 @@ export class Sound {
   /** Two things meet, and each answers for itself: `by` struck, `on` was struck. */
   clash(p: P, power: number, heavy: boolean, glance: boolean, wood = false, by = 'sword', on = 'sword') {
     const k = Math.min(1, power), own = (id: string) => (/mace/.test(id) ? 'maul' : id === 'axe' ? 'axe' : /spear|lance|bow/.test(id) ? 'haft' : id === 'dagger' ? 'small' : id === 'spathion' ? 'broad' : k > 0.42 ? 'steel2' : 'steel1'), a = own(by), b = own(on);
-    if (wood) { this.play(heavy || k > 0.6 ? 'boards' : 'board', p, 0.35 + 0.65 * k, { rate: heavy ? 0.9 : 1, vary: 0.1 }); if (k > 0.35) this.play(a, p, 0.10 + 0.14 * k); return; }
-    if (glance) { this.play(a === 'haft' || b === 'haft' ? 'haft' : 'slide', p, 0.25 + 0.45 * k, { vary: 0.1 }); return; }
-    this.play(a, p, 0.25 + 0.7 * k); if (b !== a) this.play(b, p, 0.16 + 0.42 * k, { wait: 0.002 }); if (heavy && a !== 'maul' && b !== 'maul') this.play('maul', p, 0.3 * k); if (k > 0.8) this.play('board', p, 0.22, { rate: 0.75 });
+    if (wood) { this.play(heavy || k > 0.6 ? 'boards' : 'board', p, 0.6 + 1.1 * k, { rate: heavy ? 0.9 : 1, vary: 0.1 }); if (k > 0.35) this.play(a, p, 0.14 + 0.22 * k); return; }
+    if (glance) { this.play(a === 'haft' || b === 'haft' ? 'haft' : 'slide', p, 0.4 + 0.7 * k, { vary: 0.1 }); return; }
+    this.play(a, p, 0.45 + 1.15 * k); if (b !== a) this.play(b, p, 0.25 + 0.6 * k, { wait: 0.002 }); if (heavy && a !== 'maul' && b !== 'maul') this.play('maul', p, 0.3 * k); if (k > 0.8) this.play('board', p, 0.22, { rate: 0.75 });
   }
   /** Mail chinks, scales rattle, a helmet rings under its padding. */
-  armour(p: P, power: number, bell: boolean, mail = Math.random() < 0.5) { this.play(bell ? 'helmet' : mail ? 'mail' : 'plates', p, 0.35 + 0.65 * Math.min(1, power)); if (power > 0.7) this.play('blow', p, 0.35, { rate: 0.9 }); }
+  armour(p: P, power: number, bell: boolean, mail = Math.random() < 0.5) { this.play(bell ? 'helmet' : mail ? 'mail' : 'plates', p, 0.6 + 1.0 * Math.min(1, power)); if (power > 0.7) this.play('blow', p, 0.55, { rate: 0.9 }); }
   /** What was struck says as much as what struck it: a skull knocks, a shin cracks, a belly is wet. */
   flesh(p: P, power: number, how: boolean | 'stab', part = '') {
-    const k = Math.min(1, power); this.play(how === 'stab' ? 'stab' : how ? (k > 0.55 ? 'crush' : 'blow') : k > 0.55 ? 'deep' : 'cut', p, 0.6 + 0.6 * k, { rate: /hand|foot|forearm|neck/i.test(part) ? 1.14 : /belly|pelvis|chest/i.test(part) ? 0.9 : 1, vary: 0.09 });
+    const k = Math.min(1, power); this.play(how === 'stab' ? 'stab' : how ? (k > 0.55 ? 'crush' : 'blow') : k > 0.55 ? 'deep' : 'cut', p, 1.0 + 0.9 * k, { rate: /hand|foot|forearm|neck/i.test(part) ? 1.14 : /belly|pelvis|chest/i.test(part) ? 0.9 : 1, vary: 0.09 });
     if (/head/i.test(part)) this.play('skull', p, 0.25 + 0.5 * k); else if (k > 0.5 && !/belly/i.test(part)) this.play('bone', p, 0.5 * k); if (/belly/i.test(part) && k > 0.5) this.play('stab', p, 0.4 * k, { rate: 0.75 });
   }
   /** A blade going right through a limb. */
-  chop(p: P) { this.play('sever', p, 1.35); }
+  chop(p: P) { this.play('sever', p, 1.9); }
   thud(p: P, g: number) { this.play('fall', p, Math.min(1.2, g), { rate: g > 1.2 ? 0.7 : 1 }); }
   step(p: P) { this.play('step_' + AIRS[this.air].floor, p, 0.17, { vary: 0.12 }); if (Math.random() < 0.3) this.play('mail', p, 0.025, { rate: 1.15, vary: 0.2 }); }
   private may(who: number, gap: number) { const t = this.ctx!.currentTime; if (t - (this.last.get(who) ?? -9) < gap) return false; this.last.set(who, t); return true; }
   /** Each man keeps his own throat for the whole fight. */ readonly throat = new Map<number, number>();
   private pitch(who: number) { return this.throat.get(who) ?? 0.88 + ((who * 47) % 41) / 164; }
-  cry(p: P, power: number, who: number) { if (!this.ctx || !this.may(who, 0.7)) return; this.play(power > 0.85 ? 'scream' : 'pain', p, 0.32 + 0.3 * Math.min(1, power), { rate: this.pitch(who), vary: 0.03 }); }
+  cry(p: P, power: number, who: number) { if (!this.ctx || !this.may(who, 0.7)) return; this.play(power > 0.85 ? 'scream' : 'pain', p, 0.24 + 0.2 * Math.min(1, power), { rate: this.pitch(who), vary: 0.03 }); }
   effort(p: P, who: number, k = 1) { if (!this.ctx || !this.may(who, 0.9)) return; this.play('effort', p, 0.2 * k, { rate: this.pitch(who), vary: 0.04 }); }
   groan(p: P, who: number) { this.play('death', p, 0.4, { rate: this.pitch(who), vary: 0.03 }); }
   gurgle(p: P) { this.play('gurgle', p, 0.6); }

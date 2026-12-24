@@ -257,7 +257,7 @@ view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.arm
 function heat(m: Match) { const f = m.me; let h = 0; for (const o of m.world.enemies(f)) if (o.able) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); h += d < 3 ? 0.42 : d < 5 ? 0.22 : 0.08; if (o.phase === 'windup' || o.phase === 'release') h += 0.14; } return Math.min(1, h + (1 - f.blood) * 0.5 + (1 - Math.min(1, f.vit.wits)) * 0.4); }
 function score(dt: number) {
   const m = match; if (book.open || aside) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${saga?.act ?? 0}` as Theme); }
-  else if (!playing || paused || !m || m.demo) music.set(paused ? 'off' : 'title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight', tuneOf(m)); music.frame(playing && m && !m.over ? heat(m) : 0, dt);
+  else if (!playing || !m || m.demo) music.set('title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight', tuneOf(m)); music.hush = paused && playing; music.frame(playing && m && !m.over ? heat(m) : 0, dt);
 }
 /** The tune a fight is fought to. */
 function tuneOf(m: Match): Theme { const q = facing && saga ? G.sceneOf(saga) : null; if (q && G.LAST.includes(q.id)) return 'last'; if (m.battle?.beasts.length) return 'beast'; if (q?.row === 'boss' || m.plan.men.some((x) => x.bot === 'master' && x.team !== 0)) return 'boss'; if (m.battle) return 'war'; return m.plan.sky === 'night' || m.plan.place === 'mill' ? 'night' : 'duel'; }

@@ -318,7 +318,7 @@ export class World {
     const purse = done.size && [...done].some((q) => q.startsWith(`${vic.id}`)) ? 0.42 : 1;
 
     const inv = tq.copy(w.q).conjugate(), lp = tA.copy(pos).sub(w.p).applyQuaternion(inv), lv = tB.copy(vel).applyQuaternion(inv), def = w.def;
-    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might * att.rage : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might * att.rage : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin * (vic.guarding ? 1 + 0.3 * vic.way('esfandiyar') : 1);
+    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might * att.rage : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might * att.rage : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin * (vic.guarding ? 1 + 0.3 * vic.way('esfandiyar') : 1) * (/* Nobody misses a man who only stands there: he can take aim, and put his weight in. */ vic.idle > 2.5 && !vic.safe ? 0.4 : 1);
     const toR = r.q.clone().conjugate(), blade = new Vector3(0, 1, 0).applyQuaternion(w.q), local = r.toLocal(pos, new Vector3());
     let kind: HitKind, energy: number, slice: Slice | null = null, hit: Crush | null = null, edge = 0, c = new Vector3(), yc = def.length;
     if (zone === 'tip' && def.sharp && along > 0.6) {

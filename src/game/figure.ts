@@ -1,6 +1,6 @@
 // A fighter as seen: skin, clothes and armour hung on the physical skeleton.
 import * as THREE from 'three/webgpu';
-import { DIM, JOINTS, PARTS, PART_NAMES, type PartName, type Rigid } from '../sim/rig';
+import { DIM, JOINTS, PARTS, PART_NAMES, twoBone, type PartName, type Rigid } from '../sim/rig';
 import { ANATOMY, regionOf, type RegionName } from '../sim/anatomy';
 import type { Fighter } from '../sim/fighter';
 import type { SimEvent, Vec } from '../sim/types';
@@ -89,10 +89,10 @@ export class Skeleton {
   private set = (n: string, p: THREE.Vector3, q: THREE.Quaternion) => this.put(n, p, q);
   private put(n: string, p: THREE.Vector3, q: THREE.Quaternion) { this.bones[this.ix[n]].matrixWorld.compose(p, q, ONE); }
   /** hand(right): rotation wanted by whatever that hand is holding, or null. */
-  solve(get: Provider, hand: (right: boolean, fore: Xf, out: THREE.Quaternion) => boolean, dt: number, face?: Face) {
+  solve(get: Provider, hand: (right: boolean, fore: Xf, out: THREE.Quaternion) => boolean, dt: number, face?: Face, feet?: Fighter['feet']) {
     const x: Partial<Record<PartName, Xf>> = {}, rest: Partial<Record<PartName, Xf>> = {};
     let any = false; for (const n of PART_NAMES) { const g = get(n); if (g) { x[n] = rest[n] = g; any = true; this.put(n, g.p, g.q); } }
-    if (!any) return;
+    if (!any) return; if (x.pelvis) for (const k of [0, 1] as const) { const L = this.legs[k], sole = feet?.[k].sole; L.w = Math.max(0, Math.min(1, L.w + (sole?.on ? dt * 9 : -dt * 7))); if (L.w > 0 && sole) this.plant(k, x, rest, sole, L); }
     // Bones that left still steer a few points at the edge of the cut: keep them stiffly in line.
     for (let r = 0; r < 6; r++) for (const j of JOINTS) for (const [a, b] of [[j.a, j.b], [j.b, j.a]] as [PartName, PartName][]) {
       if (rest[b] || !rest[a]) continue; const A = rest[a]!, pa = PARTS[a].pos, pb = PARTS[b].pos, t = this.spare[b] ??= { p: new V(), q: new Q() };
@@ -115,6 +115,14 @@ export class Skeleton {
       const F = x[fa]; if (F) this.arm(s, S, F, hand);
     }
     if (rest.head) pose((face ?? QUIET).now, rest.head, bind.at, DIM.headY, this.set); if (x.pelvis) this.hang(x, dt);
+  }
+  private legs = [0, 1].map(() => ({ w: 0, th: { p: new V(), q: new Q() }, sh: { p: new V(), q: new Q() }, ft: { p: new V(), q: new Q() } }));
+  /** Muscle and momentum leave a foot a hand's breadth from where it was set down. The eye forgives that nowhere, so the leg is drawn from the hip to the very spot. */
+  private plant(k: 0 | 1, x: Partial<Record<PartName, Xf>>, rest: Partial<Record<PartName, Xf>>, sole: Fighter['feet'][0]['sole'], L: { w: number; th: Xf; sh: Xf; ft: Xf }) {
+    const S = k ? 'L' : 'R', tn = ('thigh' + S) as PartName, sn = ('shin' + S) as PartName, fn = ('foot' + S) as PartName, T = x[tn], H = x[sn], F = x[fn], P = x.pelvis!; if (!T || !H || !F) return;
+    const hip = a1.set((k ? -1 : 1) * DIM.hipX, DIM.hipY - DIM.pelvisY, 0).applyQuaternion(P.q).add(P.p), was = a2.set(0, DIM.ankleY - 0.04, 0.06).applyQuaternion(F.q).add(F.p), e = L.w * L.w * (3 - 2 * L.w), to = was.lerp(sole.p, e);
+    twoBone(hip, to, DIM.thigh, DIM.shin, sole.knee, true, q1, q2); L.th.q.copy(T.q).slerp(q1, e); L.sh.q.copy(H.q).slerp(q2, e); t1.set(0, -DIM.thigh, 0).applyQuaternion(L.th.q); L.th.p.copy(hip).addScaledVector(t1, 0.5); const knee = t1.add(hip); t2.set(0, -DIM.shin, 0).applyQuaternion(L.sh.q); L.sh.p.copy(knee).addScaledVector(t2, 0.5); knee.add(t2);
+    L.ft.q.copy(F.q).slerp(sole.q, e); t2.set(0, 0.04 - DIM.ankleY, -0.06).applyQuaternion(L.ft.q); L.ft.p.copy(knee).add(t2); x[tn] = rest[tn] = L.th; x[sn] = rest[sn] = L.sh; x[fn] = rest[fn] = L.ft; this.put(tn, L.th.p, L.th.q); this.put(sn, L.sh.p, L.sh.q); this.put(fn, L.ft.p, L.ft.q);
   }
   private arm(s: number, S: string, F: Xf, hand: (right: boolean, fore: Xf, out: THREE.Quaternion) => boolean) {
     // Hand: as the held thing wants it, within what a wrist can do; the forearm shares the twist.
@@ -242,7 +250,7 @@ export class Figure {
     if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b ? 1 : 0.35;
     for (const p of this.pieces.values()) {
       let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
-      p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face);
+      p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face, p.id === 0 && this.f.able ? this.f.feet : undefined);
     }
     if (dt > 0) { this.run(dt); this.soak(dt); } this.stain.flush(dt);
   }

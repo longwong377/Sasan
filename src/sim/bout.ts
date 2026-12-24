@@ -2,11 +2,12 @@
 import { World, HZ, type FighterSpec } from './world';
 import { Archer, Masher, Rider, SKILLS, Swordsman, type Mind } from './ai';
 import { makeRng } from './rng';
-import type { SimEvent } from './types';
+import { idleIntent, type SimEvent } from './types';
 
-export type BotName = keyof typeof SKILLS | 'masher' | 'archer' | 'marksman' | 'rider' | 'knight' | 'horsebow';
+export type BotName = keyof typeof SKILLS | 'masher' | 'archer' | 'marksman' | 'rider' | 'knight' | 'horsebow' | 'idle';
 export function makeMind(bot: BotName, seed: number): Mind {
   const rng = makeRng(seed);
+  if (bot === 'idle') return { think: (me) => idleIntent(me.heading) };
   if (bot === 'archer' || bot === 'marksman') return new Archer(SKILLS[bot === 'archer' ? 'soldier' : 'master'], rng);
   if (bot === 'rider' || bot === 'knight' || bot === 'horsebow') return new Rider(SKILLS[bot === 'knight' ? 'master' : 'soldier'], rng, bot === 'horsebow');
   return bot === 'masher' ? new Masher(rng) : new Swordsman(SKILLS[bot], rng);

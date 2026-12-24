@@ -109,12 +109,13 @@ export class Swordsman implements Mind {
   }
   /** Is he running at me? */
   private comes(me: Fighter, foe: Fighter) { const v = foe.rig.parts.pelvis.v, dx = me.pos.x - foe.pos.x, dz = me.pos.z - foe.pos.z, d = Math.hypot(dx, dz) || 1; return foe.tackle || (foe.intent.run && (v.x * dx + v.z * dz) / d > 2.3 && !foe.mount); }
+  private plain: Skill | null = null;
   /** What he is like, from what he carries, and what drill has made of him. */
   private settle(me: Fighter) {
-    this.ready = true; const s = this.skill, w = me.weapon?.def, m = this.manner = me.style.manner ?? (me.shield ? 'wall' : w && w.length > 1.2 ? 'reach' : w && !w.sharp ? 'crusher' : s.punish < 0.3 ? 'rash' : 'fencer');
-    if (me.auto) { me.gifts.quick *= s.quick; me.might *= s.hand; }
-    const by: Partial<Record<typeof m, Partial<Skill>>> = { rash: { tempo: s.tempo * 0.6, read: s.read * 0.75, combo: s.combo + 0.3, feint: 0 }, wall: { tempo: s.tempo * 1.35, riposte: Math.min(1, s.riposte + 0.15), kick: s.kick + 0.3, slip: s.slip * 0.3 }, reach: { tempo: s.tempo * 0.9, grab: 0, kick: s.kick * 0.5 }, crusher: { kick: s.kick + 0.35, tempo: s.tempo * 1.1, feint: s.feint * 0.6, combo: s.combo * 0.6 }, dancer: { slip: s.slip + 0.3, tempo: s.tempo * 0.8, combo: s.combo + 0.25, grab: 0 } };
-    Object.assign(s, by[m] ?? {}); this.artT = 2.6 + this.rng() * 2;
+    this.ready = true; const again = !!this.plain; this.plain ??= { ...this.skill }; const s = this.skill, w = me.weapon?.def, m = this.manner = me.style.manner ?? (me.shield ? 'wall' : w && w.length > 1.2 ? 'reach' : w && !w.sharp ? 'crusher' : s.punish < 0.3 ? 'rash' : 'fencer');
+    if (again) Object.assign(s, this.plain); if (me.auto && !again) { me.gifts.quick *= s.quick; me.might *= s.hand; }
+    const by: Partial<Record<typeof m, Partial<Skill>>> = { rash: { tempo: s.tempo * 0.5, read: s.read * 0.75, combo: s.combo + 0.3, feint: 0 }, wall: { tempo: s.tempo * 1.7, riposte: Math.min(1, s.riposte + 0.15), kick: s.kick + 0.3, slip: s.slip * 0.3 }, reach: { tempo: s.tempo * 0.9, grab: 0, kick: s.kick * 0.5 }, crusher: { kick: s.kick + 0.35, tempo: s.tempo * 1.4, feint: s.feint * 0.6, combo: s.combo * 0.6 }, dancer: { slip: s.slip + 0.3, tempo: s.tempo * 0.8, combo: s.combo + 0.25, grab: 0 } };
+    Object.assign(s, by[m] ?? {}); this.artT = again ? 0.4 : 1.6 + this.rng() * 1.8;
   }
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
 
@@ -153,7 +154,7 @@ export class Swordsman implements Mind {
     // Where is he weakest? Looked at again whenever his armour changes.
     const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0; this.boards = foe.shield ? foe.side : 0;
     // Several against one take turns: the rest spread out and wait.
-    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), going = mates.some((o) => o.phase === 'windup' || o.phase === 'release'); if (going) this.after = this.t + 1.0 * (1 - s.punish); /* A friend going down gives the rest something to think about. */ if (mates.length < this.friends) this.after = Math.max(this.after, this.t + 3.4 * (1 - s.punish)); this.friends = mates.length; const busy = going || this.t < this.after;
+    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), going = mates.some((o) => o.phase === 'windup' || o.phase === 'release'); if (going) this.after = this.t + 1.3 * (1 - s.punish); /* A friend going down gives the rest something to think about. */ if (mates.length < this.friends) this.after = Math.max(this.after, this.t + 3.4 * (1 - s.punish)); this.friends = mates.length; const busy = going || this.t < this.after;
     // One comes forward while the others circle out of reach; every few seconds the front man changes.
     const line = [me, ...mates].sort((a, b) => a.id - b.id), mine = line[Math.floor(this.t / 4.2) % line.length] === me;
     // A man busy with somebody else, or with his back to you, is worth stepping out of turn for. One at a time, though.
@@ -326,7 +327,7 @@ export class Swordsman implements Mind {
   }
   /** The moves a man is known for. Each can be seen coming, and each has an answer. True while it lasts. */
   private perform(me: Fighter, foe: Fighter, i: Intent, see: Seen, d: number, reach: number, face: number, dt: number, mates: number): boolean {
-    const all = me.style.arts; if (!all?.length) return false; const hurt = me.worn > 0.3 || me.gifts.ward < (this.wards ??= me.gifts.ward);
+    const all = me.style.arts; if (!all?.length) return false; const hurt = me.turned || me.worn > 0.3 || me.gifts.ward < (this.wards ??= me.gifts.ward); if (hurt && me.style.turn && !me.turned && me.phase === 'ready' && !this.art) { me.change(); this.ready = false; this.plan = null; this.answer = null; return false; }
     if (!this.art) {
       if (this.artT > 0 || this.plan?.commit || me.phase !== 'ready' || me.stamina < 0.3 || (mates && this.rng() < 0.7) || see.phase === 'release') return false;
       // While he is swinging only two of them will serve: standing like a post, and going in under it.
@@ -334,7 +335,7 @@ export class Swordsman implements Mind {
       const k = lot[Math.floor(this.rng() * lot.length)], far = k === 'rush' || k === 'cast' ? d > 2.1 : k === 'stone' ? d < 3 : d < reach + 1.1; if (!far || (k === 'cast' && (!me.spare.length || me.weapon!.def.length > 0.9))) { this.artT = 0.3; return false; }
       this.answer = null; this.plan = null; this.art = { kind: k, n: 0, t: 0, dx: this.rng() < 0.5 ? 1 : -1 }; me.tell(k);
     }
-    const a = this.art; a.t += dt; const end = (rest: number) => { this.art = null; this.plan = null; this.artT = (hurt ? 2.6 : 4.2) + this.rng() * 2.4; this.cool = Math.max(this.cool, rest); };
+    const a = this.art; a.t += dt; const end = (rest: number) => { this.art = null; this.plan = null; this.artT = (hurt ? 1.8 : 3) + this.rng() * 2.2; this.cool = Math.max(this.cool, rest); };
     if (me.phase === 'stunned' || !me.weapon || a.t > 4.5) { end(0.5); return false; } i.yaw = face; i.guard = false;
     // His blow will be here before mine: call it off, if there is still time, and if he has the sense.
     if ((a.kind === 'flurry' || a.kind === 'lie') && !a.held && me.phase === 'windup' && me.phaseT < me.windupTime * 0.6 && see.phase === 'windup' && see.t > me.phaseT && d < (foe.weapon?.def.length ?? 0) + 0.7 && this.rng() < 0.08 * this.skill.punish) { i.feint = true; this.art = null; this.artT = 1.2; return true; }

@@ -7,7 +7,7 @@ import { Armour } from './armor';
 import { FULL, Vitals } from './vitals';
 import type { Horse } from './horse';
 
-export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer'; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[] }
+export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer'; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[]; /** What becomes of him once he has been hurt in earnest. */ turn?: { manner: NonNullable<Style['manner']>; arts: Art[]; say: string; /** Throws the shield away. */ shed?: boolean; /** Takes the other weapon. */ draw?: boolean } }
 /** How a man stands when nothing is happening: hips lowered by `sink`, the front foot `step` ahead and the back foot `back` behind, turned side-on by `side`, and where he keeps his weapon. */
 interface Stance { sink: number; step: number; back: number; side: number; lean: number; bob: number; hand: [number, number, number]; blade: [number, number, number] }
 const STANCES: Record<string, Stance> = {
@@ -57,7 +57,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-interface Foot { pos: Vector3; from: Vector3; to: Vector3; t: number; dur: number; yaw: number; fromYaw: number; toYaw: number }
+interface Foot { /** Where the ankle belongs this instant, how the sole lies, which way the knee points, and whether to insist on it. */ sole: { p: Vector3; q: Quaternion; knee: Vector3; on: boolean }; pos: Vector3; from: Vector3; to: Vector3; t: number; dur: number; yaw: number; fromYaw: number; toYaw: number }
 
 export class Fighter {
   readonly rig: Rig;
@@ -187,7 +187,7 @@ export class Fighter {
   steady = false; tireless = false; atEase = false;
   readonly tipVel = new Vector3();
   peakTip = 0;
-  private feet: [Foot, Foot];
+  readonly feet: [Foot, Foot];
   private flinch: Flinch | null = null; /** Weight carried off the middle, over one foot or the other. */ private shift = new Vector3(); private shiftV = new Vector3();
   /** Seconds of going down on the knees before the rest follows, and out of how many. */ private sinkT = 0; private sinkOf = 1; /** Getting up: how far along, 0 to 1, and whether from his back. */ private rise = -1; private supine = false;
   /** The way the last blow was going, for falling the same way. */ private shoved = new Vector3(); private shovedT = 9; private shovedK = 0;
@@ -207,7 +207,7 @@ export class Fighter {
   /** Beaten to his knees by the man about to end him. */ private humbled = 0;
   /** Pain that stays: how far he stoops over his belly or ribs, and how badly each leg carries him. */ private stoop = 0;
   private breath = 0;
-  time = 0;
+  time = 0; /** How long he has stood there doing nothing whatever. */ idle = 0;
   readonly load: number;
 
   constructor(ctx: PhysCtx, readonly id: number, readonly name: string, x: number, z: number, yaw: number, private emit: (e: SimEvent) => void, pieces: string[] = [], team = id) {
@@ -217,7 +217,7 @@ export class Fighter {
     this.intent = idleIntent(yaw);
     const mk = (n: PartName): Foot => {
       const p = this.rig.parts[n].p.clone(); p.y = 0;
-      return { pos: p, from: p.clone(), to: p.clone(), t: 1, dur: 0.2, yaw, fromYaw: yaw, toYaw: yaw };
+      return { sole: { p: new Vector3(), q: new Quaternion(), knee: new Vector3(0, 0, -1), on: false }, pos: p, from: p.clone(), to: p.clone(), t: 1, dur: 0.2, yaw, fromYaw: yaw, toYaw: yaw };
     };
     this.feet = [mk('footR'), mk('footL')];
   }
@@ -225,6 +225,8 @@ export class Fighter {
   get alive() { return this.phase !== 'dead'; }
   get able() { return this.phase !== 'dead' && this.phase !== 'yield' && this.phase !== 'down'; }
   get pos() { return this.rig.parts.pelvis.p; }
+  /** He is not the man who began this fight. */ turned = false;
+  change() { const t = this.style.turn; if (!t || this.turned) return; this.turned = true; this.style = { manner: t.manner, arts: t.arts }; if (t.shed) this.shed(); if (t.draw && this.spare.length && this.phase === 'ready') { this.setPhase('swap'); this.kickDone = false; } this.stamina = Math.max(this.stamina, 0.75); this.emit({ type: 'turn', who: this.id, say: t.say }); }
   tell(art: Art) { this.emit({ type: 'art', who: this.id, art }); }
   get blood() { return this.vit.blood; }
   /** How near a man is to the end of his strength: blood, shock, breath and the worst of his wounds. */
@@ -403,6 +405,7 @@ export class Fighter {
     if (this.pinned > 0) { this.pinned -= dt; this.struggle(dt); } else { this.slayer = null; if (!this.heldBy) this.tug = 0; }
     this.remember(dt); const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
+    { const o = this.intent; this.idle = o.guard || o.attack || o.thrust || o.dodge || o.kick || o.shove || o.grab || o.finish || o.tend || o.pickup || o.hurl || Math.hypot(o.moveX, o.moveZ) > 0.25 || this.mount || this.fin || this.pinned > 0 || this.phase === 'down' || this.phase === 'stunned' || this.heldBy ? 0 : this.idle + dt; }
     this.time += dt; this.phaseT += dt * (this.fin?.slow && this.fin.step === 0 ? 0.42 : 1);
     this.fedT = Math.max(0, this.fedT - dt); this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt); this.firm = Math.max(0, this.firm - dt); this.wide = Math.max(0, this.wide - dt); this.flowT = Math.max(0, this.flowT - dt); this.eased += dt; this.ran = i.run && i.moveZ > 0.5 && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.4 ? this.ran + dt : 0;
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
@@ -824,6 +827,7 @@ export class Fighter {
 
   /** The fallen close by: nobody plants a foot on one if he can help it. */ readonly mess: Vector3[] = [];
   private driveLegs(dt: number, tone: number, kneel: number) {
+    for (const f of this.feet) f.sole.on = false;
     const parts = this.rig.parts, pel = parts.pelvis;
     const speed = Math.hypot(pel.v.x, pel.v.z), badR = Math.min(1, this.legDamage(true)), badL = Math.min(1, this.legDamage(false));
     // Behind a shield the shield foot leads and the sword foot comes through with the blow; without one he lunges on the sword foot.
@@ -892,10 +896,10 @@ export class Fighter {
       if (kneel && lame) { footPitch = -1.2; ankle.y += 0.075; }
       const bend = tmp5.set(s * 0.25, 0.15, -1).applyQuaternion(this.frameQ);
       twoBone(hip, ankle, DIM.thigh, DIM.shin, bend, true, qa, qb);
-      const t = (lame ? 0.6 : 1) * tone * strong;
+      const t = (lame ? 0.6 : 1) * tone * strong; f.sole.p.copy(ankle); f.sole.knee.copy(bend); f.sole.on = !lame && kneel < 0.3 && tone > 0.55 && this.air <= 0 && this.phase !== 'down' && this.phase !== 'stunned' && this.pinned <= 0 && this.rise < 0;
       drive(parts[names[0]], qa, 45, 0.7, 1500 * t * dt, 0);
       if (this.rig.has(names[1])) drive(parts[names[1]], qb, 48, 0.7, 1700 * t * dt, 0);
-      yawQuat(f.yaw, qc); qd.setFromAxisAngle(X, footPitch); qc.multiply(qd);
+      yawQuat(f.yaw, qc); qd.setFromAxisAngle(X, footPitch); qc.multiply(qd); f.sole.q.copy(qc);
       if (this.rig.has(names[2])) drive(parts[names[2]], qc, 45, 0.7, 1800 * t * dt, 0);
     }
   }

@@ -4,7 +4,7 @@ import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2
 import type { Battle, Soldier } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { CREW } from '../sim/elephant';
-import { pack, texture, type MeshInfo } from './assets';
+import { pack, picture, texture, type MeshInfo } from './assets';
 import type { Figure } from './figure';
 import { DARK, FRESH, stands, wet } from './materials';
 import { COATS } from './steed';
@@ -21,7 +21,7 @@ type Geo = { near: THREE.BufferGeometry; far: THREE.BufferGeometry; shield?: str
 const geos = new Map<string, Geo>(); let mare: THREE.BufferGeometry | null = null;
 export async function loadCrowd(kinds: string[]) {
   if (!man) { const p = await pack('crowd'), m = p.meta; man = sheet(p.get(m.man), m.bones, m.rows, CORPSES); beast = sheet(p.get(m.horse), m.hoofed, m.hrows, 0); for (const c of m.clips) clips.set(c.way + ':' + c.name, { row: c.row, n: c.n, fps: c.fps, loop: c.loop, horse: c.horse, speed: c.speed }); }
-  await Promise.all([...new Set(kinds)].map(async (id) => {
+  await weaves(); await Promise.all([...new Set(kinds)].map(async (id) => {
     if (geos.has(id)) return; const p = await pack('c_' + id), make = (m: MeshInfo & { mat: any }) => solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col as never), p.get(m.mat), p.get(m.joints!), p.get(m.weights!), p.get(m.idx), p.get(m.uv)); if (p.meta.shield) texture(`w_${p.meta.shield}_c`, true); geos.set(id, { shield: p.meta.shield, near: make(p.meta.lods[0]), far: make(p.meta.lods[1]) });
   }));
   if (!mare && kinds.some((k) => KINDS[k].mount)) { const p = await pack('h_low'), m = p.meta.mesh; const n = m.count, mat = new Uint8Array(n * 2); for (let i = 0; i < n; i++) mat[i * 2 + 1] = 150; mare = solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col), mat, p.get(m.joints), p.get(m.weights), p.get(m.idx)); }
@@ -32,7 +32,18 @@ function solid(q: Uint16Array, m: MeshInfo, nr: Int8Array, col: Uint8Array, mat:
     // The two bones that matter most.
     let a = 0, b = 1; for (let k = 0; k < 4; k++) if (w[i * 4 + k] > w[i * 4 + a]) a = k; b = a ? 0 : 1; for (let k = 0; k < 4; k++) if (k !== a && w[i * 4 + k] > w[i * 4 + b]) b = k; const s = w[i * 4 + a] + w[i * 4 + b] || 1; J.set([j[i * 4 + a], j[i * 4 + b], w[i * 4 + a] / s, 0], i * 4);
   }
-  if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('tone', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('mat', new THREE.BufferAttribute(mat, 2, true)); g.setAttribute('jw', new THREE.BufferAttribute(J, 4)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(ix), 1)); return g;
+  // What each point is made of, and where on that cloth or plate it lies.
+  const kind = new Uint8Array(n), U = new Float32Array(n * 2), wide = (m as any).span ?? 1; if (uv) for (let i = 0; i < n; i++) { kind[i] = nr[i * 4 + 3]; for (let k = 0; k < 2; k++) U[i * 2 + k] = (uv[i * 2 + k] / 65535) * (kind[i] ? wide : 1); }
+  if (uv) { g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('weave', new THREE.BufferAttribute(kind, 1)); } g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('tone', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('mat', new THREE.BufferAttribute(mat, 2, true)); g.setAttribute('jw', new THREE.BufferAttribute(J, 4)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(ix), 1)); return g;
+}
+
+/** The six things soldiers wear, small, in one stack: how light, how it leans, how much it shines. */
+const WEAVE = ['mail', 'lamellar', 'bands', 'quilt', 'linen', 'leather'], WIDE = 256; let weave: THREE.DataArrayTexture | null = null;
+async function weaves() {
+  if (weave) return; const data = new Uint8Array(WIDE * WIDE * 4 * WEAVE.length), c = Object.assign(document.createElement('canvas'), { width: WIDE, height: WIDE }), x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high';
+  const read = async (n: string) => { const im = await picture(n); x.clearRect(0, 0, WIDE, WIDE); x.drawImage(im, 0, 0, WIDE, WIDE); return x.getImageData(0, 0, WIDE, WIDE).data; };
+  for (let l = 0; l < WEAVE.length; l++) { const a = await read(`t_${WEAVE[l]}_c`), b = await read(`t_${WEAVE[l]}_n`), n = WIDE * WIDE; let sum = 0; for (let i = 0; i < n; i++) sum += a[i * 4 + 1]; for (let i = 0; i < n; i++) { const o = (l * n + i) * 4; data[o] = Math.min(255, (a[i * 4 + 1] / (sum / n)) * 128); data[o + 1] = b[i * 4]; data[o + 2] = b[i * 4 + 1]; data[o + 3] = 255; } }
+  const t = new THREE.DataArrayTexture(data, WIDE, WIDE, WEAVE.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; weave = t;
 }
 
 /** One kind of man (or horse) at one level of detail. */
@@ -45,9 +56,11 @@ class Rank {
     const at = (b: any, r: any, k: number): any => (tex(rows.t) as any).load(ivec2(b.mul(2).add(k).toInt(), r.toInt())), turn = (q: any, v: any): any => v.add(q.xyz.cross(q.xyz.cross(v).add(v.mul(q.w))).mul(2));
     const move = (r: any) => { const a = at(jw.x, r, 0).toVar(), b = at(jw.x, r, 1).toVar(), c = at(jw.y, r, 0).toVar(), d = at(jw.y, r, 1).toVar(); return { p: mix(turn(c, P.mul(d.w)).add(d.xyz), turn(a, P.mul(b.w)).add(b.xyz), jw.z).toVar(), n: mix(turn(c, N), turn(a, N), jw.z).toVar() }; };
     const x = move(F.x), y = move(F.y), p = mix(x.p, y.p, F.z), n = mix(x.n, y.n, F.z), cs = (A.w as any).cos(), sn = (A.w as any).sin(), spin = (v: any): any => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
-    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, A.y.floor().div(100), A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y.fract(), 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); m.normalNode = nn.div(nn.length().max(0.05)).add(folds).normalize();
-    const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5), plates = (pb.y.mul(210) as any).sin().mul(0.5).add(0.5).mul((pb.x.mul(130) as any).sin().mul(0.25).add(0.75));
-    const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : c.mul(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x))), shade = mix(speck.mul(horse ? 0.2 : 0.3).add(0.85), plates.mul(0.75).add(0.4), smoothstep(0.35, 0.7, Mt.x)); void cloth; const suv: any = shield ? varying((uv() as any).mul(2).sub(1), 'v_suv') : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y))) : q);
+    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, A.y.floor().div(100), A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y.fract(), 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); 
+    const made: any = horse ? null : varying(attribute('weave', 'float'), 'v_weave'), knit: any = horse ? null : (tex(weave!, varying(uv() as any, 'v_suv') as any) as any).depth(made.sub(0.5).max(0).toInt()).toVar(), on: any = horse ? null : step(0.5, made);
+    m.normalNode = nn.div(nn.length().max(0.05)).add(folds).add(horse ? vec3(0) : vec3(knit.y.sub(0.5), knit.z.sub(0.5), 0).mul(on).mul(1.5)).normalize();
+    const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5);
+    const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : c.mul(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x))), shade = horse ? speck.mul(0.2).add(0.85) : speck.mul(0.24).add(0.88).mul(mix(float(1), knit.x.mul(2), on)); void cloth; const suv: any = shield ? (varying(uv() as any, 'v_suv') as any).mul(2).sub(1) : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y)).mul(on.oneMinus())) : q);
     const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
     const grain = screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715)).fract().mul(52.9829189).fract();
     m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(stands().mul(smoothstep(0.7, 1.1, (positionView as any).length())).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
