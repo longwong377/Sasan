@@ -784,8 +784,7 @@ export class Fighter {
       edge.addScaledVector(blade, -edge.dot(blade)).normalize();
       // Either edge will do on a double-edged blade: use the nearer one.
       tmp2.set(1, 0, 0).applyQuaternion(w.q);
-      if (tmp2.dot(edge) < 0 && this.phase !== 'release') edge.negate();
-      if (this.phase === 'release' && tmp2.dot(edge) < 0) edge.negate();
+      if (tmp2.dot(edge) < 0 && !w.def.single) edge.negate();
       basis(edge, blade, qa);
       rotErr(w.q, qa, tmp3);
       const wantW = tmp3.multiplyScalar(lim.stiff);

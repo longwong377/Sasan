@@ -31,6 +31,10 @@ export interface WeaponDef {
   /** Cutting quality; 1 is a good sword. */
   bite?: number;
   throwSpeed?: number;
+  /** Only +X is sharp (axes); the other side strikes like a hammer. */
+  single?: boolean;
+  /** How readily its owner thrusts rather than swings, 0..1. */
+  thrusty?: number;
 }
 
 export const SASANIAN_SWORD: WeaponDef = {
@@ -66,9 +70,45 @@ export const MACE: WeaponDef = {
   ],
 };
 
-export const WEAPONS: Record<string, WeaponDef> = {
-  [SASANIAN_SWORD.id]: SASANIAN_SWORD, [SPATHION.id]: SPATHION, [MACE.id]: MACE,
+/** The ox-headed mace of the old stories: heavier, and worse to be hit by. */
+export const OX_MACE: WeaponDef = {
+  id: 'oxmace', name: 'Ox-headed mace', length: 0.86, sharp: false, canThrust: false, edge: [0, 0],
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.08 },
+    { zone: 'haft', kind: 'cylinder', half: [0.015, 0.4, 0.015], y: 0.28, mass: 0.48 },
+    { zone: 'head', kind: 'box', half: [0.05, 0.062, 0.042], y: 0.765, x: 0.02, mass: 0.98 },
+  ],
 };
+export const AXE: WeaponDef = {
+  id: 'axe', name: 'Axe', length: 0.74, sharp: true, canThrust: false, edge: [0.585, 0.735], edgeX: 0.12, single: true, bite: 1.25, throwSpeed: 11,
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.146, mass: 0.05 },
+    { zone: 'haft', kind: 'cylinder', half: [0.0145, 0.41, 0.0145], y: 0.27, mass: 0.42 },
+    { zone: 'head', kind: 'box', half: [0.03, 0.022, 0.014], y: 0.66, x: -0.022, mass: 0.27 },
+    { zone: 'blade', kind: 'box', half: [0.05, 0.056, 0.008], y: 0.655, x: 0.07, mass: 0.34 },
+  ],
+};
+/** Zhupin: a short heavy javelin, for stabbing or throwing. */
+export const JAVELIN: WeaponDef = {
+  id: 'spear', name: 'Javelin', length: 0.886, sharp: true, canThrust: true, edge: [0.72, 0.886], bite: 0.6, throwSpeed: 15, thrusty: 0.85,
+  pieces: [
+    { zone: 'haft', kind: 'cylinder', half: [0.0135, 0.625, 0.0135], y: -0.01, mass: 0.62 },
+    { zone: 'blade', kind: 'box', half: [0.016, 0.05, 0.007], y: 0.765, mass: 0.16 },
+    { zone: 'tip', kind: 'box', half: [0.012, 0.0355, 0.006], y: 0.85, mass: 0.06 },
+  ],
+};
+export const DAGGER: WeaponDef = {
+  id: 'dagger', name: 'Dagger', length: 0.302, sharp: true, canThrust: true, edge: [0.08, 0.302], thrusty: 0.6, throwSpeed: 13,
+  pieces: [
+    { zone: 'pommel', kind: 'box', half: [0.017, 0.013, 0.012], y: -0.077, mass: 0.05 },
+    { zone: 'haft', kind: 'box', half: [0.014, 0.065, 0.011], y: 0, mass: 0.06 },
+    { zone: 'guard', kind: 'box', half: [0.04, 0.009, 0.011], y: 0.066, mass: 0.05 },
+    { zone: 'blade', kind: 'box', half: [0.016, 0.078, 0.007], y: 0.153, mass: 0.11 },
+    { zone: 'tip', kind: 'box', half: [0.011, 0.0355, 0.006], y: 0.2665, mass: 0.03 },
+  ],
+};
+
+export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER].map((w) => [w.id, w]));
 
 export interface WeaponStats {
   mass: number;

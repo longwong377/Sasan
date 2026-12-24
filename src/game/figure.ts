@@ -37,7 +37,7 @@ export async function loadFigures(kits: Kit[]) {
 }
 export const shapeOf = (id: string) => shapes.get(id)!;
 /** How far each layer draws in where something is worn over it, so nothing pokes through. */
-const TUCK: Record<string, number> = { man: 0.007, trousers: 0.022, tunic: 0.007, mail: 0.005, quilted: 0.006 };
+const TUCK: Record<string, number> = { man: 0.012, trousers: 0.022, tunic: 0.007, mail: 0.005, quilted: 0.006 };
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
   const key = `${id}<${over.join()}`; let g = geos.get(key); if (g) return g;
@@ -157,10 +157,10 @@ export class Skeleton {
   /** Turn a flap outward until all of it lies outside both legs. */
   private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3) {
     for (let pass = 0; pass < 2; pass++) for (const n of LEGS) {
-      const T = x[n]; if (!T) continue; const l = n[0] === 't' ? DIM.thigh : DIM.shin, r = n[0] === 't' ? 0.120 : 0.102;
+      const T = x[n]; if (!T) continue; const l = n[0] === 't' ? DIM.thigh : DIM.shin, r0 = n[0] === 't' ? 0.120 : 0.102;
       a1.set(0, l / 2 + (n[0] === 't' ? -0.04 : 0), 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p).sub(a1);
       for (const s of [0.4, 0.7, 1]) {
-        t1.copy(root).addScaledVector(d, L * s); const u = Math.min(1, Math.max(0, t2.copy(t1).sub(a1).dot(a2) / a2.lengthSq())); t2.copy(a1).addScaledVector(a2, u); t3.copy(t1).sub(t2);
+        const r = r0 - 0.075 * (1 - s) * (n[0] === 't' ? 1 : 0); t1.copy(root).addScaledVector(d, L * s); const u = Math.min(1, Math.max(0, t2.copy(t1).sub(a1).dot(a2) / a2.lengthSq())); t2.copy(a1).addScaledVector(a2, u); t3.copy(t1).sub(t2);
         // Always outward from the hips or upward off the leg, so a flap never slips round behind.
         const len = t3.length(); if (len >= r) continue; mv.copy(out).addScaledVector(UP, 0.5 * Math.abs(a2.y) < 0.12 ? 1 : 0.15).normalize();
         const side = t3.dot(mv), need = Math.sqrt(Math.max(0, r * r - (len * len - side * side))) - side; if (need > 0) d.multiplyScalar(L * s).addScaledVector(mv, need).normalize();

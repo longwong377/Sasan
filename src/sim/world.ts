@@ -212,7 +212,7 @@ export class World {
       energy = 0.5 * (w.mass + (held ? 2.2 : 0)) * lv.y ** 2 * might;
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
       slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true });
-    } else if ((zone === 'blade' || zone === 'tip') && def.sharp) {
+    } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {
       const flat = Math.hypot(lv.x, lv.z); edge = Math.acos(Math.min(1, Math.abs(lv.x) / Math.max(flat, 1e-3)));
       energy = (0.5 * m * flat * flat + 16 * arm * Math.min(1, flat / 9)) * might * (def.bite ?? 1);
       if (edge > 1.0) { kind = 'flat'; hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), energy * 0.35); }
@@ -249,7 +249,7 @@ export class World {
   private grip() {
     for (let k = this.bites.length - 1; k >= 0; k--) {
       const b = this.bites[k], { w, r } = b; b.t += DT;
-      const p = w.toWorld(tA.set(0, b.yc, 0), tA), d = tB.copy(b.d).applyQuaternion(r.q), e = r.toWorld(b.at, tC), s = tD.copy(p).sub(e).dot(d);
+      const p = w.toWorld(tA.set(b.point ? 0 : w.def.edgeX ?? 0, b.yc, 0), tA), d = tB.copy(b.d).applyQuaternion(r.q), e = r.toWorld(b.at, tC), s = tD.copy(p).sub(e).dot(d);
       const y = tD.copy(e).sub(w.p).dot(tE.set(0, 1, 0).applyQuaternion(w.q));
       const out = b.through ? s > b.thick + 0.06 || b.t > 0.3 : s < -0.02 || b.t > 2 || (!b.point && (y > w.def.length + 0.03 || y < 0)) || (w.holder < 0 && !w.stuckIn && w.flying <= 0);
       if (out || w.stuckIn) { this.bites.splice(k, 1); continue; }

@@ -77,5 +77,16 @@ def hair(n=512):
     for k in range(420):
         x0 = r.random() * n; w = r.uniform(1.2, 4.5); am = r.uniform(2, 12); p = r.random() * 7; g = r.uniform(.3, 1); xc = x0 + am * np.sin(y * r.integers(1, 4) + p) + 2 * np.sin(3 * y + p * 2); d = np.arange(n)[None] - xc[:, None]; d -= np.round(d / n) * n; base = np.maximum(base, g * np.clip(1 - (d / w) ** 2, 0, 1) ** .5)
     c = tint((n, n), (.50, .47, .45)) * (.25 + .95 * base)[..., None]; save('hair', base * 1.6, 60., c, np.zeros((n, n)), np.clip(.62 - .22 * base, 0, 1))
+def roundel(n=512):
+    """Silk pattern: pearl roundels holding the winged dog-bird of Sasanian art. Red: main thread, green: second thread."""
+    y, x = np.mgrid[0:n, 0:n] / n * 2 - 1; y = -y; x, y = x * 1.04, y * 1.04; r = np.hypot(x, y); e = .008; on = lambda d: np.clip(.5 - d / e, 0, 1)
+    def seg(a, b, ra, rb, X=x, Y=y): a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((X - a[0]) * d[0] + (Y - a[1]) * d[1]) / (d @ d), 0, 1); return np.hypot(X - a[0] - d[0] * t, Y - a[1] - d[1] * t) - ra - (rb - ra) * t
+    def line(P, R): return np.minimum.reduce([seg(P[i], P[i + 1], R[i], R[i + 1]) for i in range(len(P) - 1)])
+    th = np.arctan2(x, y); k = 20; a = (th * k / (2 * np.pi)) % 1 - .5; pearl = np.hypot(a * 2 * np.pi / k * .835, r - .835) - .072; ring = np.minimum(np.abs(r - .955) - .016, np.abs(r - .715) - .016)
+    body = np.minimum.reduce([line([(-.18, .27), (-.12, .02), (.08, -.14)], [.095, .165, .135]), seg((-.27, .315), (-.33, .30), .105, .095), seg((-.36, .29), (-.535, .245), .055, .036), seg((-.34, .235), (-.49, .165), .034, .020), line([(-.19, .37), (-.15, .47), (-.21, .55)], [.040, .030, .012])])
+    legs = np.minimum(line([(-.12, -.10), (-.30, -.24), (-.46, -.19)], [.075, .042, .046]), line([(.04, -.22), (-.08, -.40), (-.27, -.44)], [.080, .044, .048])); wing = np.minimum.reduce([line([(-.02, .03), (.05, .25 + .02 * i), (.02 + .085 * i, .52 - .05 * i), (-.05 + .095 * i, .575 - .055 * i)], [.050, .040, .034, .016]) for i in range(5)]); tail = line([(.12, -.16), (.30, -.26), (.46, -.15), (.50, .06), (.40, .20)], [.075, .110, .125, .110, .045])
+    beast = np.minimum.reduce([body, legs, wing, tail]); cut = np.minimum.reduce([np.hypot(x + .315, y - .335) - .020, np.abs(np.hypot(x - .02, y - .02) - .115) - .012 + 1e3 * (x < -.02), np.abs(np.hypot(x - .47, y + .02) - .070) - .016, np.hypot(x - .47, y + .02) - .030, np.abs(line([(-.24, .16), (-.02, .10)], [.0, .0])) - .012])
+    main = np.maximum(on(np.maximum(beast, -cut)), on(pearl)) * (r < .97); cx, cy = 1.04 - np.abs(x), 1.04 - np.abs(y); q = np.hypot(cx, cy); qa = np.arctan2(cy, cx); petal = q - .20 - .10 * np.abs(np.cos(2 * qa)); star = np.minimum(np.maximum(petal, .085 - q), q - .045); main = np.maximum(main, on(star)); second = np.maximum(on(ring), on(np.abs(petal - .045) - .012)); second = np.maximum(second, on(np.maximum(r - .70, -(np.minimum(beast, r * 0 + 1) - .035))) * 1.0); second = np.clip(second - main, 0, 1)
+    weft = .90 + .10 * np.sin(np.arange(n) * np.pi / 2)[:, None]; M.save_image('t_roundel', np.stack([main * weft, second * weft, np.zeros_like(main)], -1), 82); print('roundel')
 if __name__ == '__main__':
     for f in (sys.argv[1:] or ['mail', 'lamellar', 'scale', 'bands', 'linen', 'leather', 'quilt', 'hair']): globals()[f]()
