@@ -11,7 +11,7 @@ import { heroKit } from './kits';
 import { Lesson } from './lesson';
 import { Match, type Plan } from './match';
 import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
-import { Music } from './music';
+import { Music, type Theme } from './music';
 import { OPEN, type PlaceId } from './place';
 import { FOES as PEOPLE } from './people';
 import * as G from './saga';
@@ -65,7 +65,7 @@ let match: Match | null = null, playing = false, paused = false, busy = false, s
 let queue: Promise<void> = Promise.resolve(), asked = 0;
 function begin(plan: Plan) {
   busy = true; const mine = ++asked, run = queue.then(async () => {
-    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; sound.enter(plan.place);
+    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
     if (match.dummy) { if (was) { match.dummy.drill = was.d.drill; match.dummy.line = was.d.line; match.tiring = was.tiring; match.me.tireless = !was.tiring; } seenNumbers = -1; redraw(); }
     $('drills').hidden = $('numbers').hidden = !match.dummy; $('lesson').hidden = true; busy = false;
   });
@@ -195,16 +195,18 @@ view.renderer.onDeviceLost = () => {
 };
 eye.onJolt = (k) => { if (playing && k > 0.15) input.pad.shake(k, 90 + 140 * Math.min(1, k)); };
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
-sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)) }; };
+sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)), far: d }; };
 view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.armour(p, 0.3 + 0.6 * k, true); } };
 
 // ---- frame
 /** How bad things are for you, 0 to 1. */
 function heat(m: Match) { const f = m.me; let h = 0; for (const o of m.world.enemies(f)) if (o.able) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); h += d < 3 ? 0.42 : d < 5 ? 0.22 : 0.08; if (o.phase === 'windup' || o.phase === 'release') h += 0.14; } return Math.min(1, h + (1 - f.blood) * 0.5 + (1 - Math.min(1, f.vit.wits)) * 0.4); }
 function score(dt: number) {
-  const m = match; if (book.open) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book'); }
-  else if (!playing || paused || !m || m.demo) music.set(paused ? 'off' : 'title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight'); music.frame(playing && m && !m.over ? heat(m) : 0, dt);
+  const m = match; if (book.open) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${saga?.act ?? 0}` as Theme); }
+  else if (!playing || paused || !m || m.demo) music.set(paused ? 'off' : 'title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight', tuneOf(m)); music.frame(playing && m && !m.over ? heat(m) : 0, dt);
 }
+/** The tune a fight is fought to. */
+function tuneOf(m: Match): Theme { const q = facing && saga ? G.sceneOf(saga) : null; if (q && G.LAST.includes(q.id)) return 'last'; if (m.battle?.beasts.length) return 'beast'; if (q?.row === 'boss' || m.plan.men.some((x) => x.bot === 'master' && x.team !== 0)) return 'boss'; if (m.battle) return 'war'; return m.plan.sky === 'night' || m.plan.place === 'mill' ? 'night' : 'duel'; }
 let last = performance.now(), time = 0, shownRate = 0; const stats = { frame: 0, get sim() { return match?.simMs ?? 0; }, get steps() { return match?.steps ?? 0; } };
 /** One bad frame is forgiven. Many in a row end the bout, not the story. */
 let bad = 0, due = 0;
@@ -233,7 +235,7 @@ const CREDITS: [string, string][] = [
 ];
 $('credits').replaceChildren(...CREDITS.flatMap(([a, b]) => { const h = document.createElement('h3'), p = document.createElement('p'); h.textContent = a; p.textContent = b; return [h, p]; }), (() => { const h = document.createElement('h3'), p = document.createElement('pre'); h.textContent = 'Software used, with its licences'; void fetch('licences.txt').then((r) => (r.ok ? r.text() : '')).then((t) => (p.textContent = t)).catch(() => {}); const d = document.createElement('div'); d.append(h, p); return d; })());
 async function boot() {
-  const road = $<HTMLButtonElement>('road'), rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
+  void sound.forge(); const road = $<HTMLButtonElement>('road'), rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
   try {
     await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); $('hint').textContent = `${keyName('Escape')} pauses`; road.focus({ preventScroll: true });
     // Small window into the running game, for automated checks.

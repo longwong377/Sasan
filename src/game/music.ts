@@ -1,21 +1,40 @@
-// Music made on the spot: plucked strings, frame drum, kettledrum, horn and a drone. Nobody wrote down how Sasanian music went,
-// so the modes and rhythms are my own, leaning on neutral intervals that Persian music still uses.
+// The music, written for the game. Nobody wrote down how Sasanian music went, so tunes, modes and rhythms are mine, leaning on the neutral
+// steps Persian music still uses and on the instruments carved at Taq-e Bostan: harps, lutes, reed pipes, long horns, kettledrums.
+// One tune belongs to the house and comes back everywhere: whole at the start and the end, in pieces when things go badly.
 import { makeRng, type Rng } from '../sim/rng';
 import type { Sound } from './audio';
 
 export type Mood = 'title' | 'book' | 'dream' | 'fight' | 'won' | 'lost' | 'off';
+/** Which fight, or which part of the story. */
+export type Theme = 'duel' | 'war' | 'beast' | 'night' | 'boss' | 'last' | 'part0' | 'part1' | 'part2' | 'part3';
 /** Semitones above the tonic, neutral steps included. */
-const MODES = { dusk: [0, 1.5, 3, 5, 7, 8, 10], court: [0, 1.6, 4, 5, 7, 8.6, 11], road: [0, 2, 3.5, 5, 7, 9, 10] };
-interface Look { mode: keyof typeof MODES; tonic: number; beat: number; drone: number; pluck: number; drum: number }
-const LOOKS: Record<Exclude<Mood, 'off'>, Look> = {
-  title: { mode: 'dusk', tonic: 146.8, beat: 0.52, drone: 0.05, pluck: 0.5, drum: 0.10 }, book: { mode: 'road', tonic: 146.8, beat: 0.42, drone: 0.03, pluck: 0.45, drum: 0.12 }, dream: { mode: 'court', tonic: 164.8, beat: 0.62, drone: 0.07, pluck: 0.42, drum: 0 },
-  fight: { mode: 'dusk', tonic: 110, beat: 0.30, drone: 0.05, pluck: 0.3, drum: 0.7 }, won: { mode: 'road', tonic: 146.8, beat: 0.40, drone: 0.05, pluck: 0.5, drum: 0.25 }, lost: { mode: 'dusk', tonic: 110, beat: 0.8, drone: 0.08, pluck: 0.4, drum: 0 },
+const MODES = { dusk: [0, 1.5, 3, 5, 7, 8, 10], court: [0, 1.6, 4, 5, 7, 8.6, 11], road: [0, 2, 3.5, 5, 7, 9, 10], iron: [0, 1, 3, 5, 6.5, 8, 10] };
+type Voice = 'lute' | 'harp' | 'ney' | 'horn' | 'zurna' | 'choir';
+interface Line { by: Voice; at: string; g: number; up?: number; /** Only when things are at least this bad. */ heat?: number }
+/** `beat` is one eighth in seconds, `bar` how many of them. Drums: K kettledrum, D deep hand stroke, t edge of the skin; small letters softer. Tunes: scale step, a dot, eighths held; `-` rests; `~` trembles. */
+interface Piece { mode: keyof typeof MODES; tonic: number; beat: number; bar: number; drums: string[]; /** Drums when it is bad. */ hard?: string[]; low?: string; drone: number; verses: Line[][]; swing?: number }
+const HOUSE_A = '4.3 3.2 4.2 5.3 4.3 2.2 3.2 1.3 2.3 1.2 2.2 3.3 1.5~ 0.5', HOUSE_B = '4.3 3.2 4.2 7.3 6.3 5.2 4.2 5.3 4.3 2.2 3.2 1.3 0.10~', HOUSE_C = '7.3 8.2 9.2 8.3 7.3 6.2 5.2 4.3 5.3 4.2 3.2 4.3 2.5 1.5~', HOUSE_END = '2.3 1.2 0.2 -1.3 0.10~';
+const PIECES: Record<Theme | 'title' | 'dream' | 'won' | 'lost', Piece> = {
+  title: { mode: 'dusk', tonic: 146.8, beat: 0.27, bar: 10, drums: ['..........', 'd...d..t..', 'D.td..d.t.', 'D.tD.d.t.t'], low: '0.10 0.10 -2.10 -3.10 0.10', drone: 0.05, verses: [[{ by: 'harp', at: HOUSE_A, g: 0.5 }], [{ by: 'harp', at: HOUSE_B, g: 0.45 }, { by: 'ney', at: '-.20 ' + HOUSE_END, g: 0.16 }], [{ by: 'ney', at: HOUSE_C, g: 0.20 }, { by: 'harp', at: '0.5 2.5 4.5 2.5 3.5 1.5 -1.5 1.5', g: 0.26 }, { by: 'choir', at: '0.20 -2.20', g: 0.12 }], [{ by: 'lute', at: HOUSE_B, g: 0.45 }, { by: 'choir', at: '0.10 2.10 1.10 0.10', g: 0.15 }, { by: 'horn', at: '-.30 0.10', g: 0.10, up: -7 }], [{ by: 'ney', at: '-.10 4.5 3.5 2.10~ 1.5 0.10', g: 0.14 }]] },
+  part0: { mode: 'road', tonic: 146.8, beat: 0.23, bar: 7, drums: ['d..t.t.', 'D..d.t.', 'D.tD.tt'], low: '0.14 4.14 3.14 0.14', drone: 0.03, verses: [[{ by: 'lute', at: '0.3 2.2 4.2 3.3 2.2 3.2 4.3 5.2 4.2 2.7', g: 0.45 }], [{ by: 'lute', at: '4.3 5.2 6.2 7.5 6.2 5.3 4.2 3.2 4.7~', g: 0.45 }, { by: 'harp', at: '0.7 2.7 3.7 1.7', g: 0.22 }], [{ by: 'ney', at: '7.3 6.2 5.2 6.3 4.4 5.3 3.2 2.2 3.7', g: 0.17 }, { by: 'lute', at: '0.3 4.2 4.2 0.3 3.2 3.2 1.3 5.2 5.2 0.7', g: 0.22 }], [{ by: 'lute', at: '2.3 1.2 0.2 1.3 -1.4 0.14~', g: 0.42 }]] },
+  part1: { mode: 'court', tonic: 130.8, beat: 0.25, bar: 8, drums: ['K...d.t.', 'K..Dd.tt', 'K.tDK.tt'], low: '0.8 0.8 -2.8 -3.8', drone: 0.04, verses: [[{ by: 'lute', at: '0.3 1.1 2.2 4.2 3.3 2.1 1.4', g: 0.42 }, { by: 'horn', at: '-.16 0.4 4.12', g: 0.08, up: -7 }], [{ by: 'horn', at: '0.4 2.2 4.2 5.6 4.2 3.4 2.4 1.8', g: 0.09 }, { by: 'harp', at: '0.4 4.4 2.4 5.4 3.4 5.4 1.4 4.4', g: 0.22 }], [{ by: 'zurna', at: '7.3 6.1 5.2 4.2 5.4 4.4 3.3 2.1 1.2 2.2 0.8', g: 0.05 }, { by: 'lute', at: '0.2 0.2 4.2 0.2 0.2 0.2 5.2 0.2 -1.2 -1.2 3.2 -1.2 0.8', g: 0.26 }], [{ by: 'choir', at: '0.8 1.8 2.8 0.8', g: 0.13 }, { by: 'lute', at: '-.16 4.2 3.2 2.2 1.2 0.8~', g: 0.4 }]] },
+  part2: { mode: 'court', tonic: 138.6, beat: 0.29, bar: 5, drums: ['d....', 'd..t.', '.....', 'D..t.'], low: '0.10 -1.10 -3.10 0.10', drone: 0.06, verses: [[{ by: 'harp', at: '4.2 5.3 3.2 1.3 2.2 4.3 0.5', g: 0.42 }], [{ by: 'harp', at: '6.2 5.3 6.2 3.3 4.2 1.3 1.5~', g: 0.4 }, { by: 'ney', at: '-.10 8.2 7.3 6.5', g: 0.13 }], [{ by: 'ney', at: '7.5 8.2 7.3 5.5 6.2 4.3 3.5', g: 0.16 }], [{ by: 'harp', at: '0.5 1.5 0.5 -1.5 0.10', g: 0.34 }, { by: 'choir', at: '0.10 1.10 0.10', g: 0.10 }]] },
+  part3: { mode: 'dusk', tonic: 123.5, beat: 0.36, bar: 10, drums: ['k.........', '..........', 'k.....d...'], low: '0.20 -2.20 -3.20 0.20', drone: 0.075, verses: [[{ by: 'ney', at: '4.6 3.4 2.6 1.4 0.10', g: 0.18 }], [{ by: 'harp', at: '4.3 3.2 4.2 5.3 4.3 2.2 3.2 1.13~', g: 0.36 }, { by: 'choir', at: '0.10 -2.20', g: 0.11 }], [{ by: 'ney', at: '7.6 8.4 7.4 6.2 5.4 4.10', g: 0.17 }, { by: 'harp', at: '0.10 -2.10 1.10', g: 0.24 }], [{ by: 'choir', at: '4.10 3.10 2.10 1.10 0.20', g: 0.15 }]] },
+  dream: { mode: 'court', tonic: 164.8, beat: 0.31, bar: 12, drums: ['............'], low: '0.24 4.24 3.24', drone: 0.07, verses: [[{ by: 'harp', at: '0.1 2.1 4.1 6.1 7.2 9.6 8.2 7.4 6.2 4.4', g: 0.36 }, { by: 'choir', at: '0.12 2.12', g: 0.11 }], [{ by: 'harp', at: '1.1 3.1 5.1 7.1 8.2 10.6 9.2 8.2 7.8', g: 0.34 }, { by: 'ney', at: '-.6 9.4 8.2 7.12', g: 0.13 }], [{ by: 'choir', at: '4.12 3.12 2.12', g: 0.13 }, { by: 'harp', at: '0.1 1.1 2.1 3.1 4.1 5.1 6.1 7.1 8.4 7.6 4.6 2.6', g: 0.3 }]] },
+  won: { mode: 'road', tonic: 146.8, beat: 0.24, bar: 10, drums: ['K..D..t.tt', 'K..D.D.t.t'], low: '0.10 0.10 -3.10 0.10', drone: 0.05, verses: [[{ by: 'horn', at: HOUSE_B, g: 0.10 }, { by: 'choir', at: '0.10 2.10 1.10 0.10', g: 0.14 }], [{ by: 'lute', at: HOUSE_C, g: 0.42 }, { by: 'ney', at: HOUSE_C, g: 0.10 }], [{ by: 'harp', at: HOUSE_A, g: 0.4 }]] },
+  lost: { mode: 'dusk', tonic: 110, beat: 0.46, bar: 10, drums: ['k.........', '..........'], low: '0.20 -2.20 -3.20', drone: 0.08, verses: [[{ by: 'ney', at: '4.6 3.2 4.4 5.8 -.10', g: 0.17, up: 7 }], [{ by: 'choir', at: '2.10 1.10 0.10', g: 0.13 }, { by: 'harp', at: '-.10 4.3 2.2 3.2 1.13', g: 0.3 }], [{ by: 'ney', at: '4.4 2.4 1.4 0.18', g: 0.15, up: 7 }]] },
+  duel: { mode: 'dusk', tonic: 110, beat: 0.17, bar: 10, drums: ['D..d....t.', 'D.tD.D.t.t', 'D.tD.D.t.t', 'D.tDtDtttt'], hard: ['K.tDtKtDtt', 'KttDtKtDtt', 'K.tDtKtDtt', 'KtKtKtDDDD'], low: '0.3 0.2 1.2 0.3 0.3 0.2 -1.2 -2.3', drone: 0.04, verses: [[{ by: 'lute', at: '0.1 -.1 0.1 1.1 -.1 0.1 2.2 1.1 0.1 0.1 -.1 0.1 1.1 -.1 3.1 2.2 1.1 0.1', g: 0.26, heat: 0.22 }], [{ by: 'lute', at: '0.1 -.1 0.1 4.1 -.1 3.1 2.2 3.1 1.1 0.1 -.1 0.1 5.1 -.1 4.1 3.2 1.1 2.1', g: 0.28, heat: 0.22 }, { by: 'zurna', at: '-.10 7.5 6.2 5.3', g: 0.05, heat: 0.6 }], [{ by: 'zurna', at: '7.3 8.2 7.2 5.3 6.3 5.2 4.2 5.3', g: 0.055, heat: 0.45 }, { by: 'lute', at: '0.3 0.2 4.2 0.3 0.3 0.2 3.2 1.3', g: 0.26 }], [{ by: 'horn', at: '4.3 3.2 4.2 5.3 4.10', g: 0.11, up: -7, heat: 0.35 }]] },
+  war: { mode: 'iron', tonic: 98, beat: 0.155, bar: 12, drums: ['K..K..D..D..', 'K..K.tD..Dtt'], hard: ['K.KK.KD.DDtt', 'K.KKtKD.DDDD'], low: '0.3 0.3 0.3 0.1 1.1 0.1 0.3 0.3 -2.3 -1.3', drone: 0.05, verses: [[{ by: 'horn', at: '0.6 4.6 3.6 4.6', g: 0.12 }], [{ by: 'zurna', at: '7.3 8.3 7.2 6.1 5.3 7.3 5.3 4.2 3.1 4.3', g: 0.055, heat: 0.3 }, { by: 'horn', at: '0.12 -2.12', g: 0.09 }], [{ by: 'choir', at: '0.12 1.12 3.12 0.12', g: 0.20, up: 7, heat: 0.35 }, { by: 'horn', at: '-.24 0.6 4.18', g: 0.12 }], [{ by: 'horn', at: '4.6 5.3 4.3 3.6 1.6 0.12', g: 0.13 }, { by: 'zurna', at: '-.24 4.2 5.2 7.2 8.6', g: 0.05, heat: 0.5 }]] },
+  beast: { mode: 'iron', tonic: 82.4, beat: 0.27, bar: 8, drums: ['K...K.d.', 'K...K.DD'], hard: ['K.tKK.DD', 'K.KKK.DD'], low: '0.4 0.4 1.4 0.4', drone: 0.07, verses: [[{ by: 'horn', at: '0.8 1.8', g: 0.15 }], [{ by: 'horn', at: '0.4 1.4 3.6 1.2', g: 0.15 }, { by: 'choir', at: '0.16', g: 0.2, up: 7 }], [{ by: 'zurna', at: '7.2 8.6 7.2 5.6', g: 0.05, up: 7, heat: 0.4 }, { by: 'horn', at: '-1.8 0.8', g: 0.13 }]] },
+  night: { mode: 'court', tonic: 116.5, beat: 0.2, bar: 7, drums: ['d......', '.......', 'd..t...', 'd...t.t'], hard: ['K.tD.tt', 'KttD.tt', 'K.tDtDD'], low: '0.14 1.14', drone: 0.07, verses: [[{ by: 'ney', at: '-.7 4.5 5.9 -.7', g: 0.09 }], [{ by: 'lute', at: '0.1 0.1 1.1 0.2 -1.2 0.1 0.1 1.1 0.2 3.2', g: 0.22, heat: 0.3 }], [{ by: 'zurna', at: '5.3 4.2 5.2 7.7', g: 0.045, heat: 0.55 }, { by: 'harp', at: '7.2 -.5 8.2 -.5', g: 0.14 }]] },
+  boss: { mode: 'dusk', tonic: 103.8, beat: 0.185, bar: 7, drums: ['K..D.D.', 'K.tD.Dt'], hard: ['KttDtDD', 'KtKDtDD', 'KKKDDDD'], low: '0.3 0.2 1.2 0.3 -2.2 -1.2', drone: 0.06, verses: [[{ by: 'horn', at: '0.7 4.7 3.3 2.2 1.2 0.7', g: 0.12 }], [{ by: 'choir', at: '4.7 5.7 3.7 4.7', g: 0.18 }, { by: 'lute', at: '0.1 0.1 0.1 1.1 0.1 2.1 1.1 0.1 0.1 0.1 1.1 0.1 3.1 2.1', g: 0.28 }], [{ by: 'zurna', at: '7.3 8.2 9.2 8.3 7.2 5.2 6.3 5.2 4.2 5.7', g: 0.06, heat: 0.3 }, { by: 'horn', at: '0.14 -2.14', g: 0.10 }], [{ by: 'choir', at: '7.7 6.7 5.7 4.7', g: 0.18 }, { by: 'horn', at: '4.3 3.2 4.2 5.7 4.3 2.2 3.2 1.7', g: 0.12, up: -7 }]] },
+  last: { mode: 'dusk', tonic: 98, beat: 0.24, bar: 10, drums: ['K....k....', 'K....k..d.'], hard: ['K..D.K.D.t', 'K..D.K.DDD'], low: '0.10 -2.10 -3.10 0.10', drone: 0.08, verses: [[{ by: 'choir', at: '4.10 5.10 3.10 4.10', g: 0.17 }], [{ by: 'horn', at: HOUSE_A, g: 0.11 }, { by: 'choir', at: '0.20 -2.20', g: 0.14 }], [{ by: 'ney', at: HOUSE_C, g: 0.13, up: 7 }, { by: 'choir', at: '0.10 2.10 1.10 0.10', g: 0.15 }], [{ by: 'horn', at: HOUSE_B, g: 0.12 }, { by: 'zurna', at: HOUSE_B, g: 0.04, up: 7, heat: 0.4 }]] },
 };
-/** Ten eighths to the bar, 3+2+2+3: D deep stroke, t rim, k kettledrum, lower case quieter. */
-const BAR = 'D.tD.D.t.t', HARD = 'KttDtKtDtt';
+interface Playing { line: Line; notes: { d: number | null; len: number; roll: boolean }[]; i: number; wait: number }
+const read = (s: string) => s.split(' ').map((w) => { const roll = w.endsWith('~'), k = w.lastIndexOf('.'), d = w.slice(0, k); return { d: d === '-' ? null : +d, len: parseInt(w.slice(k + 1)), roll }; });
 export class Music {
   private bus: GainNode | null = null; private droneG!: GainNode; private droneF!: BiquadFilterNode; private oscs: OscillatorNode[] = []; private strings = new Map<string, AudioBuffer>();
-  private next = 0; private step = 0; private rng: Rng = makeRng(7); private phrase: { deg: number; len: number }[] = []; private at = 0; private wait = 0; private mood: Mood = 'off'; private heat = 0; private motif: { deg: number; len: number }[] = [];
+  private next = 0; private step = 0; private rng: Rng = makeRng(7); private mood: Mood = 'off'; private theme: Theme = 'duel'; private heat = 0; private P: Piece = PIECES.title; private verse = -1; private lines: Playing[] = []; private low: Playing | null = null; private left = 0;
   constructor(private s: Sound) {}
 
   private wake() {
@@ -35,49 +54,36 @@ export class Music {
     }
     let m = 0; for (let i = 0; i < len; i++) m = Math.max(m, Math.abs(out[i])); for (let i = 0; i < len; i++) out[i] *= (0.8 / (m || 1)) * Math.min(1, (len - i) / (sr * 0.1)); this.strings.set(key, b); return b;
   }
-  private pluck(t: number, f: number, g: number, bright = 0.5) { const c = this.s.ctx!, s = c.createBufferSource(), a = c.createGain(); s.buffer = this.string(f, bright); a.gain.value = g; s.connect(a).connect(this.bus!); s.start(t); }
-  private drum(t: number, f: number, g: number, len: number, skin: number) {
-    const c = this.s.ctx!, o = c.createOscillator(), a = c.createGain(), n = c.createBufferSource(), nf = c.createBiquadFilter(), na = c.createGain(); o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0006, t + len); o.connect(a).connect(this.bus!); o.start(t); o.stop(t + len + 0.02);
-    n.buffer = this.s.noise; nf.type = 'bandpass'; nf.frequency.value = skin; nf.Q.value = 0.8; na.gain.setValueAtTime(g * 0.5, t); na.gain.exponentialRampToValueAtTime(0.0006, t + 0.06); n.connect(nf).connect(na).connect(this.bus!); n.start(t, this.rng() * 1.5, 0.09);
+  private play(b: AudioBuffer | null, t: number, rate: number, g: number, pan = 0, hold = 0) {
+    if (!b) return; const c = this.s.ctx!, s = c.createBufferSource(), a = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; p.pan.value = pan; a.gain.setValueAtTime(g, t); if (hold && hold < b.duration / rate) { a.gain.setValueAtTime(g, t + hold); a.gain.linearRampToValueAtTime(0, t + hold + 0.12); } s.connect(a).connect(p).connect(this.bus!); s.start(t); if (hold) s.stop(t + hold + 0.14);
   }
-  private rim(t: number, g: number) { this.drum(t, 330, g * 0.35, 0.05, 2600); }
-  /** A long bronze war horn: starts low, finds its note, cracks a little. */
-  private horn(t: number, f: number, len: number, g: number) {
-    const c = this.s.ctx!, lp = c.createBiquadFilter(), a = c.createGain(); lp.type = 'lowpass'; lp.Q.value = 1.2; lp.frequency.setValueAtTime(220, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.35); lp.frequency.linearRampToValueAtTime(500, t + len); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.16); a.gain.setValueAtTime(g, t + len * 0.6); a.gain.linearRampToValueAtTime(0, t + len); lp.connect(a).connect(this.bus!);
-    for (const d of [-7, 6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = d; o.frequency.setValueAtTime(f * 0.92, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.14); o.connect(lp); o.start(t); o.stop(t + len + 0.05); }
+  private note(by: Voice, t: number, f: number, len: number, g: number, roll: boolean) {
+    const s = this.s, r = this.rng, k = g * (0.85 + 0.3 * r()); if (by === 'lute' || by === 'harp') {
+      const harp = by === 'harp', b = this.string(f, harp ? 0.36 : 0.62), pan = harp ? 0.25 : -0.2; this.play(b, t, 1, k, pan); if (harp && len > 5) this.play(this.string(f * 2, 0.3), t + 0.03, 1, k * 0.25, pan); if (roll) for (let q = 0.13; q < len; q += 0.105) this.play(b, t + q, 1, k * (0.18 + 0.28 * Math.sin((q / len) * Math.PI)), pan); else if (!harp && r() < 0.15) this.play(this.string(f * 1.122, 0.6), t - 0.05, 1, k * 0.3, pan); return;
+    }
+    if (by === 'choir') { this.play(s.take(r() < 0.5 ? 'choirA' : 'choirO', Math.floor(r() * 2)), t, f / 110, k, 0, len + 0.15); return; }
+    const root = by === 'horn' ? 110 : 440, long = len > (by === 'horn' ? 0.9 : by === 'ney' ? 0.65 : 0.42), name = by === 'horn' ? 'karnay' : by; this.play(s.take(name, long ? 0 : 1), t, f / root, k, by === 'horn' ? 0.1 : by === 'zurna' ? 0.35 : -0.1, len * 0.96);
   }
+  private hit(ch: string, t: number, g: number) { const s = this.s, k = Math.floor(this.rng() * 3), q = ch === ch.toLowerCase() && ch !== 't' ? 0.45 : 1, C = ch.toUpperCase(); const n = C === 'K' ? 'kettle' : C === 'D' ? 'dum' : 'tek'; this.play(s.take(n, k), t, 0.97 + this.rng() * 0.06, g * q * (C === 'K' ? 0.62 : C === 'D' ? 0.42 : 0.2) * (0.8 + 0.3 * this.rng()), C === 'K' ? 0 : C === 'D' ? -0.25 : 0.3); }
 
-  set(m: Mood) {
-    if (m === this.mood) return; this.mood = m; if (!this.wake()) { this.mood = 'off'; return; } const c = this.s.ctx!, t = c.currentTime; this.phrase = []; this.motif = []; this.at = 0; this.wait = 0; this.step = 0; this.next = t + 0.15; this.rng = makeRng(Math.floor(Math.random() * 1e6)); if (m === 'off') return;
-    const l = LOOKS[m]; this.oscs.forEach((o, i) => o.frequency.setTargetAtTime(l.tonic * [0.5, 0.5015, 0.75, 1.0008][i], t, 0.4));
-    if (m === 'fight') { this.horn(t + 0.2, 110, 1.9, 0.16); this.horn(t + 1.5, 165, 2.2, 0.14); this.next = t + 2.2; } else if (m === 'won') { this.horn(t, 146.8, 0.7, 0.13); this.horn(t + 0.6, 220, 2, 0.15); this.next = t + 2.6; } else if (m === 'lost') { this.drum(t, 52, 0.8, 1.6, 200); this.horn(t + 0.9, 110, 3, 0.10); this.next = t + 4; }
+  set(m: Mood, theme: Theme = this.theme) {
+    if (m === this.mood && theme === this.theme) return; if (!this.wake()) return; const c = this.s.ctx!, t = c.currentTime; this.mood = m; this.theme = theme; this.verse = -1; this.lines = []; this.low = null; this.left = 0; this.step = 0; this.next = t + 0.25; this.rng = makeRng(Math.floor(Math.random() * 1e6)); if (m === 'off') return;
+    this.P = PIECES[m === 'fight' || (m === 'book' && theme.startsWith('part')) ? theme : m === 'book' ? 'part0' : m]; this.oscs.forEach((o, i) => o.frequency.setTargetAtTime(this.P.tonic * [0.5, 0.5015, 0.75, 1.0008][i], t, 0.4)); const T = this.P.tonic;
+    if (m === 'fight') { this.note('horn', t + 0.2, T, 1.7, 0.16, false); if (theme !== 'night') this.note('horn', t + 1.5, T * 1.5, 1.9, 0.14, false); this.hit('K', t + 0.2, 0.8); this.next = t + 2.2; } else if (m === 'won') { this.note('horn', t, T / 1, 0.6, 0.13, false); this.note('horn', t + 0.6, T * 1.5, 1.8, 0.15, false); this.next = t + 2.4; } else if (m === 'lost') { this.hit('K', t, 1); this.next = t + 2.6; }
   }
   /** Called every frame. `heat` 0 to 1: how bad things are. */
   frame(heat: number, dt: number) {
-    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * 1.1 : 0, t, on ? 0.5 : 0.8); if (!on || this.mood === 'off') { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
-    const l = LOOKS[this.mood], fight = this.mood === 'fight', h = this.heat; this.droneG.gain.setTargetAtTime(l.drone * (fight ? 0.6 + h : 1), t, 0.6); this.droneF.frequency.setTargetAtTime(260 + 90 * Math.sin(t * 0.21) + (fight ? 500 * h : 0), t, 0.3);
+    const c = this.s.ctx; if (!c || !this.bus) return; this.heat += (heat - this.heat) * Math.min(1, dt * (heat > this.heat ? 1.6 : 0.35)); const t = c.currentTime, on = this.mood !== 'off'; this.bus.gain.setTargetAtTime(on ? this.s.tune * 1.1 : 0, t, on ? 0.5 : 0.8); if (!on) { this.droneG.gain.setTargetAtTime(0, t, 0.5); return; }
+    const P = this.P, fight = this.mood === 'fight', h = this.heat; this.droneG.gain.setTargetAtTime(P.drone * (fight ? 0.6 + h : 1), t, 0.6); this.droneF.frequency.setTargetAtTime(280 + 90 * Math.sin(t * 0.21) + (fight ? 600 * h : 0), t, 0.3);
     if (this.next < t - 0.5) this.next = t + 0.05; // the page was asleep
-    while (this.next < t + 0.22) { this.beat(this.next, l, fight, h); this.next += (l.beat / 2) * (fight ? 1.12 - 0.3 * h : 1) * (1 + (this.rng() - 0.5) * 0.02); this.step++; }
+    while (this.next < t + 0.24) { this.beat(this.next, P, fight, h); this.next += P.beat * (fight ? 1.08 - 0.18 * h : 1) * (1 + (this.rng() - 0.5) * 0.015); this.step++; }
   }
-  private beat(t: number, l: Look, fight: boolean, h: number) {
-    const i = this.step % 10, bar = Math.floor(this.step / 10), r = this.rng;
-    if (l.drum) {
-      const p = fight && h > 0.55 ? HARD : BAR, ch = p[i], g = l.drum * (fight ? 0.35 + 0.65 * h : 1), thin = fight && h < 0.2; if (thin ? i === 0 && bar % 2 === 0 : true) { if (ch === 'K') this.drum(t, 50, g, 0.7, 300); else if (ch === 'D') this.drum(t, 78, g * 0.75, 0.32, 420); else if (ch === 't' && (!fight || h > 0.3)) this.rim(t, g * (0.5 + 0.4 * r())); }
-      if (fight && h > 0.55 && r() < 0.35) this.rim(t + l.beat * 0.25, g * 0.3);
-    }
-    const scale = MODES[l.mode], hz = (d: number) => l.tonic * 2 ** (Math.floor(d / 7) + scale[((d % 7) + 7) % 7] / 12);
-    if (fight) { // a low figure that only comes in when it gets close
-      if (h > 0.38 && 'x.xx.x.xx.'[i] === 'x') this.pluck(t, hz([0, 0, 1, 0, 0, 2, 0, 1, 0, 0][i] + (bar % 4 === 3 ? 1 : 0)), l.pluck * (0.35 + 0.4 * h), 0.75); return;
-    }
-    if (this.wait-- > 0) return; if (this.at >= this.phrase.length) this.compose();
-    const n = this.phrase[this.at++]; this.wait = n.len - 1; if (n.deg < -20) return; const g = l.pluck * (0.7 + 0.3 * r()); if (r() < 0.22) this.pluck(t - 0.0, hz(n.deg + 1), g * 0.35, 0.5); this.pluck(t + (r() < 0.22 ? 0.07 : 0.004), hz(n.deg), g, 0.5);
-    if (n.len >= 5) for (let k = 1; k < n.len * 2 - 2; k++) this.pluck(t + (k * l.beat) / 4, hz(n.deg), g * (0.16 + 0.2 * Math.sin((k / (n.len * 2 - 2)) * Math.PI)), 0.4); // long notes are kept alive by trembling
-    if (this.at === 1) this.pluck(t, hz(-7), g * 0.7, 0.35);
-  }
-  /** Say something, say it again a little differently, then answer it and come home. */
-  private compose() {
-    const r = this.rng, walk = (from: number, n: number) => { let d = from; return Array.from({ length: n }, () => { const o = { deg: d, len: [1, 1, 2, 2, 3][Math.floor(r() * 5)] }; d = Math.max(-2, Math.min(9, d + [-2, -1, -1, 1, 1, 2, 3][Math.floor(r() * 7)])); return o; }); };
-    if (!this.motif.length || r() < 0.3) this.motif = walk(Math.floor(r() * 3) * 2, 4 + Math.floor(r() * 3)); const m = this.motif, shift = [1, -1, 2][Math.floor(r() * 3)], end = walk(m[m.length - 1].deg, 3);
-    this.phrase = [...m, { deg: m[m.length - 1].deg, len: 4 }, ...m.map((n) => ({ deg: n.deg + shift, len: n.len })), { deg: -99, len: 2 }, ...end, { deg: 1, len: 2 }, { deg: 0, len: 7 }, { deg: -99, len: 5 + Math.floor(r() * 8) }]; this.at = 0;
+  private beat(t: number, P: Piece, fight: boolean, h: number) {
+    const i = this.step % P.bar, bar = Math.floor(this.step / P.bar), hz = (d: number) => P.tonic * 2 ** (Math.floor(d / 7) + MODES[P.mode][((d % 7) + 7) % 7] / 12), unit = P.beat * (fight ? 1.08 - 0.18 * h : 1);
+    // Verse by verse. When a verse has run out there is a bar or two of drums alone, and then the next.
+    if (i === 0 && this.lines.every((l) => l.i >= l.notes.length && l.wait <= 0)) { if (this.left-- <= 0) { this.verse = (this.verse + 1) % P.verses.length; this.lines = P.verses[this.verse].map((line) => ({ line, notes: read(line.at), i: 0, wait: 0 })); this.left = fight ? (h < 0.3 ? 2 : 0) : this.verse === P.verses.length - 1 ? 3 : 1; } }
+    const set = fight && h > 0.5 && P.hard ? P.hard : P.drums, ch = set[bar % 4 === 3 ? set.length - 1 : bar % Math.max(1, set.length - 1)][i]; if (ch !== '.' && !(fight && h < 0.12 && ch === 't')) this.hit(ch, t, fight ? 0.45 + 0.6 * h : 0.4);
+    if (P.low) { this.low ??= { line: { by: 'lute', at: P.low, g: 0 }, notes: read(P.low), i: 0, wait: 0 }; const l = this.low; if (l.wait-- <= 0) { const n = l.notes[l.i++ % l.notes.length]; l.wait = n.len - 1; if (n.d !== null && !(fight && h < 0.15)) this.play(this.string(hz(n.d - 7), 0.5), t, 1, fight ? 0.18 + 0.24 * h : 0.2, 0); } }
+    for (const l of this.lines) { if (l.wait-- > 0 || l.i >= l.notes.length) continue; const n = l.notes[l.i++]; l.wait = n.len - 1; if (n.d === null || (l.line.heat ?? 0) > h) continue; this.note(l.line.by, t + 0.004 + 0.012 * this.rng(), hz(n.d + (l.line.up ?? 0)), n.len * unit, l.line.g * (fight ? 0.75 + 0.45 * h : 1), n.roll); }
   }
 }
