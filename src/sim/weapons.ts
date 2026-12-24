@@ -13,6 +13,8 @@ export interface Piece {
   /** Half extents (box), or [radius, halfHeight, radius] for a cylinder/sphere. Collision size. */
   half: [number, number, number];
   y: number;
+  /** Offsets from the shaft, for axe heads and the like. */
+  x?: number; z?: number;
   mass: number;
 }
 
@@ -24,10 +26,15 @@ export interface WeaponDef {
   length: number;
   sharp: boolean;
   canThrust: boolean;
+  /** Sharp stretch along the length, and how far the edge stands off the shaft (axes). */
+  edge: [number, number]; edgeX?: number;
+  /** Cutting quality; 1 is a good sword. */
+  bite?: number;
+  throwSpeed?: number;
 }
 
 export const SASANIAN_SWORD: WeaponDef = {
-  id: 'sasanian-sword', name: 'Long sword', length: 0.92, sharp: true, canThrust: true,
+  id: 'sasanian-sword', name: 'Long sword', length: 0.92, sharp: true, canThrust: true, edge: [0.12, 0.92],
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.022, 0.02, 0.014], y: -0.1, mass: 0.12 },
     { zone: 'haft', kind: 'box', half: [0.016, 0.08, 0.012], y: 0, mass: 0.12 },
@@ -39,7 +46,7 @@ export const SASANIAN_SWORD: WeaponDef = {
 };
 
 export const SPATHION: WeaponDef = {
-  id: 'spathion', name: 'Spathion', length: 0.84, sharp: true, canThrust: true,
+  id: 'spathion', name: 'Spathion', length: 0.84, sharp: true, canThrust: true, edge: [0.12, 0.84],
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.024, 0.022, 0.016], y: -0.1, mass: 0.15 },
     { zone: 'haft', kind: 'box', half: [0.016, 0.08, 0.012], y: 0, mass: 0.11 },
@@ -51,7 +58,7 @@ export const SPATHION: WeaponDef = {
 };
 
 export const MACE: WeaponDef = {
-  id: 'mace', name: 'Iron mace', length: 0.8, sharp: false, canThrust: false,
+  id: 'mace', name: 'Iron mace', length: 0.8, sharp: false, canThrust: false, edge: [0, 0],
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.13, mass: 0.06 },
     { zone: 'haft', kind: 'cylinder', half: [0.015, 0.4, 0.015], y: 0.28, mass: 0.45 },
@@ -81,10 +88,10 @@ export function weaponStats(d: WeaponDef): WeaponStats {
   return { mass, balance: my / mass, swingInertia: i };
 }
 
-export function zoneAt(d: WeaponDef, y: number): Zone {
+export function zoneAt(d: WeaponDef, y: number, x = 0): Zone {
   let best: Zone = 'haft', bd = Infinity;
   for (const p of d.pieces) {
-    const dist = Math.max(0, Math.abs(y - p.y) - p.half[1]);
+    const dist = Math.max(0, Math.abs(y - p.y) - p.half[1]) + (p.x ? Math.max(0, Math.abs(x - p.x) - p.half[0]) : 0);
     if (dist < bd) { bd = dist; best = p.zone; }
   }
   return best;

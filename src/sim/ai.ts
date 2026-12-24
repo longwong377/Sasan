@@ -5,6 +5,10 @@ import { idleIntent, type Intent } from './types';
 import type { Weapon } from './rig';
 import type { Rng } from './rng';
 import { HZ } from './world';
+import { STUFF } from './armor';
+import { layersAt } from './strike';
+import type { PartName } from './rig';
+import { Vector3 } from 'three';
 
 export interface Skill {
   name: string;
@@ -23,17 +27,41 @@ export interface Skill {
   kick: number;
   /** Turns the body into its cuts. */
   turnIn: number;
+  /** Slips blows with body movement instead of steel. */
+  slip: number;
+  /** Looks for the gaps in armour: 0 swings anywhere, 1 always picks the weakest spot. */
+  eye: number;
+  grab: number;
+  /** Chance to finish a man who is down or reeling. */
+  finish: number;
+  /** Will he beg for his life when beaten? */
+  yields: number;
 }
 
 export const SKILLS: Record<'novice' | 'swordsman' | 'master', Skill> = {
-  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0 },
-  swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4 },
-  master: { name: 'Master', reaction: 0.19, read: 0.95, slop: 0.1, tempo: 1.15, feint: 0.28, riposte: 0.92, punish: 0.9, kick: 0.35, turnIn: 0.8 },
+  novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0, slip: 0.05, eye: 0.15, grab: 0, finish: 0.3, yields: 1 },
+  swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4, slip: 0.15, eye: 0.6, grab: 0.12, finish: 0.7, yields: 0.7 },
+  master: { name: 'Master', reaction: 0.19, read: 0.95, slop: 0.1, tempo: 1.15, feint: 0.28, riposte: 0.92, punish: 0.9, kick: 0.35, turnIn: 0.8, slip: 0.3, eye: 0.9, grab: 0.25, finish: 1, yields: 0.15 },
 };
 
 interface Seen { phase: Phase; t: number; dx: number; dy: number; thrust: boolean; guard: boolean; gx: number; gy: number; swing: number; stamina: number; armed: boolean }
 
-export interface Mind { think(me: Fighter, foe: Fighter, loose: Weapon[]): Intent }
+export interface Mind { think(me: Fighter, foe: Fighter, loose: Weapon[], all?: Fighter[]): Intent }
+
+/** Places worth aiming at: part, point on it, and how well a blow there pays when it lands bare. */
+const MARKS: { part: PartName; at: Vector3; d: Vector3; worth: number; y: number }[] = [
+  { part: 'head', at: new Vector3(0, -0.02, -0.09), d: new Vector3(0, 0, 1), worth: 1.15, y: 1.6 }, { part: 'head', at: new Vector3(0.06, -0.11, 0), d: new Vector3(-1, 0, 0), worth: 1.3, y: 1.5 },
+  { part: 'chest', at: new Vector3(0, 0, -0.13), d: new Vector3(0, 0, 1), worth: 1.0, y: 1.27 }, { part: 'pelvis', at: new Vector3(0, 0.1, -0.12), d: new Vector3(0, 0, 1), worth: 0.95, y: 1.05 },
+  { part: 'upperArmR', at: new Vector3(0.05, -0.05, 0), d: new Vector3(-1, 0, 0), worth: 0.85, y: 1.25 }, { part: 'foreArmR', at: new Vector3(0.04, 0, 0), d: new Vector3(-1, 0, 0), worth: 0.8, y: 1.1 },
+  { part: 'thighR', at: new Vector3(0.06, -0.05, -0.04), d: new Vector3(-0.8, 0, 0.6), worth: 0.8, y: 0.66 }, { part: 'shinR', at: new Vector3(0.04, 0.12, -0.04), d: new Vector3(-0.8, 0, 0.6), worth: 0.6, y: 0.42 },
+];
+/** Score every mark on a foe for an edge, a point or a blunt weapon. */
+function openings(foe: Fighter, sharp: boolean) {
+  return MARKS.map((m) => {
+    const L = layersAt(m.part, foe.armour, m.at, m.d), cut = L.reduce((a, p) => a + STUFF[p.stuff].cut, 0), stab = L.reduce((a, p) => a + STUFF[p.stuff].stab, 0), soft = L.reduce((a, p) => a * STUFF[p.stuff].crush, 1);
+    return { y: m.y, cut: sharp ? m.worth / (1 + cut / 500) : m.worth * soft * (m.part === 'head' ? 1.5 : 1), stab: m.worth / (1 + stab / 30) };
+  });
+}
 
 const bearing = (a: Fighter, b: Fighter) => Math.atan2(-(b.pos.x - a.pos.x), -(b.pos.z - a.pos.z));
 const gap = (a: Fighter, b: Fighter) => Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
@@ -57,16 +85,17 @@ export class Swordsman implements Mind {
   private past: Seen[] = [];
   private head = 0;
   private readonly delay: number;
-  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean } | null = null;
+  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number } | null = null;
   private planT = 0;
   private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
+  private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
   constructor(readonly skill: Skill, private rng: Rng) {
     this.delay = Math.max(1, Math.round(skill.reaction * HZ));
   }
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
 
-  think(me: Fighter, foe: Fighter, loose: Weapon[]): Intent {
+  think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
     const dt = 1 / HZ, s = this.skill;
     this.t += dt; this.cool -= dt; this.kickCd -= dt;
     this.past[this.head % this.delay] = {
@@ -78,14 +107,26 @@ export class Swordsman implements Mind {
     const face = bearing(me, foe), d = gap(me, foe);
     const i = idleIntent(face);
     if (!me.able) return i;
-    if (!foe.able) { i.moveZ = d < 2.4 ? -0.6 : 0; return i; }
-
-    if (me.blood < 0.3 || (me.lameLegs && me.armDamage() >= 1)) { i.yield = true; return i; }
+    if (!foe.able) {
+      // Beaten: end it, or stand off.
+      if (me.prey?.foe === foe && me.phase === 'ready' && this.rng() < 0.02) { if (this.rng() < s.finish) i.finish = true; else this.begs = 99; }
+      i.moveZ = foe.alive && this.begs !== 99 && s.finish > 0 ? (d > 1.3 ? 0.7 : 0) : d < 2.4 ? -0.6 : 0; return i;
+    }
+    if (me.blood < 0.3 || me.vit.shock > 1 || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
+    if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && this.rng() < 0.03 * s.finish) { i.finish = true; return i; }
+    if (me.heldBy && this.rng() < 0.02) { i.shove = true; return i; }
+    if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
     if (!me.weapon) {
       if (d < 1.0 && this.kickCd <= 0) { i.shove = true; this.kickCd = 1; return i; }
       if (seek(me, i, loose)) return i;
       i.moveZ = -1; return i;
     }
+
+    // Where is he weakest? Looked at again whenever his armour changes.
+    const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); }
+    // Several against one take turns: the rest spread out and wait.
+    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), busy = mates.some((o) => o.phase === 'windup' || o.phase === 'release');
+    if (this.duck) { if (this.t > this.duck.until) this.duck = null; else { i.crouch = this.duck.low; i.leanZ = this.duck.lean; i.jump = this.duck.jump; i.moveZ = this.duck.lean ? -0.5 : 0; return i; } }
 
     const reach = 0.52 + me.weapon.def.length;
     const foeReach = foe.weapon ? 0.55 + foe.weapon.def.length : 0;
@@ -96,6 +137,11 @@ export class Swordsman implements Mind {
       this.threat = see.swing;
       const reads = this.rng() < s.read * (0.85 + 0.15 * me.stamina);
       const wild = this.rng();
+      if (reads && !see.thrust && this.rng() < s.slip && me.phase !== 'windup' && foe.air <= 0) {
+        // Flat and high: go under it. Low: jump it. Steep: lean away.
+        const flat = Math.abs(see.dy) < 0.4, low = foe.pitch < -0.42;
+        this.duck = { until: this.t + 0.5, low: flat && !low, lean: flat ? 0 : 0.9, jump: low && !me.lameLegs };
+      }
       this.answer = {
         gx: 0, gy: 0, dodge: (see.thrust && this.rng() < 0.6) || (reads && this.rng() < 0.12), none: !reads && wild < 0.45, until: this.t + 1.4,
       };
@@ -128,7 +174,7 @@ export class Swordsman implements Mind {
       // Do not start a slow attack into a quick one: wait until they have settled. Beginners do not know this.
       const settled = see.phase === 'ready' && see.t > 0.12 + s.punish * 0.25;
       if (open && d < reach + 0.5 && this.rng() < s.punish * 0.05) { this.choose(see, false); this.plan!.commit = see.phase === 'stunned' && see.t < 0.3; }
-      else if (this.cool <= 0 && (settled || this.cool < -2.5) && me.stamina > 0.3 && d < reach + 0.35) this.choose(see, this.rng() < s.feint);
+      else if (this.cool <= 0 && !busy && (settled || this.cool < -2.5) && me.stamina > 0.3 && d < reach + 0.35) this.choose(see, this.rng() < s.feint);
     }
 
     // --- distance: hang just outside reach, step in to strike
@@ -136,17 +182,23 @@ export class Swordsman implements Mind {
     if (this.circleT <= 0) {
       this.circleT = 0.9 + this.rng() * 2.2;
       if (this.rng() < 0.55) this.circle = -this.circle;
-      this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0);
+      this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0);
     }
     const target = this.plan ? reach - 0.1 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
     i.moveZ = Math.max(-1, Math.min(1, err * 3.2));
     i.moveX = this.plan ? this.circle * 0.25 : this.circle * 0.75;
     if (!this.plan && d < reach - 0.05) { i.moveZ = -1; i.moveX *= 0.5; } // too close to see a blow coming: give ground
+    if (mates.length && !this.plan) {
+      // Work round to the side away from friends.
+      let push = 0; for (const o of mates) { const a = wrap(Math.atan2(me.pos.x - foe.pos.x, me.pos.z - foe.pos.z) - Math.atan2(o.pos.x - foe.pos.x, o.pos.z - foe.pos.z)); push += Math.sign(a || 1) * Math.max(0, 1.8 - Math.abs(a)); }
+      if (push) i.moveX = Math.max(-1, Math.min(1, push * 0.8));
+    }
     i.run = d > 4;
 
     if (!this.plan && this.kickCd <= 0 && d < 1.12 && me.stamina > 0.2) {
       this.kickCd = 1.6;
+      if (this.rng() < s.grab * (see.guard ? 1.5 : 0.6)) { i.grab = true; return i; }
       if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8)) { if (d < 1) i.shove = true; else i.kick = true; return i; }
     }
 
@@ -175,7 +227,8 @@ export class Swordsman implements Mind {
       // Carry the blade ready between exchanges instead of standing open.
       if (Math.sin(this.t * 1.3 + this.circle) > 0.1) { i.guard = true; i.guardX = Math.sin(this.t * 0.9) * 0.6; i.guardY = 0.1 + Math.sin(this.t * 0.6) * 0.4; }
     }
-    i.pitch = Math.max(-0.35, Math.min(0.2, foe.pos.y - me.pos.y)) * 0.6;
+    // Raise or drop the line of the blow to the chosen mark.
+    i.pitch = this.plan ? Math.max(-0.7, Math.min(0.35, Math.atan2(this.plan.y - 0.95 + foe.pos.y + 0.07 - (me.pos.y + 0.07 - 0.95) - 1.33, Math.max(0.7, d - 0.1)))) * (this.plan.thrust ? 1 : 0.85) : Math.max(-0.35, Math.min(0.2, foe.pos.y - me.pos.y)) * 0.6;
     return i;
   }
   private wob(k: number) { return Math.sin(this.t * (3.1 + k) + this.threat * 2.7 * k); }
@@ -188,8 +241,13 @@ export class Swordsman implements Mind {
       const v = -cover * (0.4 + this.skill.punish) + this.rng() * 1.3;
       if (v > score) { score = v; best = a; }
     }
-    const thrust = this.rng() < 0.16;
-    this.plan = { dx: best[0], dy: best[1], thrust, hold: this.rng() < 0.25 ? this.rng() * 0.35 : 0, feint: feint && !thrust, commit: false };
+    // Pick a mark: mostly the weakest for good fighters, anything for bad ones. A point is chosen when it pays better.
+    const m = this.marks ?? []; let mark = { y: 1.35, cut: 0.5, stab: 0.5 }, top = -1;
+    const poke = this.rng() < 0.16 + 0.55 * this.skill.eye * Math.max(0, Math.max(0, ...m.map((q) => q.stab)) - Math.max(0, ...m.map((q) => q.cut)));
+    for (const q of m) { const v = (poke ? q.stab : q.cut) * (0.25 + this.skill.eye) + this.rng() * (1.1 - 0.7 * this.skill.eye); if (v > top) { top = v; mark = q; } }
+    if (!poke && mark.y < 0.8 && Math.abs(best[0]) < 0.5) best = this.rng() < 0.5 ? [-1, 0] : [1, 0];
+    const thrust = poke;
+    this.plan = { y: mark.y, dx: best[0], dy: best[1], thrust, hold: this.rng() < 0.25 ? this.rng() * 0.35 : 0, feint: feint && !thrust, commit: false };
     this.planT = 0;
   }
 }
@@ -198,7 +256,7 @@ export class Swordsman implements Mind {
 export class Masher implements Mind {
   private dir: [number, number] = [-1, 0]; private last = -1;
   constructor(private rng: Rng) {}
-  think(me: Fighter, foe: Fighter, loose: Weapon[]): Intent {
+  think(me: Fighter, foe: Fighter, loose: Weapon[], _all?: Fighter[]): Intent {
     const i = idleIntent(bearing(me, foe)), d = gap(me, foe);
     if (!me.able || !foe.able) return i;
     if (!me.weapon) { if (!seek(me, i, loose)) i.moveZ = -1; return i; }

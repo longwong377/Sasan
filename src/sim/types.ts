@@ -17,15 +17,21 @@ export interface Intent {
   guardX: number; guardY: number;
   feint: boolean; kick: boolean; shove: boolean; dodge: boolean; pickup: boolean;
   yield: boolean;
+  crouch: boolean; jump: boolean;
+  /** Body lean: right +, back +; -1..1. */
+  leanX: number; leanZ: number;
+  /** Seize a man at arm's length, let the weapon fly, or end a beaten man. */
+  grab: boolean; hurl: boolean; finish: boolean;
 }
 
 export const idleIntent = (yaw = 0): Intent => ({
   moveX: 0, moveZ: 0, run: false, yaw, pitch: 0, attack: false, dirX: -0.8, dirY: -0.6, thrust: false,
   guard: false, guardX: 0.3, guardY: 0.2, feint: false, kick: false, shove: false, dodge: false,
-  pickup: false, yield: false,
+  pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false,
 });
 
 export type HitKind = 'cut' | 'thrust' | 'blunt' | 'flat';
+export type FinishKind = 'behead' | 'impale' | 'open' | 'crush' | 'throat' | 'cleave';
 export type Severity = 'graze' | 'cut' | 'deep' | 'ruined' | 'fatal';
 
 export interface Vec { x: number; y: number; z: number }
@@ -42,7 +48,26 @@ export type SimEvent =
       harm: number;
       /** True when the victim is practising, so the wound is only reported. */
       safe: boolean;
+      /** What the blow met and did, in plain words. */
+      met: { id: string; word: string; through: boolean }[]; notes: string[]; broke: string | null; spill: boolean;
+      /** Which loose piece of the victim was struck; 0 is the man himself. */
+      chunk: number;
+      /** The opening, in the struck part's own frame: middle of the mouth, along the blade, into the body, half length, depth (m). */
+      gash: { at: Vec; u: Vec; d: Vec; half: number; depth: number } | null;
+      /** Where armour or cloth gave way, in the part's own frame. */
+      holes: { id: string; at: Vec }[];
+      thrown: boolean;
     }
+  | {
+      /** A part came off along a plane (part frame; normal points to the piece that left). */
+      type: 'sever'; who: number; part: PartName; from: number; chunk: number; at: Vec; normal: Vec; lost: PartName[]; by: number; name: string;
+    }
+  | { type: 'strip'; who: number; piece: string; pos: Vec; vel: Vec; spin: Vec }
+  | { type: 'collapse'; who: number; cause: string }
+  | { type: 'grab'; who: number; foe: number; on: boolean }
+  | { type: 'hurl'; who: number }
+  | { type: 'jump'; who: number } | { type: 'land'; who: number; hard: number }
+  | { type: 'finish'; who: number; foe: number; kind: FinishKind }
   | {
       type: 'clash'; a: number; b: number; defender: number; speed: number; energy: number; pos: Vec; heavy: boolean;
       result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch';
