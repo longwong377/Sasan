@@ -36,7 +36,8 @@ export interface FighterSpec {
 }
 
 export class World {
-  readonly fighters: Fighter[] = [];
+  /** Everyone who has ever come in, by number; `here` leaves out those taken away since. */
+  readonly fighters: Fighter[] = []; here: Fighter[] = [];
   readonly weapons: Weapon[] = [];
   events: SimEvent[] = [];
   time = 0;
@@ -60,7 +61,7 @@ export class World {
   private lastSide = 0;
   ctx: PhysCtx;
 
-  readonly horses: Horse[] = [];
+  readonly horses: Horse[] = []; stable: Horse[] = [];
 
   static async create(specs: FighterSpec[], gap = 3.4, bound: number | string | Ground = YARD) { await Promise.all([loadJolt(), loadAnatomy()]); return new World(specs, gap, groundOf(bound)); }
 
@@ -115,7 +116,7 @@ export class World {
     };
     fighter.forge = (id) => this.forge(id, fighter.pos.clone()); fighter.stow = (w) => this.scrap(w);
     for (const p of PART_NAMES) this.refs.set(fighter.rig.parts[p].ptr, { rigid: fighter.rig.parts[p], fighter, part: p });
-    this.fighters.push(fighter);
+    this.fighters.push(fighter); this.here.push(fighter);
     fighter.arm(this.forge(sp.weapon, new Vector3(x + 3, 1, z))); if (sp.shield) fighter.bear(this.forge(sp.shield, new Vector3(x - 3, 1, z)));
     fighter.field = this.bound; fighter.unhorse = (thrown) => this.dismount(fighter, thrown); if (sp.mount) { const h = this.foal(x, z, yaw, { ...sp.mount, tack: true }); h.team = fighter.team; this.saddle(fighter, h, true); }
     return fighter;
@@ -126,11 +127,23 @@ export class World {
     this.refs.set(w.ptr, { rigid: w, weapon: w }); this.weapons.push(w); return w;
   }
 
+  /** Take a man out of the world, with all he carries and the horse under him. */
+  leave(f: Fighter) {
+    f.letGo(); const h = f.mount; if (h) { h.rider = -1; f.mount = null; this.lead(h); }
+    for (const w of [f.weapon, f.shield]) if (w) this.scrap(w); f.weapon = f.shield = null;
+    for (let k = this.bites.length - 1; k >= 0; k--) if (this.bites[k].vic === f) this.bites.splice(k, 1); for (const w of this.weapons) if (w.stuckIn && f.rig.list.includes(w.stuckIn)) w.free();
+    const c = this.ties.get(f); if (c) { this.ctx.system.RemoveConstraint(c); this.ties.delete(f); } for (const s of this.shafts.list) if (s.in && f.rig.list.includes(s.in)) { s.state = 'rest'; s.in = null; s.p.y = -5; }
+    for (const o of this.here) { if (o.foe === f) o.foe = null; if (o.threat === f) o.threat = null; if (o.prey?.foe === f) o.prey = null; if (o.fin?.foe === f) o.setPhase('ready'); }
+    for (const r of f.rig.list) this.refs.delete(r.ptr); f.rig.remove(); f.gone = true; this.here.splice(this.here.indexOf(f), 1);
+  }
+  /** Take a horse out of the world. */
+  lead(h: Horse) { if (h.away) return; const m = this.herdMarks.get(h); if (m) this.shafts.marks.splice(this.shafts.marks.indexOf(m), 1); this.refs.delete(h.body.ptr); for (const s of this.shafts.list) if (s.in && h.owns(s.in)) { s.state = 'rest'; s.in = null; s.p.y = -5; } this.untied.delete(h); h.remove(); this.stable.splice(this.stable.indexOf(h), 1); }
+  private herdMarks = new Map<Horse, { shot: (s: Shaft, step: number) => number }>();
   /** Bring a horse in. */
   foal(x: number, z: number, yaw: number, look: Horse['look']): Horse {
     const h = new Horse(this.ctx, this.horses.length, x, z, yaw, look, (e) => { this.events.push(e); if (e.type === 'hoof' && e.hard > 0.2) this.stamp(h, e); if (e.type === 'beast' && e.dead) { const r = this.fighters[h.rider]; if (r) { r.shake(0.4); if (r.mount) r.fall(); } } });
-    this.refs.set(h.body.ptr, { rigid: h.body, horse: h }); this.horses.push(h);
-    this.shafts.marks.push({ shot: (s, step) => { const k = h.shot(s.p, s.d, step); if (!k || (h.rider >= 0 && s.by === h.rider)) return -1; const at = tA.copy(s.p).addScaledVector(s.d, k.t), harm = h.hit(k.where, 0.36 * 0.052 * s.v.lengthSq(), 1, s.by, at); if (harm > 0.02 && !h.dead) this.shafts.stick(s, h.body, at.addScaledVector(s.d, 0.16)); else this.shafts.drop(s, tB.copy(s.d).multiplyScalar(-2).setY(1)); return k.t; } });
+    this.refs.set(h.body.ptr, { rigid: h.body, horse: h }); this.horses.push(h); this.stable.push(h);
+    const mark = { shot: (s: Shaft, step: number) => { const k = h.shot(s.p, s.d, step); if (!k || (h.rider >= 0 && s.by === h.rider)) return -1; const at = tA.copy(s.p).addScaledVector(s.d, k.t), harm = h.hit(k.where, 0.36 * 0.052 * s.v.lengthSq(), 1, s.by, at); if (harm > 0.02 && !h.dead) this.shafts.stick(s, h.body, at.addScaledVector(s.d, 0.16)); else this.shafts.drop(s, tB.copy(s.d).multiplyScalar(-2).setY(1)); return k.t; } }; this.herdMarks.set(h, mark); this.shafts.marks.push(mark);
     return h;
   }
   saddle(f: Fighter, h: Horse, now = false) { if (h.rider >= 0 || h.dead || !f.able) return; h.rider = f.id; h.tie(f.rig.group); f.sit(h, now); this.untied.delete(h); this.events.push({ type: 'mount', who: f.id, up: true, thrown: false }); }
@@ -139,11 +152,11 @@ export class World {
   private untied = new Map<Horse, number>();
   dismount(f: Fighter, thrown: boolean) { const h = f.mount; if (!h) return; f.alight(thrown); h.rider = -1; h.reins.go = h.reins.turn = 0; this.untied.set(h, 0.55); if (thrown) h.startle(0.5); this.events.push({ type: 'mount', who: f.id, up: false, thrown }); }
   /** The nearest empty saddle within reach. */
-  steed(f: Fighter, reach = 1.9) { let best: Horse | null = null, bd = reach; for (const h of this.horses) { if (h.dead || h.rider >= 0) continue; const d = Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z); if (d < bd) { bd = d; best = h; } } return best; }
+  steed(f: Fighter, reach = 1.9) { let best: Horse | null = null, bd = reach; for (const h of this.stable) { if (h.dead || h.rider >= 0) continue; const d = Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z); if (d < bd) { bd = d; best = h; } } return best; }
   private herd() {
     for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
-    for (const f of this.fighters) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
-    for (const h of this.horses) h.step(DT);
+    for (const f of this.here) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
+    for (const h of this.stable) h.step(DT);
   }
   private trod = new Map<string, number>();
   /** A horse running into or over a man. */
@@ -156,7 +169,7 @@ export class World {
   }
   /** An iron-hard hoof coming down on someone who is lying there. */
   private stamp(h: Horse, e: Extract<SimEvent, { type: 'hoof' }>) {
-    for (const f of this.fighters) { if (f.id === h.rider || f.able || Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z) > 1.3) continue; for (const r of f.rig.main) if (r.p.y < 0.4 && Math.hypot(r.com.x - e.pos.x, r.com.z - e.pos.z) < 0.17) { const local = new Vector3(0, 0, 0), energy = 60 + 160 * e.hard; this.blows.push({ att: this.fighters[h.rider] ?? (NOBODY as Fighter), vic: f, part: r.part!, r, name: 'Hoof', kind: 'blunt', slice: null, crush: crush(r.part!, f.armour, local, new Vector3(0, -1, 0).applyQuaternion(r.q.clone().conjugate()), energy), local, speed: 6, energy, edge: 0, pos: r.com.clone(), dir: new Vector3(0, -1, 0), thrown: false, bite: null, why: 'under the hooves', sure: true, w: null }); r.impulse(tA.set(0, -30, 0)); return; } }
+    for (const f of this.here) { if (f.id === h.rider || f.able || Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z) > 1.3) continue; for (const r of f.rig.main) if (r.p.y < 0.4 && Math.hypot(r.com.x - e.pos.x, r.com.z - e.pos.z) < 0.17) { const local = new Vector3(0, 0, 0), energy = 60 + 160 * e.hard; this.blows.push({ att: this.fighters[h.rider] ?? (NOBODY as Fighter), vic: f, part: r.part!, r, name: 'Hoof', kind: 'blunt', slice: null, crush: crush(r.part!, f.armour, local, new Vector3(0, -1, 0).applyQuaternion(r.q.clone().conjugate()), energy), local, speed: 6, energy, edge: 0, pos: r.com.clone(), dir: new Vector3(0, -1, 0), thrown: false, bite: null, why: 'under the hooves', sure: true, w: null }); r.impulse(tA.set(0, -30, 0)); return; } }
   }
   /** Steel against a horse. */
   private gore(w: Weapon, h: Horse, pos: Vector3, vel: Vector3) {
@@ -167,7 +180,7 @@ export class World {
   }
   /** Blades swept low can reach a horse's legs, which have no bodies of their own while it stands. */
   private hamstring() {
-    for (const f of this.fighters) { const w = f.weapon; if (!w || f.phase !== 'release' || f.mount) continue; const sp = f.tipVel.length(); if (sp < 5) continue; for (const h of this.horses) { if (h.dead || h.team === f.team || f.struck.has('B' + h.id) || Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z) > 2.6) continue; const B = h.pose(1), at = f.weapon!.toWorld(tA.set(0, w.def.length * 0.72, 0), tA);
+    for (const f of this.here) { const w = f.weapon; if (!w || f.phase !== 'release' || f.mount) continue; const sp = f.tipVel.length(); if (sp < 5) continue; for (const h of this.stable) { if (h.dead || h.team === f.team || f.struck.has('B' + h.id) || Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z) > 2.6) continue; const B = h.pose(1), at = f.weapon!.toWorld(tA.set(0, w.def.length * 0.72, 0), tA);
       for (let k = 0; k < 4; k++) { const n = [9, 21, 9, 21]; void n; const base = ([20, 12, 16, 8] as const)[k], a = B[base].p, b = B[base + 2].p, ab = tB.copy(b).sub(a), t = Math.max(0, Math.min(1, tC.copy(at).sub(a).dot(ab) / ab.lengthSq())), d = tC.copy(a).addScaledVector(ab, t).distanceTo(at); if (d < 0.13) { f.struck.add('B' + h.id); h.hit(k, 0.5 * w.mass * 0.35 * sp * sp + 16 * f.strength, w.def.sharp ? 1 : 0.1, f.id, tC.clone()); break; } } } }
   }
 
@@ -192,17 +205,17 @@ export class World {
   step() {
     this.time += DT; this.tick++;
     this.clashCd -= DT; this.bindGap += DT;
-    for (const f of this.fighters) f.save();
-    for (const w of this.weapons) w.save(); for (const h of this.horses) h.save();
+    for (const f of this.here) f.save();
+    for (const w of this.weapons) w.save(); for (const h of this.stable) h.save();
     if (this.tick % 12 === 0) this.aim(false);
     this.watch();
-    for (const f of this.fighters) f.think(DT, this.weapons);
-    this.herd(); for (const f of this.fighters) f.drive(DT);
+    for (const f of this.here) f.think(DT, this.weapons);
+    this.herd(); for (const f of this.here) f.drive(DT);
     this.strikes(); if (this.horses.length) this.hamstring(); this.fly(); this.grip();
     this.touches.length = 0; this.blows.length = 0;
     this.jolt.Step(DT, 1);
-    for (const f of this.fighters) f.read();
-    for (const w of this.weapons) w.read(); for (const h of this.horses) h.read();
+    for (const f of this.here) f.read();
+    for (const w of this.weapons) w.read(); for (const h of this.stable) h.read();
     for (const f of this.later.splice(0)) f(); this.volley(); const met = this.resolve();
     if (this.fighters.length === 2) this.watchTunnel(met);
   }
@@ -210,9 +223,9 @@ export class World {
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
 
   // ------------------------------------------------------------------ who faces whom
-  enemies(f: Fighter) { return this.fighters.filter((o) => o !== f && o.team !== f.team); }
+  enemies(f: Fighter) { return this.here.filter((o) => o !== f && o.team !== f.team); }
   private aim(first: boolean) {
-    for (const f of this.fighters) {
+    for (const f of this.here) {
       const all = this.enemies(f).filter((o) => o.alive); if (!all.length) { f.foe = null; continue; }
       const d = (o: Fighter) => Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) + (o.able ? 0 : 20), best = all.reduce((a, b) => (d(b) < d(a) ? b : a));
       if (first || !f.foe || !f.foe.able || (f.auto && d(best) < d(f.foe) - 0.8)) if (!f.foe?.able || f.auto || first) f.foe = f.foe && f.foe.alive && !best.able ? f.foe : best;
@@ -220,11 +233,11 @@ export class World {
   }
   /** Threats to guard against, and beaten men who could be finished. */
   private watch() {
-    for (const f of this.fighters) {
+    for (const f of this.here) {
       if (!f.able) { f.prey = null; f.threat = null; continue; }
       let threat: Fighter | null = null, near = 3, prey: Fighter['prey'] = null, pd = 1.75;
       const fx = -Math.sin(f.heading), fz = -Math.cos(f.heading);
-      for (const o of this.fighters) {
+      for (const o of this.here) {
         if (o === f || o.team === f.team) continue;
         const dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1;
         if ((o.phase === 'windup' || o.phase === 'release') && d < near && (-Math.sin(o.heading) * -dx + -Math.cos(o.heading) * -dz) / d > 0.5) { near = d; threat = o; }
@@ -424,6 +437,7 @@ export class World {
 
   // ------------------------------------------------------------------ what a blow does
   private land(b: Blow) {
+    b.vic.lastBy = b.att.id ?? -1;
     if (b.att.phase === 'windup' && b.att.weapon?.def.couch && b.w === b.att.weapon) { // the lance has gone home
       const a = b.att, w = b.w; if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); b.vic.shake(0.85);
     }
@@ -505,7 +519,7 @@ export class World {
   private archer(s: Shaft): Fighter { return this.fighters[s.by] ?? (NOBODY as Fighter); }
   private volley() {
     if (!this.shafts.list.length) return;
-    this.shafts.step(DT, this.fighters, (s, h) => this.pierce(s, h), (s, w, f, pos) => {
+    this.shafts.step(DT, this.here, (s, h) => this.pierce(s, h), (s, w, f, pos) => {
       const e = 0.5 * 0.05 * s.v.lengthSq(); this.shafts.stick(s, w, pos.addScaledVector(s.d, 0.1)); w.readVel(); w.impulse(tA.copy(s.d).multiplyScalar(2.4), pos); f.stamina -= 0.02; w.boards -= e * 0.5;
       this.events.push({ type: 'clash', a: s.by, b: f.id, defender: f.id, speed: 40, energy: e * 0.5, pos: vec(pos), heavy: false, result: 'shield', wood: true }); if (w.broken) { f.shed(); this.events.push({ type: 'split', who: f.id, pos: vec(w.com) }); }
     }, (s) => this.events.push({ type: 'stick', pos: vec(s.p), into: s.p.y < 0.1 ? 'ground' : 'wall' }));
@@ -520,7 +534,7 @@ export class World {
   /** The nearest man in front within reach. */
   private before(f: Fighter, reach: number, cone: number, down = false): Fighter | null {
     const fx = -Math.sin(f.heading), fz = -Math.cos(f.heading); let best: Fighter | null = null, bd = reach;
-    for (const o of this.fighters) {
+    for (const o of this.here) {
       if (o === f || !o.alive || (!down && o.phase === 'down')) continue;
       const p = down && o.phase === 'down' ? o.rig.parts.chest.p : o.pos, dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz) || 1;
       if (d < bd && (dx * fx + dz * fz) / d > cone) { bd = d; best = o; }
@@ -528,7 +542,7 @@ export class World {
     return best;
   }
   private strikes() {
-    for (const f of this.fighters) {
+    for (const f of this.here) {
       const { phase, phaseT } = f;
       if (f.fin) { this.finishing(f); continue; }
       if (f.kickDone) continue;
@@ -560,7 +574,7 @@ export class World {
     }
     // The hand on a man's collar is a real tie between two bodies.
     for (const [f, c] of this.ties) if (!f.holding) { this.ctx.system.RemoveConstraint(c); this.ties.delete(f); }
-    for (const f of this.fighters) if (f.holding && !this.ties.has(f)) {
+    for (const f of this.here) if (f.holding && !this.ties.has(f)) {
       const s = new J.DistanceConstraintSettings(), hand = f.rig.parts[f.side > 0 ? 'foreArmL' : 'foreArmR'], ch = f.holding.rig.parts.chest; s.mSpace = J.EConstraintSpace_LocalToBodyCOM;
       s.mPoint1 = new J.RVec3(-hand.comL.x, -0.155 - hand.comL.y, -hand.comL.z); s.mPoint2 = new J.RVec3(0.05 - ch.comL.x, 0.12 - ch.comL.y, -0.13 - ch.comL.z); s.mMinDistance = 0; s.mMaxDistance = 0.12;
       const c = s.Create(hand.body, ch.body); this.ctx.system.AddConstraint(c); this.ties.set(f, c); J.destroy(s);

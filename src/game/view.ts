@@ -7,6 +7,9 @@ import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
 import { Arm, loadArms } from './arms';
 import { Arrows } from './arrows';
+import { Crowd, loadCrowd } from './crowd';
+import type { Battle } from '../sim/battle';
+import { KINDS } from '../sim/ranks';
 import { Figure, loadFigures } from './figure';
 import { Drops, gore, GroundMap, Guts, Loose, Motes, Sparks } from './gore';
 import type { Kit } from './kits';
@@ -28,6 +31,7 @@ class Trail {
     const ix: number[] = []; for (let i = 0; i < this.n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
   }
+  reset() { this.pts.length = 0; this.strength.length = 0; this.mesh.visible = false; }
   update(base: THREE.Vector3, tip: THREE.Vector3, power: number, tone: THREE.Color) {
     if (!this.pts.length) for (let i = 0; i < this.n; i++) this.pts.push(base.clone(), tip.clone());
     this.pts.unshift(this.pts[this.n * 2 - 2].copy(base), this.pts[this.n * 2 - 1].copy(tip)); this.pts.length = this.n * 2; this.strength.unshift(power); this.strength.length = this.n; let any = false;
@@ -41,7 +45,7 @@ const FOAM = new THREE.Color(0.75, 0.74, 0.68);
 const CHIP = new THREE.Color(0.34, 0.2, 0.1);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
-  readonly ground = new GroundMap(); place!: Place; figures: Figure[] = [];
+  readonly ground = new GroundMap(); place!: Place; /** By number, with gaps where a man has left. */ figures: Figure[] = []; private shown: Figure[] = []; private closet = new Map<Kit, Figure[]>(); private rack = new Map<string, { arm: Arm; trail: Trail }[]>(); crowd: Crowd | null = null; kitOf: (id: number) => Kit = () => this.kits[0];
   private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private steeds: Steed[] = []; private arrows = new Arrows(); private world: World | null = null; private kits: Kit[] = [];
   private drops = new Drops(); private motes = new Motes(); private sparks = new Sparks(); private guts: Guts[] = []; private loose: Loose[] = []; private feet = new Map<number, number>(); private time = 0;
   private scale = 1; private slow = 0; private fast = 0; quality: Quality = 'high';
@@ -74,26 +78,45 @@ export class View {
   /** Put these fighters on the stage. Resolves when they can be drawn without a hitch or a missing picture. */
   /** Siyavash's fire, around whoever it saved. */
   private fire: { mesh: THREE.Mesh; t: number; who: number } | null = null;
+  /** Once more, with the crowd: everything that will be worn is shown once, so nothing has to be prepared mid-fight. */
+  async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } this.render(); this.stowAll(); }
   async populate(w: World, kits: Kit[]) {
-    for (const f of this.figures) f.dispose(); for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
-    for (const s of this.steeds) s.dispose(); this.steeds = [];
+    for (const f of this.shown) f.dispose(); for (const l of this.closet.values()) for (const f of l) f.dispose(); this.closet.clear(); for (const l of this.rack.values()) for (const a of l) a.arm.dispose(); this.rack.clear(); this.shown = []; this.crowd?.dispose(); this.crowd = null; this.kitOf = (i) => this.kits[i % this.kits.length]; for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
+    for (const s of this.steeds) s.dispose(); this.steeds = []; this.known = 0;
     this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.meet(); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null;
     await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
   private meet() {
     const w = this.world!;
-    while (this.steeds.length < w.horses.length) { const s = new Steed(w.horses[this.steeds.length]); this.steeds.push(s); this.actors.add(s.group); }
-    while (this.figures.length < w.fighters.length) { const i = this.figures.length, f = new Figure(w.fighters[i], this.kits[i % this.kits.length]); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures.push(f); this.actors.add(f.group); }
-    for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.dispose(); this.arms.delete(k); }
-    if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const arm = new Arm(k.def.id), trail = new Trail(); this.arms.set(k, { arm, trail }); this.actors.add(arm.mesh, trail.mesh); }
+    while (this.known < w.horses.length) { const h = w.horses[this.known++]; if (h.away) continue; const s = new Steed(h); this.steeds.push(s); this.actors.add(s.group); }
+    for (let k = this.steeds.length - 1; k >= 0; k--) { const s = this.steeds[k]; if (s.h.away) { s.group.removeFromParent(); s.dispose(); this.steeds.splice(k, 1); } }
+    while (this.figures.length < w.fighters.length) { const i = this.figures.length, q = w.fighters[i], kit = this.kitOf(i); this.figures.length++; if (q.gone) continue; let f = this.closet.get(kit)?.pop(); if (f) f.reuse(q); else f = new Figure(q, kit); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures[i] = f; this.shown.push(f); this.actors.add(f.group); }
+    for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.clean(); const l = this.rack.get(k.def.id) ?? []; l.push(a); this.rack.set(k.def.id, l); this.arms.delete(k); }
+    if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const a = this.rack.get(k.def.id)?.pop() ?? { arm: new Arm(k.def.id), trail: new Trail() }; a.trail.reset(); this.arms.set(k, a); this.actors.add(a.arm.mesh, a.trail.mesh); }
   }
+  private known = 0;
+  /** A man has gone back into the ranks, or onto the heap: keep his clothes for the next. */
+  release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
+  /** Set the ranks out on the field. */
+  async muster(b: Battle, kits: Record<string, Kit>) {
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(kinds); this.crowd = new Crowd(b); this.crowd.detail = this.quality === 'high' ? 26 : 13;
+    const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
+    const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [q.shield, q.shield] : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
+  }
+  /** A blow lands among men who are only part of the picture. */
+  hew(p: { x: number; y: number; z: number; dx: number; dz: number; blunt: boolean; dead: boolean }) { const l = Math.hypot(p.dx, p.dz) || 1; if (gore.on) for (let k = 0; k < (p.blunt ? 5 : 16); k++) this.drops.emit(p, (p.dx / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.6 + Math.random() * 1.6, (p.dz / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.003 + Math.random() * 0.004); if (gore.on && !p.blunt) this.motes.emit(p, { x: p.dx / l, y: 0.3, z: p.dz / l }, this.place.look.mist, 0.06, 0.3, 0.35, 0.5); this.dust({ x: p.x, y: 0.02, z: p.z }, 3, 0.8); }
+  clang(x: number, z: number) { if (Math.random() < 0.35) this.sparks.burst({ x: x + rnd(0.3), y: 1.1 + Math.random() * 0.5, z: z + rnd(0.3) }, 5, 2.5); }
+  /** Clothes laid out before the battle, so that nobody has to wait for them in the middle of it. */
+  lay(kits: Kit[], weapons: string[]) { const w = this.world!; for (const k of kits) { const f = new Figure(w.fighters[0], k), l = this.closet.get(k) ?? []; l.push(f); this.closet.set(k, l); this.actors.add(f.group); f.sync(1, 0); } for (const id of weapons) { const a = { arm: new Arm(id), trail: new Trail() }, l = this.rack.get(id) ?? []; l.push(a); this.rack.set(id, l); this.actors.add(a.arm.mesh); } }
+  private stowAll() { for (const l of this.closet.values()) for (const f of l) f.group.removeFromParent(); for (const l of this.rack.values()) for (const a of l) a.arm.mesh.removeFromParent(); }
+  /** How far the crowd is between two of its own steps. */ part = 1;
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
 
   sync(a: number, dt: number) {
     if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
-    for (const f of this.figures) f.sync(a, dt); for (const s of this.steeds) s.sync(a);
-    this.arrows.sync(this.world.shafts, a);
+    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a);
+    this.arrows.sync(this.world.shafts, a); this.crowd?.sync(this.part, dt, this.camera.position);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
@@ -102,11 +125,11 @@ export class View {
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
     if (dt > 0 && this.place.look.ground.snow) this.breathe(dt);
-    this.drops.update(dt, this.figures, this.ground); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes);
+    this.drops.update(dt, this.shown, this.ground); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes);
   }
   /** In the cold, every breath shows. Tired men blow harder and faster. */
   private breathe(dt: number) {
-    for (const f of this.figures) {
+    for (const f of this.shown) {
       const q = f.f, h = q.rig.list.find((r) => r.part === 'head'); if (!h || q.safe || !q.alive) continue; const tired = 1 - q.stamina, beat = this.time * (1.7 + 3.6 * tired) + q.id * 2.1, out = Math.sin(beat); if (out < 0.35 || Math.random() > dt * (22 + 40 * tired)) continue;
       t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.05, 0.42, 1.1 + Math.random() * 0.7, 0.10 + 0.10 * tired, 3.2, 0.16);
     }
@@ -114,7 +137,7 @@ export class View {
   /** Blood leaves with the beat of the heart, from where the wound really is. */
   private bleed(dt: number) {
     const beat = Math.max(0, Math.sin(this.time * 12.5)) ** 2;
-    for (const f of this.figures) {
+    for (const f of this.shown) {
       const v = f.f.vit; if (!v.leaks.length || f.f.safe) continue; const p = v.pressure;
       for (const l of v.leaks) {
         const flow = l.rate * p; if (flow < 0.0006) continue; const r = f.f.rig.list.find((q) => q.part === l.part && q.chunk === l.chunk); if (!r) continue; r.toWorld(l.at, t1); t2.copy(l.dir).applyQuaternion(r.q);

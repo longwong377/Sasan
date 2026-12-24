@@ -274,6 +274,8 @@ export class Rig {
     JOINTS.forEach((_, i) => this.link(i, this.parts[JOINTS[i].a], this.parts[JOINTS[i].b]));
     this.main = [...this.list];
   }
+  /** Out of the world for good. */
+  remove() { for (const j of [...this.joints]) this.unlink(j); for (const r of this.list) { this.ctx.bi.RemoveBody(r.body.GetID()); this.ctx.bi.DestroyBody(r.body.GetID()); } this.list.length = 0; this.main = []; }
   /** Still joined to the chest? */
   has(p: PartName) { return this.parts[p].chunk === 0; }
   /** Is a hand still there at the end of that arm? */

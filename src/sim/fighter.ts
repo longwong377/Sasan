@@ -65,6 +65,7 @@ export class Fighter {
     if (p.p.y < -9) for (const r of this.rig.main) { r.v.set(0, 0, 0); r.w.set(0, 0, 0); r.writeVel(); }
   }
   dropped = 0;
+  /** Taken out of the world. */ gone = false; /** Whoever last hurt him. */ lastBy = -1;
   /** Steps out of the saddle, or is thrown from it. */
   unhorse: (thrown: boolean) => void = () => {};
   /** A levelled lance with a running horse behind it. */

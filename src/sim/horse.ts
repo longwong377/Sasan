@@ -128,6 +128,12 @@ export class Horse {
     this.emit({ type: 'beast', horse: this.id, by, pos: { x: pos.x, y: pos.y, z: pos.z }, harm, stopped: iron && j < 20, dead: false });
     if (this.life <= 0 || (typeof where === 'number' && this.legs[where] >= 1)) this.die(); else if (harm > 0.03) this.startle(0.25 + harm); return harm;
   }
+  /** Taken out of the world. */ away = false;
+  owns(r: Rigid) { return r === this.body || this.limp.includes(r); }
+  remove() {
+    if (this.away) return; this.away = true; for (const c of this.joints) this.ctx.system.RemoveConstraint(c); this.joints.length = 0; const bi = this.ctx.bi;
+    if (!this.dead) bi.RemoveBody(this.body.body.GetID()); bi.DestroyBody(this.body.body.GetID()); for (const r of this.limp) { bi.RemoveBody(r.body.GetID()); bi.DestroyBody(r.body.GetID()); } this.limp.length = 0;
+  }
   die() {
     if (this.dead) return; const B = this.pose(1), v = this.body.v.clone(), w = this.body.w.clone(); this.dead = true; this.bleeding = 0; this.emit({ type: 'beast', horse: this.id, by: -1, pos: { x: this.p.x, y: 1, z: this.p.z }, harm: 1, stopped: false, dead: true });
     const add = (bone: number, pts: Vector3[], m: number) => { const o = B[bone], r = new Rigid(makeBody(this.ctx, lumps([pts])!, o.p, o.q, Layer.RAGDOLL, m, this.group, 0, 0.7, 0), m); r.v.copy(v).add(t1.copy(r.com).sub(this.p).applyQuaternionCross(w)); r.w.copy(w); r.writeVel(); this.limp.push(r); this.half.set(bone, this.limp.length - 1); return r; };

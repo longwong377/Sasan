@@ -14,6 +14,9 @@ export class Hud {
   say(l: Line | null) {
     if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 2) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 4200);
   }
+  private lines = '';
+  /** How much of each side still stands; a negative number hides the scales. */
+  field(ours: number, theirs: number, felled: number) { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? String(felled) : ''; }
   call(t: string, ms: number) { const c = $('call'); c.textContent = t; c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
   clear() { this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }

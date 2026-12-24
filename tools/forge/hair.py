@@ -39,5 +39,16 @@ def beard(length=.030, point=.35):
     flow = lambda p: (np.arctan2(p[:, 0], -(p[:, 2] + .010)) * .075 + .004 * np.sin(p[:, 1] * 95), p[:, 1])
     def clip(v): a = np.arctan2(np.abs(v[:, 0]), -(v[:, 2] + .010)); s = lambda a0, b0, t: (lambda k: k * k * (3 - 2 * k))(np.clip((t - a0) / (b0 - a0), 0, 1)); return np.maximum(v[:, 1] - (1.6005 + .010 * s(.55, 1.2, a) + .028 * s(1.0, 1.55, a)) - .003, a - 1.70)
     return B, d.astype(np.float32), flow, clip
+def turban():
+    """A long cloth wound about the head: overlapping turns on a slant, a low crown, and one end let fall behind."""
+    B = Box(.170, (1.44, 1.865), (-.165, .175), .0018); x, y, z = B.x, B.y, B.z; h = B.clay(man.head, pad=.08); a = np.arctan2(x, -(z - .008)); tilt = .16 * (z - .008); t = y - 1.735 + tilt
+    r = np.sqrt((x / .97) ** 2 + ((z - .010) / 1.10) ** 2); s = t / .034 + a / 6.283 * 2 + .10 * np.sin(a * 2 + 1); k = s - np.floor(s); lap = np.abs(np.sin(np.pi * k)) ** .55; body = .1000 + .0125 * lap + .0045 * np.sin(a * 3 + 1.7)
+    ring = np.maximum(np.sqrt((np.maximum(r - body + .020, 0)) ** 2 + (np.maximum(np.abs(t) - .030, 0) * 1.0) ** 2) - .020, -9); s2 = (x * .8 + z * .6) / .022 + .3 * np.sin(z * 40); crown = np.sqrt((x / .094) ** 2 + ((z - .008) / .108) ** 2 + ((y - 1.745) / .083) ** 2) * .09 - .09 - .0032 * np.abs(np.sin(np.pi * s2)); d = smin(ring, crown, .008)
+    tail = B.seg((.0, 1.70, .118), (.0, 1.585, .118), .026, .032); fold = .004 * np.abs(np.sin((x - .02) * 210)); tail = np.maximum(tail - fold, np.abs(z - .120 - .25 * (1.70 - y) * .12) - .0075 - fold * .5); d = np.minimum(d, np.maximum(tail, 1.555 + .006 * np.sin(x * 160) - y))
+    d = np.maximum(d, -(h + .0005)); return B, d.astype(np.float32), lambda p: (p[:, 0], p[:, 1]), None
+def cloth(p, n, ao):
+    w = lambda q: .00022 * (np.sin(q[:, 1] * 5200) * np.sin(q[:, 0] * 5200)) + .0006 * fbm(q, 60, 2, 3); c = np.array((.62, .56, .45))[None] * (.80 + .28 * fbm(p, 22, 2, 4))[:, None] * (.30 + .70 * ao)[:, None]
+    return dict(color=np.clip(c, 0, 1), normal=bump(p, n, w, .0005), metal=np.zeros(len(p)), rough=np.full(len(p), .92))
 def make(name):
+    if name == 'turban': B, d, flow, clip = turban(); return build(B, d, clip, 1900, 'g_turban', 512, cloth, weights='head')
     fn, tris, size = {'hair': (hair, 1500, 512), 'beard': (beard, 900, 512)}[name]; B, d, flow, clip = fn(); return build(B, d, clip, tris, 'g_' + name, size, paint(flow), label=lambda v, f: np.where(v[f].mean(1)[:, 2] < (.012 if name == 'hair' else -1), 0, 1), weights='head')

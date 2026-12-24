@@ -191,7 +191,15 @@ export class Figure {
   private own = new Set<THREE.BufferGeometry>();
   private trickles: Trickle[] = [];
   private worn: string[];
-  constructor(readonly f: Fighter, readonly kit: Kit) {
+  /** Has this bone left the body? */
+  without(bone: number) { const p = owners[bone]?.[0]?.[0]; return !!p && !this.head.parts[p]; }
+  /** Dress another man in the same clothes: clean, whole, and ready to be seen. */
+  reuse(f: Fighter) {
+    this.f = f; this.stain.clear(); this.trickles.length = 0; this.lost = new WeakMap(); for (const [id, p] of this.pieces) if (id) { p.group.removeFromParent(); this.pieces.delete(id); }
+    const main = this.head; for (const l of [...main.layers]) { const g = this.whole.get(l.id); if (!g) { l.mesh.removeFromParent(); main.layers.splice(main.layers.indexOf(l), 1); continue; } l.mesh.geometry = g; l.mesh.visible = true; } for (const g of this.own) g.dispose(); this.own.clear(); for (const k of main.body.skirt) k.p.y = -9; this.sort();
+  }
+  private whole = new Map<string, THREE.BufferGeometry>();
+  constructor(public f: Fighter, readonly kit: Kit) {
     const ids = (this.worn = kit.pieces.map((p) => p.id)), main = this.piece(0);
     this.mats.set('man', skinMaterial('man', this.stain, kit.skin)); this.dress(main, 'man', geo('man', ids.filter((q) => q !== 'hair' && q !== 'beard')));
     kit.pieces.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
@@ -200,7 +208,7 @@ export class Figure {
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
   private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
     const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
-    to.layers.push({ id, mesh: m }); to.group.add(m); return m;
+    if (id !== 'cap' && !this.whole.has(id)) this.whole.set(id, g); to.layers.push({ id, mesh: m }); to.group.add(m); return m;
   }
   /** Which physical body stands for each part, piece by piece. */
   private sort() { for (const p of this.pieces.values()) p.parts = {}; for (const r of this.f.rig.list) { const p = this.pieces.get(r.chunk); if (p) p.parts[r.part!] = r; } }
@@ -297,7 +305,7 @@ export class Figure {
     }
     return out;
   }
-  hideHead(hide: boolean) { for (const l of this.head.layers) if (['helm_persian', 'helm_roman', 'helm_guard', 'helm_steppe', 'mask', 'aventail', 'neckmail', 'hair', 'beard'].includes(l.id)) l.mesh.visible = !hide; }
+  hideHead(hide: boolean) { for (const l of this.head.layers) if (['helm_persian', 'helm_roman', 'helm_guard', 'helm_steppe', 'mask', 'aventail', 'neckmail', 'hair', 'beard', 'turban'].includes(l.id)) l.mesh.visible = !hide; }
   dispose() { for (const m of this.mats.values()) m.dispose(); this.cap?.dispose(); for (const g of this.own) g.dispose(); this.stain.dispose(); }
 }
 const NOTHING = () => false;

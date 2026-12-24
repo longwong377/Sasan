@@ -123,6 +123,7 @@ input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(f
 input.onKey = (k) => {
   if (!playing || !match) return; const m = match;
   if (m.dummy) { if (MODE_KEYS[k]) { m.dummy.choose(MODE_KEYS[k]); redraw(); return; } if (k === 'KeyT') { m.pace = PACES[(PACES.indexOf(m.pace) + 1) % PACES.length]; redraw(); return; } if (k === 'KeyB') { m.tiring = !m.tiring; m.me.tireless = !m.tiring; redraw(); return; } if (k === 'Backspace') { void play(m.plan); return; } }
+  if (m.battle) { const o = ({ Digit1: 'follow', Digit2: 'hold', Digit3: 'advance', Digit4: 'charge' } as const)[k as 'Digit1']; if (o) { m.order(o); return; } }
   if (k === 'KeyV') { input.lockOn = !input.lockOn; hud.call(input.lockOn ? 'Facing him' : 'Free camera', 900); } else if (k === 'KeyH') { eye.inside = !eye.inside; view.hideHead(0, eye.inside); } else if (k === 'Tab') m.next();
   else if (k === 'Escape') { if (m.over) leave(); else input.onPause(); } else if (k === 'Enter' && m.over) { m.spare(); leave(); }
 };

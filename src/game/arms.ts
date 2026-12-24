@@ -30,6 +30,7 @@ export class Arm {
     const a = this.nocked!; a.visible = nock; if (nock) { T.set(0.016, 0.03, 0.017); D.subVectors(T, N).normalize(); a.quaternion.setFromUnitVectors(Y, D); a.position.copy(N).addScaledVector(D, 0.42); }
   }
   smear(k: number) { this.blood.value = Math.min(1, this.blood.value + k); }
+  clean() { this.blood.value = 0; }
   get gory() { return this.blood.value as number; }
   sync(w: Weapon, alpha: number) { this.mesh.position.lerpVectors(w.prevP, w.p, alpha); this.mesh.quaternion.slerpQuaternions(w.prevQ, w.q, alpha); }
   dispose() { (this.mesh.material as THREE.Material).dispose(); }

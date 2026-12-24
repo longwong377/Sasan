@@ -1,0 +1,93 @@
+// Draws the ranks: every man of a kind in one go, each replaying movements recorded from the real fighters.
+import * as THREE from 'three/webgpu';
+import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, mix, mx_noise_float, normalGeometry, output, positionGeometry, screenCoordinate, smoothstep, step, texture as tex, transformNormalToView, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import type { Battle, Soldier } from '../sim/battle';
+import { KINDS } from '../sim/ranks';
+import { pack, texture, type MeshInfo } from './assets';
+import type { Figure } from './figure';
+import { DARK, FRESH, wet } from './materials';
+import { COATS } from './steed';
+
+interface Clip { row: number; n: number; fps: number; loop: boolean; horse: number; speed: number }
+const CORPSES = 160, { Matrix4: M4, Vector3: V, Quaternion: Q } = THREE;
+let man: { t: THREE.DataTexture; data: Float32Array; bones: number; rows: number } | null = null, beast: { t: THREE.DataTexture; bones: number } | null = null; const clips = new Map<string, Clip>(); let next = 0;
+
+const sheet = (raw: Int16Array, bones: number, rows: number, extra: number) => {
+  const data = new Float32Array((rows + extra) * bones * 8); for (let i = 0, n = rows * bones; i < n; i++) { for (let k = 0; k < 4; k++) data[i * 8 + k] = raw[i * 7 + k] / 32767; for (let k = 0; k < 3; k++) data[i * 8 + 4 + k] = raw[i * 7 + 4 + k] / 4096; data[i * 8 + 7] = 1; }
+  const t = new THREE.DataTexture(data, bones * 2, rows + extra, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return { t, data, bones, rows };
+};
+type Geo = { near: THREE.BufferGeometry; far: THREE.BufferGeometry; shield?: string };
+const geos = new Map<string, Geo>(); let mare: THREE.BufferGeometry | null = null;
+export async function loadCrowd(kinds: string[]) {
+  if (!man) { const p = await pack('crowd'), m = p.meta; man = sheet(p.get(m.man), m.bones, m.rows, CORPSES); beast = sheet(p.get(m.horse), m.hoofed, m.hrows, 0); for (const c of m.clips) clips.set(c.way + ':' + c.name, { row: c.row, n: c.n, fps: c.fps, loop: c.loop, horse: c.horse, speed: c.speed }); }
+  await Promise.all([...new Set(kinds)].map(async (id) => {
+    if (geos.has(id)) return; const p = await pack('c_' + id), make = (m: MeshInfo & { mat: any }) => solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col as never), p.get(m.mat), p.get(m.joints!), p.get(m.weights!), p.get(m.idx), p.get(m.uv)); if (p.meta.shield) texture(`w_${p.meta.shield}_c`, true); geos.set(id, { shield: p.meta.shield, near: make(p.meta.lods[0]), far: make(p.meta.lods[1]) });
+  }));
+  if (!mare && kinds.some((k) => KINDS[k].mount)) { const p = await pack('h_low'), m = p.meta.mesh; const n = m.count, mat = new Uint8Array(n * 2); for (let i = 0; i < n; i++) mat[i * 2 + 1] = 150; mare = solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col), mat, p.get(m.joints), p.get(m.weights), p.get(m.idx)); }
+}
+function solid(q: Uint16Array, m: MeshInfo, nr: Int8Array, col: Uint8Array, mat: Uint8Array, j: Uint8Array, w: Uint8Array, ix: ArrayLike<number>, uv?: Uint16Array) {
+  const n = m.count, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), N = new Float32Array(n * 3), J = new Float32Array(n * 4); for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) { P[i * 3 + k] = m.lo[k] + (q[i * 3 + k] / 65535) * (m.hi[k] - m.lo[k]); N[i * 3 + k] = nr[i * 4 + k] / 127; }
+    // The two bones that matter most.
+    let a = 0, b = 1; for (let k = 0; k < 4; k++) if (w[i * 4 + k] > w[i * 4 + a]) a = k; b = a ? 0 : 1; for (let k = 0; k < 4; k++) if (k !== a && w[i * 4 + k] > w[i * 4 + b]) b = k; const s = w[i * 4 + a] + w[i * 4 + b] || 1; J.set([j[i * 4 + a], j[i * 4 + b], w[i * 4 + a] / s, 0], i * 4);
+  }
+  if (uv) g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('tone', new THREE.BufferAttribute(col, 3, true)); g.setAttribute('mat', new THREE.BufferAttribute(mat, 2, true)); g.setAttribute('jw', new THREE.BufferAttribute(J, 4)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(ix), 1)); return g;
+}
+
+/** One kind of man (or horse) at one level of detail. */
+class Rank {
+  readonly mesh: THREE.Mesh; readonly at: THREE.InstancedBufferAttribute; readonly pose: THREE.InstancedBufferAttribute; readonly hue: THREE.InstancedBufferAttribute; n = 0; private g: THREE.InstancedBufferGeometry;
+  constructor(base: THREE.BufferGeometry, rows: { t: THREE.DataTexture }, max: number, horse: boolean, shadow: boolean, shield?: string) {
+    const g = (this.g = new THREE.InstancedBufferGeometry()); g.index = base.index; for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k]); g.instanceCount = 0;
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.pose = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.hue = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); for (const a of [this.at, this.pose, this.hue]) a.setUsage(THREE.DynamicDrawUsage);
+    const m = new THREE.MeshStandardNodeMaterial(), A: any = instancedBufferAttribute(this.at, 'vec4'), F: any = instancedBufferAttribute(this.pose, 'vec4'), H: any = instancedBufferAttribute(this.hue, 'vec4'), jw: any = attribute('jw', 'vec4'), P: any = positionGeometry, N: any = normalGeometry;
+    const at = (b: any, r: any, k: number): any => (tex(rows.t) as any).load(ivec2(b.mul(2).add(k).toInt(), r.toInt())), turn = (q: any, v: any): any => v.add(q.xyz.cross(q.xyz.cross(v).add(v.mul(q.w))).mul(2));
+    const move = (r: any) => { const a = at(jw.x, r, 0).toVar(), b = at(jw.x, r, 1).toVar(), c = at(jw.y, r, 0).toVar(), d = at(jw.y, r, 1).toVar(); return { p: mix(turn(c, P.mul(d.w)).add(d.xyz), turn(a, P.mul(b.w)).add(b.xyz), jw.z).toVar(), n: mix(turn(c, N), turn(a, N), jw.z).toVar() }; };
+    const x = move(F.x), y = move(F.y), p = mix(x.p, y.p, F.z), n = mix(x.n, y.n, F.z), cs = (A.w as any).cos(), sn = (A.w as any).sin(), spin = (v: any): any => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
+    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, 0, A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y, 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); m.normalNode = nn.div(nn.length().max(0.05)).add(folds).normalize();
+    const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5), plates = (pb.y.mul(210) as any).sin().mul(0.5).add(0.5).mul((pb.x.mul(130) as any).sin().mul(0.25).add(0.75));
+    const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : c.mul(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x))), shade = mix(speck.mul(horse ? 0.2 : 0.3).add(0.85), plates.mul(0.75).add(0.4), smoothstep(0.35, 0.7, Mt.x)); void cloth; const suv: any = shield ? varying((uv() as any).mul(2).sub(1), 'v_suv') : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y))) : q);
+    const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
+    const grain = screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715)).fract().mul(52.9829189).fract();
+    m.colorNode = Fn(() => { If(ghost.greaterThan(grain), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true;
+  }
+  put(x: number, y: number, z: number, yaw: number, a: number, b: number, k: number, gore: number, r: number, g: number, bl: number, size: number) { const i = this.n++ * 4; this.at.array.set([x, y, z, yaw], i); this.pose.array.set([a, b, k, gore], i); this.hue.array.set([r, g, bl, size], i); }
+  begin() { this.n = 0; } end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const a of [this.at, this.pose, this.hue]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
+  dispose() { this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+const step0 = (g: any) => smoothstep(0.0, 0.02, g);
+
+interface Show { clip: string; row: number; from: number; fade: number; hoof: number }
+export class Crowd {
+  readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private shows = new Map<Soldier, Show>(); private cloths: THREE.Color[]; detail = 26;
+  private dead = new Map<Soldier, { x: number; z: number }>();
+  constructor(readonly b: Battle) {
+    const kinds = new Map<string, number>(); for (const s of b.men) kinds.set(s.k.id, (kinds.get(s.k.id) ?? 0) + 1);
+    for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length, true, true); }
+    if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
+  }
+  sync(alpha: number, dt: number, eye: THREE.Vector3) {
+    const me = this.b.me.pos, ex = me.x - eye.x, ez = me.z - eye.z, el = Math.max(0.5, Math.hypot(ex, ez));
+    for (const [a, b] of this.ranks.values()) { a.begin(); b.begin(); } this.horses?.begin(); const near2 = this.detail ** 2;
+    for (const s of this.b.men) {
+      if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(s.k.id)!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = this.cloths[Math.floor(s.seed * 97) % this.cloths.length], size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
+      // Anyone between the eye and the player thins out.
+      const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el, veil = s.st === 'down' ? 0 : Math.max(0, Math.min(0.93, 1.9 - Math.hypot(x - eye.x, z - eye.z) * 0.9), along > 0 && along < el - 0.3 && off < 0.95 ? Math.min(0.9, (0.95 - off) * 2.4) : 0);
+      if (s.still >= 0) { const c = this.dead.get(s)!; r.put(c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
+      let c = clips.get(s.k.way + ':' + s.clip) ?? clips.get(s.k.way + ':idle')!; let v = this.shows.get(s); if (!v) this.shows.set(s, (v = { clip: s.clip, row: 0, from: c.row, fade: 1, hoof: 0 })); if (v.clip !== s.clip) { v.clip = s.clip; v.from = v.row; v.fade = 0; }
+      const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7);
+      if (!s.riderless) { if (v.fade < 1) r.put(x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
+      if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
+    }
+    for (const [a, b] of this.ranks.values()) { a.end(); b.end(); } this.horses?.end();
+  }
+  /** A real man is laid among the fallen: keep the very pose he lies in. */
+  freeze(s: Soldier, fig: Figure) {
+    const m = man!, row = m.rows + (next++ % CORPSES), B = m.bones, p = new V(), q = new Q(), z = new V(), mm = new M4(), c = fig.f.pos; const skel = fig.head.body.skel, bones = fig.head.body.bones; fig.sync(1, 0); const o = row * B * 8;
+    for (let i = 0; i < bones.length; i++) { mm.multiplyMatrices(bones[i].matrixWorld, skel.boneInverses[i]).decompose(p, q, z); m.data.set([q.x, q.y, q.z, q.w, p.x - c.x, p.y, p.z - c.z, fig.without(i) ? 0 : 1], o + i * 8); } for (let i = bones.length; i < B; i++) m.data.set([0, 0, 0, 1, 0, -3, 0, 0], o + i * 8);
+    m.t.needsUpdate = true; s.still = row; this.dead.set(s, { x: c.x, z: c.z });
+  }
+  dispose() { for (const r of this.ranks.values()) for (const k of r) k.dispose(); this.horses?.dispose(); this.group.removeFromParent(); }
+}
+const COAT = COATS.map((c) => new THREE.Color(c.body).multiplyScalar(1.15));

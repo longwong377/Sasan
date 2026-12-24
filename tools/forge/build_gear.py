@@ -19,7 +19,7 @@ def soft(name, B):
     s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
 def solid(name, m): p = M.Pack(); p.meta['mesh'] = p.mesh(m, m.j, m.k); p.save('g_' + name); say(name, len(m.f))
 def hardpiece(name):
-    if name in ('hair', 'beard'): import hair; return solid(name, hair.make(name))
+    if name in ('hair', 'beard', 'turban'): import hair; return solid(name, hair.make(name))
     B = Hd.Box(.135, (1.50, 1.88), (-.155, .15), .0015)
     if name == 'helm_persian': D = Hd.Dome(); d, s = Hd.spangenhelm(B, D); solid(name, Hd.build(B, d, None, 2300, 'g_' + name, 1024, Hd.helmet_paint(B, s)))
     if name == 'helm_guard': D = Hd.Dome(h=.158, p=2.1, q=1.35); d, s = Hd.spangenhelm(B, D); solid(name, Hd.build(B, d, None, 2300, 'g_' + name, 1024, Hd.helmet_paint(B, s, Hd.GOLD * .96, Hd.SILVER)))
