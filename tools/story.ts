@@ -53,7 +53,7 @@ async function fight(s: G.Saga, bot: BotName, seed: number) {
 }
 /** One scene on its own, met by a hero as well found as most are by then. */
 async function alone(id: string, seed: number, bot: BotName): Promise<Leg[]> {
-  const q = G.sceneById(id), s = G.newSaga(seed, 'burzen'), g = makeRng(seed * 7 + 1); s.act = q.acts[0] ?? 3; s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.scene = id; s.stage = 'ready'; s.hero.harness = [...G.FIRST_HARNESS, ...['cuirass', 'vambraces', 'greaves', 'shoulders', 'aventail'].slice(0, 1 + s.act * 2)];
+  const q = G.sceneById(id), s = G.newSaga(seed, 'burzen'), g = makeRng(seed * 7 + 1); s.act = q.acts[0] ?? Math.max(0, ACTS.findIndex((a) => Object.values(a.fixed ?? {}).includes(id) || JSON.stringify(a).includes(`"${id}"`))) ; s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.scene = id; s.stage = 'ready'; s.hero.harness = [...G.FIRST_HARNESS, ...['cuirass', 'vambraces', 'greaves', 'shoulders', 'aventail'].slice(0, 1 + s.act * 2)];
   for (let i = 0; i < 1 + s.act * 3; i++) { const b = BOONS[Math.floor(g() * BOONS.length)].id; s.hero.boons[b] = (s.hero.boons[b] ?? 0) + 1; }
   const { rep, time, how } = await fight(s, bot, seed * 31); return [{ act: s.act, id, row: q.row, won: rep.won, time, blood: rep.blood, how, armour: s.hero.harness.length, boons: 0 }, { act: s.act, id: '', row: '', won: rep.won, time: 0, blood: 0, how: '', armour: 0, boons: 0 }];
 }
