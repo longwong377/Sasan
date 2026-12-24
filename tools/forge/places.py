@@ -4,13 +4,11 @@ from build import A, Build, Frame, arch, rect
 from noise import fbm
 
 def ring(n, r, y=0., a0=0.): t = np.linspace(0, 2 * np.pi, n, endpoint=False) + a0; return np.stack([r * np.sin(t), np.full(n, y), r * np.cos(t)], 1)
-def ground(b, mat, R, inner=13., n=26, wave=None):
-    """Floor: fine squares where the fight is, a coarse skirt beyond."""
+def ground(b, mat, R, inner=13., n=26, wave=None, out=16, dens=.35):
+    """Floor: fine squares where the fight is, and a skirt beyond that shares its edges, so that no crack opens on a slope."""
     x = np.linspace(-inner, inner, n + 1); X, Z = np.meshgrid(x, -x); Y = np.zeros_like(X) if wave is None else wave(X, Z); b.sheet(mat, np.stack([X, Y, Z], -1), np.stack([X, -Z], -1), dens=1.7)
-    for sx, sz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        q = np.array([[-R, inner], [R, inner], [R, R], [-R, R]]) if sx == 0 else np.array([[-inner, inner], [inner, inner], [inner, R], [-inner, R]]); q = q * [1, 1] if sx == 0 else q
-        g = np.linspace(0, 1, 13); P = np.array([[(q[0] * (1 - s) + q[1] * s) * (1 - t) + (q[3] * (1 - s) + q[2] * s) * t for s in g] for t in np.linspace(0, 1, 7)]); a, c = P[..., 0], P[..., 1]; X, Z = (a * (sz or 1), c * sz) if sx == 0 else (c * sx, -a * sx); X, Z = (X, Z); Y = np.full_like(X, -.0) if wave is None else wave(X, Z)
-        G = np.stack([X, Y, Z], -1); b.sheet(mat, G, np.stack([X, -Z], -1), flip=np.cross(G[0, 1] - G[0, 0], G[1, 0] - G[0, 0])[1] < 0, dens=.35)
+    far = inner + (R - inner) * np.linspace(0, 1, out + 1) ** 1.35; mid = x if n <= 40 else x[::2]; L = np.concatenate([-far[::-1], mid[1:-1], far])
+    for xs, zs in ((L, far[::-1]), (L, -far), (-far[::-1], mid[::-1]), (far, mid[::-1])): X, Z = np.meshgrid(xs, zs); Y = np.zeros_like(X) if wave is None else wave(X, Z); b.sheet(mat, np.stack([X, Y, Z], -1), np.stack([X, -Z], -1), smooth=60., dens=dens)
 def cornice(b, fr, x0, x1, y, out=.16, h=.22, mat='plaster', back=0.): b.sweep(mat, [(x0, y), (x1, y)], [(0, back), (0, out * .35), (h * .35, out * .5), (h * .5, out), (h, out), (h, -.5)], fr, smooth=25.)
 def band(b, fr, mat, x0, x1, y, h, w=.05):
     """Carved strip standing a little proud of the wall."""
@@ -39,13 +37,13 @@ def shield(b, p, n, r=.42, mat='shield'):
     n = n / np.linalg.norm(n); u = np.cross(A(0, 1, 0), n); u /= np.linalg.norm(u); v = np.cross(n, u); a = np.linspace(0, 2 * np.pi, 25); C = np.cos(a)[:, None] * u + np.sin(a)[:, None] * v; P = [p + n * h + C * q for q, h in ((r, 0), (r, .015), (r * .96, .03), (r * .6, .085), (r * .22, .12), (r * .21, .135), (r * .16, .17), (0.001, .185))]
     b.sheet(mat, P[:5], np.stack([np.stack([np.cos(a), np.sin(a)], 1) * q for q in (1, 1, .96, .6, .22)]) * .5 + .5, dens=.7); b.sheet('bronze', P[4:], dens=.5); b.sheet('shaft', [p + C * 0.001, p + C * r], dens=.4)
 def rug(b, x0, x1, z0, z1, y, mat='rug', fringe=True): b.plate(mat, Frame((0, y, 0), '+y'), rect(x0, x1, -z1, -z0), depth=.02, off=(-x0, z1), dens=1.2)
-def cypress(b, x, z, H=8., r=.85, seed=1):
+def cypress(b, x, z, H=8., r=.85, seed=1, y0=0., bole=1.):
     """Flame-shaped evergreen: dark core and hundreds of leaf sprays."""
-    g = np.random.default_rng(seed); b.lathe('bark', [(.14, 0), (.11, .5), (.10, 1.0)], (x, 0, z), 8, dens=.3); prof = lambda t: r * np.sin(np.pi * np.clip(t, 0, 1) ** .62) ** .85 * (1 - .25 * t) + .02
-    n = int(H * 62); t = (np.arange(n) + g.random(n)) / n; a = np.arange(n) * 2.39996 + g.random(n) * .5; R = prof(t) * g.uniform(.62, .98, n); y = .45 + t * (H - .5); d = np.stack([np.sin(a), np.zeros(n), np.cos(a)], 1); P, N, U = [], [], []
+    g = np.random.default_rng(seed); b.lathe('bark', [(.17 * H / 8, -.3), (.13 * H / 8, .4), (.11 * H / 8, bole + .4), (.03, H * .6)], (x, y0, z), 8, dens=.3); prof = lambda t: r * np.sin(np.pi * np.clip(t, 0, 1) ** .62) ** .85 * (1 - .25 * t) + .02
+    n = int(H * 105); t = (np.arange(n) + g.random(n)) / n; a = np.arange(n) * 2.39996 + g.random(n) * .5; R = prof(t) * (1 - .42 * g.random(n) ** 1.6); y = .45 + y0 + (bole - 1.) + t * (H - .5 - (bole - 1.)); d = np.stack([np.sin(a), np.zeros(n), np.cos(a)], 1); P, N, U = [], [], []
     for i in range(n):
-        o = d[i] * R[i] + A(x, y[i], z); s = g.uniform(.34, .60) * (1 - .35 * t[i]); up = A(0, 1, 0) * .94 + d[i] * .30 + g.normal(0, .08, 3); up /= np.linalg.norm(up); tw = a[i] + g.uniform(-.7, .7); u = A(np.cos(tw), 0, -np.sin(tw)); Q = [o - u * s * .45 - up * s * .5, o + u * s * .45 - up * s * .5, o + u * s * .45 + up * s * .8, o - u * s * .45 + up * s * .8]; k = g.integers(0, 2); P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [d[i] * .8 + A(0, .45, 0)] * 6; U += [(k / 2, 0), (k / 2 + .5, 0), (k / 2 + .5, 1), (k / 2, 0), (k / 2 + .5, 1), (k / 2, 1)]
-    b.cards.append((np.array(P), np.array(N), np.array(U), np.repeat(np.clip(R / prof(t), .3, 1), 6)))
+        o = d[i] * R[i] + A(x, y[i], z); s = g.uniform(.26, .46) * (1 - .30 * t[i]); up = A(0, 1, 0) * .94 + d[i] * .30 + g.normal(0, .08, 3); up /= np.linalg.norm(up); tw = a[i] + g.uniform(-.7, .7); u = A(np.cos(tw), 0, -np.sin(tw)); Q = [o - u * s * .45 - up * s * .5, o + u * s * .45 - up * s * .5, o + u * s * .45 + up * s * .8, o - u * s * .45 + up * s * .8]; k = g.integers(0, 2); P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [d[i] * .8 + A(0, .45, 0)] * 6; U += [(k / 4, 0), (k / 4 + .25, 0), (k / 4 + .25, 1), (k / 4, 0), (k / 4 + .25, 1), (k / 4, 1)]
+    b.cards.append((np.array(P), np.array(N), np.array(U), np.repeat(np.clip(.34 + .66 * (R / prof(t) - .58) / .40 + g.uniform(-.10, .06, n), .3, 1), 6)))
 
 def yard():
     """A noble family's court: great open hall to the north, columned walks either side, the gate to the south. Late sun."""

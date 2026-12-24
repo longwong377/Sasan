@@ -1,13 +1,14 @@
 // Plays the sounds the foundry makes: which take, how far off, through what air, and how many at once.
 import { BANK, making, reroll, type Ground } from './foundry';
 type P = { x: number; y: number; z: number };
-type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait';
+type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 interface Look { wet: number; len: number; dull: number; wind: number; fire: number; floor: Ground; hoof: 'earth' | 'stone' | 'wood'; beds?: [string, number][]; /** A bird of prey, now and then. */ kite?: number }
 const AIRS: Record<Air, Look> = {
   yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.05, fire: 0, floor: 'earth', hoof: 'earth', beds: [['birds', 0.10]] }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.26, fire: 0.5, floor: 'snow', hoof: 'earth' },
   vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.035, fire: 0.22, floor: 'stone', hoof: 'stone' }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.15, fire: 0, floor: 'sand', hoof: 'earth', kite: 0.05 },
   valley: { wet: 0.10, len: 2.4, dull: 1500, wind: 0.13, fire: 0, floor: 'grass', hoof: 'earth', beds: [['birds', 0.08]], kite: 0.05 }, shore: { wet: 0.04, len: 0.9, dull: 1900, wind: 0.09, fire: 0, floor: 'mud', hoof: 'earth', beds: [['river', 0.08], ['birds', 0.05]] },
+  dara: { wet: 0.08, len: 1.6, dull: 1800, wind: 0.14, fire: 0.05, floor: 'earth', hoof: 'earth', kite: 0.05 }, desert: { wet: 0.02, len: 0.6, dull: 1900, wind: 0.19, fire: 0, floor: 'sand', hoof: 'earth', kite: 0.05 },
   strait: { wet: 0.05, len: 1.0, dull: 1900, wind: 0.13, fire: 0, floor: 'sand', hoof: 'earth', beds: [['river', 0.13]], kite: 0.03 },
   mill: { wet: 0.14, len: 0.9, dull: 2400, wind: 0.05, fire: 0.3, floor: 'earth', hoof: 'earth', beds: [['night', 0.10], ['river', 0.14]] }, town: { wet: 0.12, len: 0.9, dull: 2200, wind: 0.10, fire: 1, floor: 'earth', hoof: 'stone' },
   passage: { wet: 0.3, len: 2.2, dull: 2000, wind: 0.13, fire: 0.1, floor: 'stone', hoof: 'stone' }, bridge: { wet: 0.06, len: 0.8, dull: 2200, wind: 0.17, fire: 0.05, floor: 'wood', hoof: 'wood', beds: [['river', 0.30]] },
@@ -26,7 +27,9 @@ export class Sound {
     if (this.ctx) this.enter(this.air);
   }
   /** One take of a sound, somewhere. Far things are quieter, duller, later, and more echo than blow. */
+  /** For those who read what others hear. */ heard: ((name: string, p: P) => void) | null = null;
   play(name: string, p: P, gain: number, o: { rate?: number; wait?: number; vary?: number } = {}) {
+    this.heard?.(name, p);
     const c = this.ctx, l = this.takes.get(name); if (!c || !l?.length) return; const e = this.ear(p), g0 = gain * e.near; if (g0 < 0.004 || (this.live > 36 && g0 < 0.12) || this.live > 60) return; const was = this.used.get(name) ?? 0, k = l.length > 1 ? (was + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length : 0; this.used.set(name, k);
     const s = c.createBufferSource(), g = c.createGain(), n = c.createStereoPanner(), v = o.vary ?? 0.06; s.buffer = l[k]; s.playbackRate.value = (o.rate ?? 1) * rnd(1 - v, 1 + v); g.gain.value = g0; n.pan.value = e.pan; s.connect(g); let out: AudioNode = g; if (e.far > 5 || (e.behind ?? 0) > 0.2) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(700, 17000 * Math.exp(-Math.max(0, e.far - 5) / 17) * (1 - 0.72 * (e.behind ?? 0))); g.connect(f); out = f; } /* ears face forward: what is behind you is duller */ out.connect(n); n.connect(this.dry);
     if (e.far > 9) { const w = c.createGain(); w.gain.value = Math.min(1.5, (e.far - 9) / 20); n.connect(w).connect(this.echo); } this.live++; s.onended = () => { this.live--; n.disconnect(); }; s.start(c.currentTime + (o.wait ?? 0) + (e.far > 8 ? e.far / 340 : 0));

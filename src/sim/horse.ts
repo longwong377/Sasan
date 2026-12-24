@@ -51,7 +51,7 @@ export class Horse {
   /** 1 whole, 0 finished; and each leg's hurt, in the order of LEGS. */
   life = 1; readonly legs = [0, 0, 0, 0]; bleeding = 0; wind = 1; dead = false; limp: Rigid[] = []; protected joints: JoltNS.Constraint[] = [];
   /** Iron on the front half. */ barded: boolean;
-  rear = 0; protected clock = 0; time = 0; protected fear = 0; protected toss = 0; protected lean = 0;
+  rear = 0; toss = 0; protected clock = 0; time = 0; protected fear = 0; protected lean = 0;
   /** How it is going: the turn of the stride, and how much of it is walk, trot and gallop. The rider moves with these. */
   readonly beat = { c: 0, walk: 0, trot: 0, run: 0 }; /** Neck, crest and tail are heavy, and arrive late. */ private late = { neck: 0, neckV: 0, side: 0, sideV: 0, tail: 0, tailV: 0, was: 0, acc: 0 };
   readonly feet: { pos: Vector3; from: Vector3; down: boolean; t: number }[] = [];
@@ -74,6 +74,7 @@ export class Horse {
   step(dt: number) {
     this.time += dt; const b = this.body; if (this.dead) { this.struggle(dt); return; } b.readVel();
     if (this.bleeding > 0) { this.life -= this.bleeding * dt; if (this.life <= 0) { this.die(); return; } }
+    this.nudge.x *= 1 - 6 * dt; this.nudge.z *= 1 - 6 * dt; this.tossed += (this.toss - this.tossed) * Math.min(1, dt * 7); this.reared = this.rear > 0 ? Math.sin(Math.PI * smooth(0, 1.25, 1.25 - this.rear)) : this.reared * (1 - 6 * dt);
     this.fear = Math.max(0, this.fear - 0.25 * dt); this.toss = Math.max(0, this.toss - 1.4 * dt); this.rear = Math.max(0, this.rear - dt);
     const lame = Math.max(...this.legs), hurt = (1 - 0.55 * lame) * (0.6 + 0.4 * this.life), go = this.rear > 0 ? 0 : this.rider < 0 && this.fear > 0.05 ? 0.6 : this.reins.go;
     const want = (go < 0 ? 1.4 * go : go * this.k.top * (0.62 + 0.38 * smooth(0, 0.3, this.wind))) * hurt, fast = Math.abs(this.speed);
@@ -82,7 +83,7 @@ export class Horse {
     const rate = this.k.turn / (1 + 0.14 * fast), wantTurn = this.rear > 0 ? 0 : -this.reins.turn * rate; this.yawRate += clamp(wantTurn - this.yawRate, -7 * dt, 7 * dt); this.heading = wrap(this.heading + this.yawRate * dt);
     // What pushed us back since the last step slows us for real.
     const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading), along = b.v.x * fx + b.v.z * fz; if (this.speed > 0.5 && along < this.speed - 1.2) this.speed = Math.max(along + 0.6, this.speed - 30 * dt);
-    const dvx = fx * this.speed - b.v.x, dvz = fz * this.speed - b.v.z, l = Math.hypot(dvx, dvz), most = 26 * dt, k = l > most ? most / l : 1; b.v.x += dvx * k; b.v.z += dvz * k;
+    const dvx = fx * this.speed + this.nudge.x - b.v.x, dvz = fz * this.speed + this.nudge.z - b.v.z, l = Math.hypot(dvx, dvz), most = 26 * dt, k = l > most ? most / l : 1; b.v.x += dvx * k; b.v.z += dvz * k;
 
     const g = this.gait(fast), moving = fast > 0.2 || Math.abs(this.yawRate) > 0.25; let off = 0; for (let i = 0; i < 4; i++) { const r = this.rest(i, t1); off = Math.max(off, Math.hypot(r.x - this.feet[i].pos.x, r.z - this.feet[i].pos.z)); }
     if (moving || off > 0.14 || this.feet.some((f) => !f.down)) this.clock += g.f * dt * (moving ? 1 : 1.2);
@@ -117,9 +118,9 @@ export class Horse {
   pose(a = 1) {
     const B = this.bones; if (this.dead) { this.fallen(a); return B; }
     const b = this.body, v = Math.abs(this.speed), c = this.clock * Math.PI * 2, ca = smooth(4.4, 6, v), ga = smooth(5, 11, v), wk = Math.min(1, v) * (1 - smooth(1.8, 2.8, v)), T = B[0]; T.p.lerpVectors(b.prevP, b.p, a); T.q.slerpQuaternions(b.prevQ, b.q, a);
-    const idle = Math.sin(this.time * 0.7 + this.id) * (1 - Math.min(1, v)), up = this.rear > 0 ? 1 : 0;
+    const idle = Math.sin(this.time * 0.7 + this.id) * (1 - Math.min(1, v)), up = this.reared;
     const kid = (n: string, rx: number, ry = 0, rz = 0) => { const i = this.k.id[n], d = this.k.bones[i], P = B[d.p]; t1.copy(this.k.at[i]).sub(this.k.at[d.p]).applyQuaternion(P.q).add(P.p); B[i].p.copy(t1); B[i].q.copy(P.q).multiply(qa.setFromAxisAngle(Y, ry)).multiply(qa.setFromAxisAngle(X, rx)); if (rz) B[i].q.multiply(qa.setFromAxisAngle(Z, rz)); };
-    const L = this.late, tr = this.beat.trot; kid('rump', -0.15 * ca * Math.sin(c - 0.4) + 0.02 * wk * Math.sin(2 * c), -L.side * 0.35, 0.055 * wk * Math.sin(c + 0.2) + 0.03 * tr * Math.sin(c)); const turn = L.side, nod = 0.085 * wk * Math.sin(2 * c + 0.8) + 0.035 * tr * Math.sin(2 * c) + 0.13 * ca * Math.sin(c + 2.4) + L.neck, low = -0.10 * wk - 0.42 * ga, toss = this.toss * 0.35 * Math.sin(this.time * 14) + 0.25 * up;
+    const L = this.late, tr = this.beat.trot; kid('rump', -0.15 * ca * Math.sin(c - 0.4) + 0.02 * wk * Math.sin(2 * c), -L.side * 0.35, 0.055 * wk * Math.sin(c + 0.2) + 0.03 * tr * Math.sin(c)); const turn = L.side, nod = 0.085 * wk * Math.sin(2 * c + 0.8) + 0.035 * tr * Math.sin(2 * c) + 0.13 * ca * Math.sin(c + 2.4) + L.neck, low = -0.10 * wk - 0.42 * ga, toss = this.tossed * 0.3 * Math.sin(this.time * 9) + 0.25 * up;
     kid('neck1', low + nod + 0.03 * idle + toss * 0.4, turn + 0.05 * Math.sin(this.time * 0.43 + this.id * 2) * (1 - Math.min(1, v))); kid('neck2', 0.14 * ga + nod * 0.5 + toss * 0.3, turn * 0.8); kid('head', 0.32 * ga - nod * 0.8 + 0.05 * idle + toss, turn * 0.5);
     const sw = Math.sin(this.time * 1.9 + this.id), wind = 0.25 * smooth(1, 9, v); kid('tail1', wind + 0.08 * ca * Math.sin(c), 0.09 * sw + L.tail); kid('tail2', wind * 1.6 + 0.12 * ca * Math.sin(c - 1), 0.16 * Math.sin(this.time * 1.9 + this.id - 0.8) + L.tail * 1.3, 0.10 * sw + L.tail * 0.5);
     for (let k = 0; k < 4; k++) this.limb(k, B);
@@ -180,6 +181,14 @@ export class Horse {
   /** Which part of the animal a point in its own frame belongs to. */
   where(l: Vector3): Where { return l.z < -0.85 && l.y > 0.35 ? 'head' : l.z < -0.42 ? 'front' : 'body'; }
   /** Something the reins do not ask for. */ mad = 0;
+  /** Pushed aside by another animal. */ readonly nudge = { x: 0, z: 0 }; private tossed = 0; private reared = 0;
+  /** Two animals never share the same ground: they shoulder each other apart and turn their heads away. */
+  crowd(o: Horse, dt: number) {
+    const big = (h: Horse) => h.k.fold < 1, dx0 = this.p.x - o.p.x, dz0 = this.p.z - o.p.z; if (dx0 * dx0 + dz0 * dz0 > (big(this) || big(o) ? 30 : 12)) return; let px = 0, pz = 0, ta = 0, tb = 0; const spots = (h: Horse) => (big(h) ? [-1.9, -0.8, 0.2, 1.1] : [-1.15, -0.6, 0, 0.6]), wide = (h: Horse, i: number) => (big(h) ? (i ? 0.95 : 0.6) : i ? 0.36 : 0.24);
+    spots(this).forEach((za, i) => spots(o).forEach((zb, j) => { const ax = Math.sin(this.heading) * za, az = Math.cos(this.heading) * za, bx = Math.sin(o.heading) * zb, bz = Math.cos(o.heading) * zb, dx = this.p.x + ax - o.p.x - bx, dz = this.p.z + az - o.p.z - bz, d = Math.hypot(dx, dz) || 0.01, deep = wide(this, i) + wide(o, j) - d; if (deep <= 0) return; const x = (dx / d) * deep, z = (dz / d) * deep; px += x; pz += z; ta += az * x - ax * z; tb -= bz * x - bx * z; }));
+    if (!px && !pz) return; const l = Math.hypot(px, pz), k = Math.min(3.2, l * 14) / l, a = big(this) ? 0.05 : big(o) ? 1.6 : 1, b = big(o) ? 0.05 : big(this) ? 1.6 : 1; this.nudge.x += (px * k * a - this.nudge.x) * 0.2; this.nudge.z += (pz * k * a - this.nudge.z) * 0.2; o.nudge.x += (-px * k * b - o.nudge.x) * 0.2; o.nudge.z += (-pz * k * b - o.nudge.z) * 0.2;
+    this.heading = wrap(this.heading + clamp(ta * 6, -1.6, 1.6) * a * dt); o.heading = wrap(o.heading + clamp(tb * 6, -1.6, 1.6) * b * dt);
+  }
   /** An arrow's path: how far along the step it strikes, or -1. */
   shot(p: Vector3, d: Vector3, step: number): { t: number; where: Where } | null {
     if (this.dead) return null; const b = this.body; t1.copy(p).sub(b.p); if (t1.lengthSq() > (2 + step) ** 2) return null; const q = qa.copy(b.q).conjugate(), o = t1.applyQuaternion(q), v = t2.copy(d).applyQuaternion(q);

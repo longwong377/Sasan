@@ -165,6 +165,7 @@ export class World {
   private herd() {
     for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
     for (const f of this.here) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
+    for (let i = 0; i < this.stable.length; i++) { const h = this.stable[i]; if (!h.dead) for (let j = i + 1; j < this.stable.length; j++) if (!this.stable[j].dead) h.crowd(this.stable[j], DT); }
     for (const h of this.stable) { if (h instanceof Elephant) this.herdsman(h); h.step(DT); }
     if (this.tick % 24 === 0) for (const f of this.here) { f.mess.length = 0; if (f.able) for (const o of this.here) if (o !== f && (o.phase === 'down' || o.phase === 'dead') && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 1.8) for (const n of ['pelvis', 'chest', 'head'] as const) if (o.rig.parts[n].p.y < 0.6) f.mess.push(o.rig.parts[n].p); }
   }
@@ -194,7 +195,7 @@ export class World {
     if (h.dead || w.def.shield || w.def.bow) return; const held = w.holder >= 0, att = this.fighters[held ? w.holder : w.thrower]; if (!att || att.id === h.rider || att.mount === h || h.team === att.team) return; if (!(held && (att.phase === 'release' || att.lancing)) && w.flying <= 0) return;
     const key = 'B' + h.id; let done = att.struck; if (!held) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); } if (done.has(key)) return; const speed = vel.length(); if (speed < 2.5) return; done.add(key);
     const lance = held && att.lancing, dir = tC.copy(vel).normalize(), tip = Math.abs(dir.dot(tD.set(0, 1, 0).applyQuaternion(w.q))) > 0.7, e = 0.5 * (w.effMass(pos, dir) + (tip ? (lance ? 8 : 2.2) : 0)) * speed * speed * att.might + (tip ? 0 : 14 * att.strength), l = h.body.toLocal(pos, tE), where = h.where(l);
-    h.hit(where, e * (w.def.sharp ? (tip ? 1.7 : 1) : 0.8), w.def.sharp ? 1 : 0.1, att.id, pos); if (held) { if (!att.landed) { att.landed = true; att.landedAt = att.phaseT; } if (lance) att.recover(0.6); }
+    h.hit(where, e * (w.def.sharp ? (tip ? 1.7 : 1) : 0.8), w.def.sharp ? 1 : 0.1, att.id, pos); if (held) { if (!att.landed) { att.landed = true; att.landedAt = att.phaseT; } if (lance) { att.recover(0.6); att.jar(); } }
   }
   /** Blades swept low can reach a horse's legs, which have no bodies of their own while it stands. */
   private hamstring() {
@@ -405,7 +406,7 @@ export class World {
   /** A blow meets a shield: boards take it, the arm feels it, and the striker is left open. */
   private block(t: Touch) {
     const s = t.a.weapon!.def.shield ? t.a.weapon! : t.b.weapon!, w = s === t.a.weapon ? t.b.weapon! : t.a.weapon!; if (w.def.shield) return;
-    const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); const lance = att.lancing; if ((att.phase !== 'release' && !lance) || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key);
+    const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); const lance = att.lancing; if ((att.phase !== 'release' && !lance) || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key); if (lance) { att.jar(); def.feel('chest', tE.copy(t.vel).normalize(), 0.9); }
     const force = lance ? 18 : momentumAt(att, t.pos), fresh = def.guarding && def.guardT < 0.22, energy = 0.5 * w.effMass(t.pos, tA.copy(t.vel).normalize()) * speed * speed * att.might;
     def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; let weak = att.breaks || force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; const held = weak && def.holds(); if (held) weak = false; def.shake(held ? 0.06 : att.breaks ? 0.5 : weak ? 0.2 : 0.03); if (fresh && !weak) def.fresh();
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
@@ -491,7 +492,7 @@ export class World {
     };
     const felt = Math.min(1.2, Math.max(o.harm * 0.95, Math.min(0.55, b.energy * (cut ? 0.0022 : 0.0034)))); if (live) vic.feel(part, b.dir, felt); if (live && wasUp && vic.team !== att.team && (o.harm > 0.05 || b.energy > 25)) { const lent = (id: string) => this.events.push({ type: 'boon', who: att.id, id }); if (b.thrown && att.way?.('arash')) { vic.shake(0.55 + 0.25 * att.way('arash')); lent('arash'); } else if (!b.sure && att.way?.('rostam') && att.charge > 0.85) { vic.shake(0.3 + 0.2 * att.way('rostam')); lent('rostam'); } else if (!b.sure && att.answering && att.way?.('fereydun')) lent('fereydun'); }
     this.events.push(e);
-    if (live) this.loosen(vic, part, b);
+    if (live) this.loosen(vic, part, b); if (!b.thrown && !b.sure && att.mount && b.kind === 'thrust' && att.weapon?.def.couch && b.energy > 30) att.jar();
     if (sever && !this.mild) this.sever(b, s!);
     if (b.thrown && b.w) { if (cut && !s!.through && s!.depth > 0.035) b.w.lodge(r); this.settle(b.w); }
     if (!live || !vic.alive) return;

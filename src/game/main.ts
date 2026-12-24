@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { BotName } from '../sim/bout';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { Sound } from './audio';
-import { Book, WEAPON_PICKS, type House } from './book';
+import { battles, Book, WEAPON_PICKS, type House } from './book';
 import { hero } from './materials';
 import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
@@ -19,7 +19,7 @@ import { OPEN, type PlaceId } from './place';
 import { FOES as PEOPLE } from './people';
 import * as G from './saga';
 import type { Saga } from './saga';
-import { ACTS, SCENES, word } from './scenes';
+import { ACTS, SCENES } from './scenes';
 import { buildKeys, buildPad, buildSettings } from './settings';
 import { gore, View, type Quality } from './view';
 import { cap, hands } from './words';
@@ -27,7 +27,7 @@ import { cap, hands } from './words';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 /** Only in the desktop build: saves in a plain file, a way out, and full screen without asking. */
-const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void; failed?(f: () => void): void } }).desktop;
+const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void; screens?: string[]; window?(w: { full?: boolean; screen?: number }): void; windowed?(f: (on: boolean) => void): void; failed?(f: () => void): void } }).desktop;
 const kept: Record<string, string> = { ...desk?.saves };
 export const store = { get(k: string) { if (desk) return kept[k] ?? null; try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { if (desk) { kept[k] = v; desk.save(k, v); return; } try { localStorage.setItem('sasan:' + k, v); } catch { unsaved(); } } };
 /** A line across the foot of the screen, whatever page is open. */
@@ -39,9 +39,9 @@ desk?.failed?.(unsaved);
 const keeps = () => { if (desk) return true; try { localStorage.setItem('sasan:try', '1'); return localStorage.getItem('sasan:try') === '1'; } catch { return false; } };
 // WebGL 2 is the path that has been looked at.
 const view = new View($('stage'), !params.has('webgpu')), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
-const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true, fps: false, cap: 0 };
-hands.key = (k) => input.label(k); hands.strike = () => (input.pad.live ? input.pad.name('cut').toLowerCase() : input.swapped ? 'right button' : 'left button');
-const tools = { view, sound, hud, eye, input, slow: () => opt.slow };
+const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true, fps: false, cap: 0, speed: 1 };
+hands.key = (k) => input.label(k); hands.strike = () => { const t = input.label('cut'); return /mouse/i.test(t) ? t.toLowerCase().replace('mouse', 'button') : input.pad.live ? t.toLowerCase() : t; };
+const tools = { view, sound, hud, eye, input, slow: () => opt.slow, speed: () => opt.speed };
 
 // ---- choices
 const pick = (box: string, name: string, items: [string, string, string][], first: string) => {
@@ -51,16 +51,20 @@ const pick = (box: string, name: string, items: [string, string, string][], firs
 const chosen = (n: string) => (document.querySelector(`input[name=${n}]:checked`) as HTMLInputElement).value, heft = (id: string) => `${weaponStats(WEAPONS[id]).mass.toFixed(1)} kg`;
 pick('weapons', 'weapon', WEAPON_PICKS.map(([v, t, d]) => [v, t, `${d}. ${heft(v)}`]), 'sasanian-sword');
 pick('offs', 'off', [['', 'Nothing', 'Quick feet, and a free hand to seize a man'], ['shield', 'Small shield', `Light painted boards. ${heft('shield')}`], ['scutum', 'Round shield', `Big Roman boards. ${heft('scutum')}`]], '');
-const PLACES: Partial<Record<string, PlaceId>> = { levy: 'yard', roman: 'garden', hephthalite: 'temple', guard: 'vault', archer: 'garden', daylamite: 'passage', karin: 'temple', mihran: 'yard', hazarmard: 'vault', mubariz: 'plain', amir: 'garden', lancer: 'plain', emperor: 'plain' };
+const PLACES: Partial<Record<string, PlaceId>> = { levy: 'yard', roman: 'garden', hephthalite: 'temple', guard: 'vault', archer: 'garden', daylamite: 'passage', karin: 'temple', mihran: 'yard', hazarmard: 'vault', mubariz: 'desert', amir: 'garden', lancer: 'plain', emperor: 'plain' };
 const TITLE: Record<string, string> = { levy: 'The levy', roman: 'The Roman', hephthalite: 'The Hephthalite', guard: 'The king’s guard', archer: 'The bowman', daylamite: 'The Daylamite', karin: 'The horseman of Karin', mihran: 'Siyavakhsh of Mihran', hazarmard: 'Hazarmard', mubariz: 'The champion', amir: 'Mundhir', lancer: 'The lancer, on horseback', emperor: 'The man on the dun horse' };
 const SINGLE = Object.keys(TITLE); pick('foes', 'foe', SINGLE.map((k) => [k, TITLE[k], PEOPLE[k].about]), 'levy');
-const WARS = SCENES.filter((q) => q.war); pick('wars', 'war', WARS.filter((q) => q.id !== 'blarathonr').map((q) => [q.id, q.title, word(q.text, G.newSaga(1))]), 'nightcamp');
-const KEYS: [string, string][] = [
-  ['Hold left mouse', 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust. Holding longer hits harder.'], ['Hold right mouse', 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
-  ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['In time', 'A guard raised at the last moment, in the right place, throws his weapon wide. After stopping a blow your own next one is faster.'], ['Cut after cut', 'A cut from the other side follows on quicker than the same one again.'], ['Against a shover', 'Stand with your guard up or crouched, and he falls over himself.'], ['W A S D', 'Step. Shift forward runs; Shift with any other step springs that way.'], ['Space, C', 'Jump. Crouch: high cuts pass over you.'], ['X or Alt + step', 'Lean with your feet planted.'], ['Q, F', 'Call off a swing. Kick: it opens a guard, but you must be close.'], ['E', 'Shove, finish a beaten man, take up a weapon, climb into a saddle.'],
-  ['Wheel or Z', 'Next weapon. Bow: hold left mouse to draw, let go to shoot, right mouse eases the string.'], ['G, R, T', 'Seize him. Throw your weapon. Throw a fire pot.'], ['Hold B', 'Bind your worst wounds.'], ['Tab, V, H', 'Next foe. Free the camera. Look through the helmet.'], ['1 2 3 4', 'In a battle: follow me, hold, advance, charge.'],
-], PADS: [string, string][] = [['Cut', 'Hold, push the right stick the way the blade should travel, let go.'], ['Thrust', 'Hold and let go.'], ['Guard', 'Hold. The right stick places it.'], ['Sticks', 'Left walks, right turns.']];
-const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); $('keys').innerHTML = table(KEYS); $('padkeys').innerHTML = table(PADS);
+const WARS = SCENES.filter((q) => q.war && q.id !== 'blarathonr').sort((a, b) => G.fought(a) - G.fought(b)).map((q) => q.id);
+{ const want = params.get('war') ?? store.get('war') ?? ''; battles($('wars'), $('warAbout'), WARS, WARS.includes(want) ? want : 'nightcamp', (id) => single(id, 1, 7, 'sasanian-sword', 'shield').s, (id) => store.set('war', id)); }
+/** The page of controls, in the keys and buttons that are in use. */
+const keysNow = (): [string, string][] => { const k = (c: string) => keyNow(c), l = (...c: string[]) => c.map(k).join(', '), mouse = (c: string) => (/mouse/i.test(k(c)) ? k(c).toLowerCase() : k(c)); return [
+  [`Hold ${mouse('cut')}`, 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust. Holding longer hits harder.'], [`Hold ${mouse('guard')}`, 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
+  ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['In time', 'A guard raised at the last moment, in the right place, throws his weapon wide. After stopping a blow your own next one is faster.'], ['Cut after cut', 'A cut from the other side follows on quicker than the same one again.'], ['Against a shover', 'Stand with your guard up or crouched, and he falls over himself.'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(k).join(' '), `Step. ${k('ShiftLeft')} forward runs; ${k('ShiftLeft')} with any other step springs that way.`], [l('Space', 'KeyC'), 'Jump. Crouch: high cuts pass over you.'], [`${k('KeyX')} + step`, 'Lean with your feet planted.'], [l('KeyQ', 'KeyF'), 'Call off a swing. Kick: it opens a guard, but you must be close.'], [k('KeyE'), 'Shove, finish a beaten man, take up a weapon, climb into a saddle.'],
+  [`Wheel or ${k('KeyZ')}`, `Next weapon. Bow: hold ${mouse('cut')} to draw, let go to shoot, ${mouse('guard')} eases the string.`], [l('KeyG', 'KeyR', 'KeyT'), 'Seize him. Throw your weapon. Throw a fire pot.'], [`Hold ${k('KeyB')}`, 'Bind your worst wounds.'], [l('Tab', 'KeyV', 'KeyH'), 'Next foe. Free the camera. Look through the helmet.'], [['Digit1', 'Digit2', 'Digit3', 'Digit4'].map(k).join(' '), 'In a battle: follow me, hold, advance, charge.'],
+]; }, PADS: [string, string][] = [['Cut', 'Hold, push the right stick the way the blade should travel, let go.'], ['Thrust', 'Hold and let go.'], ['Guard', 'Hold. The right stick places it.'], ['Sticks', 'Left walks, right turns.'], ['Orders', 'In a battle, hold the button and push the right stick: up charges, down holds, left follows, right advances.']];
+/** What a key is called, though a pad is in hand. */
+const keyNow = (c: string) => { const live = input.pad.live; input.pad.live = false; const t = input.label(c); input.pad.live = live; return t; };
+const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); $('padkeys').innerHTML = table(PADS);
 
 // ---- the bout
 const LADDER: BotName[] = ['novice', 'soldier', 'swordsman', 'master']; let fierce = 1;
@@ -109,7 +113,11 @@ const SLOTS = ['saga', 'saga1', 'saga2']; let slot = Math.max(0, Math.min(2, Num
 function fetchSaga(k: string): Saga | null { const t = store.get(k), s = G.load(t); if (t && !s) { store.set(k + '-kept', t); store.set(k, ''); unread = 'One story was saved by another version of the game and cannot be read. It has been put aside, not deleted.'; } return s; }
 let saga: Saga | null = fetchSaga(SLOTS[slot]), house: House = { runs: 0, crowns: 0, best: 0, score: 0, gone: [], tally: {}, deeds: [] }, facing: Plan | null = null; try { house = { ...house, ...JSON.parse(store.get('house') ?? '{}') }; if (typeof house.best !== 'number') house.best = 0; } catch { /* start a new chronicle */ }
 const over = () => saga?.stage === 'crowned' || saga?.stage === 'ended', keep = () => { store.set(SLOTS[slot], saga ? G.save(saga) : ''); store.set('slot', String(slot)); store.set('house', JSON.stringify(house)); };
-let mirrored = '', standing = false;
+let mirrored = '', standing = false, aside = false, asideAt = 0;
+/** From the menu back to the open page. Not within the key press that opened the menu. */
+const reopen = () => { if (!aside || performance.now() - asideAt < 80) return; aside = false; $('menu').hidden = true; setTimeout(() => book.rest(false), 0); };
+/** Put the book on the shelf, and go to the title. */
+const shelve = () => { aside = false; book.hide(); if (match?.plan.still) void demo(); openMenu(false); };
 /** The man himself, in his colours, beside the page. */
 function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
   const H = G.HOUSES.find((h) => h.id === id)!, h = s?.hero, harness = h?.harness ?? [...G.FIRST_HARNESS, ...(H.harness ?? [])], weapon = h?.weapon ?? H.weapon, shield = (h ? h.shield : H.shield) ?? undefined, key = JSON.stringify([l, harness, weapon, shield, h?.name]); standing = true; if (key === mirrored && match?.plan.still) return; mirrored = key;
@@ -117,7 +125,7 @@ function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
 }
 const book = new Book($('book'), {
   fight: face, changed: (s) => { saga = s; house.read = [...new Set([...(house.read ?? []), ...s.seen])]; if (s.stage === 'crowned' || s.stage === 'ended') house.lore = { house: s.house, hero: s.hero.name, end: s.end }; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); feats(ended(s)); keep(); }, found: (id, livery, gift) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery, undefined, house.read ?? [], house.lore ?? null); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); keep(); book.show(saga, null); },
-  close: () => { book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
+  close: () => { if (!over() && saga) { aside = true; asideAt = performance.now(); book.rest(true); openMenu(false); return; } book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {
   if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); tips = new Tips(match!, input, $('lesson'), store.get('tips'), (l) => store.set('tips', l), () => sound.page()); }, () => {});
@@ -144,11 +152,11 @@ function settle() {
 // ---- pages of the menu
 type Page = 'title' | 'fight' | 'war' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
 let page: Page = 'title', from: HTMLElement | null = null;
-function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'houses') houses(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
+function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') $('keys').innerHTML = table(keysNow()); if (p === 'houses') houses(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
 for (const [b, p] of [['toFight', 'fight'], ['toWar', 'war'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => turn('title'));
 /** Three stories side by side. */
 function houses() {
-  $('houses').replaceChildren(...SLOTS.map((k, i) => {
+  aside = false; $('houses').replaceChildren(...SLOTS.map((k, i) => {
     const s = i === slot ? saga : fetchSaga(k), d = document.createElement('div'), h = document.createElement('h3'), p = document.createElement('p'), go = document.createElement('button'); d.className = 'slot'; go.type = 'button';
     h.textContent = s ? `The House of ${s.house}` : 'An empty page'; p.textContent = s ? `${s.hero.name}, ${G.yearOf(s)}. ${ACTS[s.act].title}. ${s.gone.length ? `${s.gone.length} buried. ` : ''}${s.fights} fights.` : 'Nobody’s story yet.'; go.textContent = s ? 'Carry on' : 'Found a house here';
     go.addEventListener('click', () => { keep(); slot = i; saga = s; keep(); sound.start(); facing = null; $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); }); d.append(h, p, go);
@@ -168,7 +176,7 @@ function leave() { if (old) { passed(); return; } if (facing && saga) { settle()
 /** Walking out in the middle. */
 function quit() { if (old) { old = 0; store.set('begun', '1'); stop(); $('menu').hidden = true; book.found(); return; } if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
 function openMenu(result: boolean) {
-  const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused; const r = $('result'); r.hidden = !result;
+  const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused || aside; const r = $('result'); r.hidden = !result;
   if (result && match) {
     const o = match.outcome(), h = document.createElement('h2'), p = document.createElement('p'), ol = document.createElement('ol');
     h.textContent = o.won ? (o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
@@ -187,12 +195,12 @@ function herald(n: number) {
 /** One of the two fights of the opening is over. */
 function passed() { const n = old, won = !!match?.won; stop(); if (n === 1 && won) { herald(2); return; } old = 0; store.set('begun', '1'); fate = won ? 'Your father killed the tarkhan before Herat, and died of it eleven days later. He had not yet paid for the horses.' : `Your father fell before Herat, in the year 588${n === 2 ? ', to the second man' : ''}. He had not yet paid for the horses.`; $('menu').hidden = true; book.found(fate); }
 function labels(result = false) {
-  const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
-  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = paused; $('quit').hidden = !paused; $('quit').textContent = facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toWar', 'toHall']) $(b).hidden = paused; $('learn').classList.toggle('call', !store.get('learned') && !s);
+  const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : aside ? 'Back to the book' : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; const hush = paused || aside; $('menu').classList.toggle('over', aside); $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
+  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
 }
 const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
-$('road').addEventListener('click', () => { sound.start(); if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
-$('go').addEventListener('click', () => void start(duel)); $('goWar').addEventListener('click', () => void start(war)); $('drill').addEventListener('click', () => void start(drill)); $('again').addEventListener('click', () => { if (lastPlan) void start(lastPlan).then(() => { if (lastPlan === lessonPlan) teach(); }); }); $('quit').addEventListener('click', quit);
+$('road').addEventListener('click', () => { sound.start(); if (aside) { reopen(); return; } if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
+$('go').addEventListener('click', () => void start(duel)); $('goWar').addEventListener('click', () => void start(war)); $('drill').addEventListener('click', () => void start(drill)); $('again').addEventListener('click', () => { if (lastPlan) void start(lastPlan).then(() => { if (lastPlan === lessonPlan) teach(); }); }); $('quit').addEventListener('click', () => (aside ? shelve() : quit()));
 $('learn').addEventListener('click', () => void start(lessonPlan).then(teach));
 function teach() {
   $('drills').hidden = $('numbers').hidden = true; $('lesson').hidden = false; lesson = new Lesson(match!, input, $('lesson'), () => sound.page(), () => { store.set('learned', '1'); $('lesson').hidden = true; hud.call('That is all anyone can teach you', 2600); setTimeout(() => { if (match?.dummy && playing) { lesson = null; hud.call('Now a man who means it', 2200); lastPlan = first; void play(first()); } }, 2700); });
@@ -204,7 +212,7 @@ const first = (): Plan => ({ mode: 'fight', place: 'yard', gap: 4.4, opening: 'A
 addEventListener('blur', () => { if (playing) input.onPause(); }); addEventListener('gamepaddisconnected', () => { if (playing && input.pad.live) { input.onPause(); note('The gamepad has gone quiet.', 5000); } });
 input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
-  if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); } return; } const m = match;
+  if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); else reopen(); } return; } const m = match;
   if (coach && !coach.over && (k === 'Backspace' || (input.pad.live && k.startsWith('Digit')))) { coach.skip(); return; }
   if (lesson && !lesson.over) { if (k === 'Backspace' || (input.pad.live && k.startsWith('Digit'))) { lesson.skip(); return; } }
   else if (m.dummy) { if (MODE_KEYS[k]) { m.dummy.choose(MODE_KEYS[k]); redraw(); return; } if (k === 'KeyT') { m.pace = PACES[(PACES.indexOf(m.pace) + 1) % PACES.length]; redraw(); return; } if (k === 'KeyB') { m.tiring = !m.tiring; m.me.tireless = !m.tiring; redraw(); return; } if (k === 'Backspace') { void play(m.plan); return; } }
@@ -215,10 +223,11 @@ input.onKey = (k) => {
 let touched: Element | null = null, asks = 'auto'; const rung = () => (store.get('auto') ?? guess()) as Quality;
 /** A first guess from the graphics chip's own name; the game steps down by itself if that was too kind. */
 function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'medium' : 'high'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return /hd graphics [2-5]\d{3}|mali|adreno|powervr/.test(c) ? 'low' : 'medium'; return few ? 'medium' : 'high'; }
-buildSettings($('sets'), store, {
+const redo = buildSettings($('sets'), store, {
   foeskill: (v) => (fierce = +v), tell: (v) => (hud.tell = v === '1'), words: (v) => (hud.words = +v), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), swapped: (v) => (input.swapped = v === '1'), look: (v) => (input.pad.look = +v), slack: (v) => (input.pad.slack = +v), fx: (v) => sound.setFx(+v), mark: (v) => document.documentElement.style.setProperty('--warn', v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
-  sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
-});
+  speed: (v) => (opt.speed = +v), caps: (v) => (hud.caps = v === '1'), full: (v) => desk?.window?.({ full: v === '1' }), screen: (v) => desk?.window?.({ screen: +v }), shade: (v) => view.setPart('shade', v), crowd: (v) => view.setPart('crowd', v), glow: (v) => view.setPart('glow', v), skins: (v) => view.setPart('skins', v), sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
+}, { desk: !!desk?.window, screens: desk?.screens, extra: (id, v) => { if (id !== 'sharp' && id !== 'picture') return ''; const c = view.renderer.domElement, name = { low: 'Low', medium: 'Medium', high: 'High' }[view.quality]; void v; return `${id === 'picture' ? `Now: ${name}, ` : 'Now: '}drawn at ${c.width} × ${c.height}.${id === 'picture' && view.chip ? ` Graphics: ${view.chip.replace(/^ANGLE \((.*)\)$/, '$1').split(',').slice(0, 2).join(',')}.` : ''}`; } });
+desk?.windowed?.((f) => { store.set('full', f ? '1' : '0'); redo(); });
 buildKeys($('binds'), store, input); buildPad($('padbinds'), store, input);
 /** Down when the machine cannot keep up, and up again when it has had room to spare for a while. A step that failed once is not tried again until next time. */
 const RUNGS: Quality[] = ['low', 'medium', 'high']; let roof = 2;
@@ -240,13 +249,14 @@ view.renderer.onDeviceLost = () => {
 eye.onJolt = (k) => { if (playing && k > 0.15) input.pad.shake(k, 90 + 140 * Math.min(1, k)); };
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
 sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)), far: d, behind: d > 0.5 ? Math.max(0, rt.z / d) : 0 }; };
+sound.heard = (what, p) => { if (playing) { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); hud.caption(what, d < 1.2 ? 0 : rt.z > 0 && Math.abs(rt.x) < rt.z ? 2 : Math.abs(rt.x) < Math.abs(rt.z) * 0.8 ? 0 : Math.sign(rt.x), d); } };
 view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.armour(p, 0.3 + 0.6 * k, true); } };
 
 // ---- frame
 /** How bad things are for you, 0 to 1. */
 function heat(m: Match) { const f = m.me; let h = 0; for (const o of m.world.enemies(f)) if (o.able) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); h += d < 3 ? 0.42 : d < 5 ? 0.22 : 0.08; if (o.phase === 'windup' || o.phase === 'release') h += 0.14; } return Math.min(1, h + (1 - f.blood) * 0.5 + (1 - Math.min(1, f.vit.wits)) * 0.4); }
 function score(dt: number) {
-  const m = match; if (book.open) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${saga?.act ?? 0}` as Theme); }
+  const m = match; if (book.open || aside) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${saga?.act ?? 0}` as Theme); }
   else if (!playing || paused || !m || m.demo) music.set(paused ? 'off' : 'title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight', tuneOf(m)); music.frame(playing && m && !m.over ? heat(m) : 0, dt);
 }
 /** The tune a fight is fought to. */
@@ -265,11 +275,11 @@ function shown(m: Match) {
 }
 function broken() { stop(); view.renderer.setAnimationLoop(null); $('menu').hidden = true; book.hide(); trouble('Something in the game broke. Your story was saved before this fight.', ['Start again', () => location.reload()]); }
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : undefined), now); }
-  if (!match || busy || (book.open && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : reopen()), now); }
+  if (!match || busy || ((book.open || aside) && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
   if (paused) m.still(); else m.frame(dt); if (m.over && playing) jot(); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt); if (playing && !paused && tips && (!coach || coach.over)) tips.frame(dt);
   if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
-  if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.fallen.rig.parts.chest.p, time, dt); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
+  if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.world, m.scene[0], time, dt, m.scene[1]); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
   if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();

@@ -43,7 +43,7 @@ export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | nul
 }
 /** A fight from the story by itself, for anyone who wants only that. */
 export function single(id: string, hard: number, seed: number, weapon: string, shield: string): { s: Saga; foes: Opponent[] } {
-  const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? 3; s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };
+  const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? (G.fought(q) < 602 ? 0 : G.fought(q) < 629 ? 1 : G.fought(q) < 633 ? 2 : 3); s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };
 }
 
 /** A knight has trained since he was seven and the men on the road have not. How much that is worth, by how hard the player wants it: 0 gentle, 1 fair, 2 merciless. Against many he is also allowed some luck. */

@@ -37,7 +37,7 @@ export async function loadFigures(kits: Kit[]) {
   const need = new Set([...CUTS, ...kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id)))].filter((id) => id !== 'hair' && id !== 'beard'));
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
-const CUTS = ['locks', 'crop', 'knot', 'full', 'trim', 'tache'];
+const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'full', 'trim', 'tache'];
 /** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
 const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
 export const shapeOf = (id: string) => shapes.get(id)!;
@@ -173,7 +173,7 @@ export class Skeleton {
     for (const n of LEGS) {
       const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; a1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l, 0).applyQuaternion(T.q);
       for (let k = up ? 1 : 0; k <= 7; k++) {
-        const u = k / 7, r = up ? 0.055 + 0.070 * smooth(0, 0.5, u) : 0.112 - 0.036 * u; t1.copy(a1).addScaledVector(a2, u).sub(root);
+        const u = k / 7, r = up ? 0.060 + 0.046 * smooth(0, 0.5, u) : 0.094 - 0.026 * u; t1.copy(a1).addScaledVector(a2, u).sub(root);
         const e = Math.max(0, Math.abs(t1.dot(sv)) - 0.062); if (e >= r) continue; const re = Math.sqrt(r * r - e * e), o = t1.dot(out), dn = t1.dot(down), far = Math.hypot(o, dn); if (far > L + re || o < -0.16) continue;
         least = Math.max(least, Math.atan2(o, dn) + Math.asin(Math.min(1, re / Math.max(far, 1e-4))) * (far > L ? 1 - (far - L) / re : 1));
       }
@@ -220,6 +220,8 @@ export class Figure {
     this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
     const strands = hairMaterial(this.stain, n.looks), file = (id: string) => (id === 'hair' ? n.looks.mane : id === 'beard' ? n.looks.whiskers : cutOf(kit, id));
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
+    this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));
+    if (!has('hair') && !has('aventail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);

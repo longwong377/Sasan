@@ -11,7 +11,7 @@ import { Crowd, loadCrowd } from './crowd';
 import type { Battle } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { Figure, loadFigures } from './figure';
-import { Drops, gore, GroundMap, Guts, Loose, Motes, Sparks } from './gore';
+import { Drops, gore, GroundMap, Guts, Loose, Motes, Sheets, Sparks } from './gore';
 import type { Kit } from './kits';
 import { loadHorses, Steed } from './steed';
 import { Blaze } from './blaze';
@@ -51,19 +51,19 @@ export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; /** By number, with gaps where a man has left. */ figures: Figure[] = []; private shown: Figure[] = []; private closet = new Map<Kit, Figure[]>(); private rack = new Map<string, { arm: Arm; trail: Trail }[]>(); crowd: Crowd | null = null; kitOf: (id: number) => Kit = () => this.kits[0];
   private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private steeds: (Steed | Tusker)[] = []; private arrows = new Arrows(); private world: World | null = null; private kits: Kit[] = [];
-  private drops = new Drops(); private motes = new Motes(); private sparks = new Sparks(); private guts: Guts[] = []; private loose: Loose[] = []; private feet = new Map<number, number>(); private time = 0;
+  private drops = new Drops(); private sheets = new Sheets(); private motes = new Motes(); private sparks = new Sparks(); private guts: Guts[] = []; private loose: Loose[] = []; private feet = new Map<number, number>(); private time = 0;
   private scale = 1; private slow = 0; private fast = 0; quality: Quality = 'high';
   /** Something heard that only the picture side knows about: a helmet on stone, a splash. */
   onSound: (kind: 'helmet' | 'splat', p: THREE.Vector3, k: number) => void = () => {};
 
   constructor(private host: HTMLElement, forceWebGL: boolean) {
     const r = (this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; host.appendChild(r.domElement);
-    this.scene.add(this.actors, this.arrows.group, this.drops.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
+    this.scene.add(this.actors, this.arrows.group, this.drops.mesh, this.sheets.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
   }
   /** Film-like finish: glow from fire and bright steel, richer contrast, darker corners. Fading senses drain the colour. */
   private pipe: THREE.RenderPipeline | null = null; private glow: any = null; readonly fade: any = uniform(0);
   private finish() {
-    this.pipe?.dispose(); this.pipe = null; if (this.quality === 'low' || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
+    this.pipe?.dispose(); this.pipe = null; if (!(this.apart.glow === 'auto' ? this.quality !== 'low' : this.apart.glow === '1') || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
     const shown: any = renderOutput(c.add(this.glow), THREE.AgXToneMapping, THREE.SRGBColorSpace), grey: any = luminance(shown.rgb), rich = mix(vec3(grey), shown.rgb, float(1.24).sub((this.fade as any).mul(1.0))), curve = rich.mul(rich.mul(rich.mul(-1.05).add(1.6)).add(0.45)).max(0), d = screenUV.sub(0.5).length();
     const out: any = mix(rich, curve, 0.62).mul(smoothstep(0.98, 0.32, d).mul(0.26).add(0.74)); this.pipe = new THREE.RenderPipeline(this.renderer); this.pipe.outputColorTransform = false; this.pipe.outputNode = vec4(out, 1) as any;
   }
@@ -76,7 +76,7 @@ export class View {
   /** Go somewhere. Lights, air and reflections all come from the place. */
   async enter(id: PlaceId, sky?: Sky, away = false) {
     this.camera.far = id === 'strait' ? 640 : 260; this.camera.updateProjectionMatrix();
-    nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); await settled(); next.weather(sky); next.capital(!away);
+    nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); next.setShade(this.level('shade')); await settled(); next.weather(sky); next.capital(!away);
     if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; { const k = next.air?.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = k ? (textureNode(next.sky, equirectUV()) as any).rgb.mul(vec3(...k)) : null; } this.scene.fog = next.fog; this.setBright(this.bright);
     try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
@@ -92,7 +92,7 @@ export class View {
   async populate(w: World, kits: Kit[]) {
     for (const f of this.shown) f.dispose(); for (const l of this.closet.values()) for (const f of l) f.dispose(); this.closet.clear(); for (const l of this.rack.values()) for (const a of l) a.arm.dispose(); this.rack.clear(); this.shown = []; this.crowd?.dispose(); this.crowd = null; this.kitOf = (i) => this.kits[i % this.kits.length]; for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
     for (const s of this.steeds) s.dispose(); this.steeds = []; this.known = 0;
-    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.meet(); this.blaze?.group.removeFromParent(); this.blaze = this.burns ? new Blaze(this.place, this.motes, (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = Math.sqrt(k / 9) * r * 0.75; this.ground.stamp(x + Math.sin(a) * d, z + Math.cos(a) * d, r * 0.45, 0.9, 1, 0, 0, 0, 0.9); } }) : null; if (this.blaze) this.actors.add(this.blaze.group); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null; sweep(this.place.id);
+    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.sheets.clear(); this.meet(); this.blaze?.group.removeFromParent(); this.blaze = this.burns ? new Blaze(this.place, this.motes, (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = Math.sqrt(k / 9) * r * 0.75; this.ground.stamp(x + Math.sin(a) * d, z + Math.cos(a) * d, r * 0.45, 0.9, 1, 0, 0, 0, 0.9); } }) : null; if (this.blaze) this.actors.add(this.blaze.group); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null; sweep(this.place.id);
     await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
@@ -109,7 +109,7 @@ export class View {
   release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
-    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.quality];
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
     const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
@@ -134,7 +134,7 @@ export class View {
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
     if (dt > 0 && this.place.look.ground.snow) this.breathe(dt);
-    this.drops.update(dt, this.shown, this.ground); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes);
+    this.drops.update(dt, this.shown, this.ground); this.sheets.update(dt); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes);
   }
   /** In the cold, every breath shows. Tired men blow harder and faster. */
   private breathe(dt: number) {
@@ -152,13 +152,15 @@ export class View {
         const flow = l.rate * p; if (flow < 0.0006) continue; const r = f.f.rig.list.find((q) => q.part === l.part && q.chunk === l.chunk); if (!r) continue; r.toWorld(l.at, t1); t2.copy(l.dir).applyQuaternion(r.q);
         const jet = l.artery && flow > 0.006, rate = jet ? 130 * Math.min(1, flow / 0.035) * (0.08 + beat) : Math.min(16, flow * 900), sp = jet ? (0.5 + 2.7 * beat) * p : 0.2; let n = rate * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
         for (let k = 0; k < Math.min(n, 5); k++) this.drops.emit(t1, t2.x * sp + r.v.x * 0.6 + rnd(0.22), t2.y * sp + r.v.y * 0.5 + rnd(0.22), t2.z * sp + r.v.z * 0.6 + rnd(0.22), 0.0018 + Math.random() * (jet ? 0.0042 : 0.0026), f.f.id);
+        if (jet && beat > 0.35 && Math.random() < dt * 26) this.sheets.emit(t1, t2.x * sp + r.v.x * 0.6 + rnd(0.12), t2.y * sp + r.v.y * 0.5 + 0.2, t2.z * sp + r.v.z * 0.6 + rnd(0.12), 0.014 + Math.random() * 0.016, 0.34);
         if (t1.y < 0.34) this.ground.pour(t1.x, t1.z, flow * dt);
       }
     }
   }
   private spray(at: { x: number; y: number; z: number }, d: THREE.Vector3, n: number, speed: number, src: number) {
     for (let k = 0; k < n; k++) { const s = speed * (0.15 + Math.random() ** 1.6); this.drops.emit(at, d.x * s + rnd(0.75), d.y * s + rnd(0.6) + 0.5, d.z * s + rnd(0.75), 0.0016 + Math.random() ** 2 * 0.0058, src); }
-    for (let k = 0; k < 2 + n / 22; k++) this.motes.emit(at, { x: d.x * speed * 0.35 + rnd(0.35), y: d.y * speed * 0.3 + rnd(0.3) + 0.15, z: d.z * speed * 0.35 + rnd(0.35) }, this.place.look.mist, 0.09 + Math.random() * 0.1, 0.55, 0.35 + Math.random() * 0.3, 0.34, 4, -0.6);
+    for (let k = 0; k < Math.min(7, Math.round(n / 8)); k++) { const s = speed * (0.7 + Math.random() * 0.9), w = 0.45 + 0.25 * k; this.sheets.emit(at, d.x * s + rnd(w), d.y * s + rnd(w * 0.7) + 0.55, d.z * s + rnd(w), 0.035 + Math.random() * 0.055 + n * 0.0007, 0.26 + Math.random() * 0.26); }
+    for (let k = 0; k < 1 + n / 40; k++) this.motes.emit(at, { x: d.x * speed * 0.35 + rnd(0.35), y: d.y * speed * 0.3 + rnd(0.3) + 0.15, z: d.z * speed * 0.35 + rnd(0.35) }, this.place.look.mist, 0.07 + Math.random() * 0.08, 0.6, 0.3 + Math.random() * 0.25, 0.13, 4, -0.6);
   }
   dust(at: { x: number; y: number; z: number }, n: number, power = 1) { const l = this.place.look; for (let k = 0; k < n; k++) this.motes.emit({ x: at.x + rnd(0.12), y: at.y + 0.03, z: at.z + rnd(0.12) }, { x: rnd(0.7) * power, y: 0.12 + Math.random() * 0.4 * power, z: rnd(0.7) * power }, l.dust, 0.12, 0.42 * power, 0.7 + Math.random() * 0.7, l.dusty * Math.min(1, 0.5 + power * 0.5), 2.6, 0); }
   /** Splinters of painted wood. */
@@ -215,7 +217,11 @@ export class View {
   /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {}; /** Room to spare for a good while. */ onEasy = () => {}; private wait = 600;
   /** Share of the screen's own sharpness, 0 to let the game choose, and pictures at a smaller size where memory is short. */
   private fixed = 0; setSharp(k: number) { this.fixed = k; this.scale = 1; this.resize(); }
-  setQuality(q: Quality) { setShare({ high: 1, medium: 1, low: 0.5 }[q]); if (q === this.quality && this.pipe) return; this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
+  /** Single things set apart from the overall quality. */
+  private apart: Record<'shade' | 'crowd' | 'glow' | 'skins', string> = { shade: 'auto', crowd: 'auto', glow: 'auto', skins: 'auto' }; private level(k: 'shade' | 'crowd'): Quality { const v = this.apart[k]; return v === 'auto' ? this.quality : (v as Quality); }
+  setPart(k: 'shade' | 'crowd' | 'glow' | 'skins', v: string) { if (this.apart[k] === v) return; this.apart[k] = v; if (k === 'shade') this.place?.setShade(this.level('shade')); else if (k === 'glow') this.finish(); else if (k === 'skins') this.share(); else if (this.crowd) this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')]; }
+  private share() { setShare(this.apart.skins === 'auto' ? { high: 1, medium: 1, low: 0.5 }[this.quality] : +this.apart.skins); }
+  setQuality(q: Quality) { const same = q === this.quality && !!this.place; this.quality = q; this.share(); if (same) return; this.scale = 1; this.place?.setQuality(q); this.place?.setShade(this.level('shade')); this.resize(); this.finish(); }
   /** Trade sharpness for smoothness when the machine cannot keep up. */
   adapt(ms: number, cap = 0) {
     const goal = Math.max(16.7, cap); if (ms > goal * 1.26) { this.slow += ms > 60 ? 4 : ms > 34 ? 2 : 1; this.fast = Math.max(0, this.fast - 40); } else if (ms < goal * 1.08) { this.fast++; this.slow = Math.max(0, this.slow - 2); } else { this.slow = Math.max(0, this.slow - 1); }

@@ -85,15 +85,16 @@ const eyeInBind = () => {
 
 /** Skin with a man's own colouring. The third picture keeps apart where hair grows: brows and lashes, beard, scalp. */
 export function skinMaterial(name: string, stain: Stain, L: Looks) {
-  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n')), hm: any = tex(texture(name + '_h')), beard = uniform(L.beard), scalp = uniform(L.scalp), age = uniform(L.age), hair = dye(L.hair);
+  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n')), hm: any = tex(texture(name + '_h')), beard = uniform(L.whiskers === 'tache' ? Math.min(L.beard, 0.3) : L.beard), scalp = uniform(L.scalp), age = uniform(L.age), hair = dye(L.hair);
   const flush = c.rgb.mul(dye(L.skin)), pale: any = flush.dot(vec3(0.3, 0.59, 0.11)), worn: any = mix(flush, vec3(pale).mul(vec3(1.08, 0.97, 0.86)), age.mul(0.22)).mul(mix(float(1), nm.b, age.mul(0.5)));
   // Short hair shows the skin between; under a full beard or a head of hair the skin is as dark as the hair.
   const cut: any = max(max(hm.r.mul(0.96), hm.g.mul(beard.min(0.42).mul(1.55).add(beard.greaterThan(0.7).select(1.1, 0)))), hm.b.mul(scalp.greaterThan(0.9).select(1.6, scalp))).clamp(0, 0.985), tinge: any = mix(hair, worn.mul(vec3(0.62, 0.66, 0.74)), cut.mul(0.9).oneMinus().mul(0.55)), fleshy = mix(worn, tinge, cut);
-  const g = gore(stain, fleshy, mix(float(0.58), float(0.42), nm.b).add(cut.mul(0.18)), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
+  const g = gore(stain, fleshy, mix(float(0.66), float(0.50), nm.b).add(cut.mul(0.18)), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
   // Bruises spread purple under the skin.
   const bruise = smoothstep(0.12, 0.7, g.hurt.mul(g.n.mul(0.6).add(0.6))), skin = mix(g.c, g.c.mul(vec3(0.42, 0.24, 0.34)), bruise.mul(g.run.oneMinus()).mul(0.8));
   m.colorNode = mix(mix(skin, vec3(0.20, 0.012, 0.010), lip.mul(0.85).mul(wet)), w.xyz, open); m.roughnessNode = mix(mix(g.r, float(0.22), lip.mul(wet)), float(0.2), open); m.metalnessNode = float(0); m.aoNode = nm.b;
-  m.normalNode = facing(lift(bent(nm, age.mul(0.75).add(0.65))));
+  const pore: any = tex(grain(), bindPos.xy.mul(19).add(bindPos.zz.mul(13)));
+  m.normalNode = facing(lift(bent(nm, age.mul(0.75).add(0.85)).add(bent(pore, 0.42).mul(cut.oneMinus()))));
   // Light that has been through skin comes out red, mostly where the surface turns away.
   const rim = pow(float(1).sub(abs(dot(normalView, positionViewDirection as any))), 3); m.sheenNode = vec3(0.30, 0.09, 0.05).mul(rim.mul(0.5).add(0.25)).mul(cut.oneMinus()) as any; m.sheenRoughnessNode = float(0.55) as any; m.specularIntensityNode = float(0.55) as any;
   return m;
@@ -101,8 +102,8 @@ export function skinMaterial(name: string, stain: Stain, L: Looks) {
 /** Eyeballs, teeth and tongue, painted from their own flat coordinates: 0..1 an eye seen from in front, 2..3 teeth and gums, 4..5 the tongue. */
 export function insideMaterial(L: Looks) {
   const m = new THREE.MeshPhysicalNodeMaterial(), u: any = varying(attribute('uv', 'vec2'), 'v_eye'), q = u.sub(0.5).mul(2), r: any = q.length().toVar(), a = q.y.atan(q.x), isEye = step(u.x, 1.5), isTooth = step(1.5, u.x).mul(step(u.x, 3.5));
-  const spokes: any = mx_noise_float(vec3(a.cos().mul(9), a.sin().mul(9), r.mul(5))).mul(0.5).add(mx_noise_float(vec3(a.cos().mul(22), a.sin().mul(22), r.mul(3))).mul(0.4)), iris = dye(L.eyes).mul(spokes.add(1.1)).mul(smoothstep(0.505, 0.40, r).mul(0.75).add(0.25)).mul(2.6);
-  const veins = smoothstep(0.62, 0.95, abs(mx_noise_float(vec3(q.mul(5), 2))).oneMinus()).mul(smoothstep(0.6, 1.0, r)), white = mix(vec3(0.58, 0.53, 0.47), vec3(0.42, 0.13, 0.10), smoothstep(0.62, 1.02, r).mul(0.65).add(veins.mul(0.3)).min(1));
+  const spokes: any = mx_noise_float(vec3(a.cos().mul(9), a.sin().mul(9), r.mul(5))).mul(0.5).add(mx_noise_float(vec3(a.cos().mul(22), a.sin().mul(22), r.mul(3))).mul(0.4)), iris = dye(L.eyes).mul(spokes.add(1.1)).mul(smoothstep(0.505, 0.40, r).mul(0.75).add(0.25)).mul(1.7);
+  const veins = smoothstep(0.62, 0.95, abs(mx_noise_float(vec3(q.mul(5), 2))).oneMinus()).mul(smoothstep(0.6, 1.0, r)), white = mix(vec3(0.47, 0.42, 0.36), vec3(0.42, 0.13, 0.10), smoothstep(0.62, 1.02, r).mul(0.65).add(veins.mul(0.3)).min(1));
   const ball: any = mix(mix(iris, vec3(0.004), smoothstep(0.225, 0.195, r)), white, smoothstep(0.490, 0.530, r)).mul(smoothstep(0.62, 0.10, q.y).mul(0.62).add(0.38)), tooth: any = mix(vec3(0.30, 0.075, 0.06), vec3(0.52, 0.45, 0.33).mul(L.age * -0.35 + 1), smoothstep(0.36, 0.42, u.y.add(abs(fract(u.x.mul(12)).sub(0.5)).mul(-0.10)))).mul(smoothstep(0.02, 0.10, abs(fract(u.x.mul(12)).sub(0.5)).oneMinus().sub(0.5)).mul(0.6).add(0.4));
   m.colorNode = mix(mix(vec3(0.27, 0.085, 0.07), tooth, isTooth), ball, isEye) as any; m.roughnessNode = mix(float(0.28), float(0.12), isEye) as any; m.metalnessNode = float(0); m.aoNode = mix(float(0.22), float(1), isEye) as any; m.specularIntensityNode = mix(float(0.12), float(1), isEye) as any; m.clearcoatNode = isEye as any; m.clearcoatRoughnessNode = float(0.02) as any; m.side = THREE.DoubleSide; return m;
 }
@@ -113,7 +114,7 @@ export function hairMaterial(stain: Stain, L: Looks) {
   const g = gore(stain, base, float(0.62).sub(t.g.mul(0.16)), float(0), { soak: 0 }), slant: any = t.g.sub(0.5).mul(0.55), across = dot(V, T), streak = pow(max(float(1).sub(across.mul(across)), 0).sqrt(), 14);
   m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = float(0); m.normalNode = N.add(T.mul(slant)).normalize(); m.sheenNode = own.mul(2.2).add(vec3(0.05, 0.045, 0.04)).mul(streak.mul(0.55).add(0.12)).mul(t.g) as any; m.sheenRoughnessNode = float(0.32) as any; m.specularIntensityNode = t.g.mul(0.5).add(0.15) as any; m.opacityNode = t.r; m.alphaTestNode = float(0.36) as any; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m;
 }
-export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number }
+export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number; /** Colour of the bands sewn along the opening, cuffs, hem and upper arms of a coat. */ trim?: number; /** How much road he carries on him, 0 to 1. */ dirt?: number }
 const SPAN: Record<string, number> = { mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 24, leather: 60, quilt: 160, hair: 60 };
 export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: number) {
   const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
@@ -124,6 +125,19 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
   if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
+  if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
+    // The coat closes to one side of the middle. Bands along the opening, neck, cuffs and hem, and the seams that hold it all together.
+    const X: any = bindPos.x, Y: any = bindPos.y, Z: any = bindPos.z, ax = abs(X), ay = ax.sub(0.2).mul(0.6428).sub(Y.sub(1.43).mul(0.766)), arm = step(0.215, ax).mul(step(0.9, Y)), front = step(Z, -0.02).mul(arm.oneMinus()), at = X.sub(0.034).sub(smoothstep(1.30, 1.50, Y).mul(0.05)), low = float(piece === 'g_quilted' ? 0.612 : 0.512).sub((piece === 'g_quilted' || piece === 'g_longcoat') ? 0 : pow(float(2.718), pow(Z.sub(-0.005).div(0.095), 2).negate()).mul(0.05));
+    const line = (d: any, w: number) => smoothstep(w, w * 0.35, abs(d)); let seams: any = max(max(line(at.add(0.0), 0.0022).mul(front), line(Z.sub(0.012), 0.0020).mul(step(0.1, ax)).mul(arm.oneMinus())), max(line(ay.add(0.012), 0.0022).mul(step(0.175, ax)).mul(step(1.2, Y)), line(Y.sub(low).sub(0.010), 0.0016).mul(arm.oneMinus())));
+    if (o.trim !== undefined) {
+      const w = 0.030, open = step(abs(at.sub(w / 2)), w / 2).mul(front), cuff = step(piece === 'g_smock' || piece === 'g_tunic' ? 0.462 : 9, ay).mul(arm), ring = step(abs(ay.sub(0.175)), 0.017).mul(arm), hem = step(Y, low.add(0.040)).mul(arm.oneMinus()), neck = step(-0.030, Y.sub(1.5).sub(Z.sub(0.02).mul(0.35)).sub(max(vec2(ax, Z.sub(0.02)).length().sub(0.098), 0).mul(3))).mul(arm.oneMinus()), on: any = max(max(max(open, cuff), max(ring, hem)), neck);
+      const u: any = T.x.mul(1 / 0.016), v: any = T.y.mul(1 / 0.016), gx = abs(fract(u).sub(0.5)), gy = abs(fract(v).sub(0.5)), dia = gx.add(gy), pearl = max(smoothstep(0.06, 0.0, abs(dia.sub(0.5)).sub(0.03)), smoothstep(0.17, 0.12, dia)), edge = max(max(line(at, 0.0026).mul(front), line(at.sub(w), 0.0026).mul(front)), max(line(Y.sub(low).sub(0.040), 0.0026).mul(arm.oneMinus()), max(line(ay.sub(0.462), 0.0026).mul(arm).mul(piece === 'g_smock' || piece === 'g_tunic' ? 1 : 0), line(abs(ay.sub(0.175)).sub(0.017), 0.0024).mul(arm))));
+      base = mix(base, tc.rgb.mul(dye(o.trim)).mul(pearl.mul(0.62).add(0.52)).mul(pn.b.mul(0.45).add(0.55)), on); base = mix(base, base.mul(0.42), edge); seams = seams.mul(on.oneMinus());
+    }
+    base = base.mul(seams.mul(0.52).oneMinus());
+  }
+  // Dust of the road from the hem down, sweat and smoke above.
+  if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.86, 0.18, Y.add(gr.mul(0.16))).mul(uniform(o.dirt ?? 0.5))); }
   const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
   m.colorNode = Fn(() => {
     If(s.x.greaterThan(0.5), () => { Discard(); });

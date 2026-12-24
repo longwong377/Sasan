@@ -4,6 +4,7 @@ import type { BotName } from '../sim/bout';
 import type { Gifts } from '../sim/fighter';
 import type { PartName } from '../sim/rig';
 import { groundOf } from '../sim/grounds';
+import { KINDS } from '../sim/ranks';
 import { makeRng, type Rng } from '../sim/rng';
 import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
@@ -114,6 +115,9 @@ export function draw(s: Saga) {
 }
 /** Where he can go from here. */
 export function open(s: Saga): number[] { const m = s.map; return m.at < 0 ? m.nodes.filter((n) => n.row === 0).map((n) => n.id) : m.nodes[m.at].to; }
+/** The year a battle was fought, for those fought outside a story. */
+const DATED: Record<string, number> = { blarathon: 591, blarathonr: 591, nineveh: 627, nahrawan: 628, rostam631: 631, dhiqar: 609 };
+export const fought = (q: Scene): number => { if (DATED[q.id]) return DATED[q.id]; for (const a of ACTS) for (const [row, id] of Object.entries(a.fixed ?? {})) if (id === q.id) return Math.floor(a.dates[+row]); return Math.floor(q.years?.[0] ?? ACTS[q.acts[0] ?? 0].dates[0]); };
 export const yearOf = (s: Saga, row?: number) => { const d = ACTS[s.act].dates, r = row ?? (s.map.at < 0 ? 0 : s.map.nodes[s.map.at].row); return Math.floor(d[Math.min(r, d.length - 1)]); };
 /** The part begins: the letters first, then the road. */
 export function setOut(s: Saga) {
@@ -136,7 +140,7 @@ export function go(s: Saga, id: number) {
 export interface Opponent extends Foe { name: string; id: string }
 const BOASTS = ['This? I had it from %. He held it badly.', 'You have his chin. I noticed the chin at the time.', 'I have been asked not to boast about %. I get asked a great deal.', 'Another one! How many of you do they keep in there?', 'He said that you would come. It was more or less the last thing that he said.', 'I take no pride in it. Well. I take some.'];
 const GRUDGES = ['You should have finished it. I would have.', 'Do you know what they call me now? No. You would not. You had already left.', 'I practised. I want you to know that. Every morning, at that one thing you did.', 'I wanted to thank you first. And then this.'];
-const FOUND: Record<string, [Scene['place'], Scene['sky']]> = { levy: ['yard', undefined], hephthalite: ['temple', undefined], karin: ['garden', undefined], roman: ['shore', undefined], arab: ['plain', 'dusk'], mubariz: ['plain', 'dusk'], guard: ['vault', undefined], daylamite: ['passage', undefined], archer: ['valley', undefined], rebel: ['valley', 'dusk'] };
+const FOUND: Record<string, [Scene['place'], Scene['sky']]> = { levy: ['yard', undefined], hephthalite: ['temple', undefined], karin: ['garden', undefined], roman: ['shore', undefined], arab: ['desert', 'dusk'], mubariz: ['desert', 'dusk'], guard: ['vault', undefined], daylamite: ['passage', undefined], archer: ['valley', undefined], rebel: ['valley', 'dusk'] };
 const RIVAL = (r: Rival): Scene => { const k = [...r.name + r.from].reduce((a, c) => a + c.charCodeAt(0), 0), [place, sky] = FOUND[r.foe] ?? ['passage', undefined]; return { id: 'rival', acts: [], row: 'duel', title: r.name, place, sky, men: [r.foe], text: r.why === 'killer' ? `He killed ${r.from}. He has the ${WEAPON_NAMES[r.weapon]} to prove it, and has been showing it to people.` : r.from ? r.from : 'He was on his knees in front of you once, and you put your weapon away. He has not slept well since.', says: r.why === 'killer' ? BOASTS[k % BOASTS.length].replace('%', r.from) : GRUDGES[k % GRUDGES.length], after: r.why === 'killer' ? `The ${WEAPON_NAMES[r.weapon]} goes home. Somebody has scratched a line on the grip, and then another beside it, to make it look like more.` : 'He asks you, near the end, why you did not do this the first time. You do not have a good answer. He seems to find that funny.', mercy: 'You do it again. You put the weapon away, and he shuts his eyes. “I wish that you would stop that,” he says. But when you look back from the road he is still sitting there, and after a while he takes off his helmet.', pay: 40, fame: 5 }; };
 export const sceneOf = (s: Saga): Scene => { if (s.scene === 'rival') return RIVAL(s.rivals[0]); const q = scene(s.scene!); return q.id === 'end_stand' && s.flags.includes('sha:mill') ? { ...q, men: ['mahoe'] } : q; };
 export const sceneById = scene;
@@ -251,7 +255,7 @@ function pass(s: Saga, end: { how: string; by: string; alive: boolean }) {
   s.gone.push({ name: s.hero.name, kin: s.hero.kin, trait: s.hero.trait, act: s.act, year: yearOf(s), where: s.scene ? sceneOf(s).title : 'on the road', ...end }); s.dreams = Object.keys(s.hero.boons).filter((b) => s.hero.boons[b] > 0); s.goods = []; s.stage = s.heirs > 0 ? 'heir' : 'ended'; s.next = 'map';
 }
 /** Who a man from the ranks turns out to be, when he has killed one of yours and is somebody at last. */
-const RANKS: Record<string, string> = { spearman: 'levy', rebel: 'rebel', rebelrider: 'karin', savar: 'karin', roman: 'roman', romansword: 'roman', bucellarius: 'roman', arab: 'arab', arabsword: 'mubariz', arabrider: 'arab', turk: 'hephthalite', guard: 'guard', bowman: 'archer', daylamite: 'daylamite' };
+export const RANKS: Record<string, string> = { spearman: 'levy', rebel: 'rebel', rebelrider: 'karin', savar: 'karin', roman: 'roman', romansword: 'roman', bucellarius: 'roman', arab: 'arab', arabsword: 'mubariz', arabrider: 'arab', turk: 'hephthalite', guard: 'guard', bowman: 'archer', daylamite: 'daylamite' };
 export function fell(s: Saga, foes: Opponent[], rep: Report) {
   const by = foes[Math.max(0, rep.by)] ?? null, name = by?.name ?? rep.byName ?? ''; buried(s, rep); const rival = s.scene === 'rival'; pass(s, { how: rep.how, by: name, alive: false }); const w = s.hero.weapon;
   if (rep.byKind && RANKS[rep.byKind]) { const id = RANKS[rep.byKind]; if (s.stage === 'heir' && !rival && sceneOf(s).row !== 'boss') s.rivals.unshift({ foe: id, name: from(FOES[id].names, rngOf(s, 71)), weapon: w === 'bow' || w === 'lance' ? 'sasanian-sword' : w, from: s.hero.name, why: 'killer' }); return; }
@@ -295,7 +299,7 @@ function stock(s: Saga): Good[] {
   const w = shuffle(Object.keys(PRICE).filter((q) => q !== h.weapon && !h.spare.includes(q) && q !== h.shield), g)[0]; out.push({ id: 'w:' + w, kind: w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', what: w, title: cap(WEAPON_NAMES[w]), text: w === 'shield' || w === 'scutum' ? 'Covers your weapon-free side.' : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.`, price: price(PRICE[w]) });
   if (!h.horse) out.push({ id: 'h', kind: 'horse', title: 'A horse', text: 'Four legs and most of her teeth.', price: price(75) }); else if (!h.horse.bard) out.push({ id: 'b', kind: 'bard', title: `Barding for ${h.horse.name}`, text: 'Scales to the chest. Arrows and spears turn; so does she, a little slower.', price: price(s.works.includes('stable') ? 45 : 90) });
   const men = shuffle([['spearman', 6, 30], ['bowman', 5, 35], ['daylamite', 4, 40], ['savar', 3, 80]] as [string, number, number][], g).slice(0, 2); for (const [m, n, p] of men) out.push({ id: 'm:' + m, kind: 'men', what: m, n, title: `${cap(['', 'one', 'two', 'three', 'four', 'five', 'six'][n])} ${MEN_NAMES[m][1]}`, text: MEN_NAMES[m][2], price: price(p) });
-  out.push({ id: 'l', kind: 'linen', n: 2, title: 'Two dressings', text: 'Clean linen. Hold B in a fight to bind the worst of your wounds.', price: 10 }); if (s.act) out.push({ id: 'p', kind: 'pots', n: 2, title: 'Two fire pots', text: 'Naphtha. T throws one.', price: 20 }); return out;
+  out.push({ id: 'l', kind: 'linen', n: 2, title: 'Two dressings', text: 'Clean linen. Hold {KeyB} in a fight to bind the worst of your wounds.', price: 10 }); if (s.act) out.push({ id: 'p', kind: 'pots', n: 2, title: 'Two fire pots', text: 'Naphtha. {KeyT} throws one.', price: 20 }); return out;
 }
 /** What a thing on the stall would change, set beside what he has now. */
 export function beside(s: Saga, q: Good): string {
@@ -306,8 +310,13 @@ export function beside(s: Saga, q: Good): string {
   if (q.kind === 'men' && q.what) return `You have ${s.men[q.what] ?? 0} now.`; if (q.kind === 'linen') return `You have ${dressings(s)}.`; if (q.kind === 'pots') return `You have ${s.pots}.`; return '';
 }
 /** How much trouble a place is likely to be, 1 to 5, for a man as he is now. */
+/** How the two sides weigh against each other: heads, and what each head is worth. */
+export function odds(w: War): { ours: number; theirs: number; n: [number, number]; danger: number } {
+  const v = [0, 0], n: [number, number] = [0, 0]; for (const q of w.squads) { const k = KINDS[q.kind]; v[q.team] += q.n * k.hp * (0.5 + k.skill) * (q.chief ? 1.6 : 1); n[q.team] += q.n; } for (const b of w.beasts ?? []) v[b.team] += 40; v[1] += (w.engines?.length ?? 0) * 12;
+  return { ours: v[0], theirs: v[1], n, danger: Math.max(1, Math.min(5, Math.round(3 + 1.6 * Math.log2(v[1] / Math.max(1, v[0]))))) };
+}
 export function danger(n: Node, s: Saga): number {
-  if (['event', 'market', 'home', 'dream'].includes(n.kind)) return 0; if (n.ref === 'last' || n.kind === 'boss') return 5; if (n.kind === 'battle') return Math.min(5, 3 + (s.act > 1 ? 1 : 0)); const ids = n.ref === 'rival' ? [s.rivals[0]?.foe ?? 'levy'] : scene(n.ref).men ?? [];
+  if (['event', 'market', 'home', 'dream'].includes(n.kind)) return 0; if (n.ref === 'last' || n.kind === 'boss') return 5; if (n.kind === 'battle') { const w = warOf({ ...s, scene: n.ref }); return w ? odds(w).danger : 3; } const ids = n.ref === 'rival' ? [s.rivals[0]?.foe ?? 'levy'] : scene(n.ref).men ?? [];
   const w = ids.reduce((t, id) => t + ({ novice: 0.6, soldier: 1.3, swordsman: 2.1, master: 3.1 } as Record<string, number>)[FOES[id]?.bot ?? 'soldier'] * (0.7 + 0.3 * (FOES[id]?.might ?? 1)) || t + 1.6, 0) * (ids.length > 1 ? 1.15 : 1); return Math.max(1, Math.min(5, Math.round(w)));
 }
 export function buy(s: Saga, id: string) { const q = s.goods.find((k) => k.id === id); if (s.stage !== 'market' || !q || q.price > s.silver) return; s.silver -= q.price; own(s, q); s.goods = s.goods.filter((k) => k !== q); }

@@ -127,10 +127,10 @@ def wings(n=768):
     rib = curve(X, Y, [(.04, -.27), (.13, -.36), (.28, -.37), (.40, -.45), (.38, -.57)], [.026, .032, .038, .046, .058]); h = np.maximum(h, dome(rib, .02) * 11 - on(np.abs(np.sin((X * 6 + Y * 9) * np.pi)) * .02 - .006, .01) * (rib < 0) * 3)
     c = np.hypot(X - 1, np.abs(Y) - 1); h = np.maximum(h, dome(np.minimum.reduce([leaf(X, np.abs(Y), (1.0, 1.0), np.pi * (1.25 + q * .09), .36 - .04 * abs(q), .040) for q in (-2, -1, 0, 1, 2)]), .035) * 11 * (r > .93)); h = np.maximum(h, on(.955 - np.maximum(X, np.abs(Y)), .012) * 13); relief('wings', h, 1200., RED, CREAM, (st(.70, .66, r) * st(-.24, -.2, Y), OCHRE))
 def leaf_cards(n=512):
-    """Two sprays of cypress, with holes between the twigs."""
+    """Four pictures side by side: two sprays of cypress, a spray of blossom, a spray of broad leaves."""
     from PIL import Image, ImageDraw
     import os
-    g = np.random.default_rng(9); k = 3; im = Image.new('RGBA', (n * k, n * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    g = np.random.default_rng(9); k = 3; im = Image.new('RGBA', (2 * n * k, n * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     def twig(x, y, a, L, w, dep):
         for i in range(14):
             t = i / 14; x2, y2 = x + np.cos(a) * L / 14, y - np.sin(a) * L / 14; sh = g.uniform(.7, 1.25) * (.75 + .25 * dep / 3); c = tuple(int(255 * min(1, v * sh)) for v in (.27, .36, .17)); r = w * (1 - .6 * t) * k; d.line([x * k, y * k, x2 * k, y2 * k], fill=c + (255,), width=max(2, int(r * 1.3))); d.ellipse([x2 * k - r, y2 * k - r * 1.3, x2 * k + r, y2 * k + r * 1.3], fill=c + (255,))
@@ -138,7 +138,29 @@ def leaf_cards(n=512):
             x, y = x2, y2; a += g.normal(0, .035)
     for q in range(2):
         for i in range(5): twig(n * (.25 + .5 * q) + g.uniform(-14, 14), n * .99, np.pi / 2 + g.uniform(-.30, .30), n * g.uniform(.72, .97), 5.0, 2)
-    im = im.resize((n, n), Image.LANCZOS); a = np.asarray(im).astype(float); m = a[..., 3] > 40; rgb_ = M.dilate(a[..., :3] / 255 * 1., m, 200); out = np.concatenate([np.clip(rgb_, 0, 1) * 255, a[..., 3:]], -1).round().astype(np.uint8); Image.fromarray(out, 'RGBA').save(f'{M.OUT}/t_leaf.webp', quality=84, method=5, exact=True); print('leaf', os.path.getsize(f'{M.OUT}/t_leaf.webp') // 1024, 'KB', round(m.mean(), 2))
+    def petals(x, y, r, a, c, lean):
+        for i in range(5):
+            b = a + i * 1.2566; u = np.array([np.cos(b), np.sin(b) * lean]); w = np.array([-np.sin(b), np.cos(b) * lean]); s = g.uniform(.86, 1.08); q = [np.array([x, y]) + (u * l + w * m) * r for l, m in ((.08, 0), (.45, .34), (.85, .36), (1.0, .14), (.90, 0), (1.0, -.14), (.85, -.36), (.45, -.34))]
+            d.polygon([tuple(v * k) for v in q], fill=tuple(int(255 * min(1, v * s)) for v in c) + (255,)); d.line([(x * k, y * k), tuple((np.array([x, y]) + u * r * .8) * k)], fill=tuple(int(255 * v * s * .86) for v in c) + (255,), width=k)
+        d.ellipse([(x - r * .16) * k, (y - r * .16 * lean) * k, (x + r * .16) * k, (y + r * .16 * lean) * k], fill=(150, 52, 70, 255))
+        for i in range(7): b = g.uniform(0, 6.28); e = (x + np.cos(b) * r * .34, y + np.sin(b) * r * .34 * lean); d.ellipse([(e[0] - 1.3) * k, (e[1] - 1.3) * k, (e[0] + 1.3) * k, (e[1] + 1.3) * k], fill=(214, 170, 70, 255))
+    def branch(x0, leafy):
+        x, y, a = x0 + n * .25, n * .99, np.pi / 2; ends = []
+        def go(x, y, a, L, w, dep):
+            for i in range(10):
+                x2, y2 = x + np.cos(a) * L / 10, y - np.sin(a) * L / 10; d.line([x * k, y * k, x2 * k, y2 * k], fill=(66, 46, 36, 255), width=max(2, int(w * k * (1 - .06 * i)))); ends.append((x2, y2, a, dep)); x, y = x2, y2; a += g.normal(0, .10)
+                if dep and i in (2, 4, 6, 8): go(x, y, a + (1 if (i // 2) % 2 else -1) * g.uniform(.45, .85), L * g.uniform(.40, .56) * (1.2 - .07 * i), w * .6, dep - 1)
+        for q in (-1, 0, 1): go(x + q * 10, y, a + q * .32, n * .80, 3.4, 1)
+        lo, hi = x0 + 14, x0 + n * .5 - 14; order = g.permutation(len(ends))
+        for j in order:
+            x, y, a, dep = ends[j]
+            if leafy:
+                for s in (-1, 1):
+                    if g.random() < .85: b = a + s * g.uniform(.5, 1.1); L = g.uniform(20, 34); w = L * g.uniform(.17, .24); u = np.array([np.cos(b), -np.sin(b)]); v = np.array([-u[1], u[0]]); o = np.array([np.clip(x, lo, hi), y]); sh = g.uniform(.70, 1.25); c = tuple(int(255 * min(1, z * sh)) for z in (.36, .43, .20)); d.polygon([tuple((o + u * L * p + v * w * m) * k) for p, m in ((0, 0), (.25, .8), (.55, 1), (1, 0), (.55, -1), (.25, -.8))], fill=c + (255,)); d.line([tuple(o * k), tuple((o + u * L * .95) * k)], fill=tuple(int(z * .72) for z in c) + (255,), width=k)
+            elif y < n * .80 or dep == 0:
+                for _ in range(1 + (g.random() < .8)): t = g.uniform(0, 1); petals(np.clip(x + g.normal(0, 13), lo, hi), max(18, y + g.normal(0, 13)), g.uniform(11, 17), g.uniform(0, 6), (.97 - .02 * t, .80 + .13 * t, .84 + .10 * t) if g.random() < .85 else (.93, .62, .70), g.uniform(.55, 1))
+    branch(n, False); branch(n * 1.5, True)
+    im = im.resize((2 * n, n), Image.LANCZOS); a = np.asarray(im).astype(float); m = a[..., 3] > 40; rgb_ = np.concatenate([M.dilate(a[:, q:q + n // 2, :3] / 255 * 1., m[:, q:q + n // 2], 200) for q in range(0, 2 * n, n // 2)], 1); out = np.concatenate([np.clip(rgb_, 0, 1) * 255, a[..., 3:]], -1).round().astype(np.uint8); Image.fromarray(out, 'RGBA').save(f'{M.OUT}/t_leaf.webp', quality=84, method=5, exact=True); print('leaf', os.path.getsize(f'{M.OUT}/t_leaf.webp') // 1024, 'KB', round(m.mean(), 2))
 def shield(n=512):
     x, y = grid(n, 1.); x, y = x * 2 - 1, 1 - y * 2; r, t = np.hypot(x, y), np.arctan2(y, x); f = nz(n, 7, 95, 5); c = tint((n, n), (.27, .040, .028)); k = 28; p = np.hypot(((t / 6.28318 * k) % 1 - .5) * 6.28318 / k * .84, r - .84) - .055; pet = r - (.30 + .22 * np.abs(np.cos(4 * t))); g = lambda q, w=.01: st(w, -w, q)
     for m_, col in ((g(np.abs(r - .84) - .10), (.045, .055, .12)), (g(p), (.58, .50, .36)), (g(np.abs(r - .73) - .014), (.52, .33, .09)), (g(np.abs(r - .95) - .014), (.52, .33, .09)), (g(pet), (.52, .33, .09)), (g(r - (.20 + .16 * np.abs(np.cos(4 * t + 1.5708)))), (.045, .055, .12))): c = lerp(c, tint((n, n), col), m_)

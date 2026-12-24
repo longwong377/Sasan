@@ -1,2 +1,2 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('desktop', { saves: ipcRenderer.sendSync('saves'), save: (k, v) => ipcRenderer.send('save', k, v), quit: () => ipcRenderer.send('quit'), full: () => ipcRenderer.send('full'), failed: (f) => ipcRenderer.on('unsaved', () => f()) });
+contextBridge.exposeInMainWorld('desktop', { saves: ipcRenderer.sendSync('saves'), save: (k, v) => ipcRenderer.send('save', k, v), quit: () => ipcRenderer.send('quit'), full: () => ipcRenderer.send('full'), screens: ipcRenderer.sendSync('screens'), window: (w) => ipcRenderer.send('window', w), windowed: (f) => ipcRenderer.on('windowed', (_e, on) => f(on)), failed: (f) => ipcRenderer.on('unsaved', () => f()) });

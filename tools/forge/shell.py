@@ -81,9 +81,11 @@ class Shell:
         keepuv = m.uv; m.uv = tile; m.tangents(); m.uv = keepuv; s.half = m; s.tile = tile; s.m = m.mirrored() if mirror else m
         if mirror: s.tile = np.concatenate([tile, tile])
         w = (weights or R.dense)(s.m.v); s.j, s.w = R.top4(w)
-    def bake(s, size, name, q=86):
+    def bake(s, size, name, q=86, relief=None):
         def surf(p, n):
-            h = s.field.normal(p); h = np.where((h * n).sum(1, keepdims=True) < .1, n, h); ao = 1 - np.clip(sum((d - s.field.sample(p + n * d)) / d * w for d, w in ((.012, .45), (.03, .4), (.06, .2))), 0, 1); return dict(color=np.ones_like(p) * .5, normal=h, ao=np.clip(ao, 0, 1))
+            h = s.field.normal(p); h = np.where((h * n).sum(1, keepdims=True) < .1, n, h); fold = 0 if relief is None else relief(p)
+            if relief is not None: from hard import bump; h = bump(p, h, relief, .0012)
+            ao = 1 - np.clip(sum((d - s.field.sample(p + n * d)) / d * w for d, w in ((.012, .45), (.03, .4), (.06, .2))), 0, 1); return dict(color=np.ones_like(p) * .5, normal=h, ao=np.clip(ao - .10 * (relief is not None) + fold * 60, 0, 1))
         W_, H_ = (size, size); r, c, p, n, t, w = M.texels(s.half, W_, H_); o = surf(p, n); b = np.cross(n, t) * w[:, None]; K = np.zeros((H_, W_), bool); K[r, c] = True; nn = np.full((H_, W_, 3), .5, np.float32); nn[r, c, 0] = (o['normal'] * t).sum(1) * .5 + .5; nn[r, c, 1] = (o['normal'] * b).sum(1) * .5 + .5; nn[r, c, 2] = o['ao']; return M.save_image(name + '_n', M.dilate(nn, K), q)
     def pack(s, p, **extra):
         lo, hi = s.tile.min(0), s.tile.max(0); return p.mesh(s.m, s.j, s.w, tile=p.array(M.q16(s.tile, lo, hi)), tlo=lo.round(4).tolist(), thi=hi.round(4).tolist(), **extra)

@@ -26,7 +26,7 @@ import { cap, describe, describeClash, hands } from './words';
 export interface Man { name: string; /** Naphtha at his belt. */ pots?: number; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; style?: Style; might?: number; team?: number; x?: number; z?: number; yaw?: number }
 export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Nobody moves: a portrait. */ still?: boolean; place: PlaceId; /** The weather. */ sky?: Sky; /** Far from the capital, whose palace does not stand on the skyline here. */ away?: boolean; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
-export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
+export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean; /** The player's own choice of pace. */ speed?: () => number }
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
 const tongueOf = (k: string): Tongue => (/roman|skout|legion|emperor|akrit|exc/i.test(k) ? 'roman' : /arab|amir|mubariz|bedu|camel/i.test(k) ? 'arab' : 'persian');
@@ -68,7 +68,7 @@ export class Match {
 
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
-    this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease; this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
+    this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease * (this.demo ? 1 : this.t.speed?.() ?? 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
     if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       if (this.battle && this.beat++ % 4 === 0) this.field(1 / 60); this.battle?.think();
@@ -96,7 +96,7 @@ export class Match {
       else if (c.type === 'volley') { for (let k = 0; k < 5; k++) setTimeout(() => sound.twang({ x: c.x, y: 1.4, z: c.z }), 1300 + Math.random() * 500); } else if (c.type === 'fresh') { sound.horn(true); if (!this.over) hud.call(c.team ? 'More of them' : 'Our own are coming up', 2200); } else if (c.type === 'shirk') { if (!this.over) { sound.horn(false); hud.call('Your men are looking for you', 2600); } } else if (c.type === 'rout') { sound.horn(c.team === 0); if (!this.over) hud.call(c.team ? (b.count(1) ? 'They break' : 'They run') : c.squad?.plan.yours ? 'Your men are running' : 'Our line is breaking', 2400); }
     }
     for (const h of b.hews.splice(0)) { view.hew(h); sound.flesh({ x: h.x, y: h.y, z: h.z }, 0.7, h.blunt); if (h.by === 0) { eye.jolt(0.35); this.slow(0.35, 0.05); } }
-    if (!this.demo) hud.mark(this.over ? null : b.mark, view.camera); hud.field(b.strength(0), b.goal.kind === 'break' || b.goal.kind === 'chief' ? b.strength(1) : 1 - b.done, b.felled, b.goal.kind === 'break' || b.goal.kind === 'chief' ? 'Theirs' : 'To go'); { const mine = b.squads.find((q) => q.team === 0 && q.plan.yours && !q.broken); hud.orders(this.over || this.demo || !mine ? null : mine.order, hands.key); } if (b.goal.kind === 'hold' && !this.over) hud.task(`Hold for ${Math.max(0, Math.ceil(b.goal.secs - (b.time - b.since)))}`); else if (!this.over) hud.task({ break: 'Break their line', chief: `Kill ${b.squads.find((q) => q.plan.chief && q.team === 1)?.plan.chief?.name ?.replace(/^The /, 'the ') ?? 'their leader'}`, beast: b.beasts.length > 1 ? 'Bring down the elephants' : 'Bring down the elephant', reach: b.barred ? 'They bar the way. Break them' : 'The way is open. Get through', hold: '' }[b.goal.kind]);
+    if (!this.demo) hud.mark(this.over ? null : b.mark, view.camera); hud.field(b.strength(0), b.goal.kind === 'break' || b.goal.kind === 'chief' ? b.strength(1) : 1 - b.done, b.felled, b.goal.kind === 'break' || b.goal.kind === 'chief' ? 'Theirs' : 'To go'); { const mine = b.squads.find((q) => q.team === 0 && q.plan.yours && !q.broken); hud.orders(this.over || this.demo || !mine ? null : mine.order, hands.key, this.t.input.pad.wheel); } if (b.goal.kind === 'hold' && !this.over) hud.task(`Hold for ${Math.max(0, Math.ceil(b.goal.secs - (b.time - b.since)))}`); else if (!this.over) hud.task({ break: 'Break their line', chief: `Kill ${b.squads.find((q) => q.plan.chief && q.team === 1)?.plan.chief?.name ?.replace(/^The /, 'the ') ?? 'their leader'}`, beast: b.beasts.length > 1 ? 'Bring down the elephants' : 'Bring down the elephant', reach: b.barred ? 'They bar the way. Break them' : 'The way is open. Get through', hold: '' }[b.goal.kind]);
     if (b.stage !== this.stage && !this.over) { this.stage = b.stage; sound.horn(b.goal.kind === 'break' || b.goal.kind === 'reach'); hud.call(b.plan.then![b.stage - 1].say, 4600); }
     if (b.over && !this.over) { hud.task(''); const said = { break: 'The field is yours', chief: 'Their leader is down', beast: 'The elephant is down', reach: 'You are through', hold: 'You held' }[b.goal.kind]; this.end(true, `${b.felled ? `${b.felled} fell by your hand` : 'you came through it'}`, false, me.foe ?? me); hud.call(said, 4200); sound.horn(false); }
   }
@@ -162,7 +162,7 @@ export class Match {
   private down(who: number, cause: string, begs = false) {
     const { hud } = this.t, w = this.world; if (this.dummy) return;
     if (cause.includes('throat') || cause.includes('drowned')) this.t.sound.gurgle(w.fighters[who].pos); else if (!/beheaded|skull|spine|neck/.test(cause)) this.t.sound.groan(w.fighters[who].pos, who);
-    if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } return; }
+    if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } else if (this.won && who > 0 && w.fighters[who].team !== this.me.team) this.last = w.fighters[who]; return; }
     if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
@@ -177,6 +177,8 @@ export class Match {
   toll() { const f = this.me, lost = (['foreArmR', 'foreArmL', 'shinR', 'shinL'] as const).filter((p) => !f.rig.has(p) || (p.startsWith('fore') && !f.rig.hasHand(p.endsWith('R')))); const w = lost[0]; return { wounds: Object.fromEntries(Object.entries(f.wounds).filter(([, v]) => v > 0.05)) as Partial<Record<PartName, number>>, blood: f.blood, maimed: w ? `${w.endsWith('R') ? 'his right' : 'his left'} ${w.startsWith('fore') ? 'hand' : 'leg'}` : null }; }
   private end(won: boolean, how: string, begs: boolean, last: Fighter) { this.over = 0.001; this.won = won; this.how = how; this.yielded = begs; this.last = last; }
   get fallen() { return this.last ?? this.me; }
+  /** Who the camera rests on when it is over: you if you fell, the man you beat if he is near, or you standing in the field. */
+  get scene(): [Fighter, Fighter | null] { const m = this.me, l = this.last; if (!this.won || !l || l === m) return [m, null]; return l.able || Math.hypot(l.pos.x - m.pos.x, l.pos.z - m.pos.z) > 4 ? [m, null] : [l, m]; }
   /** When the dust has settled and the result can be shown. */
   get settled() { return this.over > (this.yielded && this.won ? 9 : this.demo ? 6 : 4.6); }
   spare() { if (this.over && this.won && this.yielded) this.spared = true; }

@@ -1,6 +1,6 @@
 // What leaves a body and what the ground remembers: drops, pools, mist, entrails, loose helmets, footprints.
 import * as THREE from 'three/webgpu';
-import { attribute, mx_noise_float, positionView, smoothstep, uniform, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cameraViewMatrix, cross, mix, mx_noise_float, positionGeometry, positionView, smoothstep, uniform, uv, varying, vec3 } from 'three/tsl';
 import type { PartName, Rigid } from '../sim/rig';
 import type { Fighter } from '../sim/fighter';
 import type { Figure } from './figure';
@@ -37,6 +37,16 @@ export class GroundMap {
     }
     this.dirty = true;
   }
+  /** A drop that came in at a slant: a thin tail drawn out the way it flew, with torn sides. */
+  streak(x: number, z: number, dx: number, dz: number, r: number, long: number) {
+    const N = GroundMap.N, k = N / this.span, cx = x * k, cz = z * k, R = Math.max(0.55, r * k), L = R * long, lim = Math.ceil(L * 1.4 + R + 3), a = Math.random() * 6.3, b = Math.random() * 6.3;
+    for (let j = Math.max(this.cj - N / 2, Math.floor(cz - lim)); j <= Math.min(this.cj + N / 2 - 1, cz + lim); j++) for (let i = Math.max(this.ci - N / 2, Math.floor(cx - lim)); i <= Math.min(this.ci + N / 2 - 1, cx + lim); i++) {
+      const px = i + 0.5 - cx, pz = j + 0.5 - cz, u = (px * dx + pz * dz) / L, w = Math.abs(px * -dz + pz * dx); if (u < -0.3 || u > 1.25) continue;
+      const half = R * (u < 0 ? Math.sqrt(Math.max(0, 1 - (u / 0.3) ** 2)) : Math.pow(Math.max(0, 1 - u / 1.25), 1.5) * (1 + 0.35 * Math.sin(u * 17 + a) + 0.25 * Math.sin(u * 31 + b))), v = Math.min(1, Math.max(0, half - w + 0.5)); if (v <= 0) continue;
+      const o = ((j & (N - 1)) * N + (i & (N - 1))) * 2; this.data[o] = Math.min(255, this.data[o] + v * 200 * (1 - (this.data[o] / 255) * 0.35));
+    }
+    this.dirty = true;
+  }
   at(x: number, z: number, ch = 0) { const N = GroundMap.N, k = N / this.span, i = Math.floor(x * k), j = Math.floor(z * k); return Math.abs(i - this.ci) >= N / 2 || Math.abs(j - this.cj) >= N / 2 ? 0 : this.data[((j & (N - 1)) * N + (i & (N - 1))) * 2 + ch] / 255; }
   /** Blood (litres) running out at one spot gathers in a pool that spreads. */
   pour(x: number, z: number, litres: number) {
@@ -61,8 +71,8 @@ export class Drops {
     for (let k = 0; k < this.n; k++) {
       if (this.r[k] <= 0) continue; const p = this.p[k], v = this.v[k]; v.y -= 9.8 * dt; v.multiplyScalar(1 - 0.35 * dt); p.addScaledVector(v, dt); this.age[k] += dt;
       if (p.y < 0.004) {
-        const flat = Math.hypot(v.x, v.z), size = this.r[k] * (3.2 + 0.6 * Math.min(5, -v.y)); ground.stamp(p.x, p.z, size, 0.75);
-        if (flat > 1.2 && size > 0.02) for (let s = 1; s <= 3; s++) ground.stamp(p.x + (v.x / flat) * size * s * 1.1, p.z + (v.z / flat) * size * s * 1.1, size * (0.7 - 0.17 * s), 0.6);
+        const flat = Math.hypot(v.x, v.z), size = this.r[k] * (2.6 + 0.5 * Math.min(5, -v.y)); if (flat > 0.9) ground.streak(p.x, p.z, v.x / flat, v.z / flat, size, Math.min(6, 1 + flat * 0.9)); else ground.stamp(p.x, p.z, size, 0.8);
+        if (size > 0.012) for (let s = 0; s < 3; s++) { const g = size * (1.2 + Math.random() * (1.5 + flat)), w = flat > 0.9 ? Math.atan2(v.z, v.x) + rnd(0.5) : Math.random() * 6.3; ground.stamp(p.x + Math.cos(w) * g, p.z + Math.sin(w) * g, size * (0.12 + Math.random() * 0.2), 0.7); }
         this.r[k] = 0;
       } else if (this.age[k] > 0.07 && (k & 1) === this.odd && p.y < 2.1) {
         for (const f of figs) { if (this.age[k] < 0.25 && f.f.id === this.src[k]) continue; const h = touch(f.f, p); if (h) { f.splash(h.part!, h.toLocal(p, tmp), 0.008 + this.r[k] * 1.6, 0.55); this.r[k] = 0; break; } }
@@ -84,6 +94,33 @@ function touch(f: Fighter, p: THREE.Vector3): Rigid | null {
   }
   return null;
 }
+
+/** Blood thrown in sheets: ribbons drawn out along their flight that tear into strands, then into beads. */
+export class Sheets {
+  readonly mesh: THREE.Mesh; private i = 0; private s: { p: THREE.Vector3; v: THREE.Vector3; age: number; life: number; w: number; l: number }[] = []; private home: THREE.InstancedBufferAttribute; private way: THREE.InstancedBufferAttribute; private form: THREE.InstancedBufferAttribute;
+  constructor(private n = 56) {
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 4); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n;
+    const add = (name: string) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }; this.home = add('home'); this.way = add('way'); this.form = add('form');
+    const H: any = attribute('home', 'vec4'), W: any = attribute('way', 'vec4'), F: any = attribute('form', 'vec4'), P: any = positionGeometry, m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.28 });
+    const eye: any = cameraPosition.sub(H.xyz).normalize(), side: any = cross(W.xyz, eye).normalize(), bow = P.y.add(0.5); m.positionNode = H.xyz.add(W.xyz.mul(P.y.mul(F.y))).add(side.mul(P.x.mul(F.x).mul(bow.mul(0.75).add(0.25)))).add(vec3(0, -1, 0).mul(bow.oneMinus().mul(F.y).mul(F.y).mul(0.25)));
+    const age: any = varying(W.w, 'v_bage'), sd: any = varying(F.z, 'v_bseed'), gone: any = varying(F.w, 'v_bon'), U: any = uv(), x: any = U.x.sub(0.5).mul(2), y: any = U.y;
+    // Long threads first; across them a finer noise that eats the sheet as it ages.
+    const thread = mx_noise_float(vec3(x.mul(3.2), y.mul(1.3), sd)), fine = mx_noise_float(vec3(x.mul(8), y.mul(4.5), sd.add(9))), bead = mx_noise_float(vec3(x.mul(11), y.mul(13), sd.add(21))), rim = x.abs().oneMinus().mul(y.mul(y.oneMinus()).mul(4)).sqrt();
+    const body = rim.mul(1.15).add(thread.mul(0.85)).add(fine.mul(0.5)).add(bead.mul(age.mul(0.9))).sub(age.mul(1.25)).sub(0.42), a = smoothstep(0, 0.10, body).mul(gone);
+    m.colorNode = mix(vec3(0.21, 0.010, 0.007), vec3(0.052, 0.002, 0.002), smoothstep(0, 0.55, body)); m.opacityNode = a.mul(0.94).mul(smoothstep(0.25, 0.6, (positionView as any).length())); m.normalNode = (cameraViewMatrix as any).transformDirection(eyeUp(eye, thread, fine)) as any;
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; for (let k = 0; k < n; k++) this.s.push({ p: new V(), v: new V(), age: 1, life: 0, w: 0, l: 0 });
+  }
+  emit(p: P3, vx: number, vy: number, vz: number, w: number, life = 0.42) { const k = this.i++ % this.n, s = this.s[k]; s.p.set(p.x, p.y, p.z); s.v.set(vx, vy, vz); Object.assign(s, { age: 0, life, w, l: 0 }); this.form.setZ(k, Math.random() * 40); }
+  update(dt: number) {
+    for (let k = 0; k < this.n; k++) {
+      const s = this.s[k]; if (s.life <= 0) continue; s.age += dt; const t = s.age / s.life; if (t >= 1) { s.life = 0; this.form.setXYZW(k, 0, 0, 0, 0); continue; } s.v.y -= 7 * dt; s.v.multiplyScalar(1 - 1.4 * dt); s.p.addScaledVector(s.v, dt * 0.62); const v = s.v.length() || 1; s.l = Math.min(0.62, 0.035 + v * s.age * 0.75);
+      this.home.setXYZW(k, s.p.x, s.p.y, s.p.z, 1); this.way.setXYZW(k, s.v.x / v, s.v.y / v, s.v.z / v, t); this.form.setX(k, s.w * (0.35 + 1.5 * t)); this.form.setY(k, s.l); this.form.setW(k, 1);
+    }
+    this.home.needsUpdate = this.way.needsUpdate = this.form.needsUpdate = true;
+  }
+  clear() { for (let k = 0; k < this.n; k++) { this.s[k].life = 0; this.form.setXYZW(k, 0, 0, 0, 0); } this.form.needsUpdate = true; }
+}
+const eyeUp = (eye: any, a: any, b: any) => eye.mul(0.8).add(vec3(0, 0.55, 0)).add(vec3(a, b, a.negate()).mul(0.7)).normalize();
 
 /** Soft puffs that always face the eye: blood mist, dust, breath, smoke. */
 export class Motes {

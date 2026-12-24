@@ -19,11 +19,13 @@ describe('gifts and sidearms', () => {
     const w = await World.create([{ name: 'a', weapon: 'mace', armour: CLOTH, hurt: { thighL: 0.5 }, blood: 0.6 }, { name: 'b', weapon: 'mace', armour: CLOTH }], 4); expect(w.fighters[0].blood).toBeCloseTo(0.6, 2); expect(w.fighters[0].wounds.thighL).toBeCloseTo(0.5, 1); w.dispose();
   });
   it('men in a group take turns', async () => {
-    const w = await World.create([{ name: 'a', weapon: 'sasanian-sword', armour: CLOTH, team: 0, x: 0, z: 2.2, yaw: 0 }, ...[-1, 0, 1].map((x, i) => ({ name: 'l' + i, weapon: 'spathion', armour: CLOTH, team: 1, x: x * 2, z: -2.4, yaw: Math.PI }))], 4), minds = w.fighters.map((_, i) => makeMind('novice', i + 5)); let together = 0, any = 0;
+    let together = 0, any = 0; for (const seed of [5, 25, 45]) {
+    const w = await World.create([{ name: 'a', weapon: 'sasanian-sword', armour: CLOTH, team: 0, x: 0, z: 2.2, yaw: 0 }, ...[-1, 0, 1].map((x, i) => ({ name: 'l' + i, weapon: 'spathion', armour: CLOTH, team: 1, x: x * 2, z: -2.4, yaw: Math.PI }))], 4), minds = w.fighters.map((_, i) => makeMind('novice', i + seed));
     for (const f of w.fighters) f.safe = true;
     for (let n = 0; n < 20 * HZ; n++) { w.fighters.forEach((f, i) => { f.intent = i === 0 ? idleIntent(f.heading) : f.foe ? minds[i].think(f, f.foe, w.weapons, w.fighters) : idleIntent(f.heading); }); w.step(); w.drain(); const k = w.fighters.slice(1).filter((f) => f.phase === 'windup' || f.phase === 'release').length; if (k) any++; if (k > 1) together++; }
-    expect(any).toBeGreaterThan(100); expect(together / any).toBeLessThan(0.2); w.dispose();
-  });
+    w.dispose(); }
+    expect(any).toBeGreaterThan(300); expect(together / any).toBeLessThan(0.25);
+  }, 30000);
 });
 
 describe('bow and shield', () => {

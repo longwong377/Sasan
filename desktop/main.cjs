@@ -12,12 +12,16 @@ const write = () => { const f = SAVE(), t = f + '.new'; try { fs.writeFileSync(t
 ipcMain.on('saves', (e) => { e.returnValue = saves; });
 ipcMain.on('save', (_e, k, v) => { if (typeof k === 'string' && typeof v === 'string') { saves[k] = v; write(); } });
 ipcMain.on('quit', () => app.quit()); ipcMain.on('full', () => win && win.setFullScreen(!win.isFullScreen()));
+/** The screens there are, largest first in the words a person would use, and the one the player asked for. */
+const screens = () => { const { screen } = require('electron'), first = screen.getPrimaryDisplay().id; return screen.getAllDisplays().sort((a, b) => (b.id === first) - (a.id === first)); }, place = (n, full) => { const d = screens()[n] ?? screens()[0], a = d.workArea, w = Math.min(1600, a.width), h = Math.min(900, a.height); if (win.isFullScreen()) win.setFullScreen(false); win.setBounds({ x: a.x + ((a.width - w) >> 1), y: a.y + ((a.height - h) >> 1), width: w, height: h }); win.setFullScreen(full); };
+ipcMain.on('screens', (e) => { e.returnValue = screens().map((d, i) => `${i ? `Screen ${i + 1}` : 'Main screen'}, ${Math.round(d.size.width * d.scaleFactor)} × ${Math.round(d.size.height * d.scaleFactor)}`); });
+ipcMain.on('window', (_e, w) => { if (!win || !w) return; if (typeof w.full === 'boolean' && w.full !== win.isFullScreen()) win.setFullScreen(w.full); if (Number.isInteger(w.screen) && w.screen !== at) { at = w.screen; place(at, win.isFullScreen()); } }); let at = 0;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } }); app.on('window-all-closed', () => app.quit());
 app.whenReady().then(() => {
   saves = read(SAVE()) ?? read(SAVE() + '.old') ?? {}; Menu.setApplicationMenu(null);
   protocol.handle('sasan', (r) => { const f = path.normalize(path.join(ROOT, decodeURIComponent(new URL(r.url).pathname))); return f.startsWith(ROOT + path.sep) ? net.fetch(pathToFileURL(f).href) : new Response('', { status: 404 }); });
-  win = new BrowserWindow({ width: 1600, height: 900, minWidth: 960, minHeight: 540, fullscreen: !process.argv.includes('--windowed'), backgroundColor: '#0c0a08', show: false, icon: path.join(__dirname, 'icon.png'), title: 'Sasan', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
-  win.once('ready-to-show', () => win.show()); win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
+  win = new BrowserWindow({ width: 1600, height: 900, minWidth: 960, minHeight: 540, fullscreen: !process.argv.includes('--windowed') && saves.full !== '0', backgroundColor: '#0c0a08', show: false, icon: path.join(__dirname, 'icon.png'), title: 'Sasan', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  at = Number(saves.screen) || 0; if (at) place(at, win.isFullScreen()); win.on('enter-full-screen', () => win.webContents.send('windowed', true)); win.on('leave-full-screen', () => win.webContents.send('windowed', false)); win.once('ready-to-show', () => win.show()); win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('sasan://')) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || (k.key === 'Enter' && k.alt))) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   // Start again after a crash, but not for ever.

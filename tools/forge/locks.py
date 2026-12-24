@@ -15,7 +15,7 @@ def paint(n=1024, m=512, cols=8):
     for c in range(cols):
         thin = (c % 4) / 3; k = int(84 - 46 * thin)
         for i in range(k):
-            u0 = rng.normal(0, .19 + .02 * thin); sp = rng.normal(0, .07 + .06 * thin); ph, fr, am = rng.random() * 6.28, rng.uniform(.6, 2.2), rng.uniform(.004, .030) * (1 + thin); end = 1 - abs(rng.normal(0, .16 + .18 * thin)); x = (.5 + np.clip(u0 + sp * y ** 1.4 + am * np.sin(ph + fr * 6.28 * y) * y ** .7, -.45, .45)) * w + c * w; th = (.95 + .9 * rng.random()) * np.sqrt(np.clip((end - y) / .30, 0, 1)); sh = .25 + .75 * rng.random()
+            u0 = rng.normal(0, .19 + .02 * thin); sp = rng.normal(0, .07 + .06 * thin); ph, fr, am = rng.random() * 6.28, rng.uniform(.6, 2.2), rng.uniform(.004, .030) * (1 + thin); end = 1 - abs(rng.normal(0, .16 + .18 * thin)); x = (.5 + np.clip(u0 + sp * y ** 1.4 + am * np.sin(ph + fr * 6.28 * y) * y ** .7, -.45, .45)) * w + c * w; th = (.95 + .9 * rng.random()) * np.sqrt(np.clip((end - y) / .30, 0, 1)); sh = .25 + .75 * rng.random(); th = th * np.sqrt(np.clip((y - abs(rng.normal(0, .045))) / .05, 0, 1))
             for r in np.nonzero(th > .06)[0]:
                 i0, i1 = int(x[r] - 3), int(x[r] + 4); q = np.arange(max(i0, c * w + 1), min(i1, (c + 1) * w - 1)); v = np.clip(th[r] + .5 - np.abs(q + .5 - x[r]), 0, 1); on = v > a[r, q] * .6; s[r, q] = np.where(on & (v > .15), sh * (1 - .35 * np.abs(q + .5 - x[r]) / 1.6), s[r, q]); a[r, q] = np.maximum(a[r, q], v)
     s = M.dilate(np.repeat(s[..., None], 3, 2), a > .1, 10)[..., 0]; img = np.stack([a, s, np.repeat((1 - y)[:, None], n, 1)], 2); say('strands', M.save_image('t_strands', img, 90) // 1024, 'KB')
@@ -80,7 +80,18 @@ def hair(H, name, k, length, lift, curl, wave, back=1.0, width=.015, off=0., see
     p = H.roots(k, lambda q: scalp(q, off), seed, apart); x, y, z = p.T; rng = np.random.default_rng(seed + 1); a = np.arctan2(np.abs(x), -(z - .005)); L = np.where(a < .9, length[0], np.where(a < 1.7, length[1], length[2])) * rng.uniform(.82, 1.12, len(p)) + np.maximum(y - 1.66, 0) * length[3]
     def way(q, n, t):
         top = step(1.690, 1.735, q[:, 1]); g = down(n); b = np.stack([np.sign(q[:, 0]) * .55 * (1 - top * .6), np.full(len(q), -.25), np.full(len(q), 1.0)], 1); b = b - n * (b * n).sum(1, keepdims=True); f = np.clip(step(.02, -.05, q[:, 2]) * .85 + top * .55, 0, 1)[:, None] * back; d = g * (1 - f) + b * f + n * .16 * (1 - t) ** 2; d[:, 1] -= .35 * t * (1 - f[:, 0]); return d
-    return [grow(H, p, way, L, width * rng.uniform(.8, 1.25, len(p)), lift * rng.uniform(.25, 1.15, len(p)), 6, seed + 2, curl, wave)]
+    return [grow(H, p, way, L, width * rng.uniform(.8, 1.25, len(p)), lift * rng.uniform(.35, 1.0, len(p)) * (1 - .45 * step(-.02, -.08, z)), 8, seed + 2, curl, wave)]
+def brows(H, k=110):
+    line = lambda x: 1.6772 + .0052 * np.sin(np.clip((x - .009) / .046, 0, 1) * 2.5) - .10 * np.maximum(x - .044, 0) - .0010
+    def where(p): x = np.abs(p[:, 0]); return (np.exp(-(np.abs(p[:, 1] - line(x)) / (.0040 - .0022 * step(.024, .056, x))) ** 4) * (x > .0085) * (x < .0545) * (p[:, 2] < -.045)).astype(float)
+    p = H.roots(k, where, 61, .0021); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); r = np.random.default_rng(62)
+    def way(q, n, t): up = np.interp(np.abs(q[:, 0]), [.008, .016, .030, .055], [1.1, .55, .05, -.45]) - 1.6 * (q[:, 1] - line(np.abs(q[:, 0]))) / .005 * .35; out = np.stack([s * 1.0, up, .35 * np.ones(len(q))], 1); return out - n * (out * n).sum(1, keepdims=True) + n * .22 * (1 - t)
+    return [grow(H, p, way, np.interp(x, [.008, .02, .055], [.0085, .0115, .0085]) * r.uniform(.8, 1.15, len(p)), .0027, .0012 * r.uniform(.4, 1.2, len(p)), 3, 63)]
+def nape(H, k=230):
+    """What shows below a helmet that has no mail hung from it."""
+    p = H.roots(k, lambda q: scalp(q) * (q[:, 1] < 1.674) * (q[:, 2] > -.02), 81, .0058); r = np.random.default_rng(82); n = len(p)
+    way = lambda q, n, t: down(n) * 1.0 + n * (.20 * (1 - t) ** 2 + .16 * t) + np.array([[0, -.3 * t, .28 * t]])
+    return [grow(H, p, way, (.052 + .9 * np.maximum(p[:, 1] - 1.60, 0)) * r.uniform(.75, 1.15, n), .011 * r.uniform(.8, 1.2, n), .0060 * r.uniform(.35, 1., n), 5, 83, .0030, .0022)]
 def bun(H):
     """The knot on the crown that steppe riders wear."""
     c = np.array([0, 1.772, .035]); rng = np.random.default_rng(9); k = 90; a = rng.random(k) * 6.28; e = rng.uniform(-.6, 1.2, k); d = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], 1); P = c + d * .020; t = _norm(np.cross(d, rng.normal(size=(k, 3)))); segs = 4; pts, N = [], []
@@ -90,5 +101,5 @@ def bun(H):
 if __name__ == '__main__':
     H = Head(); say('head'); paint(); jobs = {
         'locks': lambda: hair(H, 'locks', 640, (.150, .165, .160, .55), .0105, .0050, .0032, 1.0, apart=.0068), 'crop': lambda: hair(H, 'crop', 760, (.036, .032, .030, .06), .0065, .0010, .0008, .8, .0105, 0., 71, .0066), 'knot': lambda: hair(H, 'knot', 460, (.105, .105, .090, .0), .0045, 0., .0006, 1.0, .013, .004, 91, .0078) + [bun(H)],
-        'full': lambda: beard(H, 'full', 620, .046, .55, .0085, .0016) + tache(H, .030), 'trim': lambda: beard(H, 'trim', 900, .016, .15, .0040, .0004, .0056, 1.520) + tache(H, .019, .0030), 'tache': lambda: tache(H, .036, .0050, 100)}
+        'full': lambda: beard(H, 'full', 620, .046, .55, .0085, .0016) + tache(H, .030), 'trim': lambda: beard(H, 'trim', 900, .016, .15, .0040, .0004, .0056, 1.520) + tache(H, .019, .0030), 'tache': lambda: tache(H, .036, .0050, 100), 'brows': lambda: brows(H), 'nape': lambda: nape(H)}
     for n in (sys.argv[1:] or jobs): save(n, jobs[n]())

@@ -6,7 +6,7 @@ export interface Piece { id: string; look?: ShellLook; tint?: number; /** Worn b
 export interface Kit { name: string; skin?: number; pieces: Piece[]; folk?: Folk; /** One particular man; without it he is drawn by lot. */ person?: Partial<Person>; shaved?: boolean; /** What is painted on his shield. */ board?: string }
 
 const iron = 0xd8d4cc, gilt = 0xffd28a, dark = 0x8d8a86;
-const silk = (ground: number, main: number, second: number): ShellLook => ({ tile: 'linen', tint: ground, tint2: main, tint3: second, pattern: 't_roundel', patternScale: 0.17, rough: 0.72 });
+const silk = (ground: number, main: number, second: number): ShellLook => ({ tile: 'linen', tint: ground, tint2: main, tint3: second, pattern: 't_roundel', patternScale: 0.17, rough: 0.72, trim: second, dirt: 0.25 });
 export const KITS: Record<string, Kit> = {
   plain: {
     name: 'Unarmoured', pieces: [
@@ -33,7 +33,7 @@ export const KITS: Record<string, Kit> = {
     name: 'Boukellarios', folk: 'roman', pieces: [
       { id: 'trousers', look: { tile: 'linen', tint: 0x6b5a3e, rough: 0.9 } },
       { id: 'boots', look: { tile: 'leather', tint: 0x3f2718, rough: 0.62, scale: 0.4 } },
-      { id: 'tunic', look: { tile: 'linen', tint: 0xa83a24, rough: 0.85 } },
+      { id: 'tunic', look: { tile: 'linen', tint: 0xa83a24, rough: 0.85, trim: 0x2c2a4a } },
       { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } },
       { id: 'cuirass', look: { tile: 'lamellar', tint: 0xc9a36a } },
       { id: 'belt_war' },
@@ -45,7 +45,7 @@ export const KITS: Record<string, Kit> = {
     name: 'Hephthalite', folk: 'steppe', pieces: [
       { id: 'trousers', look: { tile: 'linen', tint: 0x3d4a37, rough: 0.9 } },
       { id: 'boots', look: { tile: 'leather', tint: 0x4a3426, rough: 0.55, scale: 0.4 } },
-      { id: 'tunic', look: { tile: 'linen', tint: 0x8a6a22, rough: 0.8 } },
+      { id: 'tunic', look: { tile: 'linen', tint: 0x8a6a22, rough: 0.8, trim: 0x5a1c1c } },
       { id: 'longcoat', look: { tile: 'scale', tint: 0xb59a78, scale: 2.4 } },
       { id: 'vambraces', look: { tile: 'bands', tint: dark, scale: 0.8 } },
       { id: 'neckmail', look: { tile: 'mail', tint: dark, scale: 0.68 } },
@@ -67,20 +67,20 @@ export const KITS: Record<string, Kit> = {
       { id: 'mask' }, { id: 'helm_guard' },
     ],
   },
-  archer: { name: 'Bowman', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2a18, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
-  levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
-  bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
+  archer: { name: 'Bowman', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2a18, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92, dirt: 0.75 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85, trim: 0xa88648 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
   daylamite: {
     name: 'Daylamite', folk: 'hills', board: 'hills', pieces: [
-      { id: 'trousers', look: { tile: 'linen', tint: 0x4a4536, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5c4028, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x35503c, rough: 0.88 } },
+      { id: 'trousers', look: { tile: 'linen', tint: 0x4a4536, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5c4028, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x35503c, rough: 0.88, trim: 0x8a2e20 } },
       { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, { id: 'greaves', look: { tile: 'leather', tint: 0x70492c, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'hair' }, { id: 'beard' },
     ],
   },
-  spearman: { name: 'Foot of the levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x4a4034, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x7a2a1e, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
-  rebelfoot: { name: 'Foot of the rebellion', board: 'rebel', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2a2c30, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x1f3a4a, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0x4a5a74, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
+  spearman: { name: 'Foot of the levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x4a4034, rough: 0.92, dirt: 0.75 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x7a2a1e, rough: 0.92, dirt: 0.75 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
+  rebelfoot: { name: 'Foot of the rebellion', board: 'rebel', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2a2c30, rough: 0.92, dirt: 0.75 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x1f3a4a, rough: 0.92, dirt: 0.75 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0x4a5a74, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
   roman: { name: 'Skoutatos', folk: 'roman', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x7a6a50, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4e3626, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xb8b0a0, rough: 0.88 } }, { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, { id: 'belt' }, { id: 'helm_roman' }] },
-  arab: { name: 'Man of the desert', folk: 'arab', board: 'desert', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0xa89a80, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x452c1c, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xcabfa4, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'turban' }] },
-  mubariz: { name: 'Champion of the desert', folk: 'arab', board: 'desert', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e3a34, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5e3c24, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x3a4a3a, rough: 0.88 } }, { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6a4428, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'neckmail', look: { tile: 'mail', tint: dark, scale: 0.68 } }, { id: 'beard' }, { id: 'turban', tint: 0xd8d4c8 }] },
+  arab: { name: 'Man of the desert', folk: 'arab', board: 'desert', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0xa89a80, rough: 0.92, dirt: 0.75 } }, { id: 'boots', look: { tile: 'leather', tint: 0x452c1c, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xcabfa4, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'beard' }, { id: 'turban' }] },
+  mubariz: { name: 'Champion of the desert', folk: 'arab', board: 'desert', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e3a34, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5e3c24, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x3a4a3a, rough: 0.88, trim: 0xb09050 } }, { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6a4428, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'neckmail', look: { tile: 'mail', tint: dark, scale: 0.68 } }, { id: 'beard' }, { id: 'turban', tint: 0xd8d4c8 }] },
   karin: harness('Savar of Karin', { cloth: silk(0x1f4a3a, 0xe0c070, 0x7a1f1a), legs: 0x3c2f22, metal: dark, plate: { tile: 'lamellar', tint: 0xb98a5a }, helm: 'helm_persian' }),
   mihran: harness('House of Mihran', { cloth: silk(0x16161c, 0xd8b45a, 0x8a1a16), legs: 0x1a1a20, metal: 0x77736e, plate: { tile: 'lamellar', tint: 0x6d6a68 }, helm: 'helm_persian' }),
   hazarmard: { ...harness('Hazarmard', { cloth: silk(0x5a0f12, 0xf0cf80, 0x141418), legs: 0x1c1014, metal: 0x6a625c, plate: { tile: 'scale', tint: 0x7d7168, scale: 2.2 }, helm: 'helm_guard' }) },

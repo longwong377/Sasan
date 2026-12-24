@@ -360,13 +360,15 @@ export class Rig {
   /** Switch between an upright, self-supporting body and a loose one that collides with the ground. */
   setLimp(limp: boolean) {
     if (limp === this.limp) return;
-    this.limp = limp;
+    this.limp = limp; this.loosen(limp);
     for (const r of this.list) {
       if (r.chunk !== 0) continue;
       this.ctx.bi.SetObjectLayer(r.body.GetID(), limp ? Layer.RAGDOLL : PARTS[r.part!].layer);
       r.body.GetCollisionGroup().SetGroupFilter(limp ? this.ctx.limpFilter : this.ctx.aliveFilter);
     }
   }
+  /** Living joints are stiff enough to hold themselves; a dead arm drops. */
+  private loosen(limp: boolean) { for (const j of this.joints) { const d = JOINTS[j.def]; if (d.kind === 'ball') { if (d.b !== 'chest') J.castObject(j.c, J.SwingTwistConstraint).SetMaxFrictionTorque(limp ? 0.6 : 3); } else J.castObject(j.c, J.HingeConstraint).SetMaxFrictionTorque(limp ? 0.35 : 2); } }
   /** A helmet has gone: let blades reach the skin again. */
   reshape(part: PartName, pieces: string[]) {
     const r = this.parts[part]; if (r.keep.length) return;

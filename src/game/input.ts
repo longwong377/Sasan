@@ -7,8 +7,11 @@ import { idleIntent, type Intent } from '../sim/types';
 import { Pad } from './pad';
 
 /** What each key does, for the page where they can be changed. The names on the left never change; the keys behind them may. */
-export const ACTIONS: [string, string][] = [['KeyW', 'Step forward'], ['KeyS', 'Step back'], ['KeyA', 'Step left'], ['KeyD', 'Step right'], ['ShiftLeft', 'Run, or spring aside'], ['Space', 'Jump'], ['KeyC', 'Crouch'], ['KeyX', 'Lean'], ['KeyQ', 'Call off a swing'], ['KeyF', 'Kick'], ['KeyE', 'Shove, finish, take up, mount'], ['KeyG', 'Seize a man'], ['KeyR', 'Throw your weapon'], ['KeyZ', 'Next weapon'], ['KeyT', 'Throw a fire pot'], ['KeyB', 'Bind a wound'], ['Tab', 'Next foe'], ['KeyV', 'Free the camera'], ['KeyH', 'Look through the helmet'], ['Digit1', 'Order: follow'], ['Digit2', 'Order: hold'], ['Digit3', 'Order: advance'], ['Digit4', 'Order: charge']];
-export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Left Shift').replace('ShiftRight', 'Right Shift').replace(/^Arrow/, '').replace('ControlLeft', 'Left Ctrl').replace('AltLeft', 'Left Alt').replace(/^Numpad/, 'Num ').replace('Backquote', '`').replace('CapsLock', 'Caps Lock').replace('Mouse3', 'Mouse back').replace('Mouse4', 'Mouse forward').replace('Mouse1', 'Mouse wheel');
+export const ACTIONS: [string, string][] = [['cut', 'Cut, or draw the bow'], ['guard', 'Guard'], ['thrust', 'Thrust'], ['KeyW', 'Step forward'], ['KeyS', 'Step back'], ['KeyA', 'Step left'], ['KeyD', 'Step right'], ['ShiftLeft', 'Run, or spring aside'], ['Space', 'Jump'], ['KeyC', 'Crouch'], ['KeyX', 'Lean'], ['KeyQ', 'Call off a swing'], ['KeyF', 'Kick'], ['KeyE', 'Shove, finish, take up, mount'], ['KeyG', 'Seize a man'], ['KeyR', 'Throw your weapon'], ['KeyZ', 'Next weapon'], ['KeyT', 'Throw a fire pot'], ['KeyB', 'Bind a wound'], ['Tab', 'Next foe'], ['KeyV', 'Free the camera'], ['KeyH', 'Look through the helmet'], ['Digit1', 'Order: follow'], ['Digit2', 'Order: hold'], ['Digit3', 'Order: advance'], ['Digit4', 'Order: charge']];
+export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Left Shift').replace('ShiftRight', 'Right Shift').replace(/^Arrow/, '').replace('ControlLeft', 'Left Ctrl').replace('AltLeft', 'Left Alt').replace(/^Numpad/, 'Num ').replace('Backquote', '`').replace('CapsLock', 'Caps Lock').replace('Mouse0', 'Left mouse').replace('Mouse2', 'Right mouse').replace('Mouse3', 'Mouse back').replace('Mouse4', 'Mouse forward').replace('Mouse1', 'Mouse wheel');
+/** Where the three things a hand does lie at first. */
+const HANDS: Record<string, string> = { cut: 'Mouse0', guard: 'Mouse2', thrust: 'Mouse1' };
+export const firstKey = (k: string) => HANDS[k] ?? k;
 const OURS = new Set(['Space', 'KeyF', 'KeyE', 'KeyQ', 'KeyG', 'KeyC', 'KeyX', 'KeyR', 'Tab', 'AltLeft', 'AltRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'KeyZ']);
 export class Input {
   locked = false; lockOn = true; sensitivity = 1; /** Left and right buttons change places. */ swapped = false; active = false; invert = false;
@@ -24,43 +27,47 @@ export class Input {
   onPause = () => {}; onKey = (_: string) => {};
 
   readonly pad = new Pad(); /** Keys the player has moved: ours to theirs. */ private binds: Record<string, string> = {}; private theirs: Record<string, string> = {}; /** Presses stay down until pressed again. */ sticky = false; /** The guard finds the side by itself. */ helped = false;
-  rebind(b: Record<string, string>) { this.binds = { ...b }; this.theirs = {}; for (const [k, v] of Object.entries(b)) if (k !== v) this.theirs[v] = k; }
+  rebind(b: Record<string, string>) { this.binds = { ...b }; this.theirs = {}; for (const [k] of ACTIONS) this.theirs[b[k] ?? firstKey(k)] = k; }
   /** What to press for one of our keys, in the words of whatever is in the player's hands. */
-  label(k: string) { return this.pad.live ? this.pad.name(k) || keyName(this.binds[k] ?? k) : keyName(this.binds[k] ?? k); }
+  label(k: string) { return (this.pad.live && this.pad.name(k)) || keyName(this.swapped && !this.binds[k] && (k === 'cut' || k === 'guard') ? HANDS[k === 'cut' ? 'guard' : 'cut'] : this.binds[k] ?? firstKey(k)); }
   /** The key as the game knows it. A key that was given away does nothing any more. */
-  private ours(c: string) { return this.theirs[c] ?? (this.binds[c] && this.binds[c] !== c ? '' : c); }
-  /** The trigger's swing was called off; it counts again once let go. */ private off = false; private get L() { return this.lmb || (this.pad.cut && !this.off); } private get R() { return this.rmb || this.pad.guard; } private get M() { return this.mmb || this.pad.thrust; }
+  private ours(c: string) { return this.theirs[c] ?? (ACTIONS.some(([k]) => firstKey(k) === c) ? '' : c); }
+  /** Cut, guard or thrust goes down, whatever it lies on. */
+  private press(k: string) {
+    this.drag.x = this.drag.y = 0; if (this.sticky && ((k === 'cut' && this.lmb) || (k === 'guard' && this.rmb))) { this.lmb = this.rmb = false; return; }
+    if (k === 'cut') { if (this.sticky) this.rmb = false; this.lmb = true; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; } else if (k === 'thrust') this.mmb = true; else { this.rmb = true; this.lmb = this.mmb = false; this.guard = { x: 0, y: 0 }; }
+  }
+  private lift(k: string) { if (this.sticky && k !== 'thrust') return; if (k === 'cut') this.lmb = false; else if (k === 'thrust') this.mmb = false; else this.rmb = false; }
+  /** The trigger's swing was called off; it counts again once let go. */ private off = false; private get L() { return this.lmb || (this.sticky && this.pad.live ? this.padL : this.pad.cut && !this.off); } private get R() { return this.rmb || (this.sticky && this.pad.live ? this.padR : this.pad.guard); } /** Triggers that stay down until pulled again. */ private padL = false; private padR = false; private get M() { return this.mmb || this.pad.thrust; }
   /** Look at the pad once a frame, whatever is on the screen. */
-  poll() { const p = this.pad, cut = p.cut, g = p.guard; p.poll(); if (!p.live) return; if (!p.cut) this.off = false; if (this.active) for (const k of p.fresh) { if (k === 'KeyQ') this.off = true; this.taps.add(k); this.onKey(k); } if (p.cut && !cut) { this.drag.x = this.drag.y = 0; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; } if (p.guard && !g) this.guard = { x: 0, y: 0 }; }
+  poll() { const p = this.pad, cut = p.cut, g = p.guard; p.poll(); if (!p.live) return; if (this.sticky) { if (p.cut && !cut) { this.padL = !this.padL; this.padR = false; } if (p.guard && !g) { this.padR = !this.padR; this.padL = false; } } if (!p.cut) this.off = false; if (this.active) for (const k of p.fresh) { if (k === 'KeyQ') { this.off = true; this.padL = false; } this.taps.add(k); this.onKey(k); } if (p.cut && !cut) { this.drag.x = this.drag.y = 0; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; } if (p.guard && !g) this.guard = { x: 0, y: 0 }; }
 
   constructor(private el: HTMLElement) {
     for (const t of ['keydown', 'mousedown']) addEventListener(t, () => (this.pad.live = false), true);
     addEventListener('keydown', (e0) => {
       const e = { code: this.ours(e0.code), repeat: e0.repeat, preventDefault: () => e0.preventDefault() };
       if (!this.active) { this.onKey(e.code); return; }
-      if (OURS.has(e.code)) e.preventDefault();
+      if (OURS.has(e.code) || HANDS[e.code]) e.preventDefault(); if (HANDS[e.code]) { if (!e.repeat) this.press(e.code); return; }
       if (e.code === 'KeyQ') this.lmb = this.mmb = false; // a called-off swing stays off until the next press
       if (!e.repeat) { this.keys.add(e.code); this.taps.add(e.code); this.onKey(e.code); }
     });
-    addEventListener('keyup', (e0) => { const e = { code: this.ours(e0.code), preventDefault: () => e0.preventDefault() }; if (this.active && OURS.has(e.code)) e.preventDefault(); this.keys.delete(e.code); });
-    // The two side buttons are keys like any other.
-    addEventListener('mousedown', (e) => { if (e.button < 3) return; const k = this.ours(`Mouse${e.button}`); if (!this.active || !k) return; e.preventDefault(); this.keys.add(k); this.taps.add(k); this.onKey(k); }); addEventListener('mouseup', (e) => { if (e.button > 2) { if (this.active) e.preventDefault(); this.keys.delete(this.ours(`Mouse${e.button}`)); } });
+    addEventListener('keyup', (e0) => { const e = { code: this.ours(e0.code), preventDefault: () => e0.preventDefault() }; if (this.active && OURS.has(e.code)) e.preventDefault(); if (HANDS[e.code]) this.lift(e.code); this.keys.delete(e.code); });
+    // Mouse buttons are keys like any other. Only a press on the picture counts, or menus would swing swords.
+    const button = (e: MouseEvent) => this.ours(`Mouse${this.swapped && (e.button === 0 || e.button === 2) ? 2 - e.button : e.button}`);
+    addEventListener('mouseup', (e) => { const k = button(e); if (HANDS[k]) this.lift(k); else this.keys.delete(k); if (e.button > 2 && this.active) e.preventDefault(); });
     addEventListener('blur', () => { this.keys.clear(); this.lmb = this.rmb = this.mmb = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('mousedown', (e) => {
-      if (!this.active) return; e.preventDefault(); if (!document.pointerLockElement) this.capture(); this.drag.x = this.drag.y = 0;
-      const b = this.swapped && e.button !== 1 ? 2 - e.button : e.button; if (b < 0) return; if (this.sticky && ((b === 0 && this.lmb) || (b === 2 && this.rmb))) { this.lmb = this.rmb = false; return; } if (b === 0) { if (this.sticky) this.rmb = false; this.lmb = true; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; }
-      if (b === 1) this.mmb = true; if (b === 2) { this.rmb = true; this.lmb = this.mmb = false; this.guard = { x: 0, y: 0 }; }
+      if (!this.active) return; e.preventDefault(); if (!document.pointerLockElement) this.capture(); const k = button(e); if (!k) return; if (HANDS[k]) { this.press(k); return; } this.keys.add(k); this.taps.add(k); this.onKey(k);
     });
     el.addEventListener('wheel', (e) => { if (!this.active) return; e.preventDefault(); if (Math.abs(e.deltaY) > 8) this.taps.add('KeyZ'); }, { passive: false });
-    addEventListener('mouseup', (e) => { if (this.sticky && e.button !== 1) return; const b = this.swapped && e.button !== 1 ? 2 - e.button : e.button; if (b === 0) this.lmb = false; if (b === 1) this.mmb = false; if (b === 2) this.rmb = false; });
     addEventListener('mousemove', (e) => { if (this.active) { this.mx += Math.max(-250, Math.min(250, e.movementX)); this.my += Math.max(-250, Math.min(250, e.movementY)); } });
     document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === this.el; if (!on && this.locked && this.active) this.onPause(); this.locked = on; });
   }
   /** Ask for the mouse. If the page is not allowed to capture it, play goes on with ordinary mouse movement. */
   capture() { try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* not allowed here */ } }
   free() { if (document.pointerLockElement) document.exitPointerLock(); this.lmb = this.rmb = this.mmb = false; this.keys.clear(); this.taps.clear(); }
-  reset(yaw: number) { this.yaw = yaw; this.offset = this.pitch = this.mx = this.my = 0; this.lmb = this.rmb = this.mmb = false; }
+  reset(yaw: number) { this.padL = this.padR = false; this.yaw = yaw; this.offset = this.pitch = this.mx = this.my = 0; this.lmb = this.rmb = this.mmb = false; }
   get attacking() { return this.L || this.M; }
   get guarding() { return this.R; }
   get leaning() { return this.keys.has('KeyX') || this.keys.has('AltLeft') || this.keys.has('AltRight'); }
@@ -69,7 +76,7 @@ export class Input {
     const s = 0.0024 * this.sensitivity; let dx = this.mx, dy = this.my; this.mx = this.my = 0; const p = this.pad;
     if (p.live) {
       // The right stick looks about; with a trigger held it chooses the cut or places the guard instead.
-      const l = Math.hypot(p.rx, p.ry), busy = !me.weapon?.def.bow && (p.cut || p.guard), n = (950 * p.look * dt) / Math.max(0.3, this.sensitivity); if (busy) { if (p.guard && !p.cut) this.guard = { x: p.rx, y: -p.ry }; else if (l > 0.35 && me.phase !== 'release') { this.dir = { x: p.rx / l, y: -p.ry / l }; this.thrust = this.dir.y > 0.8; } dx += p.rx * n * 0.25; } else { dx += p.rx * Math.abs(p.rx) * n; dy += p.ry * Math.abs(p.ry) * n * 0.7; }
+      const l = Math.hypot(p.rx, p.ry), busy = !me.weapon?.def.bow && (this.L || this.R), n = (950 * p.look * dt) / Math.max(0.3, this.sensitivity); if (busy) { if (this.R && !this.L) this.guard = { x: p.rx, y: -p.ry }; else if (l > 0.35 && me.phase !== 'release') { this.dir = { x: p.rx / l, y: -p.ry / l }; this.thrust = this.dir.y > 0.8; } dx += p.rx * n * 0.25; } else { dx += p.rx * Math.abs(p.rx) * n; dy += p.ry * Math.abs(p.ry) * n * 0.7; }
     }
     const bow = (this.bow = !!me.weapon?.def.bow), rides = !!me.mount;
     if (bow) { const k = me.phase === 'windup' ? 0.42 : 0.9; dx *= k; dy *= k; }

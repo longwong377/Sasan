@@ -11,13 +11,14 @@ export class Eye {
   readonly at = new V(0, 3, 6); readonly look = new V(0, 1.2, 0); private yaw = 0; private shake = 0; private want = new V(); private to = new V(); private rt = new V(); private fw = new V();
   /** Seen through the eyes of the man himself. */
   inside = false; private cine: { a: Fighter; b: Fighter; t: number; dur: number; side: number } | null = null; private bob = new V(); private rq = new THREE.Quaternion();
-  reach: [number, number] = [8.5, 8.5]; /** The player's own taste. */ wider = 0; steady = 1; private near = 0;
+  reach: [number, number] = [8.5, 8.5]; /** The player's own taste. */ wider = 0; steady = 1; private near = 0; private lean = 0;
+  /** Which shoulder it looks over: the one that leaves the other man’s weapon in plain view. */ private hand = -1;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
   /** Whoever fills the field, so that the eye can keep clear of them. */ battle: Battle | null = null; private pressed = 0; private hid = 0; private kicked = new V(); private kickV = new V(); private tilt = 0; private tiltV = 0; private solid: { x: number; z: number; ux: number; uz: number; half: number; r: number; top: number }[] = []; 
   /** A blow is felt in the picture the way it was going. */
   push(d: { x: number; z: number }, k: number) { k *= this.steady; const l = Math.hypot(d.x, d.z) || 1; this.kickV.x += (d.x / l) * k * 2.1; this.kickV.z += (d.z / l) * k * 2.1; this.kickV.y -= k * 0.5; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.tiltV += ((d.x * c - d.z * s) / l) * k * 0.55; }
   onJolt = (_: number) => {}; jolt(k: number) { this.shake = Math.max(this.shake, k * this.steady); this.onJolt(k); }
-  reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
+  reset(yaw = 0) { this.yaw = yaw; this.g0 = null; this.cine = null; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
   /** Step round to the side to watch a killing move. */
   /** Back to the player's own shoulder. */
   drop() { this.cine = null; }
@@ -33,15 +34,21 @@ export class Eye {
     const a = w.fighters[0].pos, wide = innerWidth > 1000, g = Math.sin(t * 0.22) * 0.5 + 0.25, r = 3.35; this.want.set(a.x - Math.sin(g) * r, 1.5, a.z - Math.cos(g) * r); this.to.set(a.x, 1.02, a.z);
     this.rt.subVectors(this.to, this.want).setY(0).cross(UP).normalize(); if (wide) this.to.addScaledVector(this.rt, -0.98); this.place(this.want, this.to, 4, dt, t, 42);
   }
-  /** After the last blow: the fallen man, from low down, turning slowly. */
-  after(p: THREE.Vector3, t: number, dt: number) { const g = t * 0.14, r = 2.9; this.want.set(p.x + Math.sin(g) * r, 1.35, p.z + Math.cos(g) * r); this.to.set(p.x, 0.55, p.z); this.place(this.want, this.to, 2.4, dt, t, 46); }
+  /** After the last blow: the fallen man, from low down, turning slowly, from whichever side nobody is standing. */
+  private g0: number | null = null;
+  after(w: World, man: Fighter, t: number, dt: number, by: Fighter | null = null) {
+    // With the victor beside him both are in the picture: the body near, the man who did it standing over it. A man alone is seen from the knees up.
+    const p = man.rig.parts.chest.p, up = man.able, v = by && by.able ? by.pos : null, near = v ? Math.hypot(v.x - p.x, v.z - p.z) : 0, r = v ? 3.1 + 0.3 * near : man.mount ? 4.4 : up ? 3 : 2.9, x = v ? p.x * 0.6 + v.x * 0.4 : p.x, z = v ? p.z * 0.6 + v.z * 0.4 : p.z, face = v ? Math.atan2(p.x - v.x, p.z - v.z) : up ? man.heading + Math.PI : null; this.gather(w, v ? [man, by!] : [man]);
+    if (this.g0 === null) { let best = 1e9; const now = Math.atan2(this.at.x - x, this.at.z - z); for (let k = 0; k < 24; k++) { const g = now + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * 0.262, sx = Math.sin(g), sz = Math.cos(g); let bad = k * 0.02 + (face === null ? 0 : 0.8 * (1 - Math.cos(g - face - 0.5))); const [lx, lz] = this.reach; bad += 2 * Math.max(0, Math.abs(x + sx * r) - lx) + 2 * Math.max(0, Math.abs(z + sz * r) - lz); for (const q of this.solid) for (const turn of [0, 0.35]) { const ux = Math.sin(g + turn), uz = Math.cos(g + turn), al = (q.x - x) * ux + (q.z - z) * uz, off = Math.abs((q.x - x) * uz - (q.z - z) * ux) - q.half; if (al > 0.15 && al < r + 0.8 && off < q.r + 0.35) bad += 1.2 - Math.max(0, off) + 0.2 * al; } if (bad < best) { best = bad; this.g0 = g; } } }
+    this.g0! += dt * 0.09; this.want.set(x + Math.sin(this.g0!) * r, (v ? 1.05 : man.mount ? 1.7 : up ? 1.25 : 1.55), z + Math.cos(this.g0!) * r); this.to.set(x, v ? 0.95 : man.mount ? 1.6 : up ? 1.12 : 0.5, z); this.place(this.want, this.to, 2.4, dt, t, 46);
+  }
 
-  play(w: World, input: Input, t: number, dt: number) {
+  play(w: World, input: Input, t: number, dt: number) { this.g0 = null;
     const a = w.fighters[0], b = a.foe; this.gather(w, [a]); this.yaw += Math.atan2(Math.sin(input.yaw - this.yaw), Math.cos(input.yaw - this.yaw)) * (1 - Math.exp(-14 * dt));
     if (this.cine) {
       const c = this.cine; c.t += dt; if (c.t > c.dur || !c.a.alive) this.cine = null;
-      const p = this.want.subVectors(c.b.pos, c.a.pos).setY(0), d = p.length() || 1; p.multiplyScalar(1 / d); this.rt.set(-p.z * c.side, 0, p.x * c.side); this.to.copy(c.a.pos).lerp(c.b.pos, 0.55); this.to.y = Math.max(0.6, Math.min(1.35, (c.b.rig.parts.chest.p.y + 1.25) / 2));
-      this.gather(w, [c.a, c.b]); this.to.y = Math.min(1.02, this.to.y); const g = 0.42 + c.t * 0.1, R = 2.75 + 0.35 * d; this.want.copy(this.to).addScaledVector(this.rt, Math.cos(g) * R).addScaledVector(p, -Math.sin(g) * R); this.want.y = 1.45; this.place(this.want, this.to, 6, dt, t, 42); return;
+      const p = this.fw.subVectors(c.b.pos, c.a.pos).setY(0), d = p.length() || 1; p.multiplyScalar(1 / d); this.rt.set(-p.z * c.side, 0, p.x * c.side); this.to.copy(c.a.pos).lerp(c.b.pos, 0.55); this.to.y = Math.max(0.6, Math.min(1.35, (c.b.rig.parts.chest.p.y + 1.25) / 2));
+      this.gather(w, [c.a, c.b]); this.to.y = Math.min(1.02, this.to.y); const g = 0.30 + c.t * 0.12, R = 2.35 + 0.35 * d; this.want.copy(this.to).addScaledVector(this.rt, Math.cos(g) * R).addScaledVector(p, -Math.sin(g) * R); this.want.y = 1.42; this.place(this.want, this.to, 9, dt, t, 44); return;
     }
     const fw = this.fw.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = this.rt.set(-fw.z, 0, fw.x), h = a.rig.parts.head;
     if (this.inside && a.able && h?.chunk === 0) {
@@ -55,14 +62,18 @@ export class Eye {
     }
     if (a.mount) {
       // High and behind, further back the faster he goes.
-      const v = Math.min(1, Math.abs(a.mount.speed) / 11), R = 4.3 + 1.6 * v; this.want.copy(a.pos).addScaledVector(fw, -R).addScaledVector(rt, 0.55); this.want.y = 3.1 + 0.3 * v - input.pitch * 1.5; this.to.copy(a.pos).addScaledVector(fw, 3.2 + 2.5 * v).addScaledVector(rt, 0.25); this.to.y = 1.75 + input.pitch * 3; this.place(this.want, this.to, 13, dt, t, 52 + 12 * v); return;
+      const v = Math.min(1, Math.abs(a.mount.speed) / 11), R = 4.3 + 1.6 * v; this.want.copy(a.pos).addScaledVector(fw, -R).addScaledVector(rt, 0.55); this.want.y = 3.1 + 0.3 * v - input.pitch * 1.5; this.to.copy(a.pos).addScaledVector(fw, 3.2 + 2.5 * v).addScaledVector(rt, 0.25); this.to.y = 1.75 + input.pitch * 3;
+      // The man you are riding at stays in the picture: the eye turns toward him as far as it can without losing the horse.
+      if (b?.alive && input.lockOn) { const ex = b.pos.x - this.want.x, ez = b.pos.z - this.want.z, l = Math.hypot(ex, ez) || 1, cos = (ex * fw.x + ez * fw.z) / l; if (l < 45 && cos > 0.05) { const far = Math.min(l, 9), k = 0.55 * Math.min(1, (cos - 0.05) * 2) * Math.min(1, 14 / l + 0.35); this.to.lerp(this.bob.set(this.want.x + (ex / l) * far, 1.5, this.want.z + (ez / l) * far), k); } }
+      this.place(this.want, this.to, 13, dt, t, 52 + 12 * v); return;
     }
     // Step out to the side as the two men close, so neither hides the other: we on the left, he on the right.
     // The more there are of them, and the more of them are where you cannot see, the further back it stands.
     const press = this.press(w, a, fw, dt), duck = (a.pos.y - 0.91) * 0.7, d = input.lockOn && b ? Math.min(4.2, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 4.2;
-    this.near += ((input.lockOn && b?.alive ? 1 - Math.min(1, Math.max(0, (d - 1.5) / 2.4)) : 0) - this.near) * (1 - Math.exp(-3.2 * dt)); const k = this.near * this.near * (3 - 2 * this.near), side = 0.3 + 0.42 * k, R = 2.6 + 0.02 * k + 1.25 * press;
+    this.near += ((input.lockOn && b?.alive ? 1 - Math.min(1, Math.max(0, (d - 1.5) / 2.4)) : 0) - this.near) * (1 - Math.exp(-3.2 * dt)); const k = this.near * this.near * (3 - 2 * this.near), side = (0.3 + 0.42 * k) * this.hand, R = 2.6 + 0.02 * k + 1.25 * press - 0.2 * this.lean;
+    this.hand += ((b?.alive && b.side < 0 ? 1 : -1) - this.hand) * (1 - Math.exp(-1.6 * dt)); { const go = a.phase === 'release' ? 1 : a.phase === 'windup' ? -0.5 : b?.phase === 'windup' && this.near > 0.4 ? -0.45 : 0; this.lean += (go - this.lean) * (1 - Math.exp(-(go > 0 ? 16 : 5) * dt)); }
     this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2); this.want.y = 1.84 + 0.06 * k + 0.62 * press + 0.75 * this.hid + duck - input.pitch * 0.9;
-    const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, 0.16 + 0.12 * k); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50 + 5 * press); this.hold(a, dt, t, 50 + 5 * press);
+    const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, (0.16 + 0.12 * k) * this.hand); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50 + 5 * press); this.hold(a, dt, t, 50 + 5 * press);
   }
   /** What the middle of the picture rests on: a man, or the ground. */
   target(w: World) {

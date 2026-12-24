@@ -10,10 +10,18 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
 export function row(l: Line) { const li = document.createElement('li'); li.className = l.tone; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = l.text; s.textContent = l.detail; li.append(b, s); return li; }
 
+/** Sound, words for it, how far off it still matters, and whether it is only worth telling when it comes from out of sight. */
+const HEARD: [string, string, number, boolean][] = [['step_*', 'Footsteps', 5, true], ['hoof_*', 'Hooves', 16, true], ['twang', 'A bowstring', 45, true], ['stuck', 'An arrow strikes', 6, false], ['karnay', 'A long horn', 999, false], ['scream', 'A scream', 25, true], ['pain', 'A cry of pain', 9, true], ['death', 'A man dies', 9, true], ['trumpet', 'An elephant trumpets', 60, false], ['neigh', 'A horse screams', 25, false], ['falling', 'A fire pot coming down', 40, false], ['blaze', 'Fire bursts', 30, false], ['persian', 'Shouting in Persian', 14, true], ['roman', 'Shouting in Greek', 14, true], ['arab', 'Shouting in Arabic', 14, true], ['fall', 'Somebody falls', 7, true], ['crash', 'Something breaks apart', 25, false], ['splash', 'A splash', 15, false]];
 export class Hud {
   /** How much is written while you fight: 2 everything, 1 only what decides it, 0 nothing. */ words = 1; tell = true; name: (i: number) => string = () => ''; private mine = new BodyMark($('mine'), false); private his = new BodyMark($('his'), true); private whose = -1; private from = { a: 0, t: 0 }; private told = new Map<string, number>(); ledger: Line[] = []; private shown = ''; private ax = 0; private ay = 0; private callT = 0; private at = new THREE.Vector3(); private said = ''; private last = '';
   say(l: Line | null) {
     if (!l || !l.text) return; this.ledger.push(l); if (!this.words || (this.words === 1 && (l.tone === 'plain' || /only grazed|stopped the/.test(l.text)))) return; const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 2) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 6500);
+  }
+  /** Sounds written down: what, and from where (0 ahead, -1 left, 1 right, 2 behind). */
+  caps = false; private spoke = new Map<string, number>();
+  caption(name: string, side: number, d: number) {
+    if (!this.caps) return; const [key, text, far, quiet] = HEARD.find(([k]) => (k.endsWith('*') ? name.startsWith(k.slice(0, -1)) : k === name)) ?? ['', '', 0, false]; if (!key || d > far || (quiet && side === 0)) return; const now = performance.now(); if (now - (this.spoke.get(key) ?? -1e9) < (quiet ? 2600 : 1500)) return; this.spoke.set(key, now);
+    const box = $('caps'), li = document.createElement('li'); li.dataset.side = String(side); li.textContent = text + ['', ', to the right', ', behind you'][side < 0 ? 0 : side] + (side < 0 ? ', to the left' : ''); box.append(li); while (box.children.length > 3) box.firstElementChild!.remove(); setTimeout(() => li.remove(), 2600);
   }
   private lines = ''; private job = '';
   /** What must be done today. */
@@ -43,9 +51,10 @@ export class Hud {
   /** How much of each side still stands; a negative number hides the scales. */
   field(ours: number, theirs: number, felled: number, what = 'Theirs') { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}|${what}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? `${felled} by your hand` : ''; $('felled').previousElementSibling!.textContent = what; }
   /** Your own men: what they were told last, and what else they could be told. */
-  private bid = ''; orders(now: string | null, key: (k: string) => string) {
-    const k = now === null ? '' : now + key('Digit1'); if (k === this.bid) return; this.bid = k; const o = $('orders'); o.hidden = now === null; if (now === null) return;
-    o.replaceChildren(...([['follow', 'Follow me'], ['hold', 'Hold'], ['advance', 'Advance'], ['charge', 'Charge']] as const).map(([id, t], i) => { const s = document.createElement('span'), b = document.createElement('b'); s.className = id === now ? 'on' : ''; b.textContent = /^\d$/.test(key(`Digit${i + 1}`)) ? key(`Digit${i + 1}`) : ''; s.append(b, t); return s; }));
+  private bid = ''; orders(now: string | null, key: (k: string) => string, open = false) {
+    const pad = !/^.$/.test(key('Digit1')) && key('Digit1') === key('Digit2'), k = now === null ? '' : `${now}${key('Digit1')}${open}`; if (k === this.bid) return; this.bid = k; const o = $('orders'); o.hidden = now === null; if (now === null) return;
+    o.className = pad ? (open ? 'wheel' : 'pad') : ''; if (pad && !open) { const b = document.createElement('b'), s = document.createElement('span'); b.textContent = key('Digit1'); s.className = 'on'; s.append(b, { follow: 'They follow you', hold: 'They hold', advance: 'They advance', charge: 'They charge' }[now] ?? now); o.replaceChildren(s); return; }
+    o.replaceChildren(...([['follow', 'Follow me'], ['hold', 'Hold'], ['advance', 'Advance'], ['charge', 'Charge']] as const).map(([id, t], i) => { const s = document.createElement('span'), b = document.createElement('b'); s.className = id === now ? 'on' : ''; s.dataset.o = id; b.textContent = pad ? '' : key(`Digit${i + 1}`); s.append(b, t); return s; }));
   }
   /** Large words in the middle, with a smaller line under them when there is more to say. */
   call(t: string, ms: number, sub = '') { const c = $('call'); c.replaceChildren(t); if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); } c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
@@ -61,7 +70,7 @@ export class Hud {
     // How much is left in you: the edges close in as blood and breath go.
     const fade = Math.min(1, Math.max(0, 1 - me.vit.wits) * 0.9 + (1 - me.blood) * 0.5), h = $('hurt'); h.style.opacity = (fade * (0.85 + 0.15 * Math.sin(w.time * 7))).toFixed(3);
     this.mine.show(me, w.time); const look = foe && foe.able && !me.safe && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 14 ? foe : null; $('his').hidden = !look; if (look) { if (look.id !== this.whose) { this.whose = look.id; this.his.fresh(); $('hisname').textContent = cap(this.name(look.id)); } this.his.show(look, w.time); }
-    { const f = $('from'), o = this.from; if (o.t > 0) { o.t = Math.max(0, o.t - dt * 0.9); f.style.opacity = Math.min(1, o.t * 1.6).toFixed(2); f.style.transform = `rotate(${(-(o.a - me.heading)).toFixed(3)}rad)`; } }
+    { const f = $('from'), o = this.from; if (over) o.t = Math.min(o.t, 0.25); if (o.t > 0) { o.t = Math.max(0, o.t - dt * 0.9); f.style.opacity = Math.min(1, o.t * 1.6).toFixed(2); f.style.transform = `rotate(${(-(o.a - me.heading)).toFixed(3)}rad)`; } }
     this.peril(w, cam, over); if (over) { $('goal').hidden = true; this.prompt(''); return; }
     $('arrow').style.opacity = (0.35 + 0.65 * Math.min(1, me.stamina / 0.45)).toFixed(2);
     this.reticle(me, foe, input, cam, dt);
