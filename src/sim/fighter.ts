@@ -22,8 +22,9 @@ export interface Gifts {
   /** Hard to stagger; strong in holds, shoves and throws; throws weapons faster; quicker to strike. */ poise: number; grip: number; cast: number; quick: number;
   /** Others lose heart sooner. */ dread: number;
   /** Mortal wounds he will walk away from. */ ward: number;
+  /** Blows that would have ended it and, by luck and a good helmet, only floor him. */ luck: number;
 }
-export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0 };
+export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0, luck: 0 };
 
 export const TUNE = {
   strike: { torque: 6.8, force: 230, spin: 10.5, lead: 0.7, thrustSpeed: 7 },
@@ -263,10 +264,15 @@ export class Fighter {
   }
   /** Mortally hurt: down, and out of the fight, but not yet dead. */
   /** Some men will not die when they should. Nothing helps against losing the head. */
+  /** Time left in which a second blow cannot undo the luck of the first. */
+  private graceT = 0;
   private warded(cause: string) {
-    if (this.gifts.ward <= 0 || this.dying || cause === 'beheaded' || cause === 'cut in two' || !this.rig.has('head') || !this.rig.has('pelvis')) return false;
-    this.gifts.ward--; const v = this.vit, w = this.wounds; v.heart = v.brain = v.windpipe = v.air = v.spine = 1; v.lungs = v.lungs.map((l) => Math.max(l, 0.6)); v.shock = 0.2; v.litres = Math.max(v.litres, FULL * 0.8); for (const l of v.leaks) l.rate *= 0.1;
-    for (const p of ['head', 'chest', 'pelvis'] as const) w[p] = Math.min(w[p], 0.6); this.stamina = 1; this.balance = 1; this.emit({ type: 'ward', who: this.id, cause }); this.blaze(); return true;
+    if (this.graceT > 0 && this.rig.has('head')) { this.vit.heart = this.vit.brain = this.vit.windpipe = this.vit.spine = 1; return true; }
+    const lucky = this.gifts.ward <= 0 && this.gifts.luck > 0 && !cause.startsWith('drowned in his');
+    if ((this.gifts.ward <= 0 && !lucky) || this.dying || cause === 'beheaded' || cause === 'cut in two' || !this.rig.has('head') || !this.rig.has('pelvis')) return false;
+    if (lucky) this.gifts.luck--; else this.gifts.ward--; const v = this.vit, w = this.wounds; v.heart = v.brain = v.windpipe = v.air = v.spine = 1; v.lungs = v.lungs.map((l) => Math.max(l, 0.6)); v.shock = 0.2; v.litres = Math.max(v.litres, FULL * 0.8); for (const l of v.leaks) l.rate *= 0.1;
+    for (const p of ['head', 'chest', 'pelvis'] as const) w[p] = Math.min(w[p], 0.6); this.stamina = 1; this.balance = 1; this.emit({ type: 'ward', who: this.id, cause, lucky });
+    if (lucky) { this.stun(0.55); this.graceT = 1.3; } else this.blaze(); return true;
   }
   collapse(cause: string) {
     if (!this.alive || this.dying || this.warded(cause)) return;
@@ -316,7 +322,7 @@ export class Fighter {
     const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
     this.time += dt; this.phaseT += dt * (this.fin?.slow && this.fin.step === 0 ? 0.42 : 1);
-    this.riposteT = Math.max(0, this.riposteT - dt);
+    this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt);
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
     this.breath += dt * (1.6 + 5 * (1 - this.stamina));
@@ -522,6 +528,7 @@ export class Fighter {
 
   drive(dt: number) {
     this.stamina = Math.max(0, this.stamina);
+    if (this.cold) return;
     const parts = this.rig.parts, main = this.rig.main, sup = this.support;
     for (const r of main) r.readVel();
     const flying = this.air > 0;
@@ -530,7 +537,7 @@ export class Fighter {
       const dv = 9.81 * dt * Math.min(1, sup * 1.6);
       for (const r of main) r.v.y += dv;
     }
-    if (sup <= 0) { if (this.alive) this.writhe(dt); for (const r of main) r.writeVel(); return; }
+    if (sup <= 0) { if (!this.alive || this.spent) return; this.writhe(dt); for (const r of main) r.writeVel(); return; }
 
     const i = this.pinned > 0 ? HELD : this.intent, pel = parts.pelvis, chest = parts.chest;
     const yielding = this.phase === 'yield';
@@ -654,7 +661,7 @@ export class Fighter {
 
   /** A man on the ground who is still alive: clutches, drags himself, jerks. */
   private writhe(dt: number) {
-    const parts = this.rig.parts, w = this.vit.wits, t = this.time;
+    const parts = this.rig.parts, w = this.vit.wits * (this.dying ? 1 - smooth(5, 11, this.phaseT) : 1), t = this.time;
     if (w < 0.08) return;
     const beat = Math.max(0, Math.sin(t * 2.1 + this.id)) ** 3 * w, chest = parts.chest;
     // The free hand goes to the worst wound.
@@ -1032,7 +1039,16 @@ export class Fighter {
     if (oUp.chunk === 0) drive(oUp, qa, 26, 0.45, 800 * ot * dt, 0); if (oFore.chunk === 0) drive(oFore, qb, 26, 0.45, 900 * ot * dt, 0);
   }
 
-  read() { for (const r of this.rig.list) r.read(); }
+  /** Dead and lying still: nothing more to work out until something moves him. */
+  cold = false; private chill = 0; /** Down for good, and past struggling. */ private spent = false;
+  /** Called now and then. Once the dead have come to rest the engine may leave them alone. */
+  settle(dt: number) {
+    this.spent = this.alive && this.dying && this.phase === 'down' && this.phaseT > 11 && this.pinned <= 0;
+    if ((this.alive && !this.spent) || this.support > 0 || this.rig.list.some((r) => r.lost)) { this.chill = 0; this.cold = false; return; }
+    this.chill += dt; if (this.chill < 1.5) return; for (const r of this.rig.list) r.doze(true);
+    this.cold = this.rig.list.every((r) => r.still);
+  }
+  read() { if (!this.cold) for (const r of this.rig.list) r.read(); }
   save() { for (const r of this.rig.list) r.save(); }
 }
 

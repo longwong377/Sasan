@@ -2,7 +2,7 @@
 import { groundOf } from '../sim/grounds';
 import type { World } from '../sim/world';
 import type { Battle } from '../sim/battle';
-import { heroKit } from './kits';
+import { another, heroKit } from './kits';
 import type { Man, Outcome, Plan } from './match';
 import { FOES } from './people';
 import type { Gifts } from '../sim/fighter';
@@ -21,7 +21,8 @@ export function planFor(s: Saga, ride: boolean): Plan {
   const q = G.sceneOf(s), h = s.hero, w = G.warOf(s), foes = G.opponents(s), mates = G.company(s), up = q.ride || ride, horse = h.horse ?? { coat: 3, bard: false }, many = foes.length > 1 || mates.length > 0;
   const men: Man[] = [{ name: 'you', kit: '', dress: heroKit(h.harness, s.livery), ...kitOut(s, up), gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
   const plain = new Set(['levy', 'bully', 'captain', 'arab', 'rebel']);
-  foes.forEach((f, i) => men.push({ name: foes.length === 1 && plain.has(f.id) ? `the ${f.title.split(' ')[0]}` : f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, gifts: f.gifts, might: f.might, bot: f.bot, pots: f.pots, team: 1, mount: f.mount && { ...f.mount }, ...(many ? { x: (i - (foes.length - 1) / 2) * 2.3, z: -2.6 - 0.5 * (i % 2), yaw: Math.PI } : {}) }));
+  const same = (i: number) => foes.slice(0, i).filter((o) => o.kit === foes[i].kit).length;
+  foes.forEach((f, i) => men.push({ dress: another(f.kit, same(i)), name: foes.length === 1 && plain.has(f.id) ? `the ${f.title.split(' ')[0]}` : f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, gifts: f.gifts, might: f.might, bot: f.bot, pots: f.pots, team: 1, mount: f.mount && { ...f.mount }, ...(many ? { x: (i - (foes.length - 1) / 2) * 2.3, z: -2.6 - 0.5 * (i % 2), yaw: Math.PI } : {}) }));
   mates.forEach((m, k) => { const f = FOES[m.foe]; men.push({ name: m.name, kit: f.kit, weapon: f.weapon === 'lance' ? 'sasanian-sword' : f.weapon, spare: f.spare, shield: f.shield, bot: f.bot === 'knight' || f.bot === 'horsebow' ? 'swordsman' : f.bot, might: f.might, team: 0, x: k ? -1.7 : 1.7, z: 3.2, yaw: 0 }); });
   if (w) { const me = men[0], n = w.from.wide ?? 99; me.x = w.from.x; me.z = w.from.z; me.yaw = 0; mates.forEach((_, k) => { const m = men[1 + foes.length + k]; m.x = w.from.x + (k ? -1 : 1) * (n < 9 ? 1.5 : 2.2); m.z = w.from.z + 1.2; }); }
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
@@ -41,11 +42,11 @@ export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | nul
 }
 /** A fight from the story by itself, for anyone who wants only that. */
 export function single(id: string, hard: number, seed: number, weapon: string, shield: string): { s: Saga; foes: Opponent[] } {
-  const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? 3; s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'mail', 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };
+  const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? 3; s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };
 }
 
-/** A knight has trained since he was seven and the men on the road have not. How much that is worth, by how hard the player wants it: 0 gentle, 1 fair, 2 merciless. */
-export function seasoned<P extends { men: { gifts?: Partial<Gifts> }[] }>(p: P, level: number): P {
-  const k = [1.6, 1.28, 1][level]; if (k === 1) return p; const g = p.men[0].gifts ?? {}, up = (v = 1, by = k) => v * by;
-  return { ...p, men: [{ ...p.men[0], gifts: { ...g, skin: up(g.skin), coat: up(g.coat), clot: up(g.clot), poise: up(g.poise, 1 + (k - 1) * 0.6), breath: up(g.breath, 1 + (k - 1) * 0.5) } }, ...p.men.slice(1)] };
+/** A knight has trained since he was seven and the men on the road have not. How much that is worth, by how hard the player wants it: 0 gentle, 1 fair, 2 merciless. Against many he is also allowed some luck. */
+export function seasoned<P extends { men: { gifts?: Partial<Gifts>; team?: number }[]; battle?: unknown }>(p: P, level: number): P {
+  const k = [1.6, 1.28, 1][level], g = p.men[0].gifts ?? {}, up = (v = 1, by = k) => v * by, many = !!p.battle || p.men.filter((m, i) => i && m.team !== 0).length > 1, luck = [many ? 3 : 1, many ? 1 : 0, 0][level];
+  return { ...p, men: [{ ...p.men[0], gifts: { ...g, skin: up(g.skin), coat: up(g.coat), clot: up(g.clot), poise: up(g.poise, 1 + (k - 1) * 0.6), breath: up(g.breath, 1 + (k - 1) * 0.5), luck } }, ...p.men.slice(1)] };
 }

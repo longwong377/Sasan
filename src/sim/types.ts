@@ -47,7 +47,7 @@ export type Severity = 'graze' | 'cut' | 'deep' | 'ruined' | 'fatal';
 export interface Vec { x: number; y: number; z: number }
 
 export type SimEvent =
-  | { type: 'ward'; who: number; cause: string }
+  | { type: 'ward'; who: number; cause: string; /** By luck, not by a gift. */ lucky?: boolean }
   | { type: 'swing'; who: number; thrust: boolean }
   | { type: 'whiff'; who: number }
   /** Fought off a killing blow. */

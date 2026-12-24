@@ -9,14 +9,14 @@ const silk = (ground: number, main: number, second: number): ShellLook => ({ til
 export const KITS: Record<string, Kit> = {
   plain: {
     name: 'Unarmoured', pieces: [
-      { id: 'trousers', look: { tile: 'linen', tint: 0x6b5a3e, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x6b4a32, rough: 0.62, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xb9a98a, rough: 0.9 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' },
+      { id: 'trousers', look: { tile: 'linen', tint: 0x6b5a3e, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x3f2718, rough: 0.62, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xb9a98a, rough: 0.9 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' },
     ],
   },
   bare: { name: 'Stripped', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x6b5a3e, rough: 0.9 } }, { id: 'hair' }, { id: 'beard' }] },
   savar: {
     name: 'Savar', pieces: [
       { id: 'trousers', look: { tile: 'linen', tint: 0x2a3f58, rough: 0.8 } },
-      { id: 'boots', look: { tile: 'leather', tint: 0x9a5c36, rough: 0.6, scale: 0.4 } },
+      { id: 'boots', look: { tile: 'leather', tint: 0x4e1f14, rough: 0.48, scale: 0.4 } },
       { id: 'tunic', look: silk(0x8a1a16, 0xe9c987, 0x1c3f63) },
       { id: 'mail', look: { tile: 'mail', tint: iron, scale: 1.25 } },
       { id: 'cuirass', look: { tile: 'lamellar', tint: iron } },
@@ -31,7 +31,7 @@ export const KITS: Record<string, Kit> = {
   boukellarios: {
     name: 'Boukellarios', pieces: [
       { id: 'trousers', look: { tile: 'linen', tint: 0x6b5a3e, rough: 0.9 } },
-      { id: 'boots', look: { tile: 'leather', tint: 0x6b4a32, rough: 0.62, scale: 0.4 } },
+      { id: 'boots', look: { tile: 'leather', tint: 0x3f2718, rough: 0.62, scale: 0.4 } },
       { id: 'tunic', look: { tile: 'linen', tint: 0xa83a24, rough: 0.85 } },
       { id: 'mail', look: { tile: 'mail', tint: dark, scale: 1.25 } },
       { id: 'cuirass', look: { tile: 'lamellar', tint: 0xc9a36a } },
@@ -66,8 +66,8 @@ export const KITS: Record<string, Kit> = {
       { id: 'mask' }, { id: 'helm_guard' },
     ],
   },
-  archer: { name: 'Bowman', skin: 0xf4e4d4, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x7a4a2c, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
-  levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5a4030, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  archer: { name: 'Bowman', skin: 0xf4e4d4, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2a18, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x3a281c, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
   bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
   daylamite: {
     name: 'Daylamite', skin: 0xf3dcc8, pieces: [
@@ -75,8 +75,8 @@ export const KITS: Record<string, Kit> = {
       { id: 'mail', look: { tile: 'mail', tint: dark, scale: 1.25 } }, { id: 'greaves', look: { tile: 'leather', tint: 0x70492c, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'hair' }, { id: 'beard' },
     ],
   },
-  spearman: { name: 'Foot of the levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x4a4034, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5a4030, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x7a2a1e, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
-  rebelfoot: { name: 'Foot of the rebellion', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2a2c30, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5a4030, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x1f3a4a, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
+  spearman: { name: 'Foot of the levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x4a4034, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x3a281c, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x7a2a1e, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
+  rebelfoot: { name: 'Foot of the rebellion', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2a2c30, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x3a281c, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x1f3a4a, rough: 0.92 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0xb8a67e, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'helm_steppe', tint: 0xb0a898 }] },
   roman: { name: 'Skoutatos', skin: 0xf6e2d2, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x7a6a50, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4e3626, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xb8b0a0, rough: 0.88 } }, { id: 'mail', look: { tile: 'mail', tint: dark, scale: 1.25 } }, { id: 'belt' }, { id: 'helm_roman' }] },
   arab: { name: 'Man of the desert', skin: 0xe2c0a2, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0xa89a80, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x7a5434, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0xcabfa4, rough: 0.92 } }, { id: 'belt' }, { id: 'beard' }, { id: 'turban' }] },
   mubariz: { name: 'Champion of the desert', skin: 0xdcb694, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e3a34, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5e3c24, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x3a4a3a, rough: 0.88 } }, { id: 'mail', look: { tile: 'mail', tint: dark, scale: 1.25 } }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6a4428, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'neckmail', look: { tile: 'mail', tint: dark, scale: 1.15 } }, { id: 'beard' }, { id: 'turban', tint: 0xd8d4c8 }] },
@@ -100,3 +100,14 @@ function harness(name: string, d: Dress, only?: string[]): Kit {
 }
 /** The hero in what he owns so far. */
 export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned);
+
+/** Men of one sort who are not the same man: the nth of them in his own cloth, with his own hair. 0 is the man in the pictures. */
+export function another(kit: string, n: number): Kit | undefined {
+  const V: Record<string, { tunic: number; legs: number; skin?: number; bald?: boolean; shaved?: boolean }[]> = {
+    levy: [{ tunic: 0x4f6238, legs: 0x3a3128, bald: true }, { tunic: 0x8a4a2a, legs: 0x5a4c38, shaved: true, skin: 0xf3dccb }, { tunic: 0x3d5a6e, legs: 0x4a3c2c, skin: 0xd9b79c }],
+    bully: [{ tunic: 0x33413a, legs: 0x4a3626, bald: true }, { tunic: 0x6e5322, legs: 0x2e2a30, shaved: true, skin: 0xe6c8b2 }],
+    archer: [{ tunic: 0x7a3a28, legs: 0x4a3c2c, shaved: true }],
+  };
+  const k = KITS[kit], v = n > 0 && V[kit] ? V[kit][(n - 1) % V[kit].length] : null; if (!v) return undefined;
+  return { ...k, skin: v.skin ?? k.skin, pieces: k.pieces.filter((q) => !(v.bald && q.id === 'hair') && !(v.shaved && q.id === 'beard')).map((q) => (q.id === 'tunic' ? { ...q, look: { ...q.look!, tint: v.tunic } } : q.id === 'trousers' ? { ...q, look: { ...q.look!, tint: v.legs } } : q)) };
+}

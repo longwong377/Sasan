@@ -98,7 +98,7 @@ export class Battle {
     for (const s of this.men) { const f = s.f; if (!f || s.st !== 'real') continue; if (!f.alive || f.dying || f.phase === 'yield') { s.st = 'down'; s.t = 0; this.lost(s, f.lastBy === 0); } }
   }
   private lost(s: Soldier, mine: boolean) {
-    const q = s.squad; q.morale -= (1.35 / q.size) * (s.chief ? 7 : 1) * (mine ? 1.8 : 1); if (mine) { this.felled++; for (const o of this.squads) if (o.team === 0) o.morale = Math.min(1.1, o.morale + 0.012); }
+    const q = s.squad; q.morale -= (1.35 / q.size) * (s.chief ? 7 : 1) * (mine ? 1.8 : 1) * (this.heart(s) > 1 ? 0.6 : 1); if (mine) { this.felled++; for (const o of this.squads) if (o.team === 0) o.morale = Math.min(1.1, o.morale + 0.03); }
     this.cries.push({ type: 'fall', x: s.x, z: s.z, team: s.team, mine }); if (s.k.mount && !s.f && this.rng() < 0.5) this.cries.push({ type: 'horse', x: s.x, z: s.z, team: s.team });
   }
   private lead(q: Squad, dt: number) {
@@ -111,7 +111,7 @@ export class Battle {
     if (!foe && q.team === 1 && this.me.able) { fd = Math.hypot(this.me.pos.x - mx, this.me.pos.z - mz); foe = q; a1.set(this.me.pos.x, 0, this.me.pos.z); }
     if (q.order === 'follow') { const me = this.me, back = q.k.mount ? 5 : 2.4; q.yaw += wrap(me.heading - q.yaw) * Math.min(1, dt * 1.5); q.x = me.pos.x + Math.sin(me.heading) * back; q.z = me.pos.z + Math.cos(me.heading) * back; }
     else if (foe && !held && q.order !== 'hold') {
-      const want = Math.atan2(-(a1.x - mx), -(a1.z - mz)); q.yaw += Math.max(-dt * 0.6, Math.min(dt * 0.6, wrap(want - q.yaw))); const stop = q.k.way === 'bow' ? 30 : q.k.way === 'saddlebow' ? 14 : 0; speed = fd < stop ? 0 : q.order === 'charge' || (q.k.mount && fd < 38) || fd < 13 ? q.k.run * 0.92 : q.k.walk;
+      const want = Math.atan2(-(a1.x - mx), -(a1.z - mz)); q.yaw += Math.max(-dt * 0.6, Math.min(dt * 0.6, wrap(want - q.yaw))); const stop = q.k.way === 'bow' ? 30 : q.k.way === 'saddlebow' ? 14 : 0; speed = fd < stop ? 0 : q.order === 'charge' || (q.k.mount && fd < 38) || fd < 13 || (q.team === 0 && this.me.able && (this.me.pos.x - mx) * -Math.sin(q.yaw) + (this.me.pos.z - mz) * -Math.cos(q.yaw) > -0.5) ? q.k.run * 0.92 : q.k.walk; // nobody lets his captain arrive alone
       const lag = Math.hypot(q.x - mx, q.z - mz); if (lag < 4 + q.size * 0.12) { q.x -= Math.sin(q.yaw) * speed * dt; q.z -= Math.cos(q.yaw) * speed * dt; }
       if (!stop && fd < 9) { q.x += (mx - q.x) * dt * 0.5; q.z += (mz - q.z) * dt * 0.5; }
     } else if (foe) q.yaw += Math.max(-dt * 0.4, Math.min(dt * 0.4, wrap(Math.atan2(-(a1.x - mx), -(a1.z - mz)) - q.yaw)));
@@ -161,10 +161,12 @@ export class Battle {
   private swing(s: Soldier, f: Soldier | null, d: number, reach: number, _dt: number) {
     const bow = s.k.way === 'bow' || s.k.way === 'saddlebow', len = bow ? 2 : 1.2, at = bow ? 1.3 : 0.62; if (s.t < 0) return; this.clip(s, s.seed * 7 % 1 > 0.5 && !bow && !s.k.mount ? 'swing2' : 'swing'); s.at = s.t;
     if (!s.hitDone && s.t > at) {
-      s.hitDone = true; if (bow) this.loose(s); else if (f && f.id >= 0 && !f.f && d < reach + 0.7) { this.cries.push({ type: 'clang', x: f.x, z: f.z, team: s.team }); const back = Math.cos(wrap(s.yaw - f.yaw)) > 0.4 ? 1.7 : 1; if (this.rng() < s.k.skill * PACE * back * (s.chief ? 1.5 : 1)) this.hurt(f, s.k.mount ? 3 : 1); }
+      s.hitDone = true; if (bow) this.loose(s); else if (f && f.id >= 0 && !f.f && d < reach + 0.7) { this.cries.push({ type: 'clang', x: f.x, z: f.z, team: s.team }); const back = Math.cos(wrap(s.yaw - f.yaw)) > 0.4 ? 1.7 : 1; if (this.rng() < s.k.skill * PACE * back * (s.chief ? 1.5 : 1) * this.heart(s)) this.hurt(f, s.k.mount ? 3 : 1); }
     }
     if (s.t > len) { s.st = bow ? 'stand' : 'fight'; s.t = 0; s.wait = 1.5 + this.rng() * 2.8; }
   }
+  /** Men fight better beside a captain who is still standing. */
+  private heart(s: Soldier) { const me = this.me; return s.team === 0 && me.able && Math.hypot(s.x - me.pos.x, s.z - me.pos.z) < 16 ? 1.45 : 1; }
   hurt(s: Soldier, by: number, mine = false) { if (!this.up(s) && s.st !== 'flee') return; s.hp -= by; if (s.hp <= 0) { s.st = 'down'; s.t = 0; s.v = 0; this.lost(s, mine); } else { s.st = 'hit'; s.t = 0; } }
   private trample(s: Soldier, o: Soldier) { if (o.k.mount || o.st === 'down' || s.keep > this.time) return; s.keep = this.time + 0.45;
     // A man facing the horse behind a spear can stop it; a man with his back turned is simply ridden over.
@@ -196,7 +198,7 @@ export class Battle {
   private swap(me: Fighter) {
     if ((this.pause -= 1) > 0) return; const lead = me.mount ? 0.9 : 0.25, cx = me.pos.x + me.rig.parts.pelvis.v.x * lead, cz = me.pos.z + me.rig.parts.pelvis.v.z * lead, cap = this.plan.near ?? 9; let foes = 0, mates = 0, dead: Soldier | null = null, nd = 0;
     for (const s of this.men) {
-      const f = s.f; if (!f) continue; const d = Math.hypot(s.x - me.pos.x, s.z - me.pos.z); if (s.st === 'down') { nd++; if (f.phase !== 'yield' && !f.alive && s.t > 4 && (!dead || s.t > dead.t) && (d > 4 || nd > 9)) dead = s; s.t += 1 / 60; continue; }
+      const f = s.f; if (!f) continue; const d = Math.hypot(s.x - me.pos.x, s.z - me.pos.z); if (s.st === 'down') { nd++; if (f.phase !== 'yield' && (!f.alive || (f.dying && s.t > 13 && f.pinned <= 0)) && s.t > 4 && (!dead || s.t > dead.t) && (d > 4 || nd > 9)) dead = s; s.t += 1 / 60; continue; }
       if (s.st === 'real') { if (d > (f.mount ? FAR + 8 : FAR) && f.able && f.phase !== 'release') { this.lay(s); this.pause = 4; return; } if (s.team) foes++; else mates++; }
     }
     if (dead && nd > 6) { this.lay(dead); this.pause = 6; return; }
@@ -223,5 +225,5 @@ export class Battle {
   private startZ = 0;
   private judge() { if (this.over) return; if (!this.startZ) this.startZ = this.me.pos.z; const g = this.goal, me = this.me; if (!me.able) return;
     if (g.kind === 'hold' ? this.time > g.secs : g.kind === 'reach' ? me.pos.z < g.z : g.kind === 'chief' ? this.squads.some((q) => q.team === 1 && q.plan.chief) && !this.men.some((s) => s.team === 1 && s.chief && (this.up(s) || s.st === 'real')) : g.kind === 'beast' ? this.beasts.some((e) => e.team === 1) && this.beasts.every((e) => e.team === 0 || e.dead) : false) { this.over = 1e-3; this.won = true; for (const q of this.squads) if (q.team === 1) { q.broken = true; for (const m of q.men) if (this.up(m) && !m.f) { m.st = 'flee'; m.t = 0; } } return; }
-    if (g.kind === 'hold' || g.kind === 'reach' || this.squads.some((q) => q.team === 1 && q.plan.enter && !q.come)) return; const foe = this.squads.filter((q) => q.team === 1), left = this.count(1); if (left === 0 || (foe.every((q) => q.broken || !q.men.some((m) => this.up(m))) && !this.men.some((s) => s.team === 1 && s.st === 'real'))) { this.over = 1e-3; this.won = true; } }
+    if (g.kind === 'hold' || this.squads.some((q) => q.team === 1 && q.plan.enter && !q.come)) return; const foe = this.squads.filter((q) => q.team === 1), left = this.count(1); if (left === 0 || (foe.every((q) => q.broken || !q.men.some((m) => this.up(m))) && !this.men.some((s) => s.team === 1 && s.st === 'real'))) { this.over = 1e-3; this.won = true; } }
 }

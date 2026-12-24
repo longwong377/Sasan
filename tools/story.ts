@@ -20,6 +20,20 @@ function wary(f: Fighter, i: Intent, w: World, b: Battle | null) {
   const near: { x: number; z: number; d: number; up: boolean }[] = [], see = (x: number, z: number, up: boolean) => { const dx = x - f.pos.x, dz = z - f.pos.z, d = Math.hypot(dx, dz); if (d < 6 && d > 0.05) near.push({ x: dx / d, z: dz / d, d, up }); }; let own = 0;
   for (const o of w.here) if (o !== f && o.able) { if (o.team === f.team) { if (Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 5) own++; } else if (o !== f.foe) see(o.pos.x, o.pos.z, o.phase === 'windup'); }
   if (b) for (const s of b.men) if (!s.f && s.st !== 'gone' && s.st !== 'down' && s.st !== 'flee') { if (s.team !== f.team) see(s.x, s.z, false); else if (Math.hypot(s.x - f.pos.x, s.z - f.pos.z) < 5) own++; }
+  if (b) {
+    // With the line, not ahead of it; shield side up when somebody is close; and off the edge of the bridge.
+    let front = 1e9, held = 0; for (const s of b.men) if (s.team === 0 && b.men.length && s.st !== 'down' && s.st !== 'gone' && s.st !== 'flee' && !s.k.mount && s.k.way !== 'bow') { held++; front = Math.min(front, s.z); }
+    const foeD = f.foe ? Math.hypot(f.foe.pos.x - f.pos.x, f.foe.pos.z - f.pos.z) : 99, c = Math.cos(f.heading), q = Math.sin(f.heading), push = (x: number, z: number) => { i.moveX = x * c - z * q; i.moveZ = -x * q - z * c; };
+    const danger = b.men.some((s) => s.team === 1 && s.st !== 'down' && s.st !== 'gone' && s.st !== 'flee' && Math.hypot(s.x - f.pos.x, s.z - f.pos.z) < 14);
+    // Out of the way of horses and of fire.
+    for (const h of w.horses) if (!h.dead && h.rider > 0 && w.fighters[h.rider]?.team === 1 && h.speed > 3.5) { const dx = f.pos.x - h.p.x, dz = f.pos.z - h.p.z, d = Math.hypot(dx, dz), hx = -Math.sin(h.heading), hz = -Math.cos(h.heading), side = dx * -hz + dz * hx || 0.1; if (d < 6.5 && (dx * hx + dz * hz) / d > 0.8) { push(-hz * Math.sign(side), hx * Math.sign(side)); i.dodge = d < 4.2; i.attack = i.thrust = false; return i; } }
+    if (w.fires.at(f.pos.x, f.pos.z, 2.4)) { push(Math.sign(f.pos.x) || 1, 1); i.run = true; return i; }
+    if (danger && foeD > 2.6 && held > 2 && f.pos.z < front - 0.3 && b.goal.kind !== 'chief') { push(0, foeD < 5 ? 0.8 : 0.2); i.run = false; }
+    else if (b.goal.kind === 'reach' && foeD > 3.5) { push(0, -1); }
+    if (foeD < 4.5 && !i.attack && !i.thrust && !i.guard && f.phase === 'ready') { i.guard = true; i.guardX = 0; i.guardY = 0; }
+    i.tend = f.linen > 0 && f.vit.leaks.reduce((a, l) => a + l.rate, 0) > 0.004 && f.blood < 0.93; if (i.tend) { i.guard = i.attack = i.thrust = false; if (foeD < 3) { push(0, 1); i.guard = true; i.tend = false; } }
+    if (w.bound.drop && Math.abs(f.pos.x) > w.bound.x - 1.3) push(-Math.sign(f.pos.x), 0);
+  }
   const close = near.filter((n) => n.d < 2.7), many = near.length + 1 > own + 2; if (!close.length && !many) return i; if (f.phase === 'release') return i;
   let x = 0, z = 0; for (const n of many ? near : close) { const k = 1 / n.d; x -= n.x * k; z -= n.z * k; } if (b && many) { const v = b.me; void v; z += 0.6; } const h = Math.hypot(x, z); if (h < 0.05) return i; x /= h; z /= h; const c = Math.cos(i.yaw), q = Math.sin(i.yaw), t = b && many ? 0.9 : 0.55;
   i.moveX = i.moveX * (1 - t) + (x * c - z * q) * t; i.moveZ = i.moveZ * (1 - t) + (-x * q - z * c) * t; return i;
@@ -30,7 +44,8 @@ async function fight(s: G.Saga, bot: BotName, seed: number) {
   let won: boolean | null = null, killer = 1, how = '', yielded = false; const max = (b ? 200 : 120) * HZ;
   for (let n = 0; n < max && won === null; n++) {
     if (b && n % 4 === 0) b.step(1 / 60); b?.think(); minds.forEach((m, i) => { const f = w.fighters[i]; if (!i) { f.intent.shove = false; look(f, w); if (f.pinned > 0) return; } if (f.foe) { f.intent = m.think(f, f.foe, w.weapons, w.here); if (!i && !f.mount && !process.env.BOLD) wary(f, f.intent, w, b); } else if (b) { f.intent = b.stray(f); if (!i && !f.mount && !process.env.BOLD) wary(f, f.intent, w, b); } }); w.step();
-    for (const e of w.drain()) { if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) killer = e.attacker; if (e.type === 'death' || e.type === 'collapse' || e.type === 'yield') { const c = 'cause' in e ? e.cause : 'could fight no more'; if (e.who === 0) { won = false; how = c; } else if (!b && !w.enemies(w.fighters[0]).some((o) => o.able && !o.dying)) { won = true; how = c; yielded = e.type === 'yield'; killer = e.who; } } }
+    for (const e of w.drain()) { if (process.env.TRACE && e.type === 'hit' && e.victim === 0) console.log(`   ${w.time.toFixed(1)} hit by ${e.attacker} ${w.fighters[e.attacker]?.weapon?.def.id ?? ''} ${e.kind} ${e.part} ${e.energy.toFixed(0)} J  ${e.why ?? ''}`); if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) killer = e.attacker; if (e.type === 'death' || e.type === 'collapse' || e.type === 'yield') { const c = 'cause' in e ? e.cause : 'could fight no more'; if (e.who === 0) { won = false; how = c; } else if (!b && !w.enemies(w.fighters[0]).some((o) => o.able && !o.dying)) { won = true; how = c; yielded = e.type === 'yield'; killer = e.who; } } }
+    if (process.env.TRACE && b && n % (3 * HZ) === 0) { const m = w.fighters[0], near = (t: number) => w.here.filter((o) => o.team === t && o.able && o !== m && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < 4).length; console.log(`${w.time.toFixed(0)} s  at ${m.pos.x.toFixed(1)},${m.pos.z.toFixed(1)}  near: ${near(0)} friends ${near(1)} foes  up: ${b.count(0)} v ${b.count(1)}  blood ${m.blood.toFixed(2)} stamina ${m.stamina.toFixed(2)} ${m.phase}  felled ${b.felled}`); }
     if (b?.over && won === null) { won = true; how = 'the field'; }
   }
   const f = w.fighters[0], timed = won === null; won ??= false; const lost = (['foreArmR', 'foreArmL', 'shinR', 'shinL'] as const).some((p) => !f.rig.has(p) || (p.startsWith('fore') && !f.rig.hasHand(p.endsWith('R')))), toll = { wounds: Object.fromEntries(Object.entries(f.wounds).filter(([, v]) => (v as number) > 0.05)) as Partial<Record<PartName, number>>, blood: f.blood, maimed: lost ? 'a limb' : null };

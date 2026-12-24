@@ -2,7 +2,8 @@
 const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu } = require('electron'), path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, 'game'), SAVE = () => path.join(app.getPath('userData'), 'saves.json');
 protocol.registerSchemesAsPrivileged([{ scheme: 'sasan', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
-app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('force_high_performance_gpu'); for (const s of ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability']) app.commandLine.appendSwitch(s); // the game never phones anyone
+ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 let win = null, saves = {};
 /** The last good copy is kept beside the save, so a crash halfway through writing loses nothing. */

@@ -204,7 +204,7 @@ def make(src, name):
         if 'l' + k + '_' in G: G['l' + k + '_'](p)
         return save(p, k, 520)
     if name[:2] == 'f_':
-        p = Sheet(FACE[k], 2.8, 3.696); c = mul(FACE[k], 1.75); D.W, D.H = 2.8, 3.696; cloth(p, FACE[k], c); p.put(*paint(f'{src}/{name}')); return save(p, name, 420)
+        p = Sheet(FACE[k.rstrip('234')], 2.8, 3.696); base = FACE[k.rstrip('234')]; c = mul(base, 1.75); D.W, D.H = 2.8, 3.696; cloth(p, base, c); p.put(*paint(f'{src}/{name}')); return save(p, name, 420)
     p = Sheet(SKY.get(k, GOLD)); G[k](p); f, al = paint(f'{src}/{name}'); p.put(f, al)
     if k == 'boy':
         f, al = paint(f'{src}/e_boy2'); h, w = al.shape; s = .56; sm = lambda a: np.asarray(Image.fromarray((a * 255).clip(0, 255).astype('u1')).resize((int(w * s), int(h * s)), Image.LANCZOS), 'f4') / 255; F = np.zeros_like(f); A = np.zeros_like(al); a2, f2 = sm(al), sm(f); y0, x0 = int(h * .885) - int(h * s * .885), int(w * .50 - w * s * .5); y1 = min(h, y0 + a2.shape[0]); F[y0:y1, x0:x0 + a2.shape[1]] = f2[:y1 - y0]; A[y0:y1, x0:x0 + a2.shape[1]] = a2[:y1 - y0]; p.put(F, A)

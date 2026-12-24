@@ -18,6 +18,7 @@ const DREAMS = [
 ];
 module.exports = [
   ...DREAMS,
+  F('levy2', { kit: 'levy', other: 1, weapon: 'axe', face: -0.25 }), F('levy3', { kit: 'levy', other: 2, weapon: 'spear', face: 0.3 }), F('levy4', { kit: 'levy', other: 3, weapon: 'mace', face: -0.05 }), F('bully2', { kit: 'bully', other: 1, weapon: 'mace', face: -0.2 }), F('bully3', { kit: 'bully', other: 2, weapon: 'spathion', face: 0.25 }), F('archer2', { kit: 'archer', other: 1, weapon: 'bow', face: -0.1 }),
   F('levy', { kit: 'levy', weapon: 'spathion' }), F('bully', { kit: 'bully', weapon: 'axe' }), F('daylamite', { kit: 'daylamite', weapon: 'spear', shield: 'shield' }), F('archer', { kit: 'archer', weapon: 'bow' }), F('hephthalite', { kit: 'hephthalite' }), F('roman', { kit: 'boukellarios', weapon: 'spathion', shield: 'scutum' }),
   F('karin', { kit: 'karin', weapon: 'mace' }), F('mihran', { kit: 'mihran' }), F('guard', { kit: 'guard', weapon: 'mace' }), F('captain', { kit: 'guard' }), F('hazarmard', { kit: 'hazarmard', weapon: 'oxmace' }), F('mubariz', { kit: 'mubariz', weapon: 'spathion', shield: 'shield' }), F('arab', { kit: 'arab', weapon: 'spear' }),
   F('emperor', { kit: 'boukellarios', weapon: 'lance', mount: { coat: 1, bard: true }, face: -0.3 }, { eye: [1.4, 2.4, 4.6], at: [0.05, 1.95, 0], fov: 30 }),

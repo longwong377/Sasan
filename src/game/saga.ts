@@ -27,7 +27,7 @@ export interface Saga {
 }
 // ------------------------------------------------------------------ the house
 export const HOUSES: { id: string; name: string; text: string; unlock: number; weapon: string; spare?: string[]; shield?: string; harness?: string[]; men: Record<string, number>; silver: number; horse?: Horse; livery: Livery }[] = [
-  { id: 'burzen', name: 'Burzen', text: 'Four fields, a yard, and a name. Your father’s sword, a padded coat and a good helmet.', unlock: 0, weapon: 'sasanian-sword', men: { spearman: 6 }, silver: 30, livery: { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' } },
+  { id: 'burzen', name: 'Burzen', text: 'Four fields, a yard, and a name. Your father’s sword, his mail, and a good helmet.', unlock: 0, weapon: 'sasanian-sword', men: { spearman: 6 }, silver: 30, livery: { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' } },
   { id: 'daylam', name: 'Lashkar', text: 'Hill people who came down once and stayed. An axe, a painted shield, and eight cousins who fight like nine.', unlock: 1, weapon: 'axe', spare: ['spear'], shield: 'shield', men: { daylamite: 8 }, silver: 15, livery: { ground: 0x24452f, main: 0xd9c08a, second: 0x7a2a1c, legs: 0x4a4536, helm: 'helm_steppe' } },
   { id: 'gurgan', name: 'Gurgan', text: 'Border riders from the long wall. A bow, a mare, and no opinion of infantry.', unlock: 2, weapon: 'bow', spare: ['sasanian-sword'], men: { bowman: 6 }, silver: 20, horse: { coat: 2, bard: false, name: 'Shabrang' }, livery: { ground: 0x1d3f6e, main: 0xe8dcc0, second: 0x8a1f16, legs: 0x3a2c22, helm: 'helm_persian' } },
 ];
@@ -116,7 +116,7 @@ export function opponents(s: Saga): Opponent[] {
 }
 /** Everything the hero's dreams, house and name add up to. */
 export function gifts(s: Saga): Partial<Gifts> {
-  const g: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1 + Math.min(0.35, 0.05 * s.dread + 0.004 * s.fame), ward: 0 };
+  const g: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1 + Math.min(0.35, 0.05 * s.dread + 0.004 * s.fame), ward: 0, luck: 0 };
   for (const [id, n] of Object.entries(s.hero.boons)) if (n > 0) boon(id).give(g, n); if (s.hero.heirloom) { g.edge *= 1.12; g.crush *= 1.12; } if (s.works.includes('forge')) g.coat *= 1.1; return g;
 }
 export function arms(s: Saga): { weapon: string; spare: string[] } { const h = s.hero; return h.boons.arash && h.weapon !== 'spear' ? { weapon: 'spear', spare: [h.weapon, ...h.spare] } : { weapon: h.weapon, spare: [...h.spare] }; }

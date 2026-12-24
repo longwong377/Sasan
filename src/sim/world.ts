@@ -87,7 +87,7 @@ export class World {
     this.jolt = new J.JoltInterface(s); J.destroy(s); J.destroy(b0); J.destroy(b1);
     const system = this.jolt.GetPhysicsSystem();
     const ps = system.GetPhysicsSettings();
-    ps.mNumVelocitySteps = 8; ps.mNumPositionSteps = 2; ps.mSpeculativeContactDistance = 0.03;
+    ps.mNumVelocitySteps = 8; ps.mNumPositionSteps = 2; ps.mSpeculativeContactDistance = 0.03; ps.mPointVelocitySleepThreshold = 0.09; ps.mTimeBeforeSleep = 0.4;
     system.SetPhysicsSettings(ps);
     const f = makeFilters();
     this.ctx = { system, bi: system.GetBodyInterface(), aliveFilter: f.alive, limpFilter: f.limp, nextGroup: 1000 };
@@ -134,7 +134,7 @@ export class World {
   leave(f: Fighter) {
     f.letGo(); for (const [o, c] of [...this.ties]) if (o === f || o.holding === f) { this.ctx.system.RemoveConstraint(c); this.ties.delete(o); if (o !== f) o.letGo(); } const h = f.mount; if (h) { h.rider = -1; f.mount = null; this.lead(h); }
     for (const w of [f.weapon, f.shield]) if (w) this.scrap(w); f.weapon = f.shield = null;
-    for (let k = this.bites.length - 1; k >= 0; k--) if (this.bites[k].vic === f) this.bites.splice(k, 1); for (const w of this.weapons) if (w.stuckIn && f.rig.list.includes(w.stuckIn)) w.free();
+    for (let k = this.bites.length - 1; k >= 0; k--) if (this.bites[k].vic === f) this.bites.splice(k, 1); for (const w of this.weapons) { if (w.stuckIn && f.rig.list.includes(w.stuckIn)) w.free(); /* a severed hand may still hold it */ if (w.hand && f.rig.list.includes(w.hand)) w.release(); }
     for (const s of this.shafts.list) if (s.in && f.rig.list.includes(s.in)) { s.state = 'rest'; s.in = null; s.p.y = -5; }
     for (const o of this.here) { if (o.foe === f) o.foe = null; if (o.threat === f) o.threat = null; if (o.prey?.foe === f) o.prey = null; if (o.fin?.foe === f) o.setPhase('ready'); }
     for (const r of f.rig.list) this.refs.delete(r.ptr); f.rig.remove(); f.gone = true; this.here.splice(this.here.indexOf(f), 1);
@@ -230,6 +230,7 @@ export class World {
     for (const f of this.here) f.save();
     for (const w of this.weapons) w.save(); for (const h of this.stable) h.save();
     if (this.tick % 12 === 0) this.aim(false);
+    if (this.tick % 6 === 0) for (const f of this.here) f.settle(DT * 6);
     this.watch();
     for (const f of this.here) f.think(DT, this.weapons);
     this.herd(); for (const f of this.here) f.drive(DT);

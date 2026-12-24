@@ -108,6 +108,9 @@ export class Rigid {
     this.mass = 1 / mp.GetInverseMass();
   }
   save() { this.prevP.copy(this.p); this.prevQ.copy(this.q); }
+  /** May the engine stop working on this body while nothing touches it? */
+  doze(may: boolean) { if (this.body.GetAllowSleeping() !== may) this.body.SetAllowSleeping(may); }
+  get still() { return !this.body.IsActive(); }
   read() {
     const b = this.body;
     const p = b.GetPosition(); this.p.set(p.GetX(), p.GetY(), p.GetZ());
@@ -403,12 +406,12 @@ export class Weapon extends Rigid {
     const flat = new J.Quat(Math.SQRT1_2, 0, 0, Math.SQRT1_2);
     for (const pc of def.pieces) cs.AddShapeShapeSettings(new J.Vec3(pc.x ?? 0, pc.y, pc.z ?? 0), pc.kind === 'disc' ? flat : id, pieceShape(pc), 0);
     const st = weaponStats(def), res = cs.Create(); if (res.HasError()) throw new Error(res.GetError().c_str());
-    super(makeBody(ctx, res.Get(), p, q, Layer.DEBRIS, st.mass, looseGroup, WEAPON_SUBGROUP, 0.35, 0.18), st.mass);
+    super(makeBody(ctx, res.Get(), p, q, Layer.DEBRIS, st.mass, looseGroup, WEAPON_SUBGROUP, 0.35, 0.18), st.mass); this.doze(true);
     this.body.SetUseManifoldReduction(true);
     this.stats = st; this.boards = def.shield?.boards ?? 0;
   }
   attach(holder: number, group: number, fore: Rigid) {
-    this.free(); this.holder = holder; this.flying = 0;
+    this.free(); this.holder = holder; this.flying = 0; this.doze(false); this.ctx.bi.ActivateBody(this.body.GetID());
     const g = this.body.GetCollisionGroup(); g.SetGroupID(group);
     this.ctx.bi.SetObjectLayer(this.body.GetID(), Layer.WEAPON);
     this.hold(fore);
@@ -432,7 +435,7 @@ export class Weapon extends Rigid {
     if (r.chunk !== 0) { this.holder = -1; this.ctx.bi.SetObjectLayer(this.body.GetID(), Layer.DEBRIS); this.body.GetCollisionGroup().SetGroupID(r.body.GetCollisionGroup().GetGroupID()); }
   }
   release() {
-    if (this.grip) { this.ctx.system.RemoveConstraint(this.grip); this.grip = null; }
+    this.doze(true); if (this.grip) { this.ctx.system.RemoveConstraint(this.grip); this.grip = null; }
     this.hand = null; this.holder = -1;
     this.body.GetCollisionGroup().SetGroupID(this.looseGroup);
     this.ctx.bi.SetObjectLayer(this.body.GetID(), Layer.DEBRIS);

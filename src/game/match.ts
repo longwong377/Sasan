@@ -42,6 +42,15 @@ export class Match {
   }
   battle: Battle | null = null; private beat = 0; /** Someone else who wants to know. */ heard: ((e: SimEvent) => void) | null = null;
   /** An order to the men who follow you. */
+  /** A horse coming at you is the one thing on a field you must not meet standing still. */
+  private warned = -9;
+  private riders() {
+    const me = this.me, w = this.world; if (me.mount || !me.able || w.time < this.warned + 3.5) return;
+    const due = (x: number, z: number, h: number, v: number) => { const dx = me.pos.x - x, dz = me.pos.z - z, d = Math.hypot(dx, dz); return v > 3.8 && d > 3 && d < v * 1.9 && (-Math.sin(h) * dx - Math.cos(h) * dz) / d > 0.94; };
+    if (w.horses.some((h) => !h.dead && h.rider > 0 && w.fighters[h.rider]?.team === 1 && due(h.p.x, h.p.z, h.heading, h.speed)) || this.battle!.men.some((s) => s.team === 1 && s.k.mount && !s.f && s.st !== 'down' && s.st !== 'gone' && s.st !== 'flee' && due(s.x, s.z, s.yaw, s.v))) {
+      this.warned = w.time; if (!this.demo) { this.t.hud.call('A rider! Spring aside', 1100); this.t.sound.effort(me.pos, 1, 1); }
+    }
+  }
   order(o: Order) { if (!this.battle || this.over) return; this.battle.command(o); this.t.sound.horn(o === 'charge'); this.t.hud.call({ hold: 'Hold here', advance: 'Forward', charge: 'Charge', follow: 'With me' }[o], 1400); }
   dispose() { this.world.dispose(); }
   get me() { return this.world.fighters[0]; }
@@ -66,7 +75,7 @@ export class Match {
   }
   /** The battle around you moves on, and is heard. */
   private field(dt: number) {
-    const b = this.battle!, { sound, view, hud, eye } = this.t, me = this.me; b.step(dt); const at = (x: number, z: number) => Math.hypot(x - me.pos.x, z - me.pos.z);
+    const b = this.battle!, { sound, view, hud, eye } = this.t, me = this.me; b.step(dt); this.riders(); const at = (x: number, z: number) => Math.hypot(x - me.pos.x, z - me.pos.z);
     for (const c of b.cries.splice(0)) {
       if (c.type === 'clang') { if (Math.random() < 0.5) sound.clash({ x: c.x, y: 1.2, z: c.z }, 0.25 + Math.random() * 0.3, false, false, Math.random() < 0.5); view.clang(c.x, c.z); } else if (c.type === 'fall') { if (at(c.x, c.z) < 26) sound.cry({ x: c.x, y: 1.4, z: c.z }, 0.8, 100 + Math.floor(Math.random() * 40)); } else if (c.type === 'engine') sound.whistle({ x: c.x, y: 6, z: c.z }, 2.7); else if (c.type === 'horse') sound.neigh({ x: c.x, y: 1.5, z: c.z }, 0.7);
       else if (c.type === 'volley') { for (let k = 0; k < 5; k++) setTimeout(() => sound.twang({ x: c.x, y: 1.4, z: c.z }), 1300 + Math.random() * 500); } else if (c.type === 'fresh') { sound.horn(true); if (!this.over) hud.call(c.team ? 'More of them' : 'Our own are coming up', 2200); } else if (c.type === 'rout') { sound.horn(c.team === 0); if (!this.over) hud.call(c.team ? (b.count(1) ? 'They break' : 'They run') : c.squad?.plan.yours ? 'Your men are running' : 'Our line is breaking', 2400); }
@@ -92,7 +101,7 @@ export class Match {
       case 'split': sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.6); break;
       case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
       case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;
-      case 'ward': { const f = w.fighters[e.who]; sound.blaze(f.pos); eye.jolt(1); this.slow(0.2, 0.5); if (!this.demo) { hud.call(e.who ? 'He will not die' : 'The fire does not burn you', 2200); hud.say({ tone: e.who ? 'bad' : 'good', text: e.who ? `${cap(this.name(e.who))} stands up again` : 'Siyavash’s fire', detail: `That should have been the end: ${e.cause}` }); } break; }
+      case 'ward': { const f = w.fighters[e.who]; if (e.lucky) { sound.thud(f.pos, 1); eye.jolt(1.2); if (!this.demo) { this.slow(0.25, 0.6); hud.call('Not yet', 1800); hud.say({ tone: 'bad', text: 'That should have been the end', detail: `Nearly: ${e.cause}. Nobody is that lucky twice.` }); } break; } sound.blaze(f.pos); eye.jolt(1); this.slow(0.2, 0.5); if (!this.demo) { hud.call(e.who ? 'He will not die' : 'The fire does not burn you', 2200); hud.say({ tone: e.who ? 'bad' : 'good', text: e.who ? `${cap(this.name(e.who))} stands up again` : 'Siyavash’s fire', detail: `That should have been the end: ${e.cause}` }); } break; }
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
       case 'escape': { hud.call(e.who === 0 ? 'You throw him off' : 'He throws you off', 1100); sound.effort(w.fighters[e.who].pos, e.who); sound.thud(w.fighters[e.foe].pos, 0.7); eye.drop(); break; }
       case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
