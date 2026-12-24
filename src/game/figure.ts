@@ -32,12 +32,14 @@ export async function loadFigures(kits: Kit[]) {
     bind = { names, inv, at, rot }; owners = boneParts(names); loadFlesh();
     shapes.set('man', shape(man, man.meta.body as MeshInfo));
   }
-  const need = new Set(kits.flatMap((k) => k.pieces.map((p) => p.id)));
+  const need = new Set(kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id))));
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
+/** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
+const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
 export const shapeOf = (id: string) => shapes.get(id)!;
 /** How far each layer draws in under another, so nothing pokes through. Baggy trousers go deep into boots but stay clear of the skin elsewhere. */
-const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, mail: 0.005, quilted: 0.006 };
+const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, smock: 0.007, mail: 0.005, quilted: 0.006 };
 const tuck = (id: string, over: string) => (id === 'trousers' && TIGHT.includes(over) ? 0.022 : TUCK[id] ?? 0);
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
@@ -202,7 +204,7 @@ export class Figure {
   constructor(public f: Fighter, readonly kit: Kit) {
     const seen = kit.pieces.filter((p) => !p.under), ids = (this.worn = seen.map((p) => p.id)), main = this.piece(0);
     this.mats.set('man', skinMaterial('man', this.stain, kit.skin)); this.dress(main, 'man', geo('man', ids.filter((q) => q !== 'hair' && q !== 'beard')));
-    seen.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
+    seen.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + cutOf(kit, p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(cutOf(kit, p.id), ids.slice(i + 1))); });
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.75, 1.35);
     this.sort();
   }

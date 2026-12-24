@@ -72,6 +72,10 @@ def skirt(p, top=.985, bottom=.80, stiff=0.0):
     for q, g in ((i, 1 - f), ((i + 1) % 8, f)): W_[r, b + q] += h * g * (1 - k); W_[r, b + 8 + q] += h * g * k
     return W_
 KNUCKLE = .70
+def loose(p, top, bottom):
+    """Weights for a wide sleeve: cloth that stands off the arm still goes with the arm, and bends over a longer stretch at the elbow."""
+    s = np.where(p[:, 0] < 0, -1., 1.); q = p.copy(); q[:, 0] *= s; l = (q - S) @ UA.R; ay = -l[:, 1]; rho = np.hypot(l[:, 0], l[:, 2]); k = step(.205, .255, q[:, 0]) * step(.02, .08, ay) * step(.135, .110, rho)
+    m = l.copy(); c = np.minimum(1, .055 / np.maximum(rho, 1e-6)); m[:, 0] *= c; m[:, 2] *= c; m[:, 1] = -(ay - .35 * (ay - .29) * np.exp(-((ay - .29) / .085) ** 2)); r = m @ UA.R.T + S; q = q * (1 - k)[:, None] + r * k[:, None]; q[:, 0] *= s; return skirt(q, top, bottom)
 
 def top4(W_):
     i = np.argsort(-W_, 1)[:, :4]; w = np.take_along_axis(W_, i, 1); w /= w.sum(1, keepdims=True); q = np.floor(w * 255 + .5).astype(int); q[:, 0] += 255 - q.sum(1); i[q == 0] = 0; return i.astype(np.uint8), q.astype(np.uint8)

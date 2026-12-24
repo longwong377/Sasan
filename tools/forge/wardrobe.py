@@ -30,6 +30,18 @@ def tunic(B, hem=.50, flare=(.285, .265)):
     d = smin(B.soft - .013 - .004 * w, B.armsoft - sl - folds(y, a, 21, 21, 1.4) * amp, .035); sk = cone(B, 1.05, hem, (.152, .124), flare, .080, 9, 23, .85); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)
     return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .512), low(v, hem + .012), collar(v, 1.500)])
 
+def smock(B, hem=.47):
+    """The same coat cut loose, for men with nothing over it: it hides the chest beneath, blouses over the belt and hangs in folds."""
+    y = B.a[1]; a = np.arctan2(B.a[0], -B.a[2]); w = ripple(B, 61, 6); c = .004
+    sl = .020 + .026 * st_(.02, .20, y) * (1 - st_(.38, .50, y)) + .012 * st_(.38, .46, y) * (1 - st_(.485, .505, y)); amp = .0115 * st_(.05, .22, y) * (1 - .8 * st_(.485, .505, y)); sleeve = B.armsoft - sl - folds(y, a, 63, 15, 1.8) * amp
+    h = [.98, 1.045, 1.066, 1.09, 1.13, 1.20, 1.30, 1.37, 1.42, 1.46]; Y = np.broadcast_to(B.y, B.soft.shape); rx, rz, zc = (np.interp(Y, h, v).astype(np.float32) for v in ([.172, .154, .152, .174, .190, .190, .187, .176, .150, .110], [.124, .106, .103, .129, .142, .142, .140, .128, .104, .080], [.006, .004, .003, .001, .002, .004, .002, .004, .012, .018]))
+    t = np.arctan2(B.x, -(B.z - .004)); up = st_(1.07, 1.10, B.y) * (1 - st_(1.16, 1.40, B.y)); lean = t + 1.6 * (B.y - 1.07) * np.sign(B.x)
+    # gathered at the belt, the pleats spreading and dying out toward the chest; two long pulls run from the armpits
+    f = 1 + (.030 * np.cos(lean * 11 + 2.6 * w) + .020 * np.cos(lean * 19 + 1.3 + 3 * w)) * up + .018 * w; pull = np.exp(-((np.abs(B.x) - .150 + .55 * (1.36 - B.y)) / .016) ** 2) * st_(1.12, 1.20, B.y) * (1 - st_(1.30, 1.38, B.y))
+    hull = ((np.sqrt((B.x / rx) ** 2 + ((B.z - zc) / rz) ** 2) - f) * np.minimum(rx, rz)).astype(np.float32) - .006 * pull; hull = np.where((Y > .97) & (Y < 1.46), hull, 1).astype(np.float32) + np.maximum(1.0 - Y, 0) * 1.5
+    d = smin(smin(B.soft - .016 + .013 * np.exp(-((B.y - 1.062) / .022) ** 2), hull, .022), sleeve, .045); sk = cone(B, 1.05, hem, (.156, .128), (.300, .280), .100, 9, 67, .85); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .022)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .512), low(v, hem + .012), collar(v, 1.500)])
+
 def mail(B, sleeve=.33, hem=.655, off=.021):
     y = B.a[1]; w = ripple(B, 31, 6); sl = off + .012 * st_(.05, .2, y); a = np.arctan2(B.a[0], -B.a[2])
     d = smin(B.soft - off - .003 * w, B.armsoft - sl - folds(y, a, 31, 18, 1.0) * .0045 * st_(.06, .2, y), .045); sk = cone(B, 1.05, hem, (.163, .134), (.232, .212), .060, 8, 33, .9); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)

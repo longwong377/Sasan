@@ -37,6 +37,7 @@ The picture uses WebGL 2. WebGPU can be tried with `?webgpu`, but has not been c
 
 - `src/sim`: the fight itself, 240 steps a second, no graphics or browser code. The same seed gives the same fight. Player and computer both act through one small `Intent`.
 - `src/game`: picture, sound, music, input, the book, and the story (`saga.ts`, `scenes.ts`, `people.ts`, `legends.ts`).
+- `src/vendor`: the Jolt physics engine, rebuilt with SIMD so a fight runs about three times faster. `docs/DESIGN.md` says how.
 - `tools/forge`: the Python scripts that sculpt, paint and light everything in `public/assets`.
 - `tools/arena.ts`, `tools/story.ts`: the computer plays itself, one bout or whole campaigns, and prints who wins and why.
 - `test`: `npm test`.
