@@ -6,6 +6,7 @@ import { ACTS, tale, word } from './scenes';
 import { COUNSEL, fateOf, known, lifeOf, trait, verse } from './cast';
 import * as G from './saga';
 import { apart, portrait } from './likeness';
+import { deed, type Tally } from './deeds';
 import type { Saga } from './saga';
 import type { PartName } from '../sim/rig';
 import { WEAPONS, weaponStats } from '../sim/weapons';
@@ -27,14 +28,14 @@ const SIGNS: Record<string, string> = {
 const sign = (k: string) => { const s = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s.append(svg('path', { d: SIGNS[k] ?? SIGNS.duel })); return s; };
 /** One to five small blades: how much trouble to expect. */
 const blades = (n: number) => { const e = el('i', 'blades'); e.setAttribute('aria-label', `danger ${n} of 5`); for (let i = 0; i < n; i++) e.append(el('u')); return e; };
-export interface Told { won: boolean; title: string; text: string; lines: Line[] }
-export interface House { runs: number; crowns: number; /** Furthest part reached, from 0; 4 after an ending. */ best: number; score: number; gone: { name: string; how: string; by: string; act: number; year: number }[] }
-export interface Hooks { fight(ride: boolean): void; changed(s: Saga): void; found(house: string, livery: G.Livery): void; close(): void; page(): void; mirror(l: G.Livery, s: Saga | null, house?: string): void }
+export interface Told { won: boolean; title: string; text: string; lines: Line[]; /** Deeds it finished. */ deeds?: { name: string; gift: string }[] }
+export interface House { runs: number; crowns: number; /** Furthest part reached, from 0; 4 after an ending. */ best: number; score: number; gone: { name: string; how: string; by: string; act: number; year: number }[]; /** Running totals, and the deeds they finished. */ tally: Tally; deeds: string[] }
+export interface Hooks { fight(ride: boolean): void; changed(s: Saga): void; found(house: string, livery: G.Livery, gift?: string): void; close(): void; page(): void; mirror(l: G.Livery, s: Saga | null, house?: string): void }
 const wound = (w: number) => (w > 0.55 ? 'badly hurt' : w > 0.25 ? 'hurt' : 'sore'), hex = (n: number) => '#' + n.toString(16).padStart(6, '0'), num = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? String(n);
 const NEED = (s: Saga, n: number) => (s.silver < n ? `You have ${s.silver}.` : '');
 
 export class Book {
-  open = false; private told: Told | null = null; private pick = 'sasanian-sword'; private kept: string[] = []; private ride = true; /** The house being founded. */ private fresh: { house: string; livery: G.Livery } | null = null;
+  open = false; private told: Told | null = null; private pick = 'sasanian-sword'; private kept: string[] = []; private ride = true; /** The house being founded. */ private fresh: { house: string; livery: G.Livery; /** The deed whose gift he begins with. */ gift?: string } | null = null;
   constructor(private box: HTMLElement, private hooks: Hooks, private record: () => House) {
     addEventListener('keydown', (e) => { if (!this.open || e.repeat || e.ctrlKey || e.metaKey) return; const n = Number(e.key); if (n >= 1 && n <= 9) this.box.querySelectorAll<HTMLButtonElement>('button.card:not(:disabled), button.node.open')[n - 1]?.click(); else if (e.key === 'Escape') this.hooks.close(); });
   }
@@ -57,7 +58,7 @@ export class Book {
   private head(t: string, ...p: string[]) { const h = el('h2', '', t); h.tabIndex = -1; return el('header', '', h, ...p.filter(Boolean).map((q) => el('p', '', q))); }
   private card(cls: string, act: () => void, ...kids: Kid[]) { const b = el('button', 'card ' + cls, ...kids); b.type = 'button'; b.addEventListener('click', act); return b; }
   private main(text: string, act: () => void) { const b = el('button', 'go', text); b.type = 'button'; b.addEventListener('click', act); return b; }
-  private after(t: Told) { return el('section', 'told ' + (t.won ? 'won' : 'lost'), el('div', '', el('h3', '', t.title), el('p', '', t.text)), el('ol', '', ...t.lines.map(row))); }
+  private after(t: Told) { return el('section', 'told ' + (t.won ? 'won' : 'lost'), el('div', '', el('h3', '', t.title), el('p', '', t.text)), el('ol', '', ...t.lines.map(row)), ...(t.deeds ?? []).map((d) => el('p', 'deed', `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`))); }
   /** The purse, the name, the men. */
   private purse(s: Saga) { const d = (n: number | string, t: string, tip: string) => { const e = el('span', '', el('b', '', String(n)), ' ' + t); e.title = tip; return e; }; return el('div', 'purse', d(s.silver, 'silver', 'Spent at markets and at home'), d(s.fame, 'renown', 'How far your name has gone. It frightens some and draws others.'), d(G.headcount(s), 'men', Object.entries(s.men).map(([k, n]) => `${n} ${G.MEN_NAMES[k]?.[n === 1 ? 0 : 1] ?? k}`).join(', ') || 'Nobody follows you yet'), d(s.heirs, s.heirs === 1 ? 'heir' : 'heirs', 'Who takes up the road if you fall')); }
   /** What he is, has, and suffers. */
@@ -76,7 +77,8 @@ export class Book {
   found() {
     const r = this.record(), F = (this.fresh ??= { house: 'burzen', livery: { ...G.HOUSES[0].livery } }), H = G.HOUSES.find((h) => h.id === F.house)!; this.told = null; this.hooks.mirror(F.livery, null, F.house);
     this.lay('half', this.head('Which house is yours?', 'It will need colours, so that the right people run away.'), el('div', 'cards one', ...G.HOUSES.map((h) => { const shut = h.unlock > r.best, b = this.card('spoil' + (h.id === F.house ? ' on' : ''), () => { F.house = h.id; F.livery = { ...h.livery }; this.found(); }, el('b', '', `House of ${h.name}`), el('span', 'about', shut ? `Opens when a house of yours has seen the ${['', 'second', 'third', 'fourth'][h.unlock]} part of the story.` : h.text)); b.disabled = shut; b.setAttribute('aria-pressed', String(h.id === F.house)); return b; })),
-      this.livery(F.livery, () => { this.hooks.mirror(F.livery, null, F.house); this.found(); }), this.main(`Open the gate of the House of ${H.name}`, () => { const f = F; this.fresh = null; this.hooks.found(f.house, f.livery); }), el('footer', '', el('span', '', 'You can change the colours whenever you are at home.'), (() => { const b = el('button', 'plain', 'Back'); b.addEventListener('click', () => this.hooks.close()); return b; })()));
+      r.deeds.length ? el('div', 'livery', el('h3', 'ask', 'What your fathers left you'), el('p', 'about', 'Choose one. Your deeds earn these; they are written up in the hall.'), el('div', 'row arms', ...r.deeds.map((id) => { const d = deed(id); if (!d) return null; const i = el('input'); i.type = 'radio'; i.name = 'gift'; i.checked = (F.gift ??= r.deeds[r.deeds.length - 1]) === id; i.addEventListener('change', () => { F.gift = id; }); return el('label', 'pick', i, el('span', '', el('b', '', d.gift), ` ${d.name}`)); }))) : null,
+      this.livery(F.livery, () => { this.hooks.mirror(F.livery, null, F.house); this.found(); }), this.main(`Open the gate of the House of ${H.name}`, () => { const f = F; this.fresh = null; this.hooks.found(f.house, f.livery, f.gift); }), el('footer', '', el('span', '', 'You can change the colours whenever you are at home.'), (() => { const b = el('button', 'plain', 'Back'); b.addEventListener('click', () => this.hooks.close()); return b; })()));
   }
   private livery(l: G.Livery, on: () => void) {
     const dyes = el('div', 'dyes', ...G.DYES.map(([n, d]) => { const b = el('button', 'dye' + (d.ground === l.ground && d.main === l.main ? ' on' : '')); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.style.background = `radial-gradient(circle at 50% 50%, ${hex(d.main)} 0 22%, ${hex(d.second)} 23% 34%, ${hex(d.ground)} 35%)`; b.addEventListener('click', () => { Object.assign(l, d); on(); }); return b; }));

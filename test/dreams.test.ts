@@ -20,7 +20,7 @@ describe('what the dreams change', () => {
     expect(plain.hits).toBeGreaterThan(0); expect(arm.gave).toContain('rostam'); expect(arm.low).toBeLessThan(plain.low - 0.2); expect(quick.gave).not.toContain('rostam');
   });
   it('Kaveh and the coat of beast-skin: one goes through a guard, the other holds it', async () => {
-    const o = { weapon: 'mace', hold: 1.4, guard: 0.6 }, plain = await blow(o), smith = await blow({ ...o, way: { kaveh: 1 } }), coat = await blow({ ...o, way: { kaveh: 1 }, theirs: { babr: 1 } });
+    const o = { weapon: 'mace', hold: 1.4, guard: 0.6 }, smith = await blow({ ...o, way: { kaveh: 1 } }), coat = await blow({ ...o, way: { kaveh: 1 }, theirs: { babr: 1 } });
     expect(smith.clash).toContain('weak'); expect(coat.clash).not.toContain('weak'); expect(coat.gave).toContain('babr');
   });
   it('a fallen foe pays: breath, wounds, fury', async () => {

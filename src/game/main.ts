@@ -5,6 +5,7 @@ import { Sound } from './audio';
 import { Book, WEAPON_PICKS, type House } from './book';
 import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
+import { deed, DEEDS, reckon, type Deed, type Tally } from './deeds';
 import { Hud, row } from './hud';
 import { Input, keyName } from './input';
 import { dressed, family, portrait } from './likeness';
@@ -100,7 +101,7 @@ const since = { done: 0, total: 0 }, veil = (t: string) => { since.done = progre
 const SLOTS = ['saga', 'saga1', 'saga2']; let slot = Math.max(0, Math.min(2, Number(store.get('slot')) || 0)), unread = '';
 /** A story from a newer or older game that cannot be read is put aside, never written over. */
 function fetchSaga(k: string): Saga | null { const t = store.get(k), s = G.load(t); if (t && !s) { store.set(k + '-kept', t); store.set(k, ''); unread = 'One story was saved by another version of the game and cannot be read. It has been put aside, not deleted.'; } return s; }
-let saga: Saga | null = fetchSaga(SLOTS[slot]), house: House = { runs: 0, crowns: 0, best: 0, score: 0, gone: [] }, facing: Plan | null = null; try { house = { ...house, ...JSON.parse(store.get('house') ?? '{}') }; if (typeof house.best !== 'number') house.best = 0; } catch { /* start a new chronicle */ }
+let saga: Saga | null = fetchSaga(SLOTS[slot]), house: House = { runs: 0, crowns: 0, best: 0, score: 0, gone: [], tally: {}, deeds: [] }, facing: Plan | null = null; try { house = { ...house, ...JSON.parse(store.get('house') ?? '{}') }; if (typeof house.best !== 'number') house.best = 0; } catch { /* start a new chronicle */ }
 const over = () => saga?.stage === 'crowned' || saga?.stage === 'ended', keep = () => { store.set(SLOTS[slot], saga ? G.save(saga) : ''); store.set('slot', String(slot)); store.set('house', JSON.stringify(house)); };
 let mirrored = '', standing = false;
 /** The man himself, in his colours, beside the page. */
@@ -109,17 +110,21 @@ function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
   void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: family(h?.name ?? 'first', s?.house ?? H.name, harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 const book = new Book($('book'), {
-  fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); keep(); }, found: (id, livery) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); keep(); book.show(saga, null); },
+  fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); feats(ended(s)); keep(); }, found: (id, livery, gift) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); keep(); book.show(saga, null); },
   close: () => { book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {
   if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); }, () => {});
 }
+/** How far a house has come, and, once only, that it reached an ending. */
+function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0 }; }
+/** Adds what was done to the totals of all houses. */
+function feats(more: Tally): Deed[] { if (!house.tally || typeof house.tally !== 'object') house.tally = {}; if (!Array.isArray(house.deeds)) house.deeds = []; const got = reckon(house.tally, house.deeds, more); if (got.length) keep(); return got; }
 /** A fight in the story is over: write it down, then open the book. */
 function settle() {
   const m = match!, s = saga!, o = m.outcome(), foes = G.opponents(s), rep = reportOf(s, facing!, m.world, m.battle, o, m.toll(), m.name), was = s.hero.name, n = s.gone.length; facing = null; if (o.won) G.won(s, foes, rep); else G.fell(s, foes, rep);
-  house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); house.score = Math.max(house.score, G.score(s)); if (s.stage === 'crowned') house.crowns++; if (s.gone.length > n) { const g = s.gone[s.gone.length - 1]; house.gone = [...house.gone, { name: `${g.name} of ${s.house}`, how: g.how, by: g.by, act: g.act, year: g.year }].slice(-24); } keep();
-  stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3) });
+  house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); house.score = Math.max(house.score, G.score(s)); if (s.gone.length > n) { const g = s.gone[s.gone.length - 1]; house.gone = [...house.gone, { name: `${g.name} of ${s.house}`, how: g.how, by: g.by, act: g.act, year: g.year }].slice(-24); } const got = feats({ ...m.feats(), ...ended(s) }); keep();
+  stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3), deeds: got.map((d) => ({ name: d.name, gift: d.gift })) });
 }
 // ---- pages of the menu
 type Page = 'title' | 'fight' | 'war' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
@@ -137,7 +142,9 @@ function houses() {
 }
 function hall() {
   const box = $('hall'), p = document.createElement('p'), ul = document.createElement('ul'); ul.className = 'roll'; p.textContent = house.runs ? `${house.runs === 1 ? 'One house' : `${house.runs} houses`} founded. ${house.crowns ? `${house.crowns === 1 ? 'One' : house.crowns} reached the end of the story.` : 'None has reached the end of the story yet.'}${house.score ? ` Best score ${house.score}.` : ''}` : 'Nobody has died yet. That will change.';
-  ul.append(...[...house.gone].reverse().map((g) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = g.name; s.textContent = `${ACTS[g.act]?.title ?? ''}, ${g.year}. ${cap(g.how || 'fell')}${g.by ? `, by the hand of ${g.by}` : ''}.`; li.append(b, s); return li; })); box.replaceChildren(p, ul);
+  ul.append(...[...house.gone].reverse().map((g) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = g.name; s.textContent = `${ACTS[g.act]?.title ?? ''}, ${g.year}. ${cap(g.how || 'fell')}${g.by ? `, by the hand of ${g.by}` : ''}.`; li.append(b, s); return li; }));
+  const h = document.createElement('h3'), d = document.createElement('ul'); h.textContent = `Deeds, ${house.deeds.length} of ${DEEDS.length}`; d.className = 'roll deeds';
+  d.append(...DEEDS.map((q) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), done = house.deeds.includes(q.id), n = Math.min(q.need, house.tally[q.key] ?? 0); li.className = done ? 'done' : ''; b.textContent = q.name; s.textContent = `${q.text}${!done && q.need > 1 && q.key !== 'part' ? ` ${n} of ${q.need}.` : ''} Later houses may begin with: ${q.gift}.`; li.append(b, s); return li; })); box.replaceChildren(p, h, d, ...(house.gone.length ? [Object.assign(document.createElement('h3'), { textContent: 'The dead' }), ul] : []));
 }
 function resume() { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); }
 function stop() { playing = input.active = paused = false; input.free(); sound.hush(); $('hud').hidden = true; $('lesson').hidden = true; }
@@ -149,7 +156,7 @@ function openMenu(result: boolean) {
   const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused; const r = $('result'); r.hidden = !result;
   if (result && match) {
     const o = match.outcome(), h = document.createElement('h2'), p = document.createElement('p'), ol = document.createElement('ol');
-    h.textContent = o.won ? (o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol);
+    h.textContent = o.won ? (o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
   }
   labels(result); setTimeout(() => $(result ? 'again' : 'road').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }

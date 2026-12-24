@@ -7,6 +7,7 @@ import type { Fighter } from '../sim/fighter';
 import { Measure } from '../sim/measure';
 import { makeRng } from '../sim/rng';
 import { idleIntent, type SimEvent } from '../sim/types';
+import { Watch } from './deeds';
 import { boon } from './legends';
 import type { Eye } from './camera';
 import type { Hud } from './hud';
@@ -40,7 +41,7 @@ export class Match {
     await Promise.all([t.view.enter(plan.place, plan.sky), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (plan.still || (i === 0 && plan.mode !== 'demo') ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
-    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].linen = i ? 0 : plan.linen ?? 1; world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.eye.battle = battle; t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; if (plan.mode === 'fight') m.watch = new Watch(world.fighters); t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].linen = i ? 0 : plan.linen ?? 1; world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.eye.battle = battle; t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
   }
   battle: Battle | null = null; private beat = 0; private stage = 0; /** Someone else who wants to know. */ heard: ((e: SimEvent) => void) | null = null;
   /** An order to the men who follow you. */
@@ -56,6 +57,7 @@ export class Match {
   order(o: Order) { if (!this.battle || this.over) return; this.battle.command(o); this.t.sound.horn(o === 'charge'); this.t.sound.shout(this.me.pos, 0, 'persian', 1.4); if (o === 'charge') this.t.sound.roar(this.battle.men.filter((s) => s.team === 0 && s.st !== 'down' && s.st !== 'gone').map((s) => ({ x: s.x, y: 1.6, z: s.z }))); this.t.hud.call({ hold: 'Hold here', advance: 'Forward', charge: 'Charge', follow: 'With me' }[o], 1400); }
   dispose() { this.world.dispose(); }
   get me() { return this.world.fighters[0]; }
+  /** Counts what is worth counting, in fights that matter. */ watch: Watch | null = null;
   /** When each dream last showed itself. */ private lent = new Map<string, number>();
   get demo() { return this.plan.mode === 'demo'; }
   name = (i: number) => this.plan.men[i]?.name ?? this.battle?.name(i) ?? 'him';
@@ -72,7 +74,7 @@ export class Match {
       this.minds.forEach((m, i) => { const f = w.fighters[i]; if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.here) : this.battle ? this.battle.stray(f) : idleIntent(f.heading); });
       this.measure?.before(); w.step(); this.acc -= DT; n++;
       if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = i.ride = i.pot = false; }
-      const events = w.drain(); this.measure?.after(events); for (const e of events) { this.hear(e); this.heard?.(e); }
+      const events = w.drain(); this.measure?.after(events); for (const e of events) { this.watch?.see(e, w.time); this.hear(e); this.heard?.(e); }
     }
     this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.part = this.battle ? (((this.beat - 1) % 4) + this.acc / DT) / 4 : 1; view.sync(this.acc / DT, dt * speed);
   }
@@ -165,6 +167,8 @@ export class Match {
     const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slow(0.2, 0.75); } } }
     else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
   }
+  /** What this fight adds to the deeds. */
+  feats() { const n = this.watch; this.watch = null; return n?.close(this.outcome(), !!this.battle, (this.plan.battle?.beasts ?? []).some((b) => b.team === 1)) ?? {}; }
   /** How you died, and at whose hand. */
   private death(cause: string) { const by = this.world.fighters[this.killer], own = !by || this.killer === 0; return `${cap(cause)}${own ? '' : `. It was ${this.name(this.killer)}, with ${by.weapon ? `the ${by.weapon.def.name.toLowerCase()}` : 'his hands'}`}`; }
   /** What the hero carries away: wounds, blood, and anything he has lost for good. */
