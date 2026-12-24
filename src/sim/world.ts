@@ -307,6 +307,7 @@ export class World {
     if (w.flying > 0 && w.thrower === vic.id && w.flying < 0.3) return true;
     const att = this.fighters[held ? w.holder : w.thrower]; if (!att || att === vic) return false;
     if (att.fin?.foe === vic && held) return true; // finishing blows keep their own time
+    if (att.team === vic.team && att.auto) return true; // men who have drilled together do not run each other through
     const inside = this.bites.find((b) => b.w === w && b.vic === vic);
     if (inside?.r === r) return true;
     const thrown = !held && w.flying > 0; if (w.def.bow) return false; const lance = held && att.lancing; if (!(held && att.phase === 'release') && !lance && !thrown) return !!inside;
