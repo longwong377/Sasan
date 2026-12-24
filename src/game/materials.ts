@@ -143,10 +143,10 @@ export function hardMaterial(piece: string, stain: Stain | null, tint = 0xffffff
 }
 /** The raw face where a limb came away. */
 export function capMaterial() {
-  const m = new THREE.MeshPhysicalNodeMaterial(), s = inside(bindPos.toVar()), ooze = smoothstep(-0.05, 0.45, mx_noise_float(bindPos.mul(38))).mul(0.65);
+  const m = new THREE.MeshPhysicalNodeMaterial(), s = inside(bindPos.toVar()), ooze = smoothstep(-0.3, 0.35, mx_noise_float(bindPos.mul(38))).mul(0.8);
   m.colorNode = mix(mix(s.col, DARK, ooze.mul(s.bone.mul(0.55).oneMinus())), vec3(0.012, 0.010, 0.010), (wet as any).oneMinus()) as any; m.roughnessNode = mix(s.rough, float(0.12), ooze); m.metalnessNode = float(0);
   // Relief from how fast the tissue pattern changes across the screen.
-  const r = s.relief, n: any = normalView; m.normalNode = n.sub(vec3(r.dFdx().mul(1.6), r.dFdy().mul(-1.6), 0).clamp(-0.6, 0.6)).normalize(); m.clearcoatNode = float(0.6) as any; m.clearcoatRoughnessNode = float(0.15) as any; m.side = THREE.DoubleSide;
+  const r = s.relief, n: any = normalView; m.normalNode = n.sub(vec3(r.dFdx().mul(1.6), r.dFdy().mul(-1.6), 0).clamp(-0.6, 0.6)).normalize(); m.clearcoatNode = float(0.35) as any; m.clearcoatRoughnessNode = float(0.22) as any; m.side = THREE.DoubleSide;
   return m;
 }
 /** Entrails and other loose wet things. */

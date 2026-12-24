@@ -222,7 +222,7 @@ export class Figure {
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
-    for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.75, 1.35);
+    for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);
     this.sort();
   }
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }

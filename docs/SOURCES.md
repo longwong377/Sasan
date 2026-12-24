@@ -2,7 +2,7 @@
 
 What in the game rests on evidence, and what is made up. Grades:
 
-- **Checked**: seen in a search summary of a museum record or scholarly reference. The full text still needs reading.
+- **Checked**: a museum record or scholarly reference says so, as far as its summary or abstract shows. This does **not** mean that anyone has read the full text for this game.
 - **Weak**: only an encyclopaedia of the open kind, a dealer, a hobby site or a much later text.
 - **Guess**: chosen because it is plausible, looks right or plays well.
 
@@ -19,14 +19,22 @@ The campaign has four parts. Most links here are to open encyclopaedias, so most
 | Civil war, 628 to 632 | Part three | [Sasanian civil war of 628–632](https://en.wikipedia.org/wiki/Sasanian_civil_war_of_628-632) | Weak |
 | Yazdgerd as a hidden boy | A meeting in part three | Crowned in the Anahid fire temple at Istakhr, where he had been hiding ([article](https://en.wikipedia.org/wiki/Yazdegerd_III)). His age is disputed: often eight, while [Iranica](https://iranicaonline.org/articles/arab-ii) gives sixteen or twenty-one. The nurse and the false name are invented | Weak |
 | Battle of the Bridge | Part four | Bahman Jaduyah's army, with elephants, beat Abu Ubayd's ([article](https://en.wikipedia.org/wiki/Persian_war_elephants)). That an elephant killed the commander is often told; we found no source to link | Weak |
-| Al-Qadisiyya | Part four | The defeat, and that the elephants failed ([article](https://en.wikipedia.org/wiki/Battle_of_al-Qadisiyyah)) | Weak |
+| Al-Qadisiyya | Part four: the third day, in the dust | A battle of several days under Rostam Farrokhzad, who was killed there; the date is disputed, 636 to 638 ([article](https://en.wikipedia.org/wiki/Battle_of_al-Qadisiyyah), [Rostam](https://en.wikipedia.org/wiki/Rostam_Farrokhzad), [Wikishia](https://en.wikishia.net/view/Battle_of_al-Qadisiyya)). The elephants were beaten by going for their eyes in these accounts. Your part is invented | Weak |
+| Dhu Qar | A battle in part two | A defeat of a Persian force by Arab tribes, early in the seventh century ([article](https://wikipedia.com/wiki/Hani_ibn_Qabisa)). The eight hundred coats of mail are a tale we **could not confirm** | Weak |
+| The bridges of the Nahrawan | End of part two | Heraclius came close to Ctesiphon after Nineveh and turned back when the canal bridges were down ([article](https://en.wikipedia.org/wiki/Battle_of_Nineveh_(627))) | Weak |
+| Shahrbaraz, the wild boar | Part three | The general took the throne in 630 and was killed that June ([article](https://www.wikipedia.org/wiki/Shahrbaraz)). That you had a hand in it is invented | Weak |
+| Nihavand | Part four | The last great battle in Media, 642. That the Persians were drawn out by a pretended flight is widely told; we did not confirm it | Weak |
 | The envoys and the sack of earth | A meeting in part four | Arab envoys did argue with Yazdgerd. The sack of earth is a famous tale that we **could not confirm** in what we read | Guess |
 | Jalula and its ditch | Part four | From general reading; not checked | Guess |
-| The end at Merv, 651 | The last choice | Yazdgerd died in or near a mill at Merv; whether the governor Mahoe ordered it differs by source ([article](https://en.wikipedia.org/wiki/Mahoe_Suri)). You can change it only in the ending called legend | Weak |
+| The end at Merv, 651 | The last choice | Yazdgerd died in or near a mill at Merv; whether the governor Mahoe ordered it differs by source ([article](https://en.wikipedia.org/wiki/Mahoe_Suri)). You can change it only in one ending, which the game itself treats as a tale | Weak |
 | Prince Peroz and China | One ending | A son of Yazdgerd who sought Tang help ([article](https://en.wikipedia.org/wiki/Yazdegerd_III)). You carrying him over the pass is invented | Weak |
 | Hazarmard | Last man of part three | The title "worth a thousand men" is attested ([article](https://iranchamber.com/history/sassanids/sassanian_army.php)). This man is invented | Weak |
 | Gyan-avspar | Masked guards | Named as the best of the royal guard ([article](https://en.wikipedia.org/wiki/Pushtigban)). Their gilding, masks and loyalties are invented | Weak |
-| Your house, your companions, Mardansina, Komentas, Mundhir, all other named people, and every meeting on the road | Everywhere | Invented | Guess |
+| Mardansina | The rebel champion in part one | A brother of Bahram Chobin ([article](https://en.wikipedia.org/wiki/Mardansina)). Fighting him is invented | Weak |
+| Siyavakhsh of Mihran | A duel in part four | A grandson of Bahram Chobin who held Rayy when the Arabs came ([article](https://en.wikipedia.org/wiki/Siyavakhsh)). Fighting him is invented | Weak |
+| Nezak Tarkhan | Part four | A Hephthalite ruler of Badghis who joined Mahoe against Yazdgerd in 651; the name may be a title borne by several men ([article](https://en.wikipedia.org/wiki/Nezak_Tarkhan)) | Weak |
+| Your house, your companions, Komentas, Mundhir, all other named people, and every meeting on the road | Everywhere | Invented. Some carry names that real people bore | Guess |
+| "Mard o mard!" | The shout before a duel | "Man against man", the Middle Persian name of the custom of single combat ([article](https://en.wikipedia.org/wiki/Mard_o_mard), [thesis](https://yalehelicon.squarespace.com/2022/the-transformation-of-mard-mard-from-a-persian-tradition-to-a-literary-topos)). The other shouts in the game are from memory | Weak |
 
 ### The maps
 
@@ -43,7 +51,8 @@ The coasts, rivers and mountains are placed by latitude and longitude, drawn fro
 | War elephants | One at a time, with a tower and a driver | Sasanian armies used them at Avarayr and al-Qadisiyya ([article](https://en.wikipedia.org/wiki/Persian_war_elephants), [St Andrews](https://cornucopiaclassicsresources.wp.st-andrews.ac.uk/2022/07/16/from-terror-to-tactical-usage-elephants-in-the-partho-sasanian-period)). In the late period they may have been used more to watch the field from than to charge | Checked |
 | Naphtha pots | Thrown by hand and by engine | A Persian garrison threw pots of sulphur, pitch and naphtha at Petra in 551, and burned their own tower doing it ([article](https://en.wikipedia.org/wiki/Siege_of_Petra_(550%E2%80%93551))). Carrying one at the belt is our idea | Weak |
 | Stone and fire throwers | Behind the lines | That both sides had engines is sure; the shape of ours is a guess | Guess |
-| Shields | Round Persian and hillman's shields, oval Roman ones | Painted patterns are ours | Guess |
+| Shields | All round; the Roman one is larger | Roman infantry shields of the time are usually described as oval or round; ours are round because one shape was enough work. Every design is ours: the rosette, the hillmen's teeth, the moon of the rebellion, the wings of the guard, the bare hide of the desert | Guess |
+| Letters on the Emperor's guards' shield | The champion of the Emperor's guard | Soldiers beside Justinian at San Vitale in Ravenna carry a shield with the Chi-Rho ([Smarthistory](https://smarthistory.org/?p=1114)). The colours are ours, and that is eighty years earlier | Checked |
 
 ## Arms and armour
 

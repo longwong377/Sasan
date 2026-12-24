@@ -50,7 +50,7 @@ function marked(g: GroundMap, o: GroundLook, base: { color: any; normal: any; ro
   const k: any = wet, b = smoothstep(0.24, 0.42, d.r.add(n.mul(0.2).mul(step(0.03, d.r)))).mul(k), thick = smoothstep(0.5, 0.95, d.r), body: any = base.color;
   const px = 1.6 / GroundMap.N, s = (x: number, z: number) => (tex(g.tex, at.add(vec2(x * px, z * px))) as any).g.mul(here), slope = vec2(s(1, 0).sub(s(-1, 0)), s(0, 1).sub(s(0, -1))).mul(o.snow ? 0.9 : 0.22);
   const under = o.snow ? mix(body, body.mul(vec3(0.62, 0.68, 0.78)), d.g.mul(0.7)) : mix(body, body.mul(0.8), d.g.mul(0.6)), red = o.snow ? mix(vec3(0.42, 0.018, 0.016), vec3(0.10, 0.004, 0.005), thick) : mix(mix(FRESH, DARK, thick), body.mul(vec3(0.24, 0.026, 0.018)), o.soak * 0.6);
-  m.colorNode = mix(under, red, b.mul(0.96)); m.roughnessNode = mix(base.rough, mix(float(0.16 + 0.5 * o.soak), float(0.07 + 0.2 * o.soak), thick), b); m.metalnessNode = float(0);
+  const damp = smoothstep(0.03, 0.26, d.r.add(n.mul(0.06).mul(step(0.02, d.r)))).mul(k), rim = smoothstep(0.26, 0.36, d.r).mul(smoothstep(0.52, 0.38, d.r)); m.colorNode = mix(mix(under, under.mul(o.snow ? vec3(0.86, 0.36, 0.34) : vec3(0.55, 0.26, 0.21)), damp.mul(0.8)), red.mul(rim.mul(0.45).oneMinus()), b.mul(0.94)); m.roughnessNode = mix(base.rough, mix(float(0.16 + 0.5 * o.soak), float(0.07 + 0.2 * o.soak), thick), b); m.metalnessNode = float(0);
   // The normal here is world up, bent by footprints and by the surface's own relief.
   const up: any = vec3(slope.x.add(base.normal.x.mul(b.mul(0.6).oneMinus())), 1, slope.y.add(base.normal.y.mul(b.mul(0.6).oneMinus()))).normalize(); m.normalNode = (viewTurn as any).mul(up).normalize();
 }

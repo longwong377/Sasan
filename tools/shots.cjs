@@ -1,5 +1,5 @@
 // What to photograph for each picture in the book: who stands where, wearing and doing what.
-const bust = { eye: [0.62, 1.62, 2.75], at: [0.0, 1.46, 0], fov: 19.5 }, F = (name, m, more = {}) => ({ name: 'f_' + name, ...bust, ...more, men: [{ act: 'ready', face: 0.1, ...m }] });
+const bust = { eye: [0.62, 1.64, 2.75], at: [0.0, 1.49, 0], fov: 17.5 }, F = (name, m, more = {}) => ({ name: 'f_' + name, ...bust, ...more, men: [{ act: 'ready', face: 0.1, ...m }] });
 const group = (d = 6.4, y = 1.5, at = 0.95, fov = 32) => ({ eye: [0, y, d], at: [0, at, 0], fov, h: 1180 });
 const brown = { tunic: 0x8a5a34 }, sand = { tunic: 0xb9a070 }, green = { tunic: 0x4a6a3a }, white = { tunic: 0xe8e0cc, legs: 0xd8d0b8 }, red = { tunic: 0x8a1a16, pat: 0xe9c987 }, blue = { tunic: 0x1d3f6e, pat: 0xe8dcc0 }, saffron = { tunic: 0xd07a1c, legs: 0xb8641a, bald: true, shaved: true }, black = { tunic: 0x17171c, pat: 0xd8b45a, pat2: 0x8a1a16, legs: 0x1a1a20 };
 const tiger = { tunic: 0xd07818, legs: 0x8a1a16 }, L = (name, men, more = {}) => ({ name: 'l_' + name, eye: [0, 1.5, 6.4], at: [0, 1.12, 0], fov: 32, ...more, men });

@@ -9,6 +9,11 @@ One rule above the rest: **the blade decides**. What a blow does follows from wh
 - A cut spends its energy layer by layer: armour, padding, skin, muscle, bone. If it runs out it stops there. If it gets all the way through, that part comes off, at that exact place and angle.
 - What was hit decides what fails. Tendons and broken bones end a limb. A lung steals breath. An artery empties a man in seconds. The brain or upper spine ends it at once. A heart wound leaves a few last seconds.
 
+## People
+
+- One sculpted head and body, reshaped for every man: nose, jaw, brow, cheeks, age, weight, colouring, hair and beard (`src/game/faces.ts`). Anyone with a name keeps his face and dress, on the ground and in the book (`src/game/likeness.ts`).
+- Faces live: eyes look, lids blink, and pain, effort, fear and death show.
+
 ## Armour
 
 - Made of real pieces with real gaps. What covers you in the picture is what protects you in the fight: the coverage map is measured from the models.
@@ -36,13 +41,13 @@ Crouch, jump, lean, run, dodge, kick, shove, grab, throw a man, throw a weapon, 
 
 ## Places
 
-Lit in advance with real bounced light, so an ordinary laptop can show them: the family yard, a fire temple in snow, the vault of Ctesiphon, a garden, a great house, a mountain pass, a burning town, a river bridge, open plain.
+Lit in advance with real bounced light, so an ordinary laptop can show them: the family yard, a fire temple in snow, the vault of Ctesiphon, a garden, a great house, a mountain pass, a burning town, a river bridge, open plain, a valley, a river shore at night, a mill.
 
 ## The campaign
 
 A house, not a hero. Sixty years, four parts: the revolt of Bahram Chobin (591), the long war with Rome (to 627), four years of six rulers (628 to 632), and the end (633 to 651). Each part is a map with a road through it. You choose the stops: duels, small fights, battles, meetings, markets, nights at home. When you fall, an heir takes your name on, and the man who killed you is still out there with your weapon.
 
-- What you decide stays decided: an oath in part one changes who meets you in part three.
+- What you decide stays decided: the side you take in part one decides which battle ends that part, and people you met remember how you treated them when they come back later.
 - Three heirs. Three endings on foot of history, and one legend that must be earned.
 - Beaten men who were spared may come back as friends or worse.
 - A finished house starts again, older and harder.

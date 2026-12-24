@@ -39,7 +39,7 @@ class Trail {
   update(base: THREE.Vector3, tip: THREE.Vector3, power: number, tone: THREE.Color) {
     if (!this.pts.length) for (let i = 0; i < this.n; i++) this.pts.push(base.clone(), tip.clone());
     this.pts.unshift(this.pts[this.n * 2 - 2].copy(base), this.pts[this.n * 2 - 1].copy(tip)); this.pts.length = this.n * 2; this.strength.unshift(power); this.strength.length = this.n; let any = false;
-    for (let i = 0; i < this.n; i++) { this.pts[i * 2].toArray(this.pos, i * 6); this.pts[i * 2 + 1].toArray(this.pos, i * 6 + 3); const a = (this.strength[i] ?? 0) * (1 - i / (this.n - 1)) ** 1.6; if (a > 0.01) any = true; this.col.set([tone.r, tone.g, tone.b, 0, tone.r, tone.g, tone.b, a * 0.13], i * 8); }
+    for (let i = 0; i < this.n; i++) { this.pts[i * 2].toArray(this.pos, i * 6); this.pts[i * 2 + 1].toArray(this.pos, i * 6 + 3); const a = (this.strength[i] ?? 0) * (1 - i / (this.n - 1)) ** 1.6; if (a > 0.01) any = true; this.col.set([tone.r, tone.g, tone.b, 0, tone.r, tone.g, tone.b, a * 0.10], i * 8); }
     this.mesh.visible = any; (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
   }
 }
@@ -128,7 +128,7 @@ export class View {
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
-      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.5, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail);
+      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.68, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail);
       if (dt > 0 && gore.on && arm.gory > 0.3 && v > 9 && Math.random() < dt * 20 * arm.gory) this.drops.emit(t2, w.v.x + rnd(0.5), w.v.y, w.v.z + rnd(0.5), 0.0028);
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
@@ -138,8 +138,8 @@ export class View {
   /** In the cold, every breath shows. Tired men blow harder and faster. */
   private breathe(dt: number) {
     for (const f of this.shown) {
-      const q = f.f, h = q.rig.list.find((r) => r.part === 'head'); if (!h || q.safe || !q.alive) continue; const tired = 1 - q.stamina, beat = this.time * (1.7 + 3.6 * tired) + q.id * 2.1, out = Math.sin(beat); if (out < 0.35 || Math.random() > dt * (22 + 40 * tired)) continue;
-      t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.05, 0.42, 1.1 + Math.random() * 0.7, 0.10 + 0.10 * tired, 3.2, 0.16);
+      const q = f.f, h = q.rig.list.find((r) => r.part === 'head'); if (!h || q.safe || !q.alive) continue; const tired = 1 - q.stamina, beat = this.time * (1.7 + 3.6 * tired) + q.id * 2.1, out = Math.sin(beat); if (out < 0.35 || Math.random() > dt * (14 + 22 * tired)) continue;
+      t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.04, 0.24, 0.7 + Math.random() * 0.5, 0.07 + 0.07 * tired, 3.4, 0.2);
     }
   }
   /** Blood leaves with the beat of the heart, from where the wound really is. */

@@ -12,11 +12,25 @@
 
 **Stand in the line.** Bring your own spearmen, bowmen and riders. Give orders from inside the fight. Meet charging horsemen, siege fire and war elephants.
 
-**Two worlds.** The waking world is built from Sasanian evidence. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
+**Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
 
 **Mature content:** realistic wounds, dismemberment, executions, blood. Blood and dismemberment can be turned off.
 
-**Honest list:** single player. No online play. Keyboard and mouse, or gamepad.
+**Honest list:** single player. No online play. English only. Keyboard and mouse, or gamepad.
+
+**How AI was used** (Steam asks for this text and shows it on the page)
+
+> The code, models, textures, pictures, words, music and sounds of this game were written or generated ahead of release by an AI system working under one person's direction, using scripts made for this game. Nothing is generated while you play, and no outside art, recordings or animations were used.
+
+**System requirements** (to be confirmed on real machines before the page goes up; so far the game has only been measured on a machine without a graphics card)
+
+| | Minimum | Recommended |
+|---|---|---|
+| System | Windows 10 64-bit, or a current Linux | Windows 11 64-bit |
+| Processor | Four cores, 2.5 GHz | Six cores, 3 GHz |
+| Memory | 8 GB | 16 GB |
+| Graphics | Laptop graphics with WebGL 2, about 2018 or later | A card with 4 GB of its own |
+| Disk | 1 GB | 1 GB |
 
 ## Things only the owner of the Steam account can do
 
