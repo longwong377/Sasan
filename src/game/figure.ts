@@ -1,9 +1,13 @@
 // A fighter as seen: skin, clothes and armour hung on the physical skeleton.
 import * as THREE from 'three/webgpu';
-import { DIM, PART_NAMES, type PartName, type Rigid } from '../sim/rig';
+import { DIM, JOINTS, PARTS, PART_NAMES, type PartName, type Rigid } from '../sim/rig';
+import { ANATOMY, regionOf, type RegionName } from '../sim/anatomy';
 import type { Fighter } from '../sim/fighter';
+import type { SimEvent, Vec } from '../sim/types';
 import { geometry, pack, shape, type MeshInfo, type Shape } from './assets';
-import { hardMaterial, shellMaterial, skinMaterial, Stain, type ShellLook } from './materials';
+import { capMaterial, hardMaterial, shellMaterial, skinMaterial, Stain, type ShellLook } from './materials';
+import { boneParts, capFor, divide, type Plane } from './cut';
+import { loadFlesh } from './flesh';
 import type { Kit } from './kits';
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
@@ -14,6 +18,7 @@ export type Provider = (n: PartName) => Xf | null;
 interface Bind { names: string[]; inv: THREE.Matrix4[]; at: Record<string, THREE.Vector3>; rot: Record<string, THREE.Quaternion> }
 let bind: Bind;
 const shapes = new Map<string, Shape>(), geos = new Map<string, THREE.BufferGeometry>();
+let owners: [PartName, number][][] = [];
 
 /** Loads the body and every piece the given kits need. */
 export async function loadFigures(kits: Kit[]) {
@@ -24,18 +29,37 @@ export async function loadFigures(kits: Kit[]) {
       const m = new M4().set(R[0][0], R[0][1], R[0][2], c[0], R[1][0], R[1][1], R[1][2], c[1], R[2][0], R[2][1], R[2][2], c[2], 0, 0, 0, 1);
       inv.push(m.clone().invert()); at[names[i]] = new V(...c); rot[names[i]] = new Q().setFromRotationMatrix(m);
     });
-    bind = { names, inv, at, rot };
+    bind = { names, inv, at, rot }; owners = boneParts(names); loadFlesh();
     shapes.set('man', shape(man, man.meta.body as MeshInfo));
   }
   const need = new Set(kits.flatMap((k) => k.pieces.map((p) => p.id)));
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
 export const shapeOf = (id: string) => shapes.get(id)!;
-const geo = (id: string) => { let g = geos.get(id); if (!g) { g = geometry(shapes.get(id)!); geos.set(id, g); } return g; };
+/** How far each layer draws in where something is worn over it, so nothing pokes through. */
+const TUCK: Record<string, number> = { man: 0.007, trousers: 0.022, tunic: 0.007, mail: 0.005, quilted: 0.006 };
+/** Geometry of one layer as worn under the rest of a kit. */
+function geo(id: string, over: string[]) {
+  const key = `${id}<${over.join()}`; let g = geos.get(key); if (g) return g;
+  const s = shapes.get(id)!, deep = TUCK[id] ?? 0; g = geometry(s); geos.set(key, g); if (!deep || !over.length || !s.joints) return g;
+  const n = s.pos.length / 3, hid = new Float32Array(n), p = new V(), d = new V(), into = {} as Record<PartName, THREE.Matrix4>;
+  for (const part of PART_NAMES) into[part] = ANATOMY.toRegion[part].clone().multiply(ANATOMY.toBind[part].clone().invert());
+  for (let i = 0; i < n; i++) {
+    let b = 0; for (let k = 1; k < 4; k++) if (s.weights![i * 4 + k] > s.weights![i * 4 + b]) b = k;
+    const part = owners[s.joints[i * 4 + b]][0][0], reg: RegionName = regionOf(part), M = into[part]; p.fromArray(s.pos, i * 3).applyMatrix4(M); d.fromArray(s.nrm, i * 3).transformDirection(M);
+    look: for (let r = 0; r < 7; r++) { for (const o of over) if (ANATOMY.covered(o, reg, p.x, p.y, p.z) >= 0) { hid[i] = 1; break look; } p.addScaledVector(d, 0.009); }
+  }
+  // Ease the change so the edge of a sleeve leaves no step. Points doubled at texture seams move together.
+  const at = new Map<string, number>(), same = new Int32Array(n); for (let i = 0; i < n; i++) { const k = `${Math.round(s.pos[i * 3] * 1e4)},${Math.round(s.pos[i * 3 + 1] * 1e4)},${Math.round(s.pos[i * 3 + 2] * 1e4)}`; const f = at.get(k); if (f === undefined) { at.set(k, i); same[i] = i; } else same[i] = f; }
+  let h = hid; for (let r = 0; r < 3; r++) { const sum = new Float32Array(n), cnt = new Float32Array(n); for (let t = 0; t < s.idx.length; t += 3) for (let a = 0; a < 3; a++) { const i = same[s.idx[t + a]], j = same[s.idx[t + ((a + 1) % 3)]]; sum[i] += h[j]; cnt[i]++; sum[j] += h[i]; cnt[j]++; } const o = new Float32Array(n); for (let i = 0; i < n; i++) { const k = same[i]; o[i] = cnt[k] ? Math.min(h[k], (h[k] + sum[k]) / (1 + cnt[k])) : h[k]; } h = o; }
+  const pos = s.pos.slice(); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] -= s.nrm[same[i] * 3 + k] * deep * h[i];
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g;
+}
 
 const t1 = new V(), t2 = new V(), t3 = new V(), a1 = new V(), a2 = new V(), a3 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), mm = new M4(), ONE = new V(1, 1, 1), Yv = new V(0, 1, 0), Zv = new V(0, 0, 1);
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+const vecs = () => Array.from({ length: 8 }, () => new V());
 /** Bone matrices for one connected piece of a body. */
 export class Skeleton {
   readonly bones: THREE.Bone[];
@@ -43,19 +67,24 @@ export class Skeleton {
   private ix: Record<string, number> = {};
   /** How tightly each hand is closed, 0..1. */
   grip = [1, 0.35];
-  readonly skirt: { v: THREE.Vector3; p: THREE.Vector3 }[] = [];
+  readonly skirt: { v: THREE.Vector3; p: THREE.Vector3; v2: THREE.Vector3; p2: THREE.Vector3; w: THREE.Vector3 }[] = [];
+  private spare: Partial<Record<PartName, Xf>> = {};
   constructor() {
     this.bones = bind.names.map((n, i) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; this.ix[n] = i; return b; });
     this.skel = new THREE.Skeleton(this.bones, bind.inv);
-    for (let i = 0; i < 8; i++) this.skirt.push({ v: new V(), p: new V(0, -9, 0) });
+    for (let i = 0; i < 8; i++) this.skirt.push({ v: new V(), p: new V(0, -9, 0), v2: new V(), p2: new V(), w: new V() });
   }
   private put(n: string, p: THREE.Vector3, q: THREE.Quaternion) { this.bones[this.ix[n]].matrixWorld.compose(p, q, ONE); }
   /** hand(right): rotation wanted by whatever that hand is holding, or null. */
   solve(get: Provider, hand: (right: boolean, fore: Xf, out: THREE.Quaternion) => boolean, dt: number) {
-    const x: Partial<Record<PartName, Xf>> = {};
-    let any: Xf | null = null;
-    for (const n of PART_NAMES) { const g = get(n); if (g) { x[n] = g; any ??= g; this.put(n, g.p, g.q); } }
+    const x: Partial<Record<PartName, Xf>> = {}, rest: Partial<Record<PartName, Xf>> = {};
+    let any = false; for (const n of PART_NAMES) { const g = get(n); if (g) { x[n] = rest[n] = g; any = true; this.put(n, g.p, g.q); } }
     if (!any) return;
+    // Bones that left still steer a few points at the edge of the cut: keep them stiffly in line.
+    for (let r = 0; r < 6; r++) for (const j of JOINTS) for (const [a, b] of [[j.a, j.b], [j.b, j.a]] as [PartName, PartName][]) {
+      if (rest[b] || !rest[a]) continue; const A = rest[a]!, pa = PARTS[a].pos, pb = PARTS[b].pos, t = this.spare[b] ??= { p: new V(), q: new Q() };
+      t.q.copy(A.q); t.p.set(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]).applyQuaternion(A.q).add(A.p); rest[b] = t; this.put(b, t.p, t.q);
+    }
     const half = (n: string, a: PartName, la: [number, number, number], b: PartName, lb: [number, number, number], k = 0.5) => {
       const A = x[a], B = x[b];
       if (A && B) {
@@ -98,53 +127,93 @@ export class Skeleton {
     for (const f of FINGERS) chain([f + '0', f + '1', f + '2'], [-0.12 + 1.12 * g, -0.30 + 1.25 * g, -0.22 + 0.72 * g]);
     chain(['thumb0', 'thumb1'], [0.05 + 0.25 * g, 0.75 * g]);
   }
-  /** Skirts of mail and cloth: eight weighted flaps that swing from the hips and rest on the legs. */
+  /** Skirts of mail and cloth: eight flaps, each of two pieces, that swing from the hips and drape over the legs. */
   private hang(x: Partial<Record<PartName, Xf>>, dt: number) {
-    const P = x.pelvis!, L = 0.30, h = Math.min(dt, 1 / 30);
+    const P = x.pelvis!, h = Math.min(dt, 1 / 30), D = this.dirs, E = this.ends, R = this.roots, N = this.downs, K = bind.at['skirt0'].y - bind.at['skirt8'].y, H = 0.24;
     for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4, f = this.skirt[i], b = bind.at['skirt' + i];
-      const root = t1.copy(b); root.y -= DIM.pelvisY; root.applyQuaternion(P.q).add(P.p);
-      const down = t2.set(Math.sin(a) * 0.16, -1, -Math.cos(a) * 0.16).normalize().applyQuaternion(P.q);
-      if (f.p.y < -5 || f.p.distanceToSquared(root) > 1) { f.p.copy(root).addScaledVector(down, L); f.v.set(0, 0, 0); }
-      f.v.y -= 9.8 * h * 1.4; f.v.multiplyScalar(Math.exp(-3.2 * h)); t3.copy(root).addScaledVector(down, L).sub(f.p); f.v.addScaledVector(t3, 14 * h);
-      f.p.addScaledVector(f.v, h);
-      // Keep outside both thighs.
-      for (const n of ['thighR', 'thighL', 'shinR', 'shinL'] as PartName[]) {
-        const T = x[n]; if (!T) continue;
-        const l = n[0] === 't' ? DIM.thigh : DIM.shin; a1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p).sub(a1);
-        const u = Math.min(1, Math.max(0, a3.copy(f.p).sub(a1).dot(a2) / a2.lengthSq())); a1.addScaledVector(a2, u); a3.copy(f.p).sub(a1); const d = a3.length(), r = n[0] === 't' ? 0.125 : 0.10;
-        if (d < r && d > 1e-4) { a3.multiplyScalar((r - d) / d); f.p.add(a3); f.v.addScaledVector(a3, 0.35 / Math.max(h, 1e-3) * 0.25); }
-      }
-      t3.copy(f.p).sub(root); const l = t3.length() || 1; t3.multiplyScalar(1 / l); f.p.copy(root).addScaledVector(t3, L);
-      const rad = f.v.dot(t3); f.v.addScaledVector(t3, -rad);
-      q1.setFromUnitVectors(down, t3).multiply(P.q); this.put('skirt' + i, root, q1);
+      const a = (i * Math.PI) / 4, f = this.skirt[i], root = R[i].copy(bind.at['skirt' + i]); root.y -= DIM.pelvisY; root.applyQuaternion(P.q).add(P.p);
+      const out = this.outs[i].set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(P.q), down = N[i].copy(bind.at['skirt' + (i + 8)]).sub(bind.at['skirt' + i]).normalize().applyQuaternion(P.q);
+      if (f.p.y < -5 || f.p.distanceToSquared(root) > 1) { f.p.copy(root).addScaledVector(down, K); f.v.set(0, 0, 0); f.p2.copy(f.p).addScaledVector(down, H); f.v2.set(0, 0, 0); }
+      // Upper piece.
+      f.v.y -= 9.8 * h * 1.3; f.v.multiplyScalar(Math.exp(-3.6 * h)); f.v.addScaledVector(t3.copy(root).addScaledVector(down, K).sub(f.p), 18 * h); f.p.addScaledVector(f.v, h);
+      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out);
+      f.p.copy(root).addScaledVector(d, K); f.v.addScaledVector(t3.copy(f.p).sub(was), 0.10 / Math.max(h, 1e-3)); f.v.addScaledVector(d, -f.v.dot(d));
+    }
+    // Cloth between two flaps spans them: no flap lags far behind its neighbours.
+    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(D[(i + 1) % 8].dot(o), D[(i + 7) % 8].dot(o)) * 0.6, mine = D[i].dot(o); this.lean[i] = Math.max(0, lead - mine); }
+    for (let i = 0; i < 8; i++) {
+      const f = this.skirt[i], d = D[i]; if (this.lean[i] > 0) d.addScaledVector(this.outs[i], this.lean[i]).normalize(); f.p.copy(R[i]).addScaledVector(d, K);
+      // Lower piece hangs from the knuckle; cloth resists folding right back on itself.
+      f.v2.y -= 9.8 * h * 1.5; f.v2.multiplyScalar(Math.exp(-3.0 * h)); f.v2.addScaledVector(t3.copy(f.p).addScaledVector(d, H).sub(f.p2), 9 * h); f.p2.addScaledVector(f.v2, h);
+      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i]); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
+      f.p2.copy(f.p).addScaledVector(e, H); f.v2.addScaledVector(t3.copy(f.p2).sub(was), 0.10 / Math.max(h, 1e-3)); f.v2.addScaledVector(e, -f.v2.dot(e));
+    }
+    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.6 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
+    for (let i = 0; i < 8; i++) {
+      const e = E[i]; if (this.lean[i] > 0) e.addScaledVector(this.outs[i], this.lean[i]).normalize();
+      q1.setFromUnitVectors(N[i], D[i]).multiply(P.q); this.put('skirt' + i, R[i], q1); q1.setFromUnitVectors(N[i], e).multiply(P.q); this.put('skirt' + (i + 8), this.skirt[i].p, q1);
     }
   }
+  /** Turn a flap outward until all of it lies outside both legs. */
+  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3) {
+    for (let pass = 0; pass < 2; pass++) for (const n of LEGS) {
+      const T = x[n]; if (!T) continue; const l = n[0] === 't' ? DIM.thigh : DIM.shin, r = n[0] === 't' ? 0.120 : 0.102;
+      a1.set(0, l / 2 + (n[0] === 't' ? -0.04 : 0), 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p).sub(a1);
+      for (const s of [0.4, 0.7, 1]) {
+        t1.copy(root).addScaledVector(d, L * s); const u = Math.min(1, Math.max(0, t2.copy(t1).sub(a1).dot(a2) / a2.lengthSq())); t2.copy(a1).addScaledVector(a2, u); t3.copy(t1).sub(t2);
+        // Always outward from the hips or upward off the leg, so a flap never slips round behind.
+        const len = t3.length(); if (len >= r) continue; mv.copy(out).addScaledVector(UP, 0.5 * Math.abs(a2.y) < 0.12 ? 1 : 0.15).normalize();
+        const side = t3.dot(mv), need = Math.sqrt(Math.max(0, r * r - (len * len - side * side))) - side; if (need > 0) d.multiplyScalar(L * s).addScaledVector(mv, need).normalize();
+      }
+    }
+  }
+  private dirs = vecs(); private ends = vecs(); private roots = vecs(); private downs = vecs(); private outs = vecs(); private lean = new Float32Array(8);
 }
+const UP = new V(0, 1, 0);
+const LEGS: PartName[] = ['thighR', 'thighL', 'shinR', 'shinL'], mv = new V();
 
-export interface Layer { id: string; mesh: THREE.SkinnedMesh }
+type Hit = Extract<SimEvent, { type: 'hit' }>; type Sever = Extract<SimEvent, { type: 'sever' }>;
+/** One connected piece of a man: all of him to begin with. */
+interface Piece { id: number; body: Skeleton; group: THREE.Group; layers: { id: string; mesh: THREE.SkinnedMesh }[]; parts: Partial<Record<PartName, Rigid>> }
+/** Blood finding its way down the body. */
+interface Trickle { part: PartName; piece: number; p: THREE.Vector3; left: number; r: number; pace: number }
+
 export class Figure {
   readonly group = new THREE.Group();
   readonly stain = new Stain();
-  readonly body = new Skeleton();
-  readonly layers: Layer[] = [];
-  private mats: THREE.Material[] = [];
+  readonly pieces = new Map<number, Piece>();
+  /** Where drops leave the body. */
+  onDrip: (p: THREE.Vector3, v: THREE.Vector3) => void = () => {};
+  private mats = new Map<string, THREE.Material>(); private cap: THREE.Material | null = null;
+  private own = new Set<THREE.BufferGeometry>();
+  private trickles: Trickle[] = [];
+  private worn: string[];
   constructor(readonly f: Fighter, readonly kit: Kit) {
-    this.add('man', skinMaterial('man', this.stain, kit.skin));
-    for (const p of kit.pieces) this.add(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook) : hardMaterial('g_' + p.id, this.stain, p.tint));
+    const ids = (this.worn = kit.pieces.map((p) => p.id)), main = this.piece(0);
+    this.mats.set('man', skinMaterial('man', this.stain, kit.skin)); this.dress(main, 'man', geo('man', ids.filter((q) => q !== 'hair' && q !== 'beard')));
+    kit.pieces.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
+    this.sort();
   }
-  private add(id: string, mat: THREE.Material) {
-    const m = new THREE.SkinnedMesh(geo(id), mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
-    m.matrixAutoUpdate = false; this.mats.push(mat); this.layers.push({ id, mesh: m }); this.group.add(m);
+  private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
+  private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
+    const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
+    to.layers.push({ id, mesh: m }); to.group.add(m); return m;
   }
-  private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>;
-  private seen: Provider = (n) => this.xf[n];
+  /** Which physical body stands for each part, piece by piece. */
+  private sort() { for (const p of this.pieces.values()) p.parts = {}; for (const r of this.f.rig.list) { const p = this.pieces.get(r.chunk); if (p) p.parts[r.part!] = r; } }
+  get head() { return this.pieces.get(0)!; }
+
   sync(alpha: number, dt: number) {
-    const parts = this.f.rig.parts, lerp = (r: Rigid, o: Xf) => { o.p.lerpVectors(r.prevP, r.p, alpha); o.q.slerpQuaternions(r.prevQ, r.q, alpha); };
-    for (const n of PART_NAMES) lerp(parts[n], this.xf[n]);
-    const w = this.f.weapon; if (w) lerp(w, this.wx);
-    this.body.solve(this.seen, this.hold, dt); this.stain.flush();
+    const w = this.f.weapon; if (w) this.lerp(w, alpha, this.wx);
+    for (const p of this.pieces.values()) {
+      let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
+      p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt);
+    }
+    if (dt > 0) this.run(dt); this.stain.flush(dt);
   }
+  private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }
+  private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>; private here = {} as Record<PartName, boolean>;
+  private seen: Provider = (n) => (this.here[n] ? this.xf[n] : null);
   private wx: Xf = { p: new V(), q: new Q() };
   /** The weapon hand: thumb side toward the blade, knuckles in line with the edge. */
   private hold = (right: boolean, fore: Xf, out: THREE.Quaternion) => {
@@ -153,6 +222,71 @@ export class Figure {
     if (y.dot(t2.set(0, 1, 0).applyQuaternion(fore.q)) < 0) y.negate();
     out.setFromRotationMatrix(mm.makeBasis(a2.crossVectors(y, z), y, z)); return true;
   };
-  dispose() { for (const m of this.mats) m.dispose(); this.stain.map.dispose(); }
+
+  /** Open the skin and whatever lay over it, and start the bleeding. */
+  open(e: Hit) {
+    const M = ANATOMY.toBind[e.part], at = to(e.local).applyMatrix4(M), power = Math.min(1.2, e.harm), sharp = e.kind === 'cut' || e.kind === 'thrust';
+    if (e.gash) {
+      const g = e.gash, a = to(g.at).applyMatrix4(M), u = to(g.u).transformDirection(M), d = to(g.d).transformDirection(M), state = new Map(e.met.map((m) => [m.id, m.through ? 2 : 1]));
+      const half = Math.max(g.depth > 0.004 ? 0.012 : 0.03, e.kind === 'thrust' ? 0.021 : g.half), width = e.kind === 'thrust' ? 0.006 : Math.min(0.012, 0.0025 + 0.07 * g.depth + 0.018 * g.half);
+      this.stain.gashes.add(a, u, d, half, g.depth > 0.004 ? g.depth : 0, width, this.worn.map((id) => state.get(id) ?? 0)); at.copy(a);
+      if (g.depth > 0.004) for (let k = -1; k <= 1; k += 0.25) this.stain.dab(a.x + u.x * half * k, a.y + u.y * half * k, a.z + u.z * half * k, 0.012 + 0.014 * power, 0.55 * (1 - 0.6 * k * k));
+    } else if (!sharp || power < 0.1) this.stain.dab(at.x, at.y, at.z, 0.03 + 0.02 * power, 0.25 + 0.5 * power, 1);
+    if (e.kind === 'blunt') this.stain.dab(at.x, at.y, at.z, 0.045, 0.35 + 0.4 * power, 1);
+    if (sharp && e.gash && e.gash.depth > 0.004 && !e.safe) this.bleed(e.part, e.chunk, e.gash.at, Math.ceil(2 + 5 * power), power);
+  }
+  bleed(part: PartName, piece: number, at: Vec, n: number, power: number) {
+    for (let k = 0; k < n && this.trickles.length < 46; k++) this.trickles.push({ part, piece, p: new V(at.x + (Math.random() - 0.5) * 0.03, at.y + (Math.random() - 0.5) * 0.03, at.z + (Math.random() - 0.5) * 0.03), left: 0.25 + Math.random() * 0.75 * (0.4 + power), r: 0.0055 + 0.0035 * Math.random(), pace: 0.05 + 0.16 * Math.random() });
+  }
+  /** Splash from someone else's wound. */
+  splash(part: PartName, local: THREE.Vector3, r: number, amount: number) { const p = t1.copy(local).applyMatrix4(ANATOMY.toBind[part]); this.stain.dab(p.x, p.y, p.z, r, amount); }
+  private run(dt: number) {
+    for (let k = this.trickles.length - 1; k >= 0; k--) {
+      const t = this.trickles[k], r = this.pieces.get(t.piece)?.parts[t.part]; if (!r || t.left <= 0) { this.trickles.splice(k, 1); continue; }
+      const down = a1.set(0, -1, 0).applyQuaternion(q1.copy(r.q).conjugate()), n = ANATOMY.normal(t.part, t.p, a2), dive = n.dot(down); if (n.lengthSq() < 0.1) { t.left = 0; continue; }
+      a3.copy(down).addScaledVector(n, -dive); const slope = a3.length(), go = t.pace * (0.3 + slope) * dt; t.p.addScaledVector(a3, go / Math.max(slope, 0.2)); t.left -= go * 1.3 + dt * 0.02;
+      t.p.x += (Math.random() - 0.5) * 0.02 * go * 20; t.p.z += (Math.random() - 0.5) * 0.02 * go * 20;
+      const deep = ANATOMY.probe(t.part, t.p).depth; t.p.addScaledVector(n, deep > 0.003 ? Math.min(0.01, deep - 0.002) : deep <= 0 ? -0.004 : 0);
+      const b = t1.copy(t.p).applyMatrix4(ANATOMY.toBind[t.part]); this.stain.dab(b.x, b.y, b.z, t.r + 0.0045 * Math.min(3, this.over), 0.16 + 0.2 * Math.random());
+      // Hanging from an underside, it falls.
+      if (dive > 0.8 && Math.random() < dt * 5) { r.toWorld(t.p, t2); r.velAt(t2, t3); this.onDrip(t2, t3); t.left -= 0.12; }
+      // Onto the next part when it runs off this one.
+      if (Math.random() < 0.25) { r.toWorld(t.p, t2); let best = deep; for (const j of JOINTS) { const o = j.a === t.part ? j.b : j.b === t.part ? j.a : null; if (!o) continue; const q = this.pieces.get(t.piece)!.parts[o]; if (!q) continue; q.toLocal(t2, t3); const dd = ANATOMY.probe(o, t3).depth; if (dd > best + 0.004) { best = dd; t.part = o; t.p.copy(t3); } } }
+    }
+  }
+  private get over() { return Math.max(0, this.worn.length - 6); }
+
+  /** Part the picture along the plane that parted the bodies. */
+  sever(e: Sever) {
+    const from = this.pieces.get(e.from); if (!from) { this.sort(); return; }
+    const plane: Plane = { part: e.part, at: to(e.at), n: to(e.normal), moved: new Set(e.moved) }, gone = this.piece(e.chunk), bone = bind.names.indexOf(e.part); let cap: THREE.Material | null = null;
+    for (const l of [...from.layers]) {
+      const g = l.mesh.geometry as THREE.BufferGeometry; if (l.id === 'cap') { this.share(from, gone, l, plane); continue; }
+      const h = divide(g, owners, plane); for (const x of [h.stay, h.away]) this.own.add(x);
+      if (l.id === 'man' && h.rim.length) { cap = this.cap ??= capMaterial(); for (const away of [false, true]) { const c = capFor(h.stay, h.rim, plane, bone, away); if (c) { this.own.add(c); this.dress(away ? gone : from, 'cap', c, cap); } } }
+      l.mesh.geometry = h.stay; if (h.away.index!.count) this.dress(gone, l.id, h.away); if (!h.stay.index!.count) l.mesh.visible = false;
+    }
+    // Soak both edges.
+    const M = ANATOMY.toBind[e.part], c = to(e.at).applyMatrix4(M); for (let k = 0; k < 14; k++) this.stain.dab(c.x + (Math.random() - 0.5) * 0.14, c.y + (Math.random() - 0.5) * 0.05, c.z + (Math.random() - 0.5) * 0.14, 0.022, 0.6);
+    this.sort(); for (const t of this.trickles) if (!from.parts[t.part] && gone.parts[t.part]) t.piece = e.chunk;
+    this.bleed(e.part, e.from, e.at, 10, 1.1); this.bleed(e.part, e.chunk, e.at, 6, 0.8);
+  }
+  /** An older raw face goes with whichever piece holds it. */
+  private share(from: Piece, gone: Piece, l: { id: string; mesh: THREE.SkinnedMesh }, plane: Plane) { const j = (l.mesh.geometry.attributes.skinIndex as THREE.BufferAttribute), b = j.getX(j.count - 1), part = owners[b][0][0]; if (!plane.moved.has(part)) return; from.layers.splice(from.layers.indexOf(l), 1); l.mesh.removeFromParent(); this.dress(gone, 'cap', l.mesh.geometry, l.mesh.material as THREE.Material); }
+
+  /** Take one worn piece off. Returns a loose copy to throw on the ground. */
+  strip(id: string): THREE.Mesh | null {
+    let out: THREE.Mesh | null = null;
+    for (const p of this.pieces.values()) for (const l of p.layers) if (l.id === id && l.mesh.visible) {
+      l.mesh.visible = false; if (out || !id.startsWith('helm')) continue;
+      const g = l.mesh.geometry.clone(), M = ANATOMY.toBind.head.clone().invert(); g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); void M;
+      const look = this.kit.pieces.find((q) => q.id === id); out = new THREE.Mesh(g.applyMatrix4(M), hardMaterial('g_' + id, null, look?.tint)); out.castShadow = out.receiveShadow = true;
+    }
+    return out;
+  }
+  hideHead(hide: boolean) { for (const l of this.head.layers) if (['helm_persian', 'helm_roman', 'helm_guard', 'helm_steppe', 'mask', 'aventail', 'neckmail', 'hair', 'beard'].includes(l.id)) l.mesh.visible = !hide; }
+  dispose() { for (const m of this.mats.values()) m.dispose(); this.cap?.dispose(); for (const g of this.own) g.dispose(); this.stain.dispose(); }
 }
+const NOTHING = () => false;
+const to = (v: Vec) => new V(v.x, v.y, v.z);
 export { smooth };

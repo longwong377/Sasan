@@ -355,7 +355,7 @@ export class World {
       type: 'hit', attacker: att.id, victim: vic.id, kind: b.kind, part, severity: o.severity, speed: b.speed, energy: b.energy, edgeAngle: b.edge, weapon: b.name,
       pos: vec(b.pos), dir: vec(b.dir), why: b.why, bodyTurn: b.thrown || b.sure ? 0 : att.bodyTurn, harm: o.harm, safe: vic.safe, local: vec(b.local),
       met: s?.met ?? b.crush?.met ?? [], notes: o.notes, broke: o.broke, spill: o.spill, chunk: r.chunk,
-      gash: cut ? { at: vec(s!.at), u: vec(s!.u), d: vec(s!.d), half: s!.half, depth: s!.depth } : null, holes: (s?.holes ?? []).map((h) => ({ id: h.id, at: vec(h.at) })), thrown: b.thrown,
+      gash: s ? { at: vec(s!.at), u: vec(s!.u), d: vec(s!.d), half: s!.half, depth: cut ? s!.depth : 0 } : null, holes: (s?.holes ?? []).map((h) => ({ id: h.id, at: vec(h.at) })), thrown: b.thrown,
     };
     this.events.push(e);
     if (live) this.loosen(vic, part, b);
@@ -393,9 +393,7 @@ export class World {
     if (cut.from === 0) for (const p of cut.lost) vic.wounds[p] = Math.max(vic.wounds[p], 2);
     // What comes away carries some of the blow with it.
     const kick = tA.copy(b.dir).multiplyScalar(1.6).add(tB.set(0, part === 'head' ? 1.5 : 0.7, 0)).multiplyScalar(cut.away.mass); cut.away.impulse(kick, b.pos);
-    const face = n.dot(s.at) , away = cut.away.keep[cut.away.keep.length - 1] ?? cut.stay.keep[cut.stay.keep.length - 1]; void face;
-    const out = cut.stay.keep.length && cut.stay.part === part ? cut.stay.keep[cut.stay.keep.length - 1].n.clone() : away.n.clone().negate();
-    this.events.push({ type: 'sever', who: vic.id, part, from: cut.from, chunk: cut.chunk, at: vec(s.at), normal: vec(out), lost: cut.lost, by: b.att.id, name: pieceName(part, s.at, cut) });
+    this.events.push({ type: 'sever', who: vic.id, part, from: cut.from, chunk: cut.chunk, at: vec(s.at), normal: vec(cut.n), lost: cut.lost, moved: cut.moved, by: b.att.id, name: pieceName(part, s.at, cut) });
     if (cut.from === 0 && (cut.lost.includes('pelvis') || cut.lost.includes('chest') || part === 'pelvis' || part === 'chest') && vic.alive && !vic.rig.has('pelvis')) vic.die('cut in two');
   }
   /** New bodies, joints and grips after a cut. */

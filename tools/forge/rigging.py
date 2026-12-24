@@ -6,11 +6,11 @@ import man
 
 PARTS = ['pelvis', 'chest', 'head', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'footR', 'thighL', 'shinL', 'footL']
 FN = [(f, i) for f in ('index', 'middle', 'ring', 'little') for i in range(3)] + [('thumb', 0), ('thumb', 1)]
-BONES = PARTS + ['waist', 'neck'] + [b + s for b in ('shoulder', 'elbow', 'twist', 'hand', 'hip', 'knee') for s in 'RL'] + [f'{f}{i}{s}' for s in 'RL' for f, i in FN] + [f'skirt{i}' for i in range(8)]
+BONES = PARTS + ['waist', 'neck'] + [b + s for b in ('shoulder', 'elbow', 'twist', 'hand', 'hip', 'knee') for s in 'RL'] + [f'{f}{i}{s}' for s in 'RL' for f, i in FN] + [f'skirt{i}' for i in range(16)]   # eight flaps, each of two pieces: 0-7 from the hips, 8-15 from the knuckle down
 ID = {b: i for i, b in enumerate(BONES)}
 def _flip(b): return ID[b[:-1] + ('L' if b[-1] == 'R' else 'R')] if b[-1] in 'RL' else ID[b]
 MIRROR = np.array([_flip(b) for b in BONES]); 
-for i in range(8): MIRROR[ID[f'skirt{i}']] = ID[f'skirt{(8 - i) % 8}']
+for i in range(8): MIRROR[ID[f'skirt{i}']] = ID[f'skirt{(8 - i) % 8}']; MIRROR[ID[f'skirt{i + 8}']] = ID[f'skirt{(8 - i) % 8 + 8}']
 
 def finger_joints():
     """Joint positions of every finger bone on the right hand, in the modelling pose: name -> (root, next)."""
@@ -68,7 +68,10 @@ def skirt(p, top=.985, bottom=.80, stiff=0.0):
     """Weights for hanging cloth: follows the hips at the top and swings on eight bones below."""
     W_ = dense(np.stack([p[:, 0], np.maximum(p[:, 1], .985), p[:, 2]], 1)); h = step(top, bottom, p[:, 1]) * (1 - stiff); W_ *= (1 - h)[:, None]
     a = (np.arctan2(p[:, 0], -p[:, 2] + .01) / (np.pi / 4)) % 8; i = np.floor(a).astype(int) % 8; f = a - np.floor(a); r = np.arange(len(p)); b = ID['skirt0']
-    W_[r, b + i] += h * (1 - f); W_[r, b + (i + 1) % 8] += h * f; return W_
+    k = step(KNUCKLE + .055, KNUCKLE - .055, p[:, 1])
+    for q, g in ((i, 1 - f), ((i + 1) % 8, f)): W_[r, b + q] += h * g * (1 - k); W_[r, b + 8 + q] += h * g * k
+    return W_
+KNUCKLE = .70
 
 def top4(W_):
     i = np.argsort(-W_, 1)[:, :4]; w = np.take_along_axis(W_, i, 1); w /= w.sum(1, keepdims=True); q = np.floor(w * 255 + .5).astype(int); q[:, 0] += 255 - q.sum(1); i[q == 0] = 0; return i.astype(np.uint8), q.astype(np.uint8)
@@ -84,7 +87,7 @@ def bind():
         m = (lambda v: v) if s == 'R' else (lambda v: v * [-1, 1, 1]); M = (lambda R: R) if s == 'R' else (lambda R: F @ R @ F)
         o['shoulder' + s] = (m(S), M(_half(I, UA.R))); o['elbow' + s] = (m(E_), M(UA.R)); o['twist' + s] = (m(FA(0, -.16, 0)), M(FA.R)); o['hand' + s] = (m(W), M(HD.R)); o['hip' + s] = (m(H), M(_half(I, TH.R))); o['knee' + s] = (m(K), M(TH.R))
         for k, (a, b) in _FJ.items(): o[k[:-1] + s] = (m(a), M(HD.R))
-    for i in range(8): t = i * np.pi / 4; o[f'skirt{i}'] = (np.array([np.sin(t) * .15, .97, -np.cos(t) * .12 + .01]), I)
+    for i in range(8): t = i * np.pi / 4; o[f'skirt{i}'] = (np.array([np.sin(t) * .15, .97, -np.cos(t) * .12 + .01]), I); o[f'skirt{i + 8}'] = (np.array([np.sin(t) * .205, KNUCKLE, -np.cos(t) * .175 + .01]), I)
     return [o[b] for b in BONES]
 def _half(A_, B_):
     from scipy.spatial.transform import Rotation as Ro, Slerp

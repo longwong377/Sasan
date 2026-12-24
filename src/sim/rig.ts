@@ -246,7 +246,7 @@ export function clipHull(pts: Vector3[], n: Vector3, d: number, away: boolean, g
 }
 
 interface Joint { def: number; a: Rigid; b: Rigid; c: JoltNS.Constraint }
-export interface Split { stay: Rigid; away: Rigid; chunk: number; from: number; lost: PartName[]; made: Rigid | null }
+export interface Split { stay: Rigid; away: Rigid; chunk: number; from: number; lost: PartName[]; /** Every part that went with the new piece, whole. */ moved: PartName[]; made: Rigid | null; /** Points from what stays to what left, in the cut part's frame. */ n: Vector3 }
 
 export class Rig {
   /** The body holding each part; after a cut this is the half still joined to the chest, if any. */
@@ -332,16 +332,17 @@ export class Rig {
       this.list.push(f); made = f; away = f;
     }
     // Everything still reachable from the new half belongs to a new piece.
-    const chunk = this.chunks++, seen = new Set<Rigid>([away]), queue = [away], lost: PartName[] = [];
+    const chunk = this.chunks++, seen = new Set<Rigid>([away]), queue = [away], lost: PartName[] = [], moved: PartName[] = [];
     for (let k = queue.pop(); k; k = queue.pop()) for (const j of this.joints) { const t = j.a === k ? j.b : j.b === k ? j.a : null; if (t && !seen.has(t)) { seen.add(t); queue.push(t); } }
     const group = this.ctx.nextGroup++;
     for (const k of seen) {
       if (k.chunk === 0 && this.parts[k.part!] === k) lost.push(k.part!);
+      if (k !== made) moved.push(k.part!);
       k.chunk = chunk; this.ctx.bi.SetObjectLayer(k.body.GetID(), Layer.RAGDOLL);
       const g = k.body.GetCollisionGroup(); g.SetGroupFilter(this.ctx.limpFilter); g.SetGroupID(group);
     }
     this.main = this.list.filter((k) => k.chunk === 0);
-    return { stay: r, away, chunk, from, lost, made };
+    return { stay: r, away, chunk, from, lost, moved, made, n };
   }
   /** Switch between an upright, self-supporting body and a loose one that collides with the ground. */
   setLimp(limp: boolean) {

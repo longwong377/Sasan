@@ -66,6 +66,9 @@ def upright(v, f, uv, label):
 def label_body(v, f):
     c = v[f].mean(1); x, y, z = c.T; ua = (c - S) @ UA.R; arm = ((x - .150) * .97 - (y - 1.335) * .243 > .012) & (np.hypot(ua[:, 0], ua[:, 2]) < .16) & (y > .7); l = np.where(z < .002, 0, 1); l = np.where(arm, np.where(ua[:, 2] < 0, 2, 3), l); return l
 
+def label_boot(v, f):
+    c = v[f].mean(1); n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12); x, y, z = c.T; foot = y < .095 - .35 * np.minimum(z + .02, 0) * -1 * 0; l = np.where(z < .012, 0, 1); l = np.where(foot, np.where(x - FT.joint[0] - .002 > 0, 2, 3), l); return np.where((y < .022) & (n[:, 1] < -.5), 4, l)
+
 class Shell:
     """Finished piece: mesh + second texture coordinates in metres, for repeating patterns."""
     def __init__(s, field, clip, tris, label=label_body, parts=1, weights=None, density=None, mirror=True, keep=None):

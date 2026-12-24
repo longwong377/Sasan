@@ -32,15 +32,15 @@ def surface(clay, tone=(.475, .270, .165), beard=1.0, hair=(.018, .012, .009)):
         st = step(.62, .9, ridge(q @ np.array([[1, .3, 0], [0, 1, .2], [.2, 0, 1]]), (420, 120, 420), 1, 13)); c = mix(c, hair * 1.6 + c * .25, np.clip(hd * st, 0, .75))
         c = mix(c, c * np.array([.62, .42, .38]), near(q, (.088, 1.300, -.118), (.013, .013, .03)))
         # face: brows, beard shadow, lips, eyes
-        br = np.exp(-((y - (1.6795 + .0035 * np.sin(np.clip((ax - .010) / .045, 0, 1) * 3.1) - .10 * np.maximum(ax - .045, 0))) / .0050) ** 2) * step(.006, .013, ax) * (1 - step(.052, .062, ax)) * step(-.045, -.055, z)
+        br = np.exp(-((y - (1.6785 + .0042 * np.sin(np.clip((ax - .010) / .045, 0, 1) * 2.6) - .14 * np.maximum(.022 - ax, 0) - .16 * np.maximum(ax - .045, 0))) / (.0054 - .0018 * step(.03, .058, ax))) ** 2) * step(.006, .013, ax) * (1 - step(.052, .062, ax)) * step(-.045, -.055, z)
         c = mix(c, hair, np.clip(br * (1.0 + .5 * noise(q, (900, 260, 900), 21)), 0, .95))
         jaw = step(1.612, 1.594, y + .20 * np.maximum(ax - .03, 0) * 0 - .45 * np.maximum(z + .065, 0)) * step(1.522, 1.54, y - .25 * z) * step(.045, .02, z) * head; lip = near(q, (0, 1.5785, -.096), (.021, .0085, .02)); mus = near(q, (0, 1.594, -.098), (.027, .0075, .03)) * 1.2
         bd = np.clip(jaw * (1 - near(q, (.040, 1.605, -.07), (.018, .016, .03))) + mus, 0, 1) * (1 - np.clip(lip * 1.6, 0, 1)); c = mix(c, hair * 1.4 + c * .10, bd * beard * (.80 + .2 * noise(q, 800, 5)))
         c = mix(c, np.array([.36, .125, .095]), np.clip(lip * 1.5, 0, 1) * .75)
         sc = step(1.703, 1.722, y - .55 * np.maximum(z + .03, 0) * -1 + .10 * np.maximum(-z - .06, 0) * -1) * head; sc = np.maximum(sc, step(.022, .04, z - .4 * (y - 1.62)) * step(1.575, 1.60, y) * head * (1 - step(.074, .078, ax))); c = mix(c, hair * 1.3 + c * .06, sc * .97)
-        ex, ey = ax - .032, y - 1.6545; ez = z + .0697; rb = np.sqrt(ex ** 2 + ey ** 2 + ez ** 2); eye = (rb < .01265) & (z < -.0755) & (ax > .0195) & (ax < .0455)
+        ex, ey = ax - .032, y - 1.6545; ez = z + .0697; rb = np.sqrt(ex ** 2 + ey ** 2 + ez ** 2); eye = (rb < .01265) & (z < -.0755) & (ax > .0180) & (ax < .0470)
         ri = np.hypot(ex + .0006, ey); iris = np.array([.080, .036, .014]) * (1 + .6 * noise(np.stack([np.arctan2(ey, ex) * 9, ri * 700, 0 * ri], 1), 1, 3))[:, None]
-        e = mix(np.repeat(np.array([[.52, .46, .41]]), len(q), 0), iris, step(.0074, .0068, ri)); e = mix(e, np.array([.012, .008, .006]), np.maximum(step(.0034, .0028, ri), step(.0060, .0069, ri) * step(.0080, .0072, ri) * .85)); e = mix(e, np.array([.42, .15, .12]), step(.009, .0135, np.abs(ex + .0004)) * .5); e = e * np.clip(1.15 - 70 * np.maximum(ey, 0) , .55, 1)[:, None]
+        e = mix(np.repeat(np.array([[.66, .60, .54]]), len(q), 0), iris * 1.5, step(.0062, .0056, ri)); e = mix(e, np.array([.008, .005, .004]), np.maximum(step(.0029, .0024, ri), step(.0050, .0058, ri) * step(.0066, .0060, ri) * .9)); e = mix(e, np.array([.42, .15, .12]), step(.009, .0135, np.abs(ex + .0004)) * .5); e = e * np.clip(1.15 - 70 * np.maximum(ey, 0) , .55, 1)[:, None]
         c = np.where(eye[:, None], e, c); lash = np.exp(-((rb - .0136) / .0011) ** 2) * (z < -.074) * (np.abs(ey) < .0078) * (np.abs(ex) < .0145); c = mix(c, np.array([.010, .007, .006]), np.clip(lash * 1.1, 0, .92) * ~eye)
         c = np.where(((ax < .025) & (np.abs(y - 1.5785) < .0012) & (z < -.08))[:, None], c * .25, c); c = np.where((near(q, (.0068, 1.6035, -.104), (.0032, .004, .006)) > .45)[:, None], c * .22, c)
         nails = np.zeros(len(q))

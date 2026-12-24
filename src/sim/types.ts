@@ -60,7 +60,7 @@ export type SimEvent =
     }
   | {
       /** A part came off along a plane (part frame; normal points to the piece that left). */
-      type: 'sever'; who: number; part: PartName; from: number; chunk: number; at: Vec; normal: Vec; lost: PartName[]; by: number; name: string;
+      type: 'sever'; who: number; part: PartName; from: number; chunk: number; at: Vec; normal: Vec; lost: PartName[]; moved: PartName[]; by: number; name: string;
     }
   | { type: 'strip'; who: number; piece: string; pos: Vec; vel: Vec; spin: Vec }
   | { type: 'collapse'; who: number; cause: string }

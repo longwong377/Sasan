@@ -1,89 +1,127 @@
-// Surfaces. Every layer on a fighter reads the same small 3D map of blood and damage, laid out
-// in the pose the body was modelled in, so blood soaks through skin, cloth and iron in one place.
+// Surfaces. Every layer on a fighter reads the same small 3D maps of blood and wear, laid out in the
+// pose the body was modelled in, so blood soaks through skin, cloth and iron in one place, and every
+// layer is opened along the same line by the same blade.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Discard, attribute, color, float, mix, normalView, positionGeometry, positionViewDirection, smoothstep, texture as tex, texture3D, uniform, varying, vec2, vec3, TBNViewMatrix, faceDirection, dot, max, pow, abs,
+  Fn, If, Discard, attribute, color, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float,
 } from 'three/tsl';
 import { texture } from './assets';
+import { BOX } from './box';
+import { Gashes, groove, inside, slit } from './flesh';
 
-export const BOX = { lo: [-0.74, -0.04, -0.34], size: [1.48, 1.92, 0.68], n: [74, 96, 34] } as const; // 2 cm cells
-/** Blood (red) and damage (green) for one fighter, plus grime (blue). */
+const grid = (n: readonly number[], channels: number) => {
+  const data = new Uint8Array(n[0] * n[1] * n[2] * channels), t = new THREE.Data3DTexture(data, n[0], n[1], n[2]);
+  t.format = channels === 1 ? THREE.RedFormat : THREE.RGFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return { data, t, n, channels, dirty: false };
+};
+/** Blood (fine), wear and dirt (coarse) and open wounds for one fighter. */
 export class Stain {
-  readonly data = new Uint8Array(BOX.n[0] * BOX.n[1] * BOX.n[2] * 4);
-  readonly map: THREE.Data3DTexture;
-  dirty = false;
-  constructor() {
-    const t = new THREE.Data3DTexture(this.data, BOX.n[0], BOX.n[1], BOX.n[2]);
-    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.map = t;
-  }
-  /** Add to a channel around a point in the modelling pose. */
+  readonly blood = grid(BOX.n.map((k) => k * 2), 1); readonly hurt = grid(BOX.n, 2); readonly gashes = new Gashes();
+  private wait = 0;
+  /** Add to a channel around a point in the modelling pose: 0 blood, 1 bruises and dents, 2 dirt. */
   dab(x: number, y: number, z: number, r: number, amount: number, channel = 0) {
-    const n = BOX.n, g = [(x - BOX.lo[0]) / BOX.size[0] * n[0] - 0.5, (y - BOX.lo[1]) / BOX.size[1] * n[1] - 0.5, (z - BOX.lo[2]) / BOX.size[2] * n[2] - 0.5], s = n[0] / BOX.size[0], R = Math.max(r * s, 0.75), c = Math.ceil(R);
-    const x0 = Math.floor(g[0]) - c, y0 = Math.floor(g[1]) - c, z0 = Math.floor(g[2]) - c;
-    for (let k = z0; k <= z0 + 2 * c + 1; k++) { if (k < 0 || k >= n[2]) continue; for (let j = y0; j <= y0 + 2 * c + 1; j++) { if (j < 0 || j >= n[1]) continue; for (let i = x0; i <= x0 + 2 * c + 1; i++) {
-      if (i < 0 || i >= n[0]) continue;
+    const m = channel ? this.hurt : this.blood, n = m.n, off = channel ? channel - 1 : 0, s = n[0] / BOX.size[0], g = [(x - BOX.lo[0]) * s - 0.5, (y - BOX.lo[1]) * s - 0.5, (z - BOX.lo[2]) * s - 0.5], R = Math.max(r * s, 0.8), c = Math.ceil(R * 1.35);
+    const lo = g.map((v) => Math.floor(v) - c), hi = g.map((v) => Math.floor(v) + c + 1);
+    for (let k = Math.max(0, lo[2]); k <= Math.min(n[2] - 1, hi[2]); k++) for (let j = Math.max(0, lo[1]); j <= Math.min(n[1] - 1, hi[1]); j++) for (let i = Math.max(0, lo[0]); i <= Math.min(n[0] - 1, hi[0]); i++) {
       const d = Math.hypot(i - g[0], j - g[1], k - g[2]) / R; if (d >= 1.35) continue;
-      const q = (i + n[0] * (j + n[1] * k)) * 4 + channel, w = d < 0.6 ? 1 : 1 - (d - 0.6) / 0.75; this.data[q] = Math.min(255, this.data[q] + amount * 255 * w);
-    } } }
-    this.dirty = true;
+      const q = (i + n[0] * (j + n[1] * k)) * m.channels + off, w = d < 0.6 ? 1 : 1 - (d - 0.6) / 0.75; m.data[q] = Math.min(255, m.data[q] + amount * 255 * w);
+    }
+    m.dirty = true;
   }
-  flush() { if (this.dirty) { this.dirty = false; this.map.needsUpdate = true; } }
+  /** Send changes to the graphics card, at most every few frames. */
+  flush(dt: number) { this.wait -= dt; if (this.wait > 0) return; for (const m of [this.blood, this.hurt]) if (m.dirty) { m.dirty = false; m.t.needsUpdate = true; this.wait = 0.05; } }
+  clear() { for (const m of [this.blood, this.hurt]) { m.data.fill(0); m.dirty = true; } this.gashes.clear(); }
+  dispose() { this.blood.t.dispose(); this.hurt.t.dispose(); }
 }
 
-const bindPos = varying(positionGeometry, 'v_bind');
+const bindPos: any = varying(positionGeometry, 'v_bind');
 const cell = bindPos.sub(vec3(...BOX.lo)).div(vec3(...BOX.size));
-export const wet = uniform(1); // 0 hides gore
-export const DARK_BLOOD = [0.105, 0.0035, 0.003], FRESH_BLOOD = [0.27, 0.006, 0.004];
+export const wet: any = uniform(1); // 0 hides gore
+const DARK: any = vec3(0.075, 0.0025, 0.002), FRESH: any = vec3(0.23, 0.0048, 0.0035);
 
 const grain = () => texture('t_leather_n', false, true);
 /** Cheap grain in the modelling pose, used to break up every soft edge. */
-const speck = () => { const p: any = bindPos; return tex(grain(), p.xy.mul(3.1).add(p.zy.mul(2.3))).b.mul(0.6).add(tex(grain(), p.zy.mul(9.7).add(p.xy.mul(7.1))).b.mul(0.4)); };
+const speck = (): any => { const a: any = tex(grain(), bindPos.xy.mul(3.1).add(bindPos.zy.mul(2.3))), b: any = tex(grain(), bindPos.zy.mul(9.7).add(bindPos.xy.mul(7.1))); return a.b.mul(0.6).add(b.b.mul(0.4)); };
 
 function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: number; bias?: number }) {
-  const s: any = texture3D(stain.map, cell), n = speck();
-  const run = smoothstep(0.30, 0.62, s.r.mul(1.25).add(n.sub(0.62).mul(0.55)).add(opts.bias ?? 0)).mul(wet).toVar();
-  const thick = smoothstep(0.55, 1.0, s.r.add(n.sub(0.6).mul(0.4)));
-  const red = mix(vec3(...(FRESH_BLOOD as [number, number, number])), vec3(...(DARK_BLOOD as [number, number, number])), thick);
-  const grime = s.b.mul(0.8).mul(n);
-  const c = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : red, run);
-  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.42) : float(0.16), run), m: metal.mul(run.mul(0.85).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, s, n };
+  const b: any = (texture3D(stain.blood.t, cell) as any).level(0).r, h: any = (texture3D(stain.hurt.t, cell) as any).level(0), n: any = speck();
+  const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(0.6)).add(opts.bias ?? 0)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
+  const red: any = (mix as any)(FRESH, DARK, thick), grime: any = h.g.mul(0.8).mul(n);
+  const c: any = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : red, run);
+  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.4) : float(0.13).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
 }
 /** Tangent-space normal from a map that keeps x and y in red and green. */
-const bent = (t: any, k: any = 1) => { const v = t.xy.mul(2).sub(1).mul(k); return v; };
+const bent = (t: any, k: any = 1) => t.xy.mul(2).sub(1).mul(k);
 const lift = (v: any) => vec3(v, max(float(1).sub(dot(v, v)), 0.05).sqrt());
 const facing = (n: any) => (TBNViewMatrix as any).mul(n).normalize().mul(faceDirection);
+/** Direction to the eye, carried back into the modelling pose through the surface frame. */
+const eyeInBind = () => {
+  const V: any = positionViewDirection, W: any = varying((tangentGeometry as any).w, 'v_bw'), N: any = varying(normalGeometry, 'v_bn'), T: any = varying((tangentGeometry as any).xyz, 'v_bt'), B = N.cross(T).mul(W);
+  const n: any = (varying((modelViewMatrix as any).mul(vec4(normalLocal, 0)).xyz, 'v_sn') as any).normalize(), t: any = (varying((modelViewMatrix as any).mul(vec4(tangentLocal as any, 0)).xyz, 'v_st') as any).normalize(), b = n.cross(t).mul(W);
+  return T.mul(dot(V, t)).add(B.mul(dot(V, b))).add(N.mul(dot(V, n))).normalize();
+};
 
 export function skinMaterial(name: string, stain: Stain, tint = 0xffffff) {
-  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n')), g = gore(stain, c.rgb.mul(color(tint)), mix(float(0.60), float(0.44), nm.b), float(0), { soak: 0, bias: -0.04 });
-  m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = float(0); m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm)));
+  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n'));
+  const g = gore(stain, c.rgb.mul(color(tint)), mix(float(0.60), float(0.44), nm.b), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
+  // Bruises spread purple under the skin.
+  const bruise = smoothstep(0.12, 0.7, g.hurt.mul(g.n.mul(0.6).add(0.6))), skin = mix(g.c, g.c.mul(vec3(0.42, 0.24, 0.34)), bruise.mul(g.run.oneMinus()).mul(0.8));
+  m.colorNode = mix(mix(skin, vec3(0.20, 0.012, 0.010), lip.mul(0.85).mul(wet)), w.xyz, open); m.roughnessNode = mix(mix(g.r, float(0.22), lip.mul(wet)), float(0.2), open); m.metalnessNode = float(0); m.aoNode = nm.b;
+  m.normalNode = facing(lift(bent(nm)));
+  // Eyes are wet.
+  const eye = smoothstep(0.0133, 0.0123, vec3(abs(bindPos.x).sub(0.032), bindPos.y.sub(1.6545), bindPos.z.add(0.0697)).length()).mul(open.oneMinus()); m.roughnessNode = mix(m.roughnessNode as any, float(0.06), eye) as any; m.clearcoatNode = eye as any; m.clearcoatRoughnessNode = float(0.03) as any;
   // Light that has been through skin comes out red, mostly where the surface turns away.
   const rim = pow(float(1).sub(abs(dot(normalView, positionViewDirection as any))), 3); m.sheenNode = vec3(0.30, 0.09, 0.05).mul(rim.mul(0.5).add(0.25)) as any; m.sheenRoughnessNode = float(0.55) as any; m.specularIntensityNode = float(0.55) as any;
   return m;
 }
-export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; holes?: boolean; pattern?: string; tint2?: number; tint3?: number; patternScale?: number; trim?: number }
-export function shellMaterial(piece: string, stain: Stain, o: ShellLook) {
-  const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / ({ mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 24, leather: 60, quilt: 160, hair: 60 } as Record<string, number>)[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
+export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number }
+const SPAN: Record<string, number> = { mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 24, leather: 60, quilt: 160, hair: 60 };
+export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: number) {
+  const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
   const tc: any = tex(texture(`t_${o.tile}_c`, true, true), q), tn: any = tex(texture(`t_${o.tile}_n`, false, true), q), pn: any = tex(texture(piece + '_n'));
-  const hasMask = ['mail', 'lamellar', 'scale', 'bands'].includes(o.tile), tm: any = hasMask ? tex(texture(`t_${o.tile}_m`, false, true), q) : null;
-  let base: any = tc.rgb.mul(color(o.tint ?? 0xffffff));
-  if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(color(o.tint ?? 0xffffff), color(o.tint2 ?? 0xffffff), pt.r), color(o.tint3 ?? 0xffffff), pt.g)); }
-  const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)), rough = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85), metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
+  const iron = ['mail', 'lamellar', 'scale', 'bands'].includes(o.tile), tm: any = iron ? tex(texture(`t_${o.tile}_m`, false, true), q) : null;
+  let base: any = tc.rgb.mul(color(o.tint ?? 0xffffff)), shine: any = null;
+  if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(color(o.tint ?? 0xffffff), color(o.tint2 ?? 0xffffff), pt.r), color(o.tint3 ?? 0xffffff), pt.g)); shine = pt.r.add(pt.g).min(1); }
+  const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
+  if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
-  const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1) });
+  const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1) }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
   m.colorNode = Fn(() => {
-    if (o.holes !== false) {
-      const hurt = g.s.g.add(g.n.sub(0.6).mul(0.55)).toVar();
-      If(hurt.greaterThan(0.62), () => { Discard(); });
-      return mix(g.c, g.c.mul(0.25), smoothstep(0.42, 0.62, hurt));
-    }
-    return g.c;
+    If(s.x.greaterThan(0.5), () => { Discard(); });
+    const worn = iron ? mix(g.c, g.c.mul(0.45), dent) : mix(g.c, g.c.mul(0.6), dent.mul(0.6));
+    return iron ? mix(worn, vec3(0.78, 0.77, 0.75), s.y.mul(g.run.mul(0.7).oneMinus())) : mix(worn, worn.mul(0.35), s.y);
   })() as any;
-  m.roughnessNode = g.r; m.metalnessNode = g.m; m.aoNode = occ; m.normalNode = facing(lift(bent(pn).add(bent(tn, o.bump ?? 1)))); m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
+  m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : g.m; m.aoNode = occ;
+  const bump = bent(pn).add(bent(tn, o.bump ?? 1)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
+  m.normalNode = facing(lift(bump.add(knock))); m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
   return m;
 }
-export function hardMaterial(piece: string, stain: Stain | null, tint = 0xffffff, side: THREE.Side = THREE.FrontSide) {
+export function hardMaterial(piece: string, stain: Stain | null, tint = 0xffffff, layer = -1, side: THREE.Side = THREE.FrontSide) {
   const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), base = c.rgb.mul(color(tint));
-  if (stain) { const g = gore(stain, base, mm.g, mm.r, { soak: 0 }); m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = g.m; } else { m.colorNode = base; m.roughnessNode = mm.g; m.metalnessNode = mm.r; }
-  m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm))); m.side = side; return m;
+  m.aoNode = nm.b; m.side = side;
+  if (!stain) { m.colorNode = base; m.roughnessNode = mm.g; m.metalnessNode = mm.r; m.normalNode = facing(lift(bent(nm))); return m; }
+  const g = gore(stain, base, mm.g, mm.r, { soak: 0 }), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35))), s: any = layer >= 0 ? slit(stain.gashes, bindPos, layer, 0.003, 0.0015).toVar() : null, mark = s ? s.y : float(0), worn = mix(g.c, g.c.mul(0.5), dent);
+  m.colorNode = s ? (Fn(() => { If(s.x.greaterThan(0.5), () => { Discard(); }); return mix(worn, vec3(0.8, 0.79, 0.77), mark); })() as any) : worn;
+  m.roughnessNode = mix(g.r.add(dent.mul(0.2)), float(0.26), mark); m.metalnessNode = max(g.m, mark);
+  m.normalNode = facing(lift(bent(nm).add(vec2(mx_noise_float(bindPos.mul(60)), mx_noise_float(bindPos.mul(60).add(7))).mul(dent.mul(1.1)))));
+  return m;
 }
-export { bindPos, cell, speck, lift, bent, facing };
+/** The raw face where a limb came away. */
+export function capMaterial() {
+  const m = new THREE.MeshPhysicalNodeMaterial(), s = inside(bindPos.toVar()), ooze = smoothstep(-0.05, 0.45, mx_noise_float(bindPos.mul(38))).mul(0.65);
+  m.colorNode = mix(mix(s.col, DARK, ooze.mul(s.bone.mul(0.55).oneMinus())), vec3(0.012, 0.010, 0.010), (wet as any).oneMinus()) as any; m.roughnessNode = mix(s.rough, float(0.12), ooze); m.metalnessNode = float(0);
+  // Relief from how fast the tissue pattern changes across the screen.
+  const r = s.relief, n: any = normalView; m.normalNode = n.sub(vec3(r.dFdx().mul(1.6), r.dFdy().mul(-1.6), 0).clamp(-0.6, 0.6)).normalize(); m.clearcoatNode = float(0.6) as any; m.clearcoatRoughnessNode = float(0.15) as any; m.side = THREE.DoubleSide;
+  return m;
+}
+/** Entrails and other loose wet things. */
+export function gutMaterial() {
+  const m = new THREE.MeshPhysicalNodeMaterial(), q: any = varying(attribute('along', 'vec2'), 'v_along'), n = mx_noise_float(vec3(q.x.mul(60), q.y.mul(3), 1)), vein = smoothstep(0.32, 0.38, abs(mx_noise_float(vec3(q.x.mul(24), q.y.mul(2.2), 5))).oneMinus().sub(0.6));
+  m.colorNode = mix(mix(vec3(0.42, 0.17, 0.13), vec3(0.27, 0.05, 0.045), n.mul(0.5).add(0.5)), vec3(0.14, 0.008, 0.01), vein.mul(0.6)).mul(wet) as any; m.roughnessNode = float(0.2) as any; m.metalnessNode = float(0); m.clearcoatNode = float(0.8) as any; m.clearcoatRoughnessNode = float(0.12) as any; return m;
+}
+/** Weapons: painted surface plus blood that creeps up from the end that did the work. */
+export function weaponMaterial(piece: string, length: number, blood: { value: number }, tint = 0xffffff) {
+  const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), up = bindPos.y.div(length), n = mx_noise_float(bindPos.mul(vec3(90, 14, 90))).mul(0.5).add(mx_noise_float(bindPos.mul(240)).mul(0.25));
+  const b: any = blood, run = smoothstep(0.42, 0.62, up.sub(1).add(b.mul(1.05)).add(n.mul(0.45)).add(0.25).mul(step(0.02, b))).mul(smoothstep(0.1, 0.25, up)).mul(wet);
+  m.colorNode = mix(c.rgb.mul(color(tint)), mix(FRESH, DARK, smoothstep(0.3, 1, b).mul(0.6)), run.mul(0.94)); m.roughnessNode = mix(mm.g, float(0.14), run); m.metalnessNode = mm.r.mul(run.mul(0.85).oneMinus()); m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm))); return m;
+}
+export { bindPos, speck, lift, bent, facing, DARK, FRESH };
