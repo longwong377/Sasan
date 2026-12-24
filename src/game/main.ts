@@ -110,7 +110,7 @@ function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
   void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: family(h?.name ?? 'first', s?.house ?? H.name, harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 const book = new Book($('book'), {
-  fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); feats(ended(s)); keep(); }, found: (id, livery, gift) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); keep(); book.show(saga, null); },
+  fight: face, changed: (s) => { saga = s; house.read = [...new Set([...(house.read ?? []), ...s.seen])]; if (s.stage === 'crowned' || s.stage === 'ended') house.lore = { house: s.house, hero: s.hero.name, end: s.end }; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); feats(ended(s)); keep(); }, found: (id, livery, gift) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery, undefined, house.read ?? [], house.lore ?? null); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); keep(); book.show(saga, null); },
   close: () => { book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {

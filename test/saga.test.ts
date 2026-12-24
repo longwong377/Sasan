@@ -9,6 +9,7 @@ import { ARMOUR } from '../src/sim/armor';
 import { KINDS } from '../src/sim/ranks';
 import { WEAPONS } from '../src/sim/weapons';
 import { GROUNDS } from '../src/sim/grounds';
+import { walk } from '../tools/walk';
 import { makeRng } from '../src/sim/rng';
 
 const good: Report = { won: true, yielded: false, spared: false, how: 'x', by: 0, wounds: { chest: 0.3 }, blood: 0.8, maimed: null, felled: 2, dead: [], sore: [] };
@@ -56,5 +57,21 @@ describe('the long game', () => {
     expect(heroKit(FIRST_HARNESS).pieces.map((p) => p.id)).toContain('quilted'); for (const p of heroKit(Object.keys(ARMOUR)).pieces) expect(p.id).toBeTruthy();
   });
   it('Arash puts a javelin in the hand and the rest at the belt', () => { const s = newSaga(3, 'burzen', 0, undefined, 'mace'); s.hero.boons.arash = 1; expect(arms(s)).toEqual({ weapon: 'spear', spare: ['mace'] }); hold(s, 'nothing'); expect(s.hero.weapon).toBe('mace'); expect(Object.values(gifts(s)).every((v) => typeof v !== 'number' || v >= 0)).toBe(true); });
+});
+describe('the calendar', () => {
+  it('keeps its order, its fixed days and its people, and never deals the same thing twice', () => {
+    const days = ACTS.flatMap((a) => [...Object.values(a.fixed ?? {}), ...(a.hinge ?? []).map((h) => h[0])]) as string[];
+    for (let k = 0; k < 90; k++) {
+      const { s, log } = walk(k + 1, HOUSES[k % 3].id), ids = log.map((l) => l.id).filter((i) => i !== 'rival'); expect(s.stage).toBe('crowned');
+      expect(ids.filter((i, n) => ids.indexOf(i) !== n)).toEqual([]); for (let i = 1; i < log.length; i++) expect(log[i].year, log[i].id).toBeGreaterThanOrEqual(log[i - 1].year);
+      for (const d of days) if (d !== 'shahrak:4') expect(ids.some((i) => i === d || (d.includes(':') && i.startsWith(d))), d).toBe(true);
+      for (const [a, b] of [['constantinople', 'nineveh'], ['boar', 'hazarmard'], ['rostam', 'qadisiyya'], ['qadisiyya', 'madain'], ['madain', 'nihavand']]) if (ids.includes(b)) { expect(ids).toContain(a); expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b)); }
+    }
+  }, 30000);
+  it('tells a later house what the last one did not hear', () => {
+    const turns = new Set(['oath', ...ACTS.flatMap((a) => (a.hinge ?? []).map((h) => h[0] as string))]); // the turning points come to every house
+    let same = 0, all = 0; for (let k = 0; k < 20; k++) { let old: string[] = []; for (let h = 0; h < 2; h++) { const ids = [...new Set(walk(500 + k * 3 + h, 'burzen', old).log.map((l) => l.id))].filter((i) => !turns.has(i) && TALES.some((t) => t.id === i)); if (h) { all += ids.length; same += ids.filter((i) => old.includes(i)).length; } old = [...old, ...ids]; } } expect(same / all).toBeLessThan(0.1);
+  }, 30000);
+  it('at the mill, the lord of Merv stands alone if Shahrak has done his part', () => { const s = newSaga(3); s.scene = 'end_stand'; s.stage = 'ready'; expect(sceneOf(s).men).toContain('levy'); s.flags.push('sha:mill'); expect(sceneOf(s).men).toEqual(['mahoe']); });
 });
 void onward;

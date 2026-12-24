@@ -138,6 +138,72 @@ def shore():
         n = int(abs(z1 - z0) / 6); [ruin(b, Frame((x0 + (x1 - x0) * k / n, 0, 0), '-x' if x0 > 0 else '+x'), *sorted((( z0 + (z1 - z0) * k / n), (z0 + (z1 - z0) * (k + 1) / n))), (1.0, 1.3, .7), .45, 'mudwall', s + k, .25, .3) for k in range(n)]
     litter(b, g, 40, 24, 52); cart(b, 46, 47, .7); cart(b, -40, -49, 2.0); b.fires = [(x, .05, z, .6) for x, z in ((-15, 62.5), (8, 63), (-20, -54), (22, -54.5))]; return b
 
+def galley(b, x, z, turn=0., L=34., y=-.62, sail=True, seed=1):
+    """Roman war galley at anchor: long low hull, one bank of oars, castle and mast amidships. Seen across water."""
+    c, s = np.cos(turn), np.sin(turn); u = np.linspace(-1, 1, 23); q = np.linspace(-1, 1, 7); W = 2.5 * (1 - np.abs(u) ** 3.2) ** .7 + .04; H = 1.5 + 2.6 * np.abs(u) ** 5 + .5 * np.clip(u, 0, 1) ** 3
+    P = np.array([[(w * np.sign(j) * abs(j) ** .6, -.5 + (h + .5) * abs(j) ** 1.8, a * L / 2) for j in q] for a, w, h in zip(u, W, H)]); X, Y, Z = P[..., 0], P[..., 1], P[..., 2]; b.sheet('wood', np.stack([x + X * c + Z * s, y + Y, z - X * s + Z * c], -1), smooth=40., dens=.12); at = lambda a, w: (x + a * c + w * s, z - a * s + w * c)
+    b.sheet('wood', np.stack([x + X[:, [0, -1]] * .97 * c + Z[:, [0, -1]] * s, y + 0 * X[:, [0, -1]] + 1.25, z - X[:, [0, -1]] * .97 * s + Z[:, [0, -1]] * c], -1), dens=.08)
+    for sg in (-1, 1):
+        for i in range(17): a = at(sg * 2.3, (i - 8) * L * .044); e = at(sg * 7.2, (i - 8) * L * .044 - .9); d = A(e[0] - a[0], -1.5, e[1] - a[1]); n = A(-d[2], 0, d[0]); n = n / np.linalg.norm(n) * .06; o = A(a[0], y + 1.35, a[1]); V = np.array([o - n, o + n, o + d + n * 2.6, o + d - n * 2.6]); F = np.array([(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)]); b.add('wood', V, F, np.zeros((4, 3, 2)), dens=.05)
+    p = at(0, -L * .02); b.box('wood', (p[0] - 1.7, p[0] + 1.7), (y + 1.2, y + 3.6), (p[1] - 1.7, p[1] + 1.7), turn=turn, dens=.12); p = at(0, L * .10); b.lathe('wood', [(.22, 0), (.12, 13.), (.0, 13.1)], (p[0], y + 1, p[1]), 8, dens=.08)
+    if sail:                                                             # a lateen sail, half furled
+        k = np.linspace(0, 1, 9); a0 = np.array([at(0, L * .30)[0], y + 5., at(0, L * .30)[1]]); a1 = np.array([at(0, -L * .20)[0], y + 16., at(0, -L * .20)[1]]); yd = a0 + (a1 - a0) * k[:, None]; o = np.array([c, 0, -s]) * 1.2; rows = [yd + np.array([0, -1, 0]) * (v * 6.4 * np.sin(np.pi * np.clip(k * .92 + .06, 0, 1)) ** .7)[:, None] + o * np.sin(np.pi * v) * np.sin(np.pi * k)[:, None] for v in np.linspace(0, 1, 6)]; b.sheet('tent', rows, smooth=60., dens=.1)
+def dome(b, x, y, z, r, mat='white', squash=.92, n=26, drum=0.):
+    if drum: b.lathe(mat, [(r * 1.04, 0), (r * 1.04, drum)], (x, y, z), n, dens=.05)
+    b.lathe(mat, [(r * np.cos(q), r * squash * np.sin(q)) for q in np.linspace(0, np.pi / 2, 9)], (x, y + drum, z), n, smooth=50., dens=.05); b.lathe('gold', [(.25, 0), (.18, 2.2), (.0, 2.3)], (x, y + drum + r * squash, z), 6, dens=.05)
+def queen_city(b, z0=-330., s=.62):
+    """Constantinople from the Asian shore in 626: the sea wall, the Hill with the Great Church, the Hippodrome, two columns, the aqueduct behind. Its order along the shore is right; its distances are drawn in."""
+    g = np.random.default_rng(626); hill = lambda x, d: (30 * np.exp(-((x + 30) / 95.) ** 2) + 20 * np.exp(-((x - 105) / 70.) ** 2) + 24 * np.exp(-((x + 190) / 90.) ** 2)) * np.clip(d / 95., 0, 1) ** .75 * s * 1.5
+    X, D = np.meshgrid(np.linspace(-330, 300, 80), np.linspace(-10, 190, 14)); Y = np.where(D < 0, -1.5, 1.2 + np.vectorize(hill)(X, np.clip(D, 0, None))); b.sheet('steppe2', np.stack([X, Y, z0 - D], -1), np.stack([X, D], -1), smooth=60., dens=.05)
+    f = Frame((0, 0, z0), '+z'); xs = np.arange(-318, 270, 21.)              # the sea wall, with a square tower every bowshot
+    for a, c in zip(xs, xs[1:]): b.plate('ashlar', f, rect(a, c, -2, 9.5), dens=.06); b.merlons('ashlar', f, a + 3.4, c - 3.4, 9.4, w=1.5, h=1.3, gap=1.1, d=.8, steps=1); b.box('ashlar', (a - 3.2, a + 3.2), (-2, 14.5), (z0 - 5, z0 + 3.2), '-y', dens=.06); b.merlons('ashlar', Frame((0, 0, z0 + 3.2), '+z'), a - 3.1, a + 3.1, 14.4, w=1.3, h=1.2, gap=.9, d=.7, steps=1)
+    for i in range(620):                                                    # roofs, close together, climbing the hill
+        x = g.uniform(-305, 262); d = 9 + 165 * g.random() ** 1.25
+        if abs(x + 30) < 44 and 40 < d < 128 or -128 < x < -80 and 28 < d < 100: continue
+        y = 1.0 + hill(x, d); w, l, h = g.uniform(6, 14), g.uniform(6, 11), g.uniform(4.5, 11) ; m = ('white', 'mudwall', 'brick')[int(g.choice(3, p=[.55, .2, .25]))]; b.box(m, (x - w / 2, x + w / 2), (y - 3, y + h), (z0 - d - l / 2, z0 - d + l / 2), '-y', dens=.05)
+        if i % 4 == 0: b.plate('window', Frame((x, y, z0 - d + l / 2 + .08), '+z'), rect(-.5, .5, h * .55, h * .55 + 1.3), dens=.04)
+        r = h + w * .22; F = Frame((x, y, z0 - d + l / 2), '+z'); b.plate(m, F, np.array([(-w / 2, h), (0, r), (w / 2, h)]), dens=.05); [b.sheet('tile', [[(x + q * w * .54, y + h - .2, z0 - d + l * .53), (x, y + r + .1, z0 - d + l * .53)], [(x + q * w * .54, y + h - .2, z0 - d - l * .53), (x, y + r + .1, z0 - d - l * .53)]], flip=q < 0, dens=.05) for q in (-1, 1)]
+    k = 1.15; X0, Z0 = -30., z0 - 84.; y = 1 + hill(X0, 84)                   # the Great Church: a square of brick, four buttresses, half domes, the dome
+    b.box('white', (X0 - 26 * k, X0 + 26 * k), (y - 6, y + 17 * k), (Z0 - 24 * k, Z0 + 24 * k), '-y', dens=.06); b.box('white', (X0 - 18 * k, X0 + 18 * k), (y + 17 * k, y + 27 * k), (Z0 - 17 * k, Z0 + 17 * k), '-y', dens=.06); b.box('white', (X0 - 14.5 * k, X0 + 14.5 * k), (y + 27 * k, y + 31 * k), (Z0 - 14.5 * k, Z0 + 14.5 * k), '-y', dens=.06)
+    for q in (-1, 1):
+        for w in (-1, 1): b.box('white', (X0 + q * 11 * k - 3.4 * k, X0 + q * 11 * k + 3.4 * k), (y, y + 29 * k), (Z0 + w * 19 * k - 4 * k, Z0 + w * 19 * k + 4 * k), '-y', dens=.06)
+        dome(b, X0 + q * 14 * k, y + 17 * k, Z0, 13.5 * k, 'lead', .78); [dome(b, X0 + q * 22 * k, y + 13 * k, Z0 + w * 10 * k, 6.4 * k, 'lead', .8) for w in (-1, 1)]
+    dome(b, X0, y + 31 * k, Z0, 15.2 * k, 'lead', .72, 40, 3.2 * k); F = Frame((X0, y, Z0 + 24 * k), '+z')
+    for j, (h, n, w) in enumerate(((5, 9, 2.2), (12, 11, 1.8))): [b.plate('dark', F, arch(w * k, 3.0 * k, w * .5 * k, 6, base=0., x=c * k) + [0, h * k], w=.12, dens=.05) for c in np.linspace(-22, 22, n) if abs(abs(c) - 11) > 4.4]
+    F = Frame((X0, y, Z0 + 17.05 * k), '+z'); [b.plate('dark', F, arch(1.5 * k, 2.6 * k, .75 * k, 6, base=0., x=c * k) + [0, 20.2 * k], w=.1, dens=.05) for c in np.linspace(-6.4, 6.4, 6)]
+    for i in range(24): a = i / 24 * 2 * np.pi; r = 15.95 * k; b.box('dark', (X0 + r * np.sin(a) - .55 * k, X0 + r * np.sin(a) + .55 * k), (y + 31.5 * k, y + 33.7 * k), (Z0 + r * np.cos(a) - .5 * k, Z0 + r * np.cos(a) + .5 * k), dens=.04)
+    y = 1 + hill(-104, 60); F = Frame((-104, y, z0 - 40), '+z')              # the Hippodrome’s curved end on its arches
+    a = np.linspace(-np.pi * .62, np.pi * .62, 25); C = np.stack([-104 + 24 * np.sin(a), 0 * a, z0 - 66 + 24 * np.cos(a)], 1); b.sheet('brick', [C + [0, y - 8, 0], C + [0, y + 12, 0]], flip=True, dens=.05); [b.box('dark', (p[0] - .95, p[0] + .95), (y - 1, y + 7), (p[2] - .4, p[2] + .5), turn=float(q), dens=.04) for p, q in zip((C[:-1] + C[1:]) / 2 + [0, 0, .12], (a[:-1] + a[1:]) / 2)]
+    for x, d, h, r, top in ((8, 78, 36, 2.1, 1), (52, 112, 34, 1.8, 0)):       # Justinian on his column, and Constantine’s
+        y = 1 + hill(x, d); b.box('ashlar', (x - 3.6, x + 3.6), (y - 2, y + 5), (z0 - d - 3.6, z0 - d + 3.6), '-y', dens=.05); b.lathe('rose' if not top else 'ashlar', [(r, 5), (r * .86, h), (r * 1.5, h + 1.4), (r * 1.5, h + 2.2), (.0, h + 2.2)], (x, y, z0 - d), 14, dens=.05); b.lathe('gold', [(.9, 0), (1.1, 1.4), (.6, 3.1), (.55, 3.9), (.0, 4.3)], (x, y + h + 2.2, z0 - d), 8, dens=.05)
+        if top: b.box('gold', (x - .7, x + 2.6), (y + h + 2.2, y + h + 4.4), (z0 - d - .6, z0 - d + .6), dens=.05)
+    F = Frame((150, 1 + hill(150, 120) - 2, z0 - 150), '+z'); W = 100         # the aqueduct on the saddle between two hills
+    b.plate('ashlar', F, rect(-W, W, 0, 30), [arch(7, 11, 3.5, 7, base=0., x=c) + [0, 2.] for c in np.arange(-W + 7, W, 11)] + [arch(6.4, 6, 3.2, 7, base=0., x=c) + [0, 17.] for c in np.arange(-W + 7, W, 11)], depth=3., dens=.04)
+    for x, d, r in ((-150, 60, 6.5), (76, 60, 7.5), (120, 84, 8.), (196, 52, 6.), (-216, 80, 7.2), (-264, 40, 5.5)): y = 1 + hill(x, d); b.box('brick', (x - r * 1.5, x + r * 1.5), (y - 3, y + r * 1.5), (z0 - d - r * 1.4, z0 - d + r * 1.4), '-y', dens=.05); dome(b, x, y + r * 1.5, z0 - d, r, 'lead', .8, 18, 2.)
+    for i in range(46): x = g.uniform(-300, 255); d = g.uniform(14, 150); H = g.uniform(8, 14); b.lathe('cone', [(.0, 0), (1.5, 1.2), (1.7, 3.), (1.0, H * .7), (.0, H)], (x, 1 + hill(x, d) - .5, z0 - d), 7, smooth=50., dens=.05)
+def strait():
+    """The beach at Chalcedon in the summer of 626, the Persian camp behind, and across the water the city that nobody has taken."""
+    b = Build(); b.cards = []; g = np.random.default_rng(77)
+    def bank(X, Z): c = -60. + 3.0 * np.sin(X * .038 + 2) + 1.4 * np.sin(X * .15 + 1); d = np.clip((c - Z) / 9., 0, 1); s = np.maximum(np.maximum(np.abs(X), Z) - 58., 0.); return -2.6 * d * d * (3 - 2 * d) + (1 - d) * (15. * (1 - np.exp(-(s / 60.) ** 1.5)) * (.4 + np.clip(.5 + n2(X, Z, .018, 4, 15), 0, 2)) + .6 * np.clip(s / 18, 0, 1) * n2(X, Z, .06, 3, 16))
+    at = lambda x, z: float(bank(np.array([x * 1.]), np.array([z * 1.]))[0])
+    x = np.linspace(-57, 57, 58); X, Z = np.meshgrid(x, np.linspace(57, -57, 58)); b.sheet('silt', np.stack([X, np.minimum(bank(X, Z), 0), Z], -1), np.stack([X, -Z], -1), dens=1.7); xo = np.concatenate([np.linspace(-230, -57, 26), np.linspace(-57, 57, 30)[1:-1], np.linspace(57, 230, 26)])
+    for zs, xs, m in ((np.linspace(230, 57, 22), xo, 'scrub'), (np.linspace(-57, -74, 14), xo, 'silt')): X, Z = np.meshgrid(xs, zs); b.sheet(m, np.stack([X, bank(X, Z), Z], -1), np.stack([X, -Z], -1), smooth=60., dens=.35)
+    for xs in (np.linspace(-230, -57, 26), np.linspace(57, 230, 26)): X, Z = np.meshgrid(xs, np.linspace(57, -57, 24)); b.sheet('scrub', np.stack([X, bank(X, Z), Z], -1), np.stack([X, -Z], -1), smooth=60., dens=.35)
+    X, Z = np.meshgrid(np.linspace(-420, 400, 40), np.linspace(-58, -345, 24)); b.sheet('water', np.stack([X, X * 0 - .62, Z], -1), np.stack([X, Z], -1), dens=.08); queen_city(b)
+    for i, (x, z, t, sl) in enumerate(((-46, -150, 1.25, 1), (6, -176, 1.75, 0), (58, -140, 1.42, 1), (112, -205, 1.6, 1), (-108, -215, 1.5, 0), (-6, -262, 1.55, 1))): galley(b, x, z, t, g.uniform(30, 37), sail=bool(sl), seed=i)
+    for i, (x, z, t) in enumerate(((-39, -59.6, .2), (-30, -60.5, -.15), (-21, -59.2, .35), (-12, -60.6, .05), (-3, -59.8, -.25), (9, -60.8, .12), (18, -59.4, .3), (27, -60.4, -.1), (36, -59.0, .18), (47, -60.2, -.3))): boat(b, x, z, t, g.uniform(6.5, 9.), max(at(x, z), -.6) - .06, False, i)
+    for i, (x, z, t) in enumerate(((-26, -82, .9), (20, -90, 2.3), (44, -104, .4))): boat(b, x, z, t, 8., -.80, False, 20 + i)
+    for i, (x, z, r_, h, m) in enumerate(((-12, 66, 4.6, 5.2, 'tentr'), (1, 71, 5.8, 6.6, 'tentr'), (14, 66, 4.0, 4.4, 'tentb'), (-25, 70, 3.6, 4.0, 'tent'), (27, 71, 3.6, 4.2, 'tentr'), (-37, 74, 3.4, 3.8, 'tent'), (39, 75, 3.6, 4.0, 'tent'), (-6, 88, 4., 4.4, 'tent'), (20, 90, 4., 4.4, 'tentb'), (-24, 92, 4., 4.4, 'tentr'))): tent(b, x, z, r_, h, m, i, np.pi)
+    for x in (-17, -6, 6, 18): banner(b, x, 60.5, 6.4, 'silk', '-z', 1.3, 3.2)
+    def tree(x, z, H, r, k):                                               # cypress when tall, olive when round
+        n = len(b.cards); cypress(b, x, z, H, r, k); P, N, U, S = b.cards[n]; b.cards[n] = (P + A(0, at(x, z) - .1, 0), N, U, S)
+    for i in range(120):
+        x, z = g.uniform(-150, 150), g.uniform(-40, 170)
+        if max(abs(x), z) < 62 or (abs(x) < 44 and z < 98): continue
+        tree(x, z, *((g.uniform(7, 12), g.uniform(.9, 1.3)) if g.random() < .35 else (g.uniform(3.2, 4.8), g.uniform(1.7, 2.4))), 300 + i)
+    for i in range(26): t = g.uniform(0, 6.283); boulder(b, g.uniform(-56, 56), -57 + g.uniform(-3, 1.5), g.uniform(.12, .5), i + 5)
+    litter(b, g, 46, 22, 52); cart(b, 44, 46, .7); cart(b, -42, 40, 2.0); cart(b, 24, -48, 1.1); b.fires = [(x, .05, z, .7) for x, z in ((-17, 62.5), (9, 63), (-34, -52), (30, -53), (2, -55))]; return b
+
 def mill():
     """A water-mill outside Merv by moonlight: a mud-brick mill-house, its feed tower and canal, millstones, sacks, one lamp."""
     b = Build(); b.cards = []; g = np.random.default_rng(31); ground(b, 'yardmud', 120., 13., 26, lambda X, Z: 2.2 * (1 - np.exp(-(np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 16, 0) / 34.) ** 1.5)) * (.4 + np.clip(.5 + n2(X, Z, .03, 3, 4), 0, 2)))

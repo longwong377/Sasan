@@ -48,7 +48,10 @@ Lit in advance with real bounced light, so an ordinary laptop can show them: the
 A house, not a hero. Sixty years, four parts: the revolt of Bahram Chobin (591), the long war with Rome (to 627), four years of six rulers (628 to 632), and the end (633 to 651). Each part is a map with a road through it. You choose the stops: duels, small fights, battles, meetings, markets, nights at home. When you fall, an heir takes your name on, and the man who killed you is still out there with your weapon.
 
 - What you decide stays decided: the side you take in part one decides which battle ends that part, and people you met remember how you treated them when they come back later.
-- Three heirs. Three endings on foot of history, and one legend that must be earned.
+- Every year in it is a real year, and nothing is out of its order. Some days nobody can avoid: Constantinople in 626, the general who made himself king in 630, al-Qadisiyya, the fall of Ctesiphon, Nihavand. What lies between them is dealt fresh each time (`dates`, `fixed` and `hinge` in `src/game/scenes.ts`).
+- What you have done changes who is waiting further on. People who never met your dead brother do not pretend to have (`link` and `as` in `src/game/cast.ts`).
+- Three heirs. Three endings: the stand at the mill, the terms, and the road east. Each is told differently by what the house did, and the stand can be won, which history does not say it was.
+- A new house is dealt what the last one did not meet, first.
 - Beaten men who were spared may come back as friends or worse.
 - A finished house starts again, older and harder.
 

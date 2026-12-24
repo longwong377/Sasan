@@ -8,7 +8,7 @@ import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
 export type Quality = 'high' | 'medium' | 'low';
-export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill';
+export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
@@ -19,10 +19,11 @@ export interface PlaceLook {
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
-export const OPEN = new Set<string>(['plain', 'valley', 'shore']);
+export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
   valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xb9c4c4, 60, 420], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { n: 14000, low: C(0.075, 0.125, 0.028), high: C(0.36, 0.44, 0.13), h: 0.36 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
   shore: { name: 'The bank of the Euphrates', exposure: 1.02, fog: [0xc6b698, 50, 380], ground: { soak: 0.7 }, dust: C(0.42, 0.36, 0.27), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 3600, low: C(0.15, 0.16, 0.06), high: C(0.46, 0.44, 0.20), h: 0.30 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
+  strait: { name: 'The beach at Chalcedon', exposure: 1.22, fog: [0xb0705a, 130, 1500], ground: { soak: 0.7 }, dust: C(0.42, 0.37, 0.29), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 5200, low: C(0.17, 0.16, 0.07), high: C(0.50, 0.44, 0.22), h: 0.28 }, lamps: [], air: 0.45, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.6 },
   mill: { name: 'A mill outside Merv', exposure: 1.4, fog: [0x18212e, 16, 130], ground: { soak: 0.8 }, dust: C(0.34, 0.32, 0.30), dusty: 0.16, mist: C(0.14, 0.01, 0.012), trail: C(0.75, 0.84, 1), reach: 11.6, lamps: [{ at: [2.6, 2.6, -10.2], tint: 0xffa04c, power: 260, reach: 30, shadow: true }], air: 0.8, bloom: 0.2, soft: 1.5, burn: 1.7, fire: 0.8 },
   yard: { name: 'The family yard', exposure: 1.05, fog: [0xc2ab88, 26, 190], ground: { soak: 0.75 }, dust: C(0.42, 0.34, 0.24), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [], air: 0.5, bloom: 0.16, soft: 1, burn: 1, fire: 1.7 },
   temple: { name: 'The fire temple', exposure: 1.35, fog: [0x1a2433, 14, 120], ground: { soak: 1, snow: true }, dust: C(0.55, 0.62, 0.72), dusty: 0.3, mist: C(0.14, 0.01, 0.012), trail: C(0.7, 0.8, 1), reach: 11.6, lamps: [{ at: [0, 2.9, -16], tint: 0xff8a3a, power: 460, reach: 40, shadow: true }, { at: [7.6, 2.3, 12.2], tint: 0xff9a4c, power: 95, reach: 26 }], air: 1, bloom: 0.2, soft: 1.5, burn: 1.7, fire: 0.85 },
@@ -39,7 +40,7 @@ export type Sky = 'fog' | 'dust' | 'dusk' | 'night';
 interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: [number, number, number]; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
 const SKIES: Record<Sky, Air> = {
   fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: [0.95, 0.95, 0.95], env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0xa67d4c, 7, 82], sun: 0xffc387, share: 0.5, dim: [0.98, 0.70, 0.42], env: 0.8, sky: null, exposure: 1 },
-  dusk: { fog: [0x8a4f34, 26, 190], sun: 0xffa062, share: 0.66, dim: [0.60, 0.44, 0.40], env: 0.5, sky: [0.80, 0.42, 0.24], exposure: 1.1 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.27, dim: [0.13, 0.17, 0.25], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
+  dusk: { fog: [0x86604f, 30, 230], sun: 0xff9a58, share: 0.72, dim: [0.50, 0.44, 0.50], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.27, dim: [0.13, 0.17, 0.25], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
 };
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
@@ -168,7 +169,7 @@ export class Place {
   }
   /** Moving water: ripples that bend the reflection, darker where you look straight down. */
   private river(o: Surf) {
-    const m = new THREE.MeshStandardNodeMaterial(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge' || this.id === 'shore', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
+    const m = new THREE.MeshStandardNodeMaterial(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge' || this.id === 'shore' || this.id === 'strait', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
     const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = tex(this.sky, vec2((R.z as any).atan(R.x).div(2 * PI).add(0.5), R.y.max(0.01).asin().div(PI).add(0.5)));
     m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.mul(this.tint).mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6).mul(this.dim) as any; return m;
   }
