@@ -291,11 +291,12 @@ export class Fighter {
   }
   /** Knock the fighter's poise. Below zero, they go down. */
   shake(amount: number) {
-    if (this.steady || this.pinned > 0) return; if (this.mount) amount *= 0.75;
+    if (this.steady || this.pinned > 0) return; if (this.mount) amount *= 0.6;
     this.balance -= (amount / this.gifts.poise) * (this.air > 0 ? 1.6 : 1) * (1 - 0.25 * this.crouch) * (1 - 0.15 * this.load);
     if (this.safe) { this.balance = Math.max(0.15, this.balance); return; }
-    if (this.balance < 0 && this.able) this.fall();
+    if (this.balance < 0 && this.able) { if (this.mount && this.reeled <= 0 && this.balance > -0.4 && this.blood > 0.35) { this.reeled = 9; this.balance = 0.32; this.stun(0.55); this.emit({ type: 'reel', who: this.id }); } else this.fall(); }
   }
+  /** A rider who has been all but knocked out of the saddle holds on by the mane, once. */ reeled = 0;
   fall() {
     if (!this.able) return; if (this.mount) this.unhorse(true);
     this.letGo(); this.air = 0;
@@ -487,7 +488,7 @@ export class Fighter {
         }
         // Holding a ready blow gathers a little more force, then only tires the arm.
         const over = this.phaseT - this.windupTime;
-        if (over > 0) { /* Drawn back it gathers for half a second; after that the arm only tires, and what was gathered leaks away. */ this.charge = over < 0.95 ? Math.min(1, over / 0.45) : Math.max(0, 1 - (over - 0.95) / 0.5); if (over > 0.6 && !this.weapon?.def.bow) this.stamina -= (0.1 + 0.16 * smooth(0.6, 1.4, over)) * dt; }
+        if (this.weapon?.def.couch && this.mount) { this.charge = clamp(over / 0.45, 0, 1); this.stamina -= 0.035 * dt; } else if (over > 0) { /* Drawn back it gathers for half a second; after that the arm only tires, and what was gathered leaks away. */ this.charge = over < 0.95 ? Math.min(1, over / 0.45) : Math.max(0, 1 - (over - 0.95) / 0.5); if (over > 0.6 && !this.weapon?.def.bow) this.stamina -= (0.1 + 0.16 * smooth(0.6, 1.4, over)) * dt; }
         if (this.weapon?.def.couch && this.mount) { if (!held) this.recover(0.15); break; } // the horse does the thrusting
         if ((!held && over >= 0) || over > (this.weapon?.def.bow ? 5 : 2)) {
           this.kickDone = false;
@@ -573,7 +574,7 @@ export class Fighter {
   recover(dur: number) { this.setPhase('recover'); this.recoverDur = dur; }
   /** Reins and seat: the body can turn only so far from the way the horse is going. */
   private hold(dt: number) {
-    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.45 : 1.9; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7);
+    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.45 : 1.9; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7); this.reeled -= dt;
     if (i.reins) { h.reins.go = i.reins.go; h.reins.turn = i.reins.turn; this.pace = Math.max(0, i.reins.go); return; }
     this.pace = clamp(this.pace + (i.moveZ > 0 ? (this.intent.run ? 1.1 : 0.55) * i.moveZ : i.moveZ < 0 ? 1.5 * i.moveZ : 0) * dt, 0, this.intent.run ? 1 : Math.max(0.56, this.pace)); h.reins.go = i.moveZ < -0.1 && this.pace <= 0 && h.speed < 0.6 ? -1 : this.pace; h.reins.turn = i.moveX;
   }

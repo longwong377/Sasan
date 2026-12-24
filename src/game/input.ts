@@ -1,6 +1,7 @@
 // Mouse and keyboard to Intent.
 //   Hold left button + move = choose the cut; the blade travels the way the mouse moved. Push up = thrust.
 //   Hold right button + move = place the guard. Otherwise the mouse turns the body.
+import { meeting } from '../sim/ai';
 import type { Fighter } from '../sim/fighter';
 import { wrap } from '../sim/fighter';
 import { idleIntent, type Intent } from '../sim/types';
@@ -109,10 +110,12 @@ export class Input {
   }
   /** From the saddle: a blow finds the height of the man it is meant for, and a couched lance is steadied a little toward him. */
   private assist(me: Fighter, i: Intent, turn: number) {
-    const h = me.mount!; if (!turn && !this.R) { /* the horse goes where it is pointed; only the keys turn it */ } let best: Fighter | null = null, bd = this.near; const lance = !!me.weapon?.def.couch, far = lance ? 14 : 3.4;
+    const h = me.mount!; if (!turn && !this.R) { /* the horse goes where it is pointed; only the keys turn it */ } let best: Fighter | null = null, bd = this.near; const lance = !!me.weapon?.def.couch, far = lance ? 24 : 3.4;
     for (const f of this.others()) { if (f === me || f.team === me.team || !f.alive || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z), a = Math.abs(wrap(Math.atan2(-(f.pos.x - me.pos.x), -(f.pos.z - me.pos.z)) - this.yaw)); if (d > far || a > (lance ? 0.28 : 1.3)) continue; const s = d * (1 + a); if (s < bd) { bd = s; best = f; } }
     if (!best || me.weapon?.def.bow || !(this.L || this.M || me.phase === 'release' || me.phase === 'windup')) return; const c = best.rig.parts.chest.p, sh = me.rig.parts.chest.p, d = Math.max(0.6, Math.hypot(c.x - sh.x, c.z - sh.z) - 0.2), to = Math.atan2(c.y + 0.05 - sh.y, d); i.pitch = i.pitch * 0.25 + to * 0.75;
-    if (lance && h.speed > 3) i.yaw += Math.max(-0.16, Math.min(0.16, wrap(Math.atan2(-(c.x - sh.x), -(c.z - sh.z)) + me.side * 0.05 - i.yaw))) * 0.75;
+    // A schooled horse takes the line by itself when it is given its head: past him, an arm's length off, on the side of the lance.
+    if (lance && h.speed > 3 && !turn && best.mount) { const dx = best.pos.x - me.pos.x, dz = best.pos.z - me.pos.z, l = Math.hypot(dx, dz) || 1, off = me.side * 1.05, w = wrap(Math.atan2(-(dx + (dz / l) * off), -(dz - (dx / l) * off)) - h.heading); if (l > 3 && Math.abs(w) < 0.4) i.moveX = Math.max(-0.55, Math.min(0.55, -w * 1.8)); }
+    const mt = lance ? meeting(me, best) : null; if (mt && h.speed > 3) i.yaw += Math.max(-0.3, Math.min(0.3, wrap(Math.atan2(-mt.x, -mt.z) + me.side * 0.05 - i.yaw))) * 0.75;
   }
   private readonly near = 99; others: () => Fighter[] = () => [];
   /** Key taps last until a simulation step has seen them. */

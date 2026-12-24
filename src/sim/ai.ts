@@ -421,6 +421,11 @@ export class Archer implements Mind {
 }
 
 /** A horseman: rides through his man, strikes in passing, wheels and comes again. With a bow he circles instead. */
+/** Where he will be, seen from the lance arm, at the moment the point gets to him. */
+export function meeting(me: Fighter, foe: Fighter) {
+  const c = foe.rig.parts.chest, s = me.rig.parts.chest, x = c.p.x - s.p.x, z = c.p.z - s.p.z, u = c.v.x - s.v.x, w = c.v.z - s.v.z, R = 2.45, a = u * u + w * w, b = x * u + z * w, k = x * x + z * z - R * R, q = b * b - a * k;
+  const t = k <= 0 || a < 1 ? 0.03 : q > 0 ? Math.min(3, Math.max(0, (-b - Math.sqrt(q)) / a)) : Math.min(3, Math.max(0, -b / a)), X = x + u * t, Z = z + w * t; return { x: X, z: Z, d: Math.hypot(X, Z), t };
+}
 export class Rider implements Mind {
   private foot: Mind; private state: 'charge' | 'past' | 'wheel' = 'charge'; private t = 0; private side = 1; private slack = 0; /** How long he has been ridden close; how long his man has been on foot; whether he will get down to him. */ private hard = 0; private below = 0; private down: boolean | null = null; private weave = 0;
   constructor(readonly skill: Skill, private rng: Rng, archer = false) { this.foot = archer ? new Archer(skill, rng) : new Swordsman(skill, rng); this.slack = (rng() - 0.5) * 0.5; }
@@ -453,8 +458,8 @@ export class Rider implements Mind {
     } else if (this.state === 'past') { i.reins = this.steer(me, h.heading, 0.75); if (d > (foe.weapon?.def.bow ? 5 : 11) + 5 * this.slack || this.t > (foe.weapon?.def.bow ? 1 : 2.6)) { this.state = 'wheel'; this.t = 0; this.side = this.rng() < 0.5 ? 1 : -1; } }
     else { i.reins = this.steer(me, face, 0.36); if (rel < 0.35 || this.t > 4) { this.state = 'charge'; this.slack = (this.rng() - 0.5) * 0.6; } }
     const c = foe.rig.parts[this.slack > 0.2 && !lance ? 'head' : 'chest'].p, sh = me.rig.parts.chest.p; i.pitch = Math.atan2(c.y - sh.y - 0.05, Math.max(0.6, d - 0.25)); if (!lance) i.pitch *= 0.95;
-    const reach = 0.5 + me.weapon.def.length, close = Math.max(0.5, h.speed * Math.cos(rel)), when = (d - reach * 0.8) / close;
-    if (lance) { i.attack = this.state === 'charge' && d < 22 && rel < 0.7 && !(me.phase === 'recover'); i.yaw = Math.atan2(-(c.x + v.x * 0.1 - sh.x), -(c.z + v.z * 0.1 - sh.z)) + me.side * 0.05; if (d < 3 && h.speed < 2.5 && me.spare.length && me.phase === 'ready') i.swap = true; return i; }
+    const reach = 0.5 + me.weapon.def.length, mv = me.rig.parts.pelvis.v, close = Math.max(0.5, foe.mount ? ((mv.x - v.x) * (foe.pos.x - me.pos.x) + (mv.z - v.z) * (foe.pos.z - me.pos.z)) / Math.max(0.1, d) : h.speed * Math.cos(rel)), when = (d - reach * 0.8) / close;
+    if (lance) { i.attack = this.state === 'charge' && d < (foe.mount ? 46 : 26) && rel < 0.7 && !(me.phase === 'recover'); const m = meeting(me, foe); i.yaw = Math.atan2(-m.x, -m.z) + me.side * 0.05; i.pitch = Math.atan2(c.y - sh.y - 0.05, Math.max(0.6, m.d - 0.25)); if (d < 3 && h.speed < 2.5 && me.spare.length && me.phase === 'ready') i.swap = true; return i; }
     // A cut across his path: from the right for a man on the right.
     i.dirX = -me.side * 0.75 * (rel > 1.9 ? -1 : 1); i.dirY = -0.62; if (me.phase === 'ready' && me.stamina > 0.12 && this.state !== 'wheel' && when < me.windupTime + 0.12 && when > -0.3) i.attack = true;
     else if (me.phase === 'windup') { i.dirX = me.dir.x; i.dirY = me.dir.y; i.attack = !(when < 0.05 && me.phaseT > me.windupTime * 0.8) && me.phaseT < 1.9; }

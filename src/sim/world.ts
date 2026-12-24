@@ -180,6 +180,7 @@ export class World {
   private trod = new Map<string, number>();
   /** A horse running into or over a man. */
   private trample(h: Horse, f: Fighter, part: PartName, pos: Vector3, speed: number) {
+    if (f.mount && !(h instanceof Elephant)) return; // knee against knee is no more than that
     const big = h instanceof Elephant; if (h.dead || speed < (big ? 1.2 : 3) || f.id === h.rider) return; const key = `${h.id}:${f.id}`; if (this.time - (this.trod.get(key) ?? -9) < 0.7) return; this.trod.set(key, this.time);
     const rider = this.fighters[h.rider], same = h.team === f.team; const energy = big ? (same && h.mad <= 0 ? 0 : 45 + 32 * speed) : Math.min(300, 2.3 * speed * speed) * (same ? 0.15 : 1); if (big && same && h.mad <= 0) { f.shake(0.1); return; } this.events.push({ type: 'trample', who: f.id, by: h.rider, pos: vec(pos), hard: Math.min(1, speed / 10) });
     if (!f.able) return; const r = f.rig.parts[part], dir = new Vector3(-Math.sin(h.heading), 0.1, -Math.cos(h.heading)), local = r.toLocal(pos, new Vector3());

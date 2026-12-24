@@ -103,6 +103,7 @@ export type SimEvent =
   | { type: 'art'; who: number; art: Art }
   | { type: 'feint'; who: number }
   | { type: 'step'; who: number; pos: Vec }
+  | { type: 'reel'; who: number }
   | { type: 'turn'; who: number; say: string }
   | { type: 'drop'; who: number }
   | { type: 'pickup'; who: number }
