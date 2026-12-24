@@ -35,7 +35,10 @@ export class Book {
   }
   hide() { this.open = false; this.box.hidden = true; this.told = null; this.fresh = null; }
   private lay(cls: string, ...kids: Kid[]) {
-    this.open = true; this.box.hidden = false; this.box.className = cls; const page = el('article', 'page', ...kids); this.box.replaceChildren(page); this.box.scrollTop = 0; this.hooks.page();
+    this.open = true; this.box.hidden = false; this.box.className = cls; const page = el('article', 'page', ...kids);
+    // The same page drawn again after a choice keeps its place: where it was scrolled to, and what was picked.
+    const can = (e: Element) => [...e.querySelectorAll<HTMLElement>('button,input,select,summary')], old = this.box.querySelector('.page'), same = !!old && old.querySelector('h2')?.textContent === page.querySelector('h2')?.textContent, top = same ? this.box.scrollTop : 0, i = same ? can(old!).indexOf(document.activeElement as HTMLElement) : -1;
+    this.box.replaceChildren(page); this.box.scrollTop = top; this.hooks.page(); if (i >= 0) { const l = can(page), t = [l[i], l[i - 1], l[i + 1]].find((e) => e && !(e as HTMLButtonElement).disabled); t?.focus({ preventScroll: true }); }
     // Not at once, or the key that ended the bout would also turn the page.
     setTimeout(() => { if (this.open && page.isConnected && !page.contains(document.activeElement)) page.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }); }, 200);
   }

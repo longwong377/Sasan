@@ -23,8 +23,9 @@ export interface Gifts {
   /** Others lose heart sooner. */ dread: number;
   /** Mortal wounds he will walk away from. */ ward: number;
   /** Blows that would have ended it and, by luck and a good helmet, only floor him. */ luck: number;
+  /** Arrows in his quiver. */ arrows: number;
 }
-export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0, luck: 0 };
+export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0, luck: 0, arrows: 24 };
 
 export const TUNE = {
   strike: { torque: 6.8, force: 230, spin: 10.5, lead: 0.7, thrustSpeed: 7 },

@@ -167,7 +167,14 @@ const drawKeys = buildKeys($('binds'), store, input); void drawKeys; void keyNam
 view.onSlow = () => { if (asks !== 'auto' || view.quality === 'low') return; const q: Quality = view.quality === 'high' ? 'medium' : 'low'; store.set('auto', q); view.setQuality(q); };
 $('leave').hidden = !desk; $('leave').addEventListener('click', () => desk?.quit());
 $('full').addEventListener('click', () => { if (desk) return desk.full(); const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else d.documentElement.requestFullscreen?.().catch(() => {}); });
-view.renderer.onDeviceLost = (info) => { console.error('Graphics device lost', info); };
+// A driver that restarts, or a laptop that slept, takes the picture away for good. The story is saved before every fight, so begin again from there.
+let lost = false;
+view.renderer.onDeviceLost = () => {
+  if (lost) return; lost = true; const session = (() => { try { return sessionStorage; } catch { return null; } })(), before = Number(session?.getItem('sasan:lost') ?? 0), soon = performance.now() < 90000; session?.setItem('sasan:lost', String(before + 1));
+  stop(); view.renderer.setAnimationLoop(null); $('menu').hidden = true; book.hide(); if (before && soon) store.set('picture', 'low');
+  veil(before && soon ? 'The graphics card gave up again. This time with a simpler picture.' : 'The graphics card let go of the picture. Your story is safe.');
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Carry on'; b.addEventListener('click', () => location.reload()); $('veil').append(b); b.focus(); if (before < 2) setTimeout(() => location.reload(), 2500);
+};
 eye.onJolt = (k) => { if (playing && k > 0.15) input.pad.shake(k, 90 + 140 * Math.min(1, k)); };
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
 sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)) }; };

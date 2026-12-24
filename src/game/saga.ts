@@ -116,7 +116,7 @@ export function opponents(s: Saga): Opponent[] {
 }
 /** Everything the hero's dreams, house and name add up to. */
 export function gifts(s: Saga): Partial<Gifts> {
-  const g: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1 + Math.min(0.35, 0.05 * s.dread + 0.004 * s.fame), ward: 0, luck: 0 };
+  const g: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1 + Math.min(0.35, 0.05 * s.dread + 0.004 * s.fame), ward: 0, luck: 0, arrows: 24 };
   for (const [id, n] of Object.entries(s.hero.boons)) if (n > 0) boon(id).give(g, n); if (s.hero.heirloom) { g.edge *= 1.12; g.crush *= 1.12; } if (s.works.includes('forge')) g.coat *= 1.1; return g;
 }
 export function arms(s: Saga): { weapon: string; spare: string[] } { const h = s.hero; return h.boons.arash && h.weapon !== 'spear' ? { weapon: 'spear', spare: [h.weapon, ...h.spare] } : { weapon: h.weapon, spare: [...h.spare] }; }

@@ -112,7 +112,7 @@ export class World {
   /** Bring a fighter in, at the start or halfway through. */
   join(sp: FighterSpec, x: number, z: number, yaw: number): Fighter {
     const i = this.fighters.length, fighter = new Fighter(this.ctx, i, sp.name, x, z, yaw, (e) => this.events.push(e), sp.armour ?? [], sp.team ?? i);
-    fighter.might = sp.might ?? 1; fighter.grit = sp.grit ?? 1; Object.assign(fighter.gifts, sp.gifts); Object.assign(fighter.wounds, sp.hurt); fighter.spare.push(...(sp.spare ?? []));
+    fighter.might = sp.might ?? 1; fighter.grit = sp.grit ?? 1; Object.assign(fighter.gifts, sp.gifts); fighter.quiver = fighter.gifts.arrows; Object.assign(fighter.wounds, sp.hurt); fighter.spare.push(...(sp.spare ?? []));
     fighter.armour.temper = fighter.gifts.coat; fighter.vit.clotting = fighter.gifts.clot; if (sp.blood !== undefined) fighter.vit.litres = FULL * (0.55 + 0.45 * sp.blood);
     fighter.blaze = () => { // everyone near is thrown back
       for (const o of this.enemies(fighter)) { const d = o.pos.clone().sub(fighter.pos).setY(0), l = d.length(); if (!o.able || l > 2.8) continue; d.divideScalar(l || 1); o.rig.parts.chest.impulse(d.multiplyScalar(120).setY(20)); o.stun(0.9); o.shake(0.55); }
