@@ -97,7 +97,7 @@ export class Crowd {
   /** A real man is laid among the fallen: keep the very pose he lies in. */
   freeze(s: Soldier, fig: Figure) {
     const m = man!, row = m.rows + (next++ % CORPSES), B = m.bones, p = new V(), q = new Q(), z = new V(), mm = new M4(), c = fig.f.pos; const skel = fig.head.body.skel, bones = fig.head.body.bones; fig.sync(1, 0); const o = row * B * 8;
-    for (let i = 0; i < bones.length; i++) { mm.multiplyMatrices(bones[i].matrixWorld, skel.boneInverses[i]).decompose(p, q, z); m.data.set([q.x, q.y, q.z, q.w, p.x - c.x, p.y, p.z - c.z, fig.without(i) ? 0 : 1], o + i * 8); } for (let i = bones.length; i < B; i++) m.data.set([0, 0, 0, 1, 0, -3, 0, 0], o + i * 8);
+    for (let i = 0; i < Math.min(bones.length, B); i++) { mm.multiplyMatrices(bones[i].matrixWorld, skel.boneInverses[i]).decompose(p, q, z); m.data.set([q.x, q.y, q.z, q.w, p.x - c.x, p.y, p.z - c.z, fig.without(i) ? 0 : 1], o + i * 8); } for (let i = bones.length; i < B; i++) m.data.set([0, 0, 0, 1, 0, -3, 0, 0], o + i * 8);
     m.t.needsUpdate = true; s.still = row; this.dead.set(s, { x: c.x, z: c.z });
   }
   dispose() { for (const r of this.ranks.values()) for (const k of r) k.dispose(); this.horses?.dispose(); this.group.removeFromParent(); }

@@ -27,27 +27,44 @@ def surface(clay, tone=(.475, .270, .165), beard=1.0, hair=(.018, .012, .009)):
         c = mix(c, c * np.array([.80, .92, 1.02]), vein * .35)
         bump = .00030 * vein + .00006 * fbm(q, 620, 2, 9) + .00010 * head * ridge(q, 300, 2, 11) * .5
         lines = (y > 1.685) & (z < -.05); bump += np.where(lines, -.00016 * np.clip(np.sin((y + .003 * noise(q, 30, 3)) * 760) - .5, 0, 1), 0)
+        # lines that a hard life leaves: brow, between the brows, outer corner of the eye, under it, beside the mouth
+        wr = step(1.690, 1.698, y) * step(1.728, 1.716, y) * (z < -.03) * np.clip(np.sin((y + .0022 * noise(q, 38, 3) + .10 * ax * ax * 8) * 700) - .72, 0, 1) / .28 * .00032
+        wr += np.exp(-((ax - .0062 - .10 * (y - 1.672)) / .0011) ** 2) * step(1.663, 1.669, y) * step(1.690, 1.680, y) * (z < -.07) * .00034
+        cx, cy = ax - .0500, y - 1.6540; wr += (cx > -.002) * (cx < .016) * step(.017, .006, cx) * np.clip(np.cos((cy / np.maximum(cx + .012, .004)) * 13) - .80, 0, 1) / .20 * (np.abs(cy) < .012) * (z > -.085) * .00026
+        by = y - 1.6410 + .9 * (ax - .032) ** 2 / .032 * -1; wr += np.exp(-((by + .0010 * noise(q, 60, 8)) / .0007) ** 2) * step(.017, .022, ax) * step(.047, .040, ax) * (z < -.06) * .00022; bump -= wr; c = mix(c, c * .72, np.clip(wr / .0003, 0, 1) * .45)
         # body hair
         hd = near(q, (.045, 1.33, -.12), (.07, .09, .06)) * .55 + near(q, (0, 1.10, -.11), (.022, .16, .04)) * .5 + av * step(-.004, .02, arm[:, 0]) * (1 - step(.52, .55, -arm[:, 1])) * .45 + step(.45, .25, y) * step(.09, .14, y) * .45 + step(.85, .5, y) * step(.35, .5, y) * .2
         st = step(.62, .9, ridge(q @ np.array([[1, .3, 0], [0, 1, .2], [.2, 0, 1]]), (420, 120, 420), 1, 13)); c = mix(c, hair * 1.6 + c * .25, np.clip(hd * st, 0, .75))
         c = mix(c, c * np.array([.62, .42, .38]), near(q, (.088, 1.300, -.118), (.013, .013, .03)))
-        # face: brows, beard shadow, lips, eyes
-        br = np.exp(-((y - (1.6785 + .0042 * np.sin(np.clip((ax - .010) / .045, 0, 1) * 2.6) - .14 * np.maximum(.022 - ax, 0) - .16 * np.maximum(ax - .045, 0))) / (.0054 - .0018 * step(.03, .058, ax))) ** 2) * step(.006, .013, ax) * (1 - step(.052, .062, ax)) * step(-.045, -.055, z)
-        c = mix(c, hair, np.clip(br * (1.0 + .5 * noise(q, (900, 260, 900), 21)), 0, .95))
-        jaw = step(1.612, 1.594, y + .20 * np.maximum(ax - .03, 0) * 0 - .45 * np.maximum(z + .065, 0)) * step(1.522, 1.54, y - .25 * z) * step(.045, .02, z) * head; lip = near(q, (0, 1.5785, -.096), (.021, .0085, .02)); mus = near(q, (0, 1.594, -.098), (.027, .0075, .03)) * 1.2
-        bd = np.clip(jaw * (1 - near(q, (.040, 1.605, -.07), (.018, .016, .03))) + mus, 0, 1) * (1 - np.clip(lip * 1.6, 0, 1)); c = mix(c, hair * 1.4 + c * .10, bd * beard * (.80 + .2 * noise(q, 800, 5)))
-        c = mix(c, np.array([.36, .125, .095]), np.clip(lip * 1.5, 0, 1) * .75)
-        sc = step(1.703, 1.722, y - .55 * np.maximum(z + .03, 0) * -1 + .10 * np.maximum(-z - .06, 0) * -1) * head; sc = np.maximum(sc, step(.022, .04, z - .4 * (y - 1.62)) * step(1.575, 1.60, y) * head * (1 - step(.074, .078, ax))); c = mix(c, hair * 1.3 + c * .06, sc * .97)
-        ex, ey = ax - .032, y - 1.6545; ez = z + .0697; rb = np.sqrt(ex ** 2 + ey ** 2 + ez ** 2); eye = (rb < .01265) & (z < -.0755) & (ax > .0180) & (ax < .0470)
-        ri = np.hypot(ex + .0006, ey); iris = np.array([.080, .036, .014]) * (1 + .6 * noise(np.stack([np.arctan2(ey, ex) * 9, ri * 700, 0 * ri], 1), 1, 3))[:, None]
-        e = mix(np.repeat(np.array([[.66, .60, .54]]), len(q), 0), iris * 1.5, step(.0062, .0056, ri)); e = mix(e, np.array([.008, .005, .004]), np.maximum(step(.0029, .0024, ri), step(.0050, .0058, ri) * step(.0066, .0060, ri) * .9)); e = mix(e, np.array([.42, .15, .12]), step(.009, .0135, np.abs(ex + .0004)) * .5); e = e * np.clip(1.15 - 70 * np.maximum(ey, 0) , .55, 1)[:, None]
-        c = np.where(eye[:, None], e, c); lash = np.exp(-((rb - .0136) / .0011) ** 2) * (z < -.074) * (np.abs(ey) < .0078) * (np.abs(ex) < .0145); c = mix(c, np.array([.010, .007, .006]), np.clip(lash * 1.1, 0, .92) * ~eye)
-        c = np.where(((ax < .025) & (np.abs(y - 1.5785) < .0012) & (z < -.08))[:, None], c * .25, c); c = np.where((near(q, (.0068, 1.6035, -.104), (.0032, .004, .006)) > .45)[:, None], c * .22, c)
+        # face: where hair grows is kept apart (brows and lashes, beard, scalp), so that every man can have his own
+        import face as Fa
+        wob = lambda f, k, sd: noise(q, f, sd) * k; sx = ax + wob(260, .0010, 41); ln = 1.6795 + .0052 * np.sin(np.clip((sx - .009) / .046, 0, 1) * 2.5) - .10 * np.maximum(sx - .044, 0) - .0010
+        th = .0056 - .0026 * step(.026, .058, sx); fil = .80 + .45 * step(-.35, .45, noise(np.stack([ax * .55 + y * .9, y * .5 - ax * .35, z], 1), (1500, 420, 420), 21))
+        br = np.exp(-(np.abs(y - ln) / th) ** 2.4) * step(.0075, .0145, sx) * (1 - step(.051, .060, sx)) * step(-.040, -.055, z) * fil
+        u, w = Fa.lids(ax); hy = y - Fa.EYE[1]; rb = np.linalg.norm(q - Fa.EYE, axis=1); onlid = (rb < .0168) & (ax > .0172) & (ax < .0478) & (z < -.060)
+        edge = np.minimum(np.abs(hy - u) * np.where(hy > (u + w) / 2, 1, 9), 1); lash = np.exp(-((hy - u - .0004) / .0011) ** 2) * onlid + .55 * np.exp(-((hy - w + .0004) / .0008) ** 2) * onlid
+        fr = step(1.610, 1.588, y - .45 * np.maximum(ax - .030, 0) + .06 * np.maximum(-z - .06, 0) - .35 * np.maximum(z + .045, 0)); jaw = fr * step(1.505, 1.532, y - .25 * z) * step(.012, -.004, z) * head
+        m, _ = Fa.lips(ax); lipu = np.interp(ax, [0, .004, .010, .018, .0262], [.0068, .0082, .0070, .0042, .0]) ; lipl = np.interp(ax, [0, .010, .018, .0262], [.0102, .0094, .0062, .0]); dy = y - m; onlip = (ax < .0275) * step(.0012, -.0010, np.where(dy > 0, dy - lipu, -dy - lipl)) * (z < -.066)
+        bare = near(q, (.0430, 1.6060, -.062), (.0190, .0140, .03)); soul = near(q, (0, 1.5640, -.095), (.0060, .0060, .02)); side = near(q, (.0165, 1.5630, -.090), (.0085, .0060, .02))
+        bd = np.clip(jaw * (1 - .85 * bare) * (1 - .55 * side) + 1.1 * near(q, (.0100, 1.5955, -.099), (.0170, .0062, .02)) + .4 * near(q, (.0265, 1.5860, -.085), (.006, .012, .02)), 0, 1) * (1 - np.clip(onlip * 1.3, 0, 1)) * np.where(ax < .024, step(1.6030, 1.5995, y), 1) * np.where((z < -.1035) & (y > 1.597), 0, 1)
+        sang = np.arctan2(ax, -(z - .005)); sst = lambda a0, b0: step(a0, b0, sang); line = 1.722 - .030 * sst(.55, 1.05) - .085 * sst(1.05, 1.45) - .045 * sst(1.5, 2.1)
+        sc = step(-.006, .010, y - line + wob(120, .005, 7)) * head * (1 - near(q, (.082, 1.646, .015), (.012, .036, .024)))
+        dots = .55 + .45 * step(-.2, .5, noise(q, 1300, 5)); hairs = np.stack([np.clip(br + lash * 1.05, 0, 1), np.clip(bd * dots, 0, 1), np.clip(sc * (.75 + .25 * dots), 0, 1)], 1)
+        # colour of the face itself: thin skin round the eyes, blood in nose, cheeks and ears, a sallow brow, dry lips
+        c = mix(c, c * np.array([.80, .66, .66]), np.clip(near(q, (.031, 1.6470, -.080), (.019, .0070, .02)) * .8 + near(q, (.0195, 1.6590, -.085), (.0070, .010, .02)) * .7 + near(q, (.032, 1.6640, -.083), (.018, .0050, .02)) * .5, 0, 1))
+        c = mix(c, c * np.array([1.10, .74, .66]), np.clip(near(q, (.0, 1.6180, -.112), (.016, .012, .02)) * .8 + near(q, (.041, 1.6200, -.066), (.020, .014, .025)) * .55 + near(q, (.083, 1.6500, .018), (.012, .036, .025)) * .7, 0, 1)); c = mix(c, c * np.array([1.03, 1.0, .90]), step(1.685, 1.70, y) * head * .5)
+        lp = np.array([.400, .165, .130]) * (1 + .22 * noise(q, (900, 160, 300), 12))[:, None]; c = mix(c, lp, np.clip(onlip, 0, 1) * .85); c = mix(c, c * .45, np.clip(np.exp(-(np.abs(dy) / .0011) ** 2) * (ax < .028) * (z < -.075), 0, 1) * .7)
+        wet_ = (np.exp(-((hy - w - .0006) / .0010) ** 2)) * onlid; c = mix(c, np.array([.46, .22, .18]), np.clip(wet_, 0, 1) * .6)
+        c = np.where((near(q, (.0068, 1.6050, -.1015), (.0034, .0052, .0056)) > .40)[:, None], c * .20, c)
+        # moles and sun marks
+        sp = cells(q, 62, 3); c = mix(c, c * np.array([.62, .50, .44]), np.where(sp[2] > .90, step(.075, .045, sp[0]), 0) * .7); c = mix(c, c * np.array([.86, .78, .72]), np.clip(fbm(q, 85, 3, 77) * 1.6 - .25, 0, 1) * .5)
+        # insides: eye pocket and mouth
+        pocket = (rb < Fa.BALL + .0011) & (np.abs(hy - (u + w) / 2) > (u - w) / 2 - .0002); inm = (np.sqrt((ax / .0236) ** 2 + ((y - 1.5790) / .0140) ** 2 + ((z + .0660) / .0205) ** 2) < 1.0); c = np.where(pocket[:, None], np.array([.16, .05, .04]), c); c = np.where(inm[:, None], np.array([.13, .028, .024]), c); hairs = hairs * (~(pocket | inm))[:, None]; eye = pocket | inm
         nails = np.zeros(len(q))
         for g in FINGERS: j = finger(g); d = j[3] - j[2]; d = d / np.linalg.norm(d); o = np.array([-d[1], d[0], 0]); o = o if o[0] > 0 else -o; nails = np.maximum(nails, near(q, HD(*(j[3] - d * .001 + o * .0065)), (.0060, .0060, .0060)))
         c = mix(c, np.array([.62, .42, .34]), step(.35, .6, nails) * .8)
         c = c * (.55 + .45 * ao)[:, None] ** .7; c = mix(c, c * np.array([.62, .55, .50]), np.clip(fbm(q, 14, 4, 30) * .8 + (1 - ao) * .6 - .15, 0, 1) * .45)
         e_ = .0006; t1 = np.cross(h, np.array([.3, .9, .2])); t1 /= np.linalg.norm(t1, axis=1, keepdims=True); t2 = np.cross(h, t1)
-        por = lambda s: .00006 * fbm(s, 620, 2, 9) + .00004 * fbm(s, 260, 2, 8); g1 = (por(q + t1 * e_) - por(q - t1 * e_)) / (2 * e_); g2 = (por(q + t2 * e_) - por(q - t2 * e_)) / (2 * e_); hh = h - t1 * g1[:, None] * 1.2 - t2 * g2[:, None] * 1.2; hh = np.where(eye[:, None], h, hh); hh /= np.linalg.norm(hh, axis=1, keepdims=True)
-        return dict(color=np.clip(c, 0, 1), normal=hh, ao=ao)
+        por = lambda s: .00006 * fbm(s, 620, 2, 9) + .00004 * fbm(s, 260, 2, 8); g1 = (por(q + t1 * e_) - por(q - t1 * e_)) / (2 * e_); g2 = (por(q + t2 * e_) - por(q - t2 * e_)) / (2 * e_); hh = h - t1 * g1[:, None] * 1.2 - t2 * g2[:, None] * 1.2; hh = np.where(eye[:, None], n, hh); hh /= np.linalg.norm(hh, axis=1, keepdims=True)
+        return dict(color=np.clip(c, 0, 1), normal=hh, ao=np.where(eye, .35, ao), mask=hairs)
     return f

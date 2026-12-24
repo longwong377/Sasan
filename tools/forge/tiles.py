@@ -26,14 +26,14 @@ rgb = lambda *c: np.array(c, float)
 def tint(shape, c): return np.broadcast_to(np.array(c, float), shape + (3,)).copy()
 def lerp(a, b, t): return a * (1 - t[..., None]) + b * t[..., None]
 
-def mail(n=768, cols=8, rows=12):
-    mm = 96.; px = mm / n; y, x = np.mgrid[0:n, 0:n] * px; sx, sy = mm / cols, mm / rows; R, r = sx * .455, sx * .098; h = np.full((n, n), -3.)
+def mail(n=768, cols=8, rows=16):
+    mm = 96.; px = mm / n; y, x = np.mgrid[0:n, 0:n] * px; sx, sy = mm / cols, mm / rows; R, r = sx * .475, sx * .115; h = np.full((n, n), -3.)
     for j in range(-1, rows + 1):
         for i in range(-1, cols + 1):
             cx, cy = (i + .5 * (j % 2)) * sx + sx / 4, (j + .5) * sy; dx = x - cx; dx -= np.round(dx / mm) * mm; dy = y - cy; dy -= np.round(dy / mm) * mm; d = np.hypot(dx, dy) - R; t = r * r - d * d; ok = (t > 0) & (np.hypot(dx, dy) < R + r)
             tilt = (.34 if j % 2 else -.34); z = np.sqrt(np.maximum(t, 0)) + dy * tilt + .22 * dx * (1 if j % 2 else -1); h = np.where(ok, np.maximum(h, z), h)
-    gap = h < -2.9; h = np.where(gap, -2.2, h); w = nz(n, 6, 1); wear = st(.3, 1.2, h); c = lerp(tint((n, n), (.17, .16, .155)), tint((n, n), (.56, .55, .54)), wear) * (1 + .22 * w)[..., None]; rust = st(.15, .6, nz(n, 5, 2)) * (1 - wear); c = lerp(c, tint((n, n), (.16, .075, .035)), rust * .55); c[gap] = (.030, .026, .023)
-    ao = np.where(gap, .16, np.clip(.40 + (h + 1) * .42, .15, 1)); save('mail', G(h, .6, mode='wrap'), mm, c, np.where(gap, .3, .95), np.where(gap, .95, np.clip(.50 - .16 * wear + .18 * rust + .06 * w, .2, 1)), ao)
+    gap = h < -2.9; h = np.where(gap, -2.2, h); w = nz(n, 6, 1); wear = st(.3, 1.2, h); c = lerp(tint((n, n), (.17, .16, .155)), tint((n, n), (.56, .55, .54)), wear) * (1 + .22 * w)[..., None]; rust = st(.15, .6, nz(n, 5, 2)) * (1 - wear); c = lerp(c, tint((n, n), (.16, .075, .035)), rust * .55); c[gap] = (.052, .044, .038)
+    ao = np.where(gap, .30, np.clip(.46 + (h + 1) * .42, .15, 1)); save('mail', G(h, .6, mode='wrap'), mm, c, np.where(gap, .3, .95), np.where(gap, .95, np.clip(.50 - .16 * wear + .18 * rust + .06 * w, .2, 1)), ao)
 
 def lamellar(n=1024, cols=8, rows=4):
     mm = 208.; px = mm / n; y, x = np.mgrid[0:n, 0:n] * px; W, H = mm / cols, mm / rows; h = np.full((n, n), -9.); lace = np.zeros((n, n)); idv = np.zeros((n, n)); r0 = np.random.default_rng(4); v = r0.random((rows, cols))

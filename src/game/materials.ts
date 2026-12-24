@@ -3,9 +3,10 @@
 // layer is opened along the same line by the same blade.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Discard, attribute, color, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool,
+  Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool,
 } from 'three/tsl';
 import { texture } from './assets';
+import type { Looks } from './faces';
 /** Melts whatever is so near the eye that it would only block the view. `from`..`to` metres. */
 export function clearView<T extends THREE.NodeMaterial>(m: T, from: number, to: number): T {
   const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029))) as any); m.maskNode = smoothstep(from, to, d).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
@@ -48,7 +49,10 @@ export class Stain {
   dispose() { this.blood.t.dispose(); this.hurt.t.dispose(); }
 }
 
-const bindPos: any = varying(positionGeometry, 'v_bind');
+/** Where a point was before the body was given its owner's shape: wounds, blood and paint are laid out there. */
+const bindPos: any = varying(attribute('home', 'vec3'), 'v_bind');
+/** A colour that may differ from man to man without needing a program of its own. */
+const dye = (c: number | THREE.Color): any => uniform(c instanceof THREE.Color ? c : new THREE.Color(c));
 const cell = bindPos.sub(vec3(...BOX.lo)).div(vec3(...BOX.size));
 export const wet: any = uniform(1); // 0 hides gore
 const DARK: any = vec3(0.075, 0.0025, 0.002), FRESH: any = vec3(0.23, 0.0048, 0.0035);
@@ -59,7 +63,7 @@ const speck = (): any => { const a: any = tex(grain(), bindPos.xy.mul(3.1).add(b
 
 function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: number; bias?: number; links?: boolean }) {
   const b: any = (texture3D(stain.blood.t, cell) as any).level(0).r, h: any = (texture3D(stain.hurt.t, cell) as any).level(0), n: any = speck();
-  const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(1.15)).add(opts.bias ?? 0)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
+  const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(1.15)).add(opts.bias ?? 0)).mul(smoothstep(0.02, 0.10, b)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
   const red: any = (mix as any)(FRESH, DARK, thick), grime: any = h.g.mul(0.8).mul(n);
   const c: any = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : opts.links ? red.mul((base as any).dot(vec3(0.3, 0.6, 0.1)).mul(5).min(1.5).add(0.12)) : red, run);
   return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.4) : float(opts.links ? 0.3 : 0.13).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
@@ -75,18 +79,35 @@ const eyeInBind = () => {
   return T.mul(dot(V, t)).add(B.mul(dot(V, b))).add(N.mul(dot(V, n))).normalize();
 };
 
-export function skinMaterial(name: string, stain: Stain, tint = 0xffffff) {
-  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n'));
-  const g = gore(stain, c.rgb.mul(color(tint)), mix(float(0.60), float(0.44), nm.b), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
+/** Skin with a man's own colouring. The third picture keeps apart where hair grows: brows and lashes, beard, scalp. */
+export function skinMaterial(name: string, stain: Stain, L: Looks) {
+  const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n')), hm: any = tex(texture(name + '_h')), beard = uniform(L.beard), scalp = uniform(L.scalp), age = uniform(L.age), hair = dye(L.hair);
+  const flush = c.rgb.mul(dye(L.skin)), pale: any = flush.dot(vec3(0.3, 0.59, 0.11)), worn: any = mix(flush, vec3(pale).mul(vec3(1.08, 0.97, 0.86)), age.mul(0.22)).mul(mix(float(1), nm.b, age.mul(0.5)));
+  // Short hair shows the skin between; under a full beard or a head of hair the skin is as dark as the hair.
+  const cut: any = max(max(hm.r.mul(0.96), hm.g.mul(beard.min(0.42).mul(1.55).add(beard.greaterThan(0.7).select(1.1, 0)))), hm.b.mul(scalp.greaterThan(0.9).select(1.6, scalp))).clamp(0, 0.985), tinge: any = mix(hair, worn.mul(vec3(0.62, 0.66, 0.74)), cut.mul(0.9).oneMinus().mul(0.55)), fleshy = mix(worn, tinge, cut);
+  const g = gore(stain, fleshy, mix(float(0.58), float(0.42), nm.b).add(cut.mul(0.18)), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
   // Bruises spread purple under the skin.
   const bruise = smoothstep(0.12, 0.7, g.hurt.mul(g.n.mul(0.6).add(0.6))), skin = mix(g.c, g.c.mul(vec3(0.42, 0.24, 0.34)), bruise.mul(g.run.oneMinus()).mul(0.8));
   m.colorNode = mix(mix(skin, vec3(0.20, 0.012, 0.010), lip.mul(0.85).mul(wet)), w.xyz, open); m.roughnessNode = mix(mix(g.r, float(0.22), lip.mul(wet)), float(0.2), open); m.metalnessNode = float(0); m.aoNode = nm.b;
-  m.normalNode = facing(lift(bent(nm)));
-  // Eyes are wet.
-  const eye = smoothstep(0.0133, 0.0123, vec3(abs(bindPos.x).sub(0.032), bindPos.y.sub(1.6545), bindPos.z.add(0.0697)).length()).mul(open.oneMinus()); m.roughnessNode = mix(m.roughnessNode as any, float(0.06), eye) as any; m.clearcoatNode = eye as any; m.clearcoatRoughnessNode = float(0.03) as any;
+  m.normalNode = facing(lift(bent(nm, age.mul(0.75).add(0.65))));
   // Light that has been through skin comes out red, mostly where the surface turns away.
-  const rim = pow(float(1).sub(abs(dot(normalView, positionViewDirection as any))), 3); m.sheenNode = vec3(0.30, 0.09, 0.05).mul(rim.mul(0.5).add(0.25)) as any; m.sheenRoughnessNode = float(0.55) as any; m.specularIntensityNode = float(0.55) as any;
+  const rim = pow(float(1).sub(abs(dot(normalView, positionViewDirection as any))), 3); m.sheenNode = vec3(0.30, 0.09, 0.05).mul(rim.mul(0.5).add(0.25)).mul(cut.oneMinus()) as any; m.sheenRoughnessNode = float(0.55) as any; m.specularIntensityNode = float(0.55) as any;
   return m;
+}
+/** Eyeballs, teeth and tongue, painted from their own flat coordinates: 0..1 an eye seen from in front, 2..3 teeth and gums, 4..5 the tongue. */
+export function insideMaterial(L: Looks) {
+  const m = new THREE.MeshPhysicalNodeMaterial(), u: any = varying(attribute('uv', 'vec2'), 'v_eye'), q = u.sub(0.5).mul(2), r: any = q.length().toVar(), a = q.y.atan(q.x), isEye = step(u.x, 1.5), isTooth = step(1.5, u.x).mul(step(u.x, 3.5));
+  const spokes: any = mx_noise_float(vec3(a.cos().mul(9), a.sin().mul(9), r.mul(5))).mul(0.5).add(mx_noise_float(vec3(a.cos().mul(22), a.sin().mul(22), r.mul(3))).mul(0.4)), iris = dye(L.eyes).mul(spokes.add(1.1)).mul(smoothstep(0.505, 0.40, r).mul(0.75).add(0.25)).mul(2.6);
+  const veins = smoothstep(0.62, 0.95, abs(mx_noise_float(vec3(q.mul(5), 2))).oneMinus()).mul(smoothstep(0.6, 1.0, r)), white = mix(vec3(0.58, 0.53, 0.47), vec3(0.42, 0.13, 0.10), smoothstep(0.62, 1.02, r).mul(0.65).add(veins.mul(0.3)).min(1));
+  const ball: any = mix(mix(iris, vec3(0.004), smoothstep(0.225, 0.195, r)), white, smoothstep(0.490, 0.530, r)).mul(smoothstep(0.62, 0.10, q.y).mul(0.62).add(0.38)), tooth: any = mix(vec3(0.30, 0.075, 0.06), vec3(0.52, 0.45, 0.33).mul(L.age * -0.35 + 1), smoothstep(0.36, 0.42, u.y.add(abs(fract(u.x.mul(12)).sub(0.5)).mul(-0.10)))).mul(smoothstep(0.02, 0.10, abs(fract(u.x.mul(12)).sub(0.5)).oneMinus().sub(0.5)).mul(0.6).add(0.4));
+  m.colorNode = mix(mix(vec3(0.27, 0.085, 0.07), tooth, isTooth), ball, isEye) as any; m.roughnessNode = mix(float(0.28), float(0.12), isEye) as any; m.metalnessNode = float(0); m.aoNode = mix(float(0.22), float(1), isEye) as any; m.specularIntensityNode = mix(float(0.12), float(1), isEye) as any; m.clearcoatNode = isEye as any; m.clearcoatRoughnessNode = float(0.02) as any; m.side = THREE.DoubleSide; return m;
+}
+/** Ribbons of painted strands. Light runs along the hair, not across it. */
+export function hairMaterial(stain: Stain, L: Looks) {
+  const m = new THREE.MeshPhysicalNodeMaterial(), t: any = tex(texture('t_strands')), own = dye(L.hair), root: any = t.b, V: any = positionViewDirection;
+  const N: any = (varying((modelViewMatrix as any).mul(vec4(normalLocal, 0)).xyz, 'v_hn') as any).normalize(), T: any = (varying((modelViewMatrix as any).mul(vec4(tangentLocal as any, 0)).xyz, 'v_ht') as any).normalize(), base = own.mul(t.g.mul(1.5).add(0.30)).mul(smoothstep(1.0, 0.45, root).mul(0.55).add(0.45));
+  const g = gore(stain, base, float(0.62).sub(t.g.mul(0.16)), float(0), { soak: 0 }), slant: any = t.g.sub(0.5).mul(0.55), across = dot(V, T), streak = pow(max(float(1).sub(across.mul(across)), 0).sqrt(), 14);
+  m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = float(0); m.normalNode = N.add(T.mul(slant)).normalize(); m.sheenNode = own.mul(2.2).add(vec3(0.05, 0.045, 0.04)).mul(streak.mul(0.55).add(0.12)).mul(t.g) as any; m.sheenRoughnessNode = float(0.32) as any; m.specularIntensityNode = t.g.mul(0.5).add(0.15) as any; m.opacityNode = t.r; m.alphaTestNode = float(0.36) as any; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m;
 }
 export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number }
 const SPAN: Record<string, number> = { mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 24, leather: 60, quilt: 160, hair: 60 };
@@ -94,8 +115,8 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
   const tc: any = tex(texture(`t_${o.tile}_c`, true, true), q), tn: any = tex(texture(`t_${o.tile}_n`, false, true), q), pn: any = tex(texture(piece + '_n'));
   const iron = ['mail', 'lamellar', 'scale', 'bands'].includes(o.tile), tm: any = iron ? tex(texture(`t_${o.tile}_m`, false, true), q) : null;
-  let base: any = tc.rgb.mul(color(o.tint ?? 0xffffff)), shine: any = null;
-  if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(color(o.tint ?? 0xffffff), color(o.tint2 ?? 0xffffff), pt.r), color(o.tint3 ?? 0xffffff), pt.g)); shine = pt.r.add(pt.g).min(1); }
+  let base: any = tc.rgb.mul(dye(o.tint ?? 0xffffff)), shine: any = null;
+  if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(dye(o.tint ?? 0xffffff), dye(o.tint2 ?? 0xffffff), pt.r), dye(o.tint3 ?? 0xffffff), pt.g)); shine = pt.r.add(pt.g).min(1); }
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
   if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
@@ -111,7 +132,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   return m;
 }
 export function hardMaterial(piece: string, stain: Stain | null, tint = 0xffffff, layer = -1, side: THREE.Side = THREE.FrontSide) {
-  const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), base = c.rgb.mul(color(tint));
+  const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), base = c.rgb.mul(dye(tint));
   m.aoNode = nm.b; m.side = side;
   if (!stain) { m.colorNode = base; m.roughnessNode = mm.g; m.metalnessNode = mm.r; m.normalNode = facing(lift(bent(nm))); return m; }
   const g = gore(stain, base, mm.g, mm.r, { soak: 0 }), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35))), s: any = layer >= 0 ? slit(stain.gashes, bindPos, layer, 0.003, 0.0015).toVar() : null, mark = s ? s.y : float(0), worn = mix(g.c, g.c.mul(0.5), dent);
@@ -139,7 +160,7 @@ export function weaponMaterial(piece: string, length: number, blood: { value: nu
   if (bend) { const P: any = positionGeometry, k = abs(P.y).div(length), kk = k.mul(k); m.positionNode = vec3(P.x.sub(bend.mul(kk).mul(0.15)), P.y.mul(float(1).sub(bend.mul(kk).mul(0.15))), P.z); }
   // Wet steel: a thin film that still shines red, with darker runs where it has gathered.
   const b: any = blood, long = mx_noise_float(bindPos.mul(vec3(62, 7, 62))), reach = up.sub(0.62).mul(0.9).add(b.mul(0.62)).sub(0.42).add(long.mul(0.72)).add(n.mul(0.2)), on = step(0.02, b).mul(smoothstep(0.12, 0.26, up)).mul(wet);
-  const film = smoothstep(0.0, 0.16, reach).mul(on), run = smoothstep(0.2, 0.42, reach.add(mx_noise_float(bindPos.mul(vec3(130, 22, 130)).add(9)).mul(0.24))).mul(on), steel = c.rgb.mul(color(tint));
+  const film = smoothstep(0.0, 0.16, reach).mul(on), run = smoothstep(0.2, 0.42, reach.add(mx_noise_float(bindPos.mul(vec3(130, 22, 130)).add(9)).mul(0.24))).mul(on), steel = c.rgb.mul(dye(tint));
   m.colorNode = mix(mix(steel, steel.mul(vec3(0.34, 0.022, 0.016)), film.mul(0.9)), mix(FRESH, DARK, 0.65), run.mul(0.92)); m.roughnessNode = mix(mix(mm.g, float(0.2), film.mul(0.7)), float(0.12), run); m.metalnessNode = mm.r.mul(run.mul(0.9).oneMinus()); m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm))); return m;
 }
 export { bindPos, speck, lift, bent, facing, DARK, FRESH };

@@ -76,7 +76,7 @@ export function shape(p: Pack, m: MeshInfo): Shape {
 }
 export function geometry(s: Shape): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(), set = (n: string, a: any, k: number) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
-  set('position', s.pos, 3); set('normal', s.nrm, 3); set('tangent', s.tan, 4); set('uv', s.uv, 2);
+  set('position', s.pos, 3); g.setAttribute('home', g.attributes.position); set('normal', s.nrm, 3); set('tangent', s.tan, 4); set('uv', s.uv, 2);
   if (s.tile) set('tile', s.tile, 2);
   if (s.col) set('color', s.col, 3);
   if (s.joints) { set('skinIndex', s.joints, 4); set('skinWeight', s.weights!, 4); }

@@ -9,6 +9,7 @@ const { Vector3: V } = THREE;
 export function boneParts(names: string[]): [PartName, number][][] {
   return names.map((n) => {
     if (n in PARTS) return [[n as PartName, 1]];
+    if (/^(jaw|lipU|frown|(corn|brow|cheek|lid|low|eye)[RL])$/.test(n)) return [['head', 1]];
     const S = n.slice(-1), two = (a: string, b: string): [PartName, number][] => [[a as PartName, 0.5], [b as PartName, 0.5]];
     if (n === 'waist') return two('pelvis', 'chest'); if (n === 'neck') return two('chest', 'head');
     if (n.startsWith('shoulder')) return two('chest', 'upperArm' + S); if (n.startsWith('elbow')) return two('upperArm' + S, 'foreArm' + S);
@@ -97,5 +98,5 @@ export function capFor(g: THREE.BufferGeometry, rim: number[], plane: Plane, bon
     }
   }
   if (!ix.length) return null;
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ji, 4)); o.setAttribute('skinWeight', new THREE.Float32BufferAttribute(jw, 4)); o.setIndex(ix); o.computeVertexNormals(); return o;
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('home', o.attributes.position); o.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ji, 4)); o.setAttribute('skinWeight', new THREE.Float32BufferAttribute(jw, 4)); o.setIndex(ix); o.computeVertexNormals(); return o;
 }

@@ -1,0 +1,9 @@
+// node tools/studio.cjs out.jpg views who[+json] ... : a sheet, one column per person, one row per view. Needs the dev server (PORT, default 5199). W,H = size of one picture.
+const { chromium } = require('playwright'), { execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
+(async () => {
+  const [out, vs, ...who] = process.argv.slice(2), W = +(process.env.W ?? 420), H = +(process.env.H ?? 560), t0 = Date.now(), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: W, height: H } });
+  p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error') console.log('LOG', m.text().slice(0, 400)); });
+  await p.goto(`http://localhost:${process.env.PORT ?? 5199}/tools/studio.html`); await p.waitForFunction('window.ready', null, { timeout: 40000 }); const shots = [];
+  for (const w of who) { const [n, j] = w.split('+'); await p.evaluate(([n, o]) => window.wear(n, o), [n, j ? JSON.parse(j) : {}]); for (const v of vs.split(',')) { await p.evaluate((v) => window.shoot(v), v); shots.push((await p.screenshot({ type: 'jpeg', quality: 92 })).toString('base64')); } }
+  const n = vs.split(',').length, q = await b.newPage({ viewport: { width: W * who.length, height: H * n } }); await q.setContent(`<style>body{margin:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(${n},${H}px);grid-auto-columns:${W}px}img{display:block}</style>` + shots.map((s) => `<img src="data:image/jpeg;base64,${s}">`).join('')); await q.screenshot({ path: out, type: 'jpeg', quality: 90 }); await b.close(); console.log(((Date.now() - t0) / 1000).toFixed(0), 's');
+})().catch((e) => { console.log(e.message.slice(0, 600)); process.exit(1); });

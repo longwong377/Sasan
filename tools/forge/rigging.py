@@ -2,11 +2,11 @@
 import numpy as np
 from frame import UA, FA, HD, TH, SH, FT, S, H, K, A, E_, W
 from noise import step
-import man
+import man, face
 
 PARTS = ['pelvis', 'chest', 'head', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'footR', 'thighL', 'shinL', 'footL']
 FN = [(f, i) for f in ('index', 'middle', 'ring', 'little') for i in range(3)] + [('thumb', 0), ('thumb', 1)]
-BONES = PARTS + ['waist', 'neck'] + [b + s for b in ('shoulder', 'elbow', 'twist', 'hand', 'hip', 'knee') for s in 'RL'] + [f'{f}{i}{s}' for s in 'RL' for f, i in FN] + [f'skirt{i}' for i in range(16)]   # eight flaps, each of two pieces: 0-7 from the hips, 8-15 from the knuckle down
+BONES = PARTS + ['waist', 'neck'] + [b + s for b in ('shoulder', 'elbow', 'twist', 'hand', 'hip', 'knee') for s in 'RL'] + [f'{f}{i}{s}' for s in 'RL' for f, i in FN] + [f'skirt{i}' for i in range(16)] + list(face.BONES) + [b + s for b in face.PAIRS for s in 'RL']   # eight flaps, each of two pieces: 0-7 from the hips, 8-15 from the knuckle down
 ID = {b: i for i, b in enumerate(BONES)}
 def _flip(b): return ID[b[:-1] + ('L' if b[-1] == 'R' else 'R')] if b[-1] in 'RL' else ID[b]
 MIRROR = np.array([_flip(b) for b in BONES]); 
@@ -38,6 +38,10 @@ def right_side(p):
     up = step(.985, 1.175, y); nk = step(1.430, 1.560, y - .35 * z) * (1 - step(.070, .115, x) * (1 - step(1.505, 1.545, y)))
     trunk = (1 - arm) * (1 - step(-.07, .10, lt))
     _three(W_, trunk * (1 - nk), up, 'pelvis', 'waist', 'chest'); _three(W_, trunk * nk, nk, 'chest', 'neck', 'head')
+    # face: skin on its small bones takes its share from the skull
+    hs = W_[:, ID['head']].copy(); top = np.nonzero((hs > 0) & (y > 1.49))[0]
+    if len(top):
+        for k, v in face.carried(p[top]).items(): v = v * hs[top]; W_[top, ID[k]] += v; W_[top, ID['head']] -= v
     # legs: halfway bone at the hip, a soft split between left and right at the middle
     u = step(-.07, .10, lt); lw = (1 - arm) * u; right = step(-.022, .022, x)
     for s, share in (('R', right), ('L', 1 - right)):
@@ -92,6 +96,8 @@ def bind():
         o['shoulder' + s] = (m(S), M(_half(I, UA.R))); o['elbow' + s] = (m(E_), M(UA.R)); o['twist' + s] = (m(FA(0, -.16, 0)), M(FA.R)); o['hand' + s] = (m(W), M(HD.R)); o['hip' + s] = (m(H), M(_half(I, TH.R))); o['knee' + s] = (m(K), M(TH.R))
         for k, (a, b) in _FJ.items(): o[k[:-1] + s] = (m(a), M(HD.R))
     for i in range(8): t = i * np.pi / 4; o[f'skirt{i}'] = (np.array([np.sin(t) * .15, .97, -np.cos(t) * .12 + .01]), I); o[f'skirt{i + 8}'] = (np.array([np.sin(t) * .205, KNUCKLE, -np.cos(t) * .175 + .01]), I)
+    for k, c in face.BONES.items(): o[k] = (np.array(c, float), I)
+    for k, c in face.PAIRS.items(): o[k + 'R'] = (np.array(c, float), I); o[k + 'L'] = (np.array(c, float) * [-1, 1, 1], I)
     return [o[b] for b in BONES]
 def _half(A_, B_):
     from scipy.spatial.transform import Rotation as Ro, Slerp

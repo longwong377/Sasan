@@ -111,7 +111,9 @@ def bake(m, size, surface, name, qc=84, qn=88, mask=False):
     nm = np.stack([(h * t).sum(1), (h * b).sum(1)], 1); M = np.zeros((H, W), bool); M[r, c] = True
     col = np.zeros((H, W, 3), np.float32); col[r, c] = to_srgb(s['color']); col = dilate(col, M)
     nn = np.full((H, W, 3), .5, np.float32); nn[r, c, :2] = nm * .5 + .5; nn[r, c, 2] = s.get('ao', np.ones(len(r))); nn = dilate(nn, M)
-    return save_image(name + '_c', col, qc) + save_image(name + '_n', nn, qn)
+    more = 0
+    if 'mask' in s: hh = np.zeros((H, W, 3), np.float32); hh[r, c] = s['mask']; more = save_image(name + '_h', dilate(hh, M), 80)
+    return save_image(name + '_c', col, qc) + save_image(name + '_n', nn, qn) + more
 
 # ---- Files ---------------------------------------------------------------------------------------
 def q16(a, lo, hi): return np.round((a - lo) / np.maximum(hi - lo, 1e-9) * 65535).astype('<u2')
