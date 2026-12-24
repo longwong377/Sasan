@@ -63,7 +63,7 @@ export class Battle {
   /** A stand-in for the player: seeks the thick of it. For films and tests. */
   stray(f: Fighter) { let t: Soldier | null = null, bd = 1e9; for (const o of this.men) { if (o.team === f.team || !this.up(o)) continue; const d = Math.hypot(o.x - f.pos.x, o.z - f.pos.z); if (d < bd) { bd = d; t = o; } } return this.wander({ foe: t, team: f.team, seed: 0.5 } as Soldier, f); }
   /** Nobody real to fight: go where the line goes. */
-  private wander(s: Soldier, f: Fighter) { const i = idleIntent(f.heading), me = this.me, t = s.foe && this.up(s.foe) ? s.foe : null, tx = t ? t.x : s.team === 0 ? me.pos.x + (s.seed - 0.5) * 6 : me.pos.x, tz = t ? t.z : s.team === 0 ? me.pos.z + 2 : me.pos.z, dx = tx - f.pos.x, dz = tz - f.pos.z, d = Math.hypot(dx, dz); i.yaw = Math.atan2(-dx, -dz); if (f.mount) i.reins = { go: d > 5 ? 0.6 : 0, turn: Math.max(-1, Math.min(1, wrap(i.yaw - f.mount.heading) * 2)) }; else { i.moveZ = d > 2.6 ? 1 : 0; i.run = d > 6; i.guard = d < 5; } return i; }
+  private wander(s: Soldier, f: Fighter) { const i = idleIntent(f.heading), me = this.me, t = s.foe && this.up(s.foe) ? s.foe : null, tx = t ? t.x : s.team === 0 ? me.pos.x + (s.seed - 0.5) * 6 : me.pos.x, tz = t ? t.z : s.team === 0 ? me.pos.z + 2 : me.pos.z, dx = tx - f.pos.x, dz = tz - f.pos.z, d = Math.hypot(dx, dz); i.yaw = Math.atan2(-dx, -dz); if (f.mount) i.reins = { go: d > 5 ? 0.6 : 0, turn: Math.max(-1, Math.min(1, -wrap(i.yaw - f.mount.heading) * 2)) }; else { i.moveZ = d > 2.6 ? 1 : 0; i.run = d > 6; i.guard = d < 5; } return i; }
 
   // ------------------------------------------------------------------ the field, sixty times a second
   step(dt: number) {

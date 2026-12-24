@@ -33,4 +33,8 @@ describe('war', () => {
     const q = near.patches[0]; expect(Math.hypot(q.x - me.pos.x, q.z - me.pos.z)).toBeGreaterThan(3);
     near.light(me.pos.x, me.pos.z, 1.2, 30); run(13); expect(me.able).toBe(false);
   }, 60000);
+  it('a rider with nobody near him rides toward the enemy, not away', async () => {
+    const w = await World.create([{ name: 'you', weapon: 'sasanian-sword', armour: wear('savar'), team: 0, x: 0, z: 24, yaw: 0, mount: { coat: 1, bard: false } }], 4, 'plain'), b = new Battle(w, { squads: [{ team: 1, kind: 'roman', n: 6, x: 10, z: -24 }] }, wear, 1), me = w.fighters[0], far = () => Math.min(...b.men.map((s) => Math.hypot(s.x - me.pos.x, s.z - me.pos.z))), d0 = far();
+    for (let i = 0; i < 60 * 3; i++) { b.step(1 / 60); for (let k = 0; k < 4; k++) { b.think(); if (!me.foe) me.intent = b.stray(me); w.step(); } } expect(far()).toBeLessThan(d0 - 14);
+  }, 60000);
 });
