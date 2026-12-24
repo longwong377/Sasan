@@ -10,6 +10,11 @@ export interface Line { text: string; detail: string; tone: 'good' | 'bad' | 'pl
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 export const FINISH_WORDS: Record<FinishKind, string> = { behead: 'take his head', impale: 'run him through', open: 'open his belly', crush: 'break his skull', throat: 'cut his throat', cleave: 'end it where he lies' };
+/** Why the blow landed, as a sentence about whoever took it. */
+function because(why: string, mine: boolean) {
+  const his = mine ? 'His' : 'Your', he = mine ? 'He' : 'You', was = mine ? 'He was' : 'You were';
+  if (why === 'no guard up') return `${he} had no guard up.`; if (/^(both|the )/.test(why)) return `${cap(why)}.`; if (why.startsWith('right guard')) return `${he} had the ${why}.`; if (why.startsWith('guard')) return `${his} ${why}.`; return `${was} ${why}.`;
+}
 /** who: how to name each fighter, by index. */
 export type Names = (i: number) => string;
 
@@ -21,7 +26,7 @@ export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line
   if (e.type === 'mount') return e.thrown ? { text: e.who === me ? 'You are thrown from the saddle' : `${cap(name(e.who))} is out of the saddle`, detail: e.who === me ? 'Up, before he comes round again.' : 'Now, while he is down.', tone: e.who === me ? 'bad' : 'good' } : null;
   if (e.type === 'trample') return e.by === me ? { text: `You rode ${name(e.who)} down`, detail: '', tone: 'good' } : e.who === me ? { text: 'You were ridden down', detail: 'Step aside late, and cut as he passes.', tone: 'bad' } : null;
   if (e.type === 'hit') {
-    const mine = e.attacker === me; if (!mine && e.victim !== me) return null; const foe = name(mine ? e.victim : e.attacker), part = PART_WORDS[e.part];
+    const mine = e.attacker === me; if (!mine && e.victim !== me) return null; const foe = !mine && e.attacker < 0 ? ({ Elephant: 'the elephant', Trunk: 'the elephant', Hoof: 'the elephant', Arrow: 'an archer', Fire: 'the fire' } as Record<string, string>)[e.weapon] ?? 'someone' : name(mine ? e.victim : e.attacker), part = PART_WORDS[e.part];
     const shot = e.weapon === 'Arrow', verb = shot ? 'arrow' : { cut: 'cut', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind], whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
     const did = e.kind === 'thrust' ? { cut: 'pierced', deep: 'sank deep into' } : e.kind === 'cut' ? { cut: 'opened', deep: 'went deep into' } : { cut: 'bruised', deep: 'crushed into' };
     const held = [...e.met].reverse().find((m) => !m.through && !['cloth', 'leather'].includes(m.word)), torn = e.met.filter((m) => m.through && !['cloth', 'leather'].includes(m.word)).map((m) => m.word);
@@ -33,7 +38,7 @@ export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line
     const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`);
     if (e.kind === 'cut' && e.edgeAngle > 0.45) bits.push(`edge turned ${Math.round(e.edgeAngle * 57.3)}\u00b0`); if (e.kind === 'flat') bits.push('edge not aligned');
     if (e.bodyTurn > 1.2) bits.push('body turned into it'); else if (e.bodyTurn < -1.2) bits.push('body turned against it');
-    return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${shot ? (mine ? '' : 'Shield up, or close in.') : `${mine ? 'He was' : 'You were'} ${e.why}.`}`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
+    return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${shot ? (mine ? '' : 'Shield up, or close in.') : because(e.why, mine)}`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
   }
   if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name}` : `You took ${name(e.who)}'s ${e.name}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
   if (e.type === 'split') return e.who === me ? { text: 'Your shield is in pieces', detail: 'Parry with the blade now.', tone: 'bad' } : { text: `${cap(name(e.who))}'s shield is in pieces`, detail: 'Nothing covers that side.', tone: 'good' };

@@ -35,7 +35,7 @@ export class Steed {
   private add(name: string, mat: THREE.Material) { const m = new THREE.SkinnedMesh(geos.get(name)!, mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.mats.push(mat); this.group.add(m); return m; }
   /** Open a wound at a point in the world. */
   hurt(p: { x: number; y: number; z: number }, harm: number) { const B = this.h.bones; let best = 0, bd = 9; for (let i = 0; i < B.length; i++) { const d = t.set(p.x, p.y, p.z).distanceTo(B[i].p); if (d < bd) { bd = d; best = i; } } t.set(p.x, p.y, p.z).sub(B[best].p).applyQuaternion(new Q().copy(B[best].q).conjugate()).add(AT[best]); this.wounds[this.next++ % 6].set(t.x, t.y, t.z, 0.05 + 0.11 * Math.min(1, harm)); }
-  sync(a: number) {
+  sync(a: number, _dt = 0) {
     const B = this.h.pose(a); for (let i = 0; i < B.length; i++) { this.bones[i].matrixWorld.compose(B[i].p, B[i].q, one); } this.sweat.value = 1 - this.h.wind;
   }
   dispose() { for (const m of this.mats) m.dispose(); this.skel.dispose(); }

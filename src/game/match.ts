@@ -17,11 +17,12 @@ import type { PlaceId } from './place';
 import type { Sound } from './audio';
 import { Battle, type BattlePlan, type Order } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
+import { Elephant } from '../sim/elephant';
 import { gore, type View } from './view';
 import { cap, describe, describeClash } from './words';
 
-export interface Man { name: string; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
-export interface Plan { mode: 'demo' | 'drill' | 'fight'; place: PlaceId; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
+export interface Man { name: string; /** Naphtha at his belt. */ pots?: number; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
+export interface Plan { mode: 'demo' | 'drill' | 'fight'; place: PlaceId; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
 export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
@@ -34,10 +35,10 @@ export class Match {
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
     const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap ?? 4.4, plan.place), battle = plan.battle ? new Battle(world, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, ranks = plan.battle?.squads.map((q) => KINDS[q.kind]) ?? [];
-    await Promise.all([t.view.enter(plan.place), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount))]); world.mild = !gore.on;
+    await Promise.all([t.view.enter(plan.place), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
-    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
   }
   battle: Battle | null = null; private beat = 0;
   /** An order to the men who follow you. */
@@ -67,7 +68,7 @@ export class Match {
   private field(dt: number) {
     const b = this.battle!, { sound, view, hud, eye } = this.t, me = this.me; b.step(dt); const at = (x: number, z: number) => Math.hypot(x - me.pos.x, z - me.pos.z);
     for (const c of b.cries.splice(0)) {
-      if (c.type === 'clang') { if (Math.random() < 0.5) sound.clash({ x: c.x, y: 1.2, z: c.z }, 0.25 + Math.random() * 0.3, false, false, Math.random() < 0.5); view.clang(c.x, c.z); } else if (c.type === 'fall') { if (at(c.x, c.z) < 26) sound.cry({ x: c.x, y: 1.4, z: c.z }, 0.8, 100 + Math.floor(Math.random() * 40)); } else if (c.type === 'horse') sound.neigh({ x: c.x, y: 1.5, z: c.z }, 0.7);
+      if (c.type === 'clang') { if (Math.random() < 0.5) sound.clash({ x: c.x, y: 1.2, z: c.z }, 0.25 + Math.random() * 0.3, false, false, Math.random() < 0.5); view.clang(c.x, c.z); } else if (c.type === 'fall') { if (at(c.x, c.z) < 26) sound.cry({ x: c.x, y: 1.4, z: c.z }, 0.8, 100 + Math.floor(Math.random() * 40)); } else if (c.type === 'engine') sound.whistle({ x: c.x, y: 6, z: c.z }, 2.7); else if (c.type === 'horse') sound.neigh({ x: c.x, y: 1.5, z: c.z }, 0.7);
       else if (c.type === 'volley') { for (let k = 0; k < 5; k++) setTimeout(() => sound.twang({ x: c.x, y: 1.4, z: c.z }), 1300 + Math.random() * 500); } else if (c.type === 'rout') { sound.horn(c.team === 0); if (!this.over) hud.call(c.team ? (b.count(1) ? 'They break' : 'They run') : c.squad?.plan.yours ? 'Your men are running' : 'Our line is breaking', 2400); }
     }
     for (const h of b.hews.splice(0)) { view.hew(h); sound.flesh({ x: h.x, y: h.y, z: h.z }, 0.7, h.blunt); if (h.by === 0) { eye.jolt(0.35); this.slow(0.35, 0.05); } }
@@ -99,7 +100,16 @@ export class Match {
       case 'stick': sound.stick(e.pos); break;
       case 'step': sound.step(e.pos); break;
       case 'hoof': { const h = w.horses[e.horse]; sound.hoof(e.pos, e.hard); if (h.rider === 0 && e.hard > 0.5 && !this.demo) eye.jolt(0.06 * e.hard); break; }
-      case 'beast': if (e.dead) { sound.neigh(e.pos, 1); setTimeout(() => sound.thud(e.pos, 1.4), 500); } else { if (e.stopped) sound.armour(e.pos, 0.8, false); else sound.flesh(e.pos, Math.min(1, e.harm * 1.5), false); if (e.harm > 0.05) sound.neigh(e.pos, 0.6); if (e.by === 0) eye.jolt(0.4); } line(describe(e, 0, this.name, w.horses[e.horse]?.rider)); break;
+      case 'blaze': {
+        if (e.what === 'burst') { sound.blaze(e.pos); if (Math.hypot(e.pos.x - this.me.pos.x, e.pos.z - this.me.pos.z) < 7) eye.jolt(0.7); } else if (e.what === 'toss') sound.effort(e.pos, e.who, 0.8);
+        else if (e.what === 'alight') { sound.cry(e.pos, 1, e.who); if (e.who === 0) hud.say({ tone: 'bad', text: 'You are on fire', detail: 'Spring aside to put it out, or crouch and roll in the dust.' }); else if (e.who > 0 && w.fighters[e.who].team !== this.me.team) hud.say({ tone: 'good', text: `${cap(this.name(e.who))} is on fire`, detail: '' }); } break;
+      }
+      case 'tusker': {
+        if (e.what === 'trumpet') sound.trumpet(e.pos, 0.6); else if (e.what === 'mad') { sound.trumpet(e.pos, 1); if (!this.over) hud.call('The elephant has gone mad', 2600); }
+        else if (e.what === 'quake') { setTimeout(() => { sound.crash(e.pos); eye.jolt(1.6 / (1 + Math.hypot(e.pos.x - this.me.pos.x, e.pos.z - this.me.pos.z) / 9)); }, 520); hud.call('The elephant is down', 2600); } else if (e.what === 'tower') setTimeout(() => sound.crash(e.pos), 750); else if (e.what === 'swat') { sound.thud(e.pos, 1.4); if (e.who === 0) { eye.jolt(1.5); hud.say({ tone: 'bad', text: 'The trunk caught you', detail: 'When it draws back to one side, crouch or get behind the leg.' }); } }
+        if (e.who === 0 && e.what !== 'swat') hud.say({ tone: 'good', ...({ trunk: { text: 'You cut through the trunk', detail: 'It will run mad now. Stay out of its way.' }, blind: { text: 'You put out an eye', detail: 'It cannot see you on that side.' }, tower: { text: 'You cut the ropes', detail: 'The tower is down with everyone in it.' }, crew: { text: 'You brought a man off its back', detail: '' } } as Record<string, { text: string; detail: string }>)[e.what] }); break;
+      }
+      case 'beast': if (w.horses[e.horse] instanceof Elephant) { if (!e.dead) { sound.flesh(e.pos, Math.min(1, e.harm * 1.5), false); if (e.by === 0) eye.jolt(0.4); } break; } if (e.dead) { sound.neigh(e.pos, 1); setTimeout(() => sound.thud(e.pos, 1.4), 500); } else { if (e.stopped) sound.armour(e.pos, 0.8, false); else sound.flesh(e.pos, Math.min(1, e.harm * 1.5), false); if (e.harm > 0.05) sound.neigh(e.pos, 0.6); if (e.by === 0) eye.jolt(0.4); } line(describe(e, 0, this.name, w.horses[e.horse]?.rider)); break;
       case 'mount': sound.cloth(w.fighters[e.who].pos); if (e.thrown) { sound.neigh(w.fighters[e.who].pos, 0.5); if (e.who === 0) eye.jolt(1); } line(describe(e, 0, this.name)); break;
       case 'trample': sound.thud(e.pos, 0.8 + 0.6 * e.hard); if (e.by === 0 || e.who === 0) eye.jolt(0.5); line(describe(e, 0, this.name)); break;
       case 'splash': sound.splash(e.pos); break;

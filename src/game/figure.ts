@@ -5,7 +5,7 @@ import { ANATOMY, regionOf, type RegionName } from '../sim/anatomy';
 import type { Fighter } from '../sim/fighter';
 import type { SimEvent, Vec } from '../sim/types';
 import { geometry, pack, shape, type MeshInfo, type Shape } from './assets';
-import { capMaterial, hardMaterial, shellMaterial, skinMaterial, Stain, type ShellLook } from './materials';
+import { clearView, capMaterial, hardMaterial, shellMaterial, skinMaterial, Stain, type ShellLook } from './materials';
 import { boneParts, capFor, divide, type Plane } from './cut';
 import { loadFlesh } from './flesh';
 import type { Kit } from './kits';
@@ -203,6 +203,7 @@ export class Figure {
     const ids = (this.worn = kit.pieces.map((p) => p.id)), main = this.piece(0);
     this.mats.set('man', skinMaterial('man', this.stain, kit.skin)); this.dress(main, 'man', geo('man', ids.filter((q) => q !== 'hair' && q !== 'beard')));
     kit.pieces.forEach((p, i) => { this.mats.set(p.id, p.look ? shellMaterial('g_' + p.id, this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, geo(p.id, ids.slice(i + 1))); });
+    for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.75, 1.35);
     this.sort();
   }
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }

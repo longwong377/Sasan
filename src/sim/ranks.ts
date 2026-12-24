@@ -4,7 +4,7 @@ import type { BotName } from './bout';
 /** How a man in the crowd moves his arms: which set of recorded movements he uses. */
 export type Way = 'spear' | 'sword' | 'bow' | 'lance' | 'saddlebow';
 export interface Kind {
-  id: string; name: string; kit: string; weapon: string; shield?: string; spare?: string[]; bot: BotName; way: Way; might?: number;
+  id: string; name: string; kit: string; weapon: string; shield?: string; spare?: string[]; bot: BotName; way: Way; might?: number; /** How much he will stand, 1 for a champion. */ grit?: number;
   /** Blows he can take in the crowd, and how good he is at landing his own. */ hp: number; skill: number;
   /** Chance that a shield or armour turns an arrow. */ cover: number;
   /** Walking and running pace on foot, or in the saddle. */ walk: number; run: number;
@@ -12,16 +12,16 @@ export interface Kind {
 }
 const foot = { walk: 1.35, run: 3.4 }, horse = { walk: 2.4, run: 8.6 };
 export const KINDS: Record<string, Kind> = Object.fromEntries(([
-  { id: 'spearman', name: 'a spearman', kit: 'spearman', weapon: 'spear', shield: 'shield', spare: ['sasanian-sword'], bot: 'novice', way: 'spear', hp: 3, skill: 0.28, cover: 0.62, ...foot },
-  { id: 'daylamite', name: 'a Daylamite', kit: 'daylamite', weapon: 'axe', shield: 'shield', spare: ['dagger'], bot: 'soldier', way: 'sword', hp: 4, skill: 0.36, cover: 0.7, ...foot },
-  { id: 'bowman', name: 'a bowman', kit: 'archer', weapon: 'bow', spare: ['dagger'], bot: 'archer', way: 'bow', hp: 2, skill: 0.2, cover: 0.2, ...foot },
-  { id: 'savar', name: 'a savar', kit: 'mihran', weapon: 'lance', spare: ['mace', 'sasanian-sword'], bot: 'rider', way: 'lance', hp: 6, skill: 0.45, cover: 0.8, ...horse, mount: { coat: 0, bard: true } },
-  { id: 'guard', name: 'a man of the guard', kit: 'guard', weapon: 'sasanian-sword', shield: 'shield', spare: ['mace'], bot: 'swordsman', way: 'sword', hp: 6, skill: 0.5, cover: 0.85, ...foot },
-  { id: 'roman', name: 'a Roman', kit: 'roman', weapon: 'spear', shield: 'scutum', spare: ['spathion'], bot: 'soldier', way: 'spear', hp: 4, skill: 0.33, cover: 0.75, ...foot },
-  { id: 'romansword', name: 'a Roman', kit: 'roman', weapon: 'spathion', shield: 'scutum', bot: 'soldier', way: 'sword', hp: 4, skill: 0.35, cover: 0.75, ...foot },
-  { id: 'bucellarius', name: 'a bucellarius', kit: 'boukellarios', weapon: 'lance', spare: ['spathion'], bot: 'rider', way: 'lance', hp: 5, skill: 0.4, cover: 0.7, ...horse, mount: { coat: 1, bard: false } },
-  { id: 'arab', name: 'a spearman of the desert', kit: 'arab', weapon: 'spear', shield: 'shield', spare: ['spathion'], bot: 'soldier', way: 'spear', hp: 3, skill: 0.36, cover: 0.55, ...foot, run: 3.8 },
-  { id: 'arabsword', name: 'a swordsman of the desert', kit: 'mubariz', weapon: 'spathion', shield: 'shield', bot: 'swordsman', way: 'sword', hp: 4, skill: 0.42, cover: 0.7, ...foot },
-  { id: 'arabrider', name: 'a rider of the desert', kit: 'arab', weapon: 'lance', spare: ['spathion'], bot: 'rider', way: 'lance', hp: 4, skill: 0.4, cover: 0.4, ...horse, run: 9.6, mount: { coat: 2, bard: false } },
-  { id: 'turk', name: 'a horse archer', kit: 'hephthalite', weapon: 'bow', spare: ['sasanian-sword'], bot: 'horsebow', way: 'saddlebow', hp: 4, skill: 0.3, cover: 0.6, ...horse, run: 9.2, mount: { coat: 4, bard: false } },
+  { id: 'spearman', name: 'a spearman', kit: 'spearman', weapon: 'spear', shield: 'shield', spare: ['sasanian-sword'], bot: 'levy', grit: 0.4, might: 0.75, way: 'spear', hp: 3, skill: 0.28, cover: 0.62, ...foot },
+  { id: 'daylamite', name: 'a Daylamite', kit: 'daylamite', weapon: 'axe', shield: 'shield', spare: ['dagger'], bot: 'novice', grit: 0.6, might: 0.95, way: 'sword', hp: 4, skill: 0.36, cover: 0.7, ...foot },
+  { id: 'bowman', name: 'a bowman', kit: 'archer', weapon: 'bow', spare: ['dagger'], bot: 'archer', grit: 0.35, might: 0.7, way: 'bow', hp: 2, skill: 0.2, cover: 0.2, ...foot },
+  { id: 'savar', name: 'a savar', kit: 'mihran', weapon: 'lance', spare: ['mace', 'sasanian-sword'], bot: 'rider', grit: 0.8, might: 0.95, way: 'lance', hp: 6, skill: 0.45, cover: 0.8, ...horse, mount: { coat: 0, bard: true } },
+  { id: 'guard', name: 'a man of the guard', kit: 'guard', weapon: 'sasanian-sword', shield: 'shield', spare: ['mace'], bot: 'soldier', grit: 0.75, might: 0.95, way: 'sword', hp: 6, skill: 0.5, cover: 0.85, ...foot },
+  { id: 'roman', name: 'a Roman', kit: 'roman', weapon: 'spear', shield: 'scutum', spare: ['spathion'], bot: 'levy', grit: 0.5, might: 0.75, way: 'spear', hp: 4, skill: 0.33, cover: 0.75, ...foot },
+  { id: 'romansword', name: 'a Roman', kit: 'roman', weapon: 'spathion', shield: 'scutum', bot: 'novice', grit: 0.5, might: 0.75, way: 'sword', hp: 4, skill: 0.35, cover: 0.75, ...foot },
+  { id: 'bucellarius', name: 'a bucellarius', kit: 'boukellarios', weapon: 'lance', spare: ['spathion'], bot: 'rider', grit: 0.7, might: 0.9, way: 'lance', hp: 5, skill: 0.4, cover: 0.7, ...horse, mount: { coat: 1, bard: false } },
+  { id: 'arab', name: 'a spearman of the desert', kit: 'arab', weapon: 'spear', shield: 'shield', spare: ['spathion'], bot: 'levy', grit: 0.45, might: 0.8, way: 'spear', hp: 3, skill: 0.36, cover: 0.55, ...foot, run: 3.8 },
+  { id: 'arabsword', name: 'a swordsman of the desert', kit: 'mubariz', weapon: 'spathion', shield: 'shield', bot: 'novice', grit: 0.6, might: 0.85, way: 'sword', hp: 4, skill: 0.42, cover: 0.7, ...foot },
+  { id: 'arabrider', name: 'a rider of the desert', kit: 'arab', weapon: 'lance', spare: ['spathion'], bot: 'rider', grit: 0.6, might: 0.85, way: 'lance', hp: 4, skill: 0.4, cover: 0.4, ...horse, run: 9.6, mount: { coat: 2, bard: false } },
+  { id: 'turk', name: 'a horse archer', kit: 'hephthalite', weapon: 'bow', spare: ['sasanian-sword'], bot: 'horsebow', grit: 0.6, might: 0.85, way: 'saddlebow', hp: 4, skill: 0.3, cover: 0.6, ...horse, run: 9.2, mount: { coat: 4, bard: false } },
 ] satisfies Kind[]).map((k) => [k.id, k]));

@@ -93,6 +93,10 @@ export class Place {
   /** Fire: overlapping sheets that always face the eye, torn upward by rising noise, with sparks above. */
   /** A ring of fire to stand in, hidden until it is wanted. */
   ring() { const r = this.flames(Array.from({ length: 8 }, (_, k) => { const a = k * 2.4, d = 0.34 + 0.32 * ((k * 0.618) % 1); return [Math.sin(a) * d, 0, Math.cos(a) * d, 0.30 + 0.34 * ((k * 0.37) % 1)] as [number, number, number, number]; }), 2) as THREE.Mesh; r.visible = false; return r; }
+  /** Patches of burning ground, kept ready. */
+  /** Flames that clothe a man, at life size. */
+  coats(n: number) { return Array.from({ length: n }, (_, q) => { const r = this.flames(Array.from({ length: 13 }, (_, k) => { const a = (k + q * 0.37) * 2.4, y = (k / 13) * 1.25; return [Math.sin(a) * 0.17, y, Math.cos(a) * 0.17, 0.42 + 0.22 * ((k * 0.618) % 1)] as [number, number, number, number]; }), 2) as THREE.Mesh; r.visible = false; return r; }); }
+  pools(n: number) { return Array.from({ length: n }, (_, q) => { const r = this.flames(Array.from({ length: 11 }, (_, k) => { const a = (k + q * 0.37) * 2.4, d = Math.sqrt((k + 0.4) / 11) * 0.92; return [Math.sin(a) * d, 0, Math.cos(a) * d, 0.36 + 0.42 * (1 - d * 0.6) * (0.6 + ((k * 0.37) % 1) * 0.6)] as [number, number, number, number]; }), 2) as THREE.Mesh; r.visible = false; return r; }); }
   private flames(list: [number, number, number, number][], sheets = 4): THREE.Mesh {
     const all: number[] = []; for (const [x, y, z, s] of list) for (let k = 0; k < sheets; k++) all.push(x + (k ? Math.cos(k * 2.1) * s * 0.10 : 0), y - s * 0.06, z + (k ? Math.sin(k * 2.1) * s * 0.10 : 0), k ? -s * (0.62 + 0.1 * k) : s);
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = all.length / 4;

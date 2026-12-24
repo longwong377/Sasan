@@ -89,6 +89,8 @@ export class Rigid {
   readonly comL = new Vector3();
   private readonly invI = new Vector3();
   private readonly iq = new Quaternion();
+  /** Once out of the world, using this body is a mistake that shows itself here instead of spoiling the engine's memory. */
+  lost = false; lose() { this.lost = true; (this as { body: JBody }).body = null as unknown as JBody; }
   constructor(readonly body: JBody, public mass: number) {
     this.ptr = J.getPointer(body);
     this.refresh();
@@ -275,7 +277,7 @@ export class Rig {
     this.main = [...this.list];
   }
   /** Out of the world for good. */
-  remove() { for (const j of [...this.joints]) this.unlink(j); for (const r of this.list) { this.ctx.bi.RemoveBody(r.body.GetID()); this.ctx.bi.DestroyBody(r.body.GetID()); } this.list.length = 0; this.main = []; }
+  remove() { for (const j of [...this.joints]) this.unlink(j); for (const r of this.list) { this.ctx.bi.RemoveBody(r.body.GetID()); this.ctx.bi.DestroyBody(r.body.GetID()); r.lose(); } this.list.length = 0; this.main = []; }
   /** Still joined to the chest? */
   has(p: PartName) { return this.parts[p].chunk === 0; }
   /** Is a hand still there at the end of that arm? */
@@ -443,7 +445,7 @@ export class Weapon extends Rigid {
   }
   free() { if (this.stuck) { this.ctx.system.RemoveConstraint(this.stuck); this.stuck = null; this.stuckIn = null; this.body.GetCollisionGroup().SetGroupID(this.looseGroup); } }
   /** Out of the world altogether. */
-  remove() { this.release(); this.free(); this.ctx.bi.RemoveBody(this.body.GetID()); this.ctx.bi.DestroyBody(this.body.GetID()); }
+  remove() { this.release(); this.free(); this.ctx.bi.RemoveBody(this.body.GetID()); this.ctx.bi.DestroyBody(this.body.GetID()); this.lose(); }
   place(p: Vector3, q: Quaternion, v: Vector3) {
     const jq = new J.Quat(q.x, q.y, q.z, q.w);
     this.ctx.bi.SetPositionAndRotation(this.body.GetID(), jr(p), jq, J.EActivation_Activate);

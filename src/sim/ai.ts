@@ -38,7 +38,8 @@ export interface Skill {
   yields: number;
 }
 
-export const SKILLS: Record<'novice' | 'soldier' | 'swordsman' | 'master', Skill> = {
+export const SKILLS: Record<'levy' | 'novice' | 'soldier' | 'swordsman' | 'master', Skill> = {
+  levy: { name: 'Levy', reaction: 0.42, read: 0.3, slop: 0.7, tempo: 4.4, feint: 0, riposte: 0.1, punish: 0.12, kick: 0.05, turnIn: 0, slip: 0, eye: 0.05, grab: 0, finish: 0.2, yields: 1 },
   novice: { name: 'Novice', reaction: 0.34, read: 0.5, slop: 0.45, tempo: 3.6, feint: 0.02, riposte: 0.3, punish: 0.25, kick: 0.1, turnIn: 0, slip: 0.05, eye: 0.15, grab: 0, finish: 0.3, yields: 1 },
   soldier: { name: 'Soldier', reaction: 0.29, read: 0.72, slop: 0.32, tempo: 2.3, feint: 0.06, riposte: 0.48, punish: 0.42, kick: 0.2, turnIn: 0.2, slip: 0.1, eye: 0.35, grab: 0.05, finish: 0.5, yields: 0.85 },
   swordsman: { name: 'Swordsman', reaction: 0.24, read: 0.87, slop: 0.2, tempo: 1.5, feint: 0.14, riposte: 0.65, punish: 0.6, kick: 0.25, turnIn: 0.4, slip: 0.15, eye: 0.6, grab: 0.12, finish: 0.7, yields: 0.7 },
@@ -117,6 +118,9 @@ export class Swordsman implements Mind {
     if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && this.rng() < 0.03 * s.finish) { i.finish = true; return i; }
     if (me.heldBy && this.rng() < 0.02) { i.shove = true; return i; }
     if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
+    // On fire: throw yourself about until it is out. In someone else's fire: get out of it.
+    if (me.aflame > 0.4) { if (this.rng() < 0.03) { i.dodge = true; i.moveX = this.rng() < 0.5 ? 1 : -1; } else { i.moveZ = -0.4; i.moveX = this.circle; } i.crouch = me.aflame > 2; return i; }
+    if (me.heat > 0.08) { i.moveZ = -1; i.moveX = this.circle; i.run = true; return i; }
     if (!me.weapon) {
       if (d < 1.0 && this.kickCd <= 0) { i.shove = true; this.kickCd = 1; return i; }
       if (me.spare.length && me.canHold()) { i.pickup = true; i.moveZ = d < 2.4 ? -1 : 0; return i; }
@@ -136,7 +140,8 @@ export class Swordsman implements Mind {
     const foeReach = foe.weapon ? 0.55 + foe.weapon.def.length : 0;
 
     // A javelin is for throwing, if there is something else to draw.
-    if (me.spare.length && (me.weapon.def.throwSpeed ?? 0) > 14 && me.phase === 'ready' && d > 2.7 && d < 7 && Math.abs(wrap(face - me.heading)) < 0.12 && this.t > 0.9 && this.rng() < 0.008) { i.hurl = true; i.pitch = Math.atan2(foe.pos.y + 0.25 - 1.35, d); return i; }
+    if (me.pots > 0 && d > 4 && d < 9 && me.phase === 'ready' && Math.abs(wrap(face - me.heading)) < 0.1 && this.rng() < 0.006) { i.pot = true; i.pitch = 0.16 + (d - 6.5) * 0.09; return i; }
+    if (me.spare.length && (me.weapon.def.throwSpeed ?? 0) > 14 && me.phase === 'ready' && d > 2.7 && d < 7 && Math.abs(wrap(face - me.heading)) < 0.12 && this.t > 0.9 && this.rng() < (me.grit < 1 ? 0.0015 : 0.008)) { i.hurl = true; i.pitch = Math.atan2(foe.pos.y + 0.25 - 1.35, d); return i; }
 
     // --- defend against what we have had time to see
     const coming = !this.plan?.commit && (see.phase === 'windup' || see.phase === 'release') && see.armed && d < foeReach + 0.55;

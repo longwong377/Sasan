@@ -3,9 +3,13 @@
 // layer is opened along the same line by the same blade.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Discard, attribute, color, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float,
+  Fn, If, Discard, attribute, color, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool,
 } from 'three/tsl';
 import { texture } from './assets';
+/** Melts whatever is so near the eye that it would only block the view. `from`..`to` metres. */
+export function clearView<T extends THREE.NodeMaterial>(m: T, from: number, to: number): T {
+  const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029))) as any); m.maskNode = smoothstep(from, to, d).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
+}
 import { BOX } from './box';
 import { Gashes, groove, inside, slit } from './flesh';
 

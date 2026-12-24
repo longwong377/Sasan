@@ -16,7 +16,7 @@ export class Input {
   /** A bow is in hand: the mouse looks freely and the left button draws. */
   bow = false;
   /** An empty saddle stands within reach. */
-  steed = false;
+  steed = false; /** The number keys give orders instead. */ orders = false;
   onPause = () => {}; onKey = (_: string) => {};
 
   constructor(private el: HTMLElement) {
@@ -70,7 +70,7 @@ export class Input {
     const shift = k('ShiftLeft') || k('ShiftRight'), tap = t('ShiftLeft') || t('ShiftRight'); i.run = shift && z > 0; i.dodge = tap && (x !== 0 || z < 0) && z <= 0 && !this.leaning;
     i.attack = this.lmb; i.thrust = this.mmb || (this.lmb && this.thrust); i.dirX = this.dir.x; i.dirY = this.dir.y;
     i.guard = this.rmb; i.guardX = this.guard.x; i.guardY = this.guard.y; i.feint = t('KeyQ'); i.kick = t('KeyF'); i.jump = t('Space'); i.crouch = k('KeyC'); i.grab = t('KeyG'); i.hurl = t('KeyR') && !!me.weapon;
-    i.swap = t('KeyZ') || t('Digit1');
+    i.swap = t('KeyZ') || (!this.orders && t('Digit1')); i.pot = t('KeyT');
     i.ride = t('KeyE') && !me.prey && (rides || (this.steed && !me.holding));
     if (rides) this.assist(me, i, x);
     i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && !me.prey && !i.ride && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon && !i.ride;

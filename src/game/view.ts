@@ -14,6 +14,9 @@ import { Figure, loadFigures } from './figure';
 import { Drops, gore, GroundMap, Guts, Loose, Motes, Sparks } from './gore';
 import type { Kit } from './kits';
 import { loadHorses, Steed } from './steed';
+import { Blaze } from './blaze';
+import { loadTuskers, Tusker } from './tusker';
+import { Elephant } from '../sim/elephant';
 import { settled } from './assets';
 import { Place, type PlaceId } from './place';
 
@@ -46,7 +49,7 @@ const CHIP = new THREE.Color(0.34, 0.2, 0.1);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; /** By number, with gaps where a man has left. */ figures: Figure[] = []; private shown: Figure[] = []; private closet = new Map<Kit, Figure[]>(); private rack = new Map<string, { arm: Arm; trail: Trail }[]>(); crowd: Crowd | null = null; kitOf: (id: number) => Kit = () => this.kits[0];
-  private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private steeds: Steed[] = []; private arrows = new Arrows(); private world: World | null = null; private kits: Kit[] = [];
+  private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private steeds: (Steed | Tusker)[] = []; private arrows = new Arrows(); private world: World | null = null; private kits: Kit[] = [];
   private drops = new Drops(); private motes = new Motes(); private sparks = new Sparks(); private guts: Guts[] = []; private loose: Loose[] = []; private feet = new Map<number, number>(); private time = 0;
   private scale = 1; private slow = 0; private fast = 0; quality: Quality = 'high';
   /** Something heard that only the picture side knows about: a helmet on stone, a splash. */
@@ -74,22 +77,23 @@ export class View {
     this.scale = 1; this.resize(); this.finish();
   }
   /** Fetch everything a bout needs before the first frame shows it. */
-  async prepare(kits: Kit[], weapons: string[], horses = false) { await Promise.all([loadFigures(kits), loadArms(weapons), horses ? loadHorses() : null]); await settled(); }
+  async prepare(kits: Kit[], weapons: string[], horses = false, tuskers = false) { await Promise.all([loadFigures(kits), loadArms(weapons), horses ? loadHorses() : null, tuskers ? loadTuskers() : null]); await settled(); }
   /** Put these fighters on the stage. Resolves when they can be drawn without a hitch or a missing picture. */
   /** Siyavash's fire, around whoever it saved. */
+  private blaze: Blaze | null = null; /** Set before a bout in which something may burn. */ burns = false;
   private fire: { mesh: THREE.Mesh; t: number; who: number } | null = null;
   /** Once more, with the crowd: everything that will be worn is shown once, so nothing has to be prepared mid-fight. */
   async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } this.render(); this.stowAll(); }
   async populate(w: World, kits: Kit[]) {
     for (const f of this.shown) f.dispose(); for (const l of this.closet.values()) for (const f of l) f.dispose(); this.closet.clear(); for (const l of this.rack.values()) for (const a of l) a.arm.dispose(); this.rack.clear(); this.shown = []; this.crowd?.dispose(); this.crowd = null; this.kitOf = (i) => this.kits[i % this.kits.length]; for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
     for (const s of this.steeds) s.dispose(); this.steeds = []; this.known = 0;
-    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.meet(); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null;
+    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.meet(); this.blaze?.group.removeFromParent(); this.blaze = this.burns ? new Blaze(this.place, this.motes, (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = Math.sqrt(k / 9) * r * 0.75; this.ground.stamp(x + Math.sin(a) * d, z + Math.cos(a) * d, r * 0.45, 0.9, 1, 0, 0, 0, 0.9); } }) : null; if (this.blaze) this.actors.add(this.blaze.group); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null;
     await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
   private meet() {
     const w = this.world!;
-    while (this.known < w.horses.length) { const h = w.horses[this.known++]; if (h.away) continue; const s = new Steed(h); this.steeds.push(s); this.actors.add(s.group); }
+    while (this.known < w.horses.length) { const h = w.horses[this.known++]; if (h.away) continue; const s = h instanceof Elephant ? new Tusker(h) : new Steed(h); this.steeds.push(s); this.actors.add(s.group); }
     for (let k = this.steeds.length - 1; k >= 0; k--) { const s = this.steeds[k]; if (s.h.away) { s.group.removeFromParent(); s.dispose(); this.steeds.splice(k, 1); } }
     while (this.figures.length < w.fighters.length) { const i = this.figures.length, q = w.fighters[i], kit = this.kitOf(i); this.figures.length++; if (q.gone) continue; let f = this.closet.get(kit)?.pop(); if (f) f.reuse(q); else f = new Figure(q, kit); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures[i] = f; this.shown.push(f); this.actors.add(f.group); }
     for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.clean(); const l = this.rack.get(k.def.id) ?? []; l.push(a); this.rack.set(k.def.id, l); this.arms.delete(k); }
@@ -100,7 +104,7 @@ export class View {
   release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
-    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(kinds); this.crowd = new Crowd(b); this.crowd.detail = this.quality === 'high' ? 26 : 13;
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = this.quality === 'high' ? 26 : 13;
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
     const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [q.shield, q.shield] : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
@@ -115,8 +119,8 @@ export class View {
 
   sync(a: number, dt: number) {
     if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
-    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a);
-    this.arrows.sync(this.world.shafts, a); this.crowd?.sync(this.part, dt, this.camera.position);
+    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a, dt);
+    this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt); this.crowd?.sync(this.part, dt, this.camera.position);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
@@ -182,7 +186,9 @@ export class View {
       case 'hoof': {
         const h = w.horses[e.horse], fx = -Math.sin(h.heading), fz = -Math.cos(h.heading); this.ground.stamp(e.pos.x + fx * 0.03, e.pos.z + fz * 0.03, 0.075, 0.9, 1, 0, 0, 0, 0.8); if (e.hard > 0.25) this.dust(e.pos, 1 + Math.round(e.hard * 3), 0.5 + e.hard * 1.2); else if (Math.random() < 0.3) this.dust(e.pos, 1, 0.4); break;
       }
-      case 'beast': { const s = this.steeds[e.horse]; if (e.stopped) this.sparks.burst(e.pos, 10, 2.4); else if (gore.on && !e.dead) { s.hurt(e.pos, e.harm); this.spray(e.pos, t3.set(rnd(), 0.3, rnd()), 10 + Math.round(24 * Math.min(1, e.harm)), 1.6, -1); if (e.by >= 0) this.smear(e.by, 0.3); } if (e.dead) setTimeout(() => this.dust(e.pos, 22, 1.8), 350); break; }
+      case 'beast': { const s = this.steeds.find((k) => k.h.id === e.horse); if (!s) break; if (e.stopped) this.sparks.burst(e.pos, 10, 2.4); else if (gore.on && !e.dead) { s.hurt(e.pos, e.harm); this.spray(e.pos, t3.set(rnd(), 0.3, rnd()), 10 + Math.round(24 * Math.min(1, e.harm)), 1.6, -1); if (e.by >= 0) this.smear(e.by, 0.3); } if (e.dead) setTimeout(() => this.dust(e.pos, 22, 1.8), 350); break; }
+      case 'blaze': if (e.what === 'burst') this.blaze?.burst(e.pos); break;
+      case 'tusker': if (e.what === 'quake') { for (let k = 0; k < 5; k++) setTimeout(() => this.dust({ x: e.pos.x + rnd(1.6), y: 0.1, z: e.pos.z + rnd(1.6) }, 26, 2.6), 500 + k * 90); } else if (e.what === 'tower') { this.chips(e.pos, 30); setTimeout(() => { this.dust({ ...e.pos, y: 0.1 }, 30, 2); this.chips({ ...e.pos, y: 0.6 }, 40); }, 750); } else if (e.what === 'trunk' && gore.on) this.spray(e.pos, t3.set(rnd(), 0.6, rnd()), 60, 2.6, -1); else if (e.what === 'swat') this.dust(e.pos, 8, 1.2); break;
       case 'trample': this.dust(e.pos, 6, 1); break;
       case 'snap': this.chips(e.pos, 22); break;
       case 'stick': if (e.into === 'ground') this.dust(e.pos, 2, 0.4); else this.chips(e.pos, 3); break;

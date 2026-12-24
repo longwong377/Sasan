@@ -104,7 +104,16 @@ export class Fighter {
   /** Picks his own target; the player keeps whoever he has chosen. */
   auto = true;
   /** Extra force behind every blow; 1 for an ordinary man. */
+  /** Pots of naphtha at the belt. */ pots = 0; tossing = -1;
+  /** How far he has caught, whether he burns, how badly he is burnt and who lit him. */ heat = 0; aflame = 0; burns = 0; private litBy = -1;
+  scorch(k: number, by: number) { if (!this.alive) return; this.heat += k; if (by >= 0) this.litBy = by; if (this.heat > 0.55) { if (this.aflame <= 0) this.emit({ type: 'blaze', what: 'alight', pos: { ...this.pos }, who: this.id }); this.aflame = Math.max(this.aflame, 4.2); } }
+  private burn(dt: number) {
+    this.heat = Math.max(0, this.heat - dt * 0.5); if (this.aflame <= 0) return; const was = this.aflame; this.aflame -= dt * (1 + (this.dodgeT > 0 ? 14 : 0) + (this.crouch > 0.6 ? 1.6 : 0) + (this.phase === 'down' ? 1.2 : 0));
+    if (!this.safe && this.alive) { this.burns += dt * 0.115 * (this.grit < 1 ? 2 : 1); this.vit.shock = Math.min(1.2, this.vit.shock + dt * 0.09); this.stamina = Math.max(0, this.stamina - dt * 0.05); this.wounds.chest = Math.min(0.9, (this.wounds.chest ?? 0) + dt * 0.03); if (this.burns > 1 && !this.dying) { this.lastBy = this.litBy; this.collapse('burned to death'); } }
+    if (was > 0 && this.aflame <= 0) { this.heat = 0; this.emit({ type: 'blaze', what: 'out', pos: { ...this.pos }, who: this.id }); }
+  }
   might = 1;
+  /** How much a man will stand before he has had enough: 1 for those who live by the sword, less for men of the line. */ grit = 1; pain = 0;
   readonly gifts: Gifts = { ...PLAIN };
   /** Weapons at the belt, drawn when the hand is empty. */
   readonly spare: string[] = [];
@@ -300,6 +309,7 @@ export class Fighter {
     const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     this.time += dt; this.phaseT += dt;
     this.riposteT = Math.max(0, this.riposteT - dt);
+    this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
     this.breath += dt * (1.6 + 5 * (1 - this.stamina));
 

@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, mix, mx_noise_float, normalGeometry, output, positionGeometry, screenCoordinate, smoothstep, step, texture as tex, transformNormalToView, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { Battle, Soldier } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
+import { CREW } from '../sim/elephant';
 import { pack, texture, type MeshInfo } from './assets';
 import type { Figure } from './figure';
 import { DARK, FRESH, wet } from './materials';
@@ -44,7 +45,7 @@ class Rank {
     const at = (b: any, r: any, k: number): any => (tex(rows.t) as any).load(ivec2(b.mul(2).add(k).toInt(), r.toInt())), turn = (q: any, v: any): any => v.add(q.xyz.cross(q.xyz.cross(v).add(v.mul(q.w))).mul(2));
     const move = (r: any) => { const a = at(jw.x, r, 0).toVar(), b = at(jw.x, r, 1).toVar(), c = at(jw.y, r, 0).toVar(), d = at(jw.y, r, 1).toVar(); return { p: mix(turn(c, P.mul(d.w)).add(d.xyz), turn(a, P.mul(b.w)).add(b.xyz), jw.z).toVar(), n: mix(turn(c, N), turn(a, N), jw.z).toVar() }; };
     const x = move(F.x), y = move(F.y), p = mix(x.p, y.p, F.z), n = mix(x.n, y.n, F.z), cs = (A.w as any).cos(), sn = (A.w as any).sin(), spin = (v: any): any => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
-    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, 0, A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y, 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); m.normalNode = nn.div(nn.length().max(0.05)).add(folds).normalize();
+    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, A.y.floor().div(100), A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y.fract(), 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); m.normalNode = nn.div(nn.length().max(0.05)).add(folds).normalize();
     const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5), plates = (pb.y.mul(210) as any).sin().mul(0.5).add(0.5).mul((pb.x.mul(130) as any).sin().mul(0.25).add(0.75));
     const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : c.mul(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x))), shade = mix(speck.mul(horse ? 0.2 : 0.3).add(0.85), plates.mul(0.75).add(0.4), smoothstep(0.35, 0.7, Mt.x)); void cloth; const suv: any = shield ? varying((uv() as any).mul(2).sub(1), 'v_suv') : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y))) : q);
     const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
@@ -58,12 +59,14 @@ class Rank {
 }
 const step0 = (g: any) => smoothstep(0.0, 0.02, g);
 
+const tmp = new THREE.Vector3();
 interface Show { clip: string; row: number; from: number; fade: number; hoof: number }
 export class Crowd {
   readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private shows = new Map<Soldier, Show>(); private cloths: THREE.Color[]; detail = 26;
   private dead = new Map<Soldier, { x: number; z: number }>();
   constructor(readonly b: Battle) {
     const kinds = new Map<string, number>(); for (const s of b.men) kinds.set(s.k.id, (kinds.get(s.k.id) ?? 0) + 1);
+    if (b.beasts.length) kinds.set('bowman', (kinds.get('bowman') ?? 0) + b.beasts.length * 3);
     for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length, true, true); }
     if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
   }
@@ -80,6 +83,12 @@ export class Crowd {
       if (!s.riderless) { if (v.fade < 1) r.put(x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
       if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
     }
+    // The crews of the elephants ride along.
+    for (const e of this.b.beasts) CREW.forEach((c, k) => {
+      if (!e.crew[k] || e.dead) return; const B = e.bones[0], p = tmp.copy(c).applyQuaternion(B.q).add(B.p), far = (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 > near2, r = this.ranks.get('bowman')![far ? 1 : 0], h = this.cloths[(e.id * 3 + k) % this.cloths.length]; let clip: Clip, t = 0;
+      if (k === 2) { clip = clips.get('saddlebow:idle')!; p.y -= 1.61; t = e.time * clip.fps + e.id * 9; } else { const u = e.loose[k]; clip = clips.get(u < 1.3 || u > 2.5 ? 'bow:swing' : 'bow:idle')!; t = (u < 1.3 ? 1.3 - u : u > 2.5 ? Math.min(1.99, 1.3 + (3.4 - u)) : e.time) * clip.fps; }
+      const a = clip.loop ? Math.floor(t) % clip.n : Math.min(clip.n - 1, Math.floor(t)), b = clip.loop ? (a + 1) % clip.n : Math.min(clip.n - 1, a + 1); r.put(p.x, Math.max(0, Math.round(p.y * 100)), p.z, e.heading, clip.row + a, clip.row + b, t % 1, 0, h.r, h.g, h.b, 1);
+    });
     for (const [a, b] of this.ranks.values()) { a.end(); b.end(); } this.horses?.end();
   }
   /** A real man is laid among the fallen: keep the very pose he lies in. */
