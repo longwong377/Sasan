@@ -9,6 +9,7 @@ import { Input } from './input';
 import { heroKit } from './kits';
 import { Match, type Man, type Plan } from './match';
 import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
+import { Music } from './music';
 import type { PlaceId } from './place';
 import { arms, fell, gifts, load, newRun, ROAD, save, won, FOES as KINDS, type Meeting, type Opponent, type Run } from './run';
 import { gore, View } from './view';
@@ -17,7 +18,7 @@ import { cap } from './words';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 export const store = { get(k: string) { try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('sasan:' + k, v); } catch { /* private window */ } } };
-const plainGl = params.has('webgl') || store.get('compat') === '1', view = new View($('stage'), plainGl), sound = new Sound(), hud = new Hud(), eye = new Eye(view.camera);
+const plainGl = params.has('webgl') || store.get('compat') === '1', view = new View($('stage'), plainGl), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera);
 const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true };
 const tools = { view, sound, hud, eye, input, slow: () => opt.slow };
 
@@ -129,9 +130,15 @@ sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); r
 view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.armour(p, 0.3 + 0.6 * k, true); } };
 
 // ---- frame
+/** How bad things are for you, 0 to 1. */
+function heat(m: Match) { const f = m.me; let h = 0; for (const o of m.world.enemies(f)) if (o.able) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); h += d < 3 ? 0.42 : d < 5 ? 0.22 : 0.08; if (o.phase === 'windup' || o.phase === 'release') h += 0.14; } return Math.min(1, h + (1 - f.blood) * 0.5 + (1 - Math.min(1, f.vit.wits)) * 0.4); }
+function score(dt: number) {
+  const m = match; if (book.open) { const st = run?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book'); }
+  else if (!playing || paused || !m || m.demo) music.set(paused ? 'off' : 'title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight'); music.frame(playing && m && !m.over ? heat(m) : 0, dt);
+}
 let last = performance.now(), time = 0; const stats = { frame: 0, get sim() { return match?.simMs ?? 0; }, get steps() { return match?.steps ?? 0; } };
 function tick(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; if (!match || busy || book.open) { sound.hush(); return; } const m = match; time += dt;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); if (!match || busy || book.open) { sound.hush(); return; } const m = match; time += dt;
   if (paused) m.still(); else m.frame(dt);
   if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
   if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.fallen.rig.parts.chest.p, time, dt); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
@@ -146,7 +153,7 @@ async function boot() {
   try {
     await view.init(); await demo(); go.disabled = $<HTMLButtonElement>('drill').disabled = $<HTMLButtonElement>('road').disabled = false; labels(); view.renderer.setAnimationLoop(tick); $('hint').textContent = 'Esc pauses';
     // Small window into the running game, for automated checks.
-    Object.assign(window, { duel: { get world() { return match?.world; }, get match() { return match; }, view, stats, input, eye, play, begin, book, get run() { return run; }, set run(r) { run = r; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend }) } });
+    Object.assign(window, { duel: { get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get run() { return run; }, set run(r) { run = r; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend }) } });
   } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }
 }
 void boot();
