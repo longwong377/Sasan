@@ -18,7 +18,7 @@ type Bundle = { at: Record<string, [number, number]>; data: ArrayBuffer }; const
 const within = (name: string) => BUNDLED[name.split('_')[0]];
 async function file(name: string, end: string): Promise<Blob> {
   const g = within(name); if (!g) { const r = await fetch(`${BASE}${name}${end}`); if (!r.ok) throw new Error(`Could not load ${name}`); return r.blob(); }
-  let b = bundles.get(g); if (!b) { b = fetch(`${BASE}${g}.bin`).then(async (r) => { if (!r.ok) throw new Error(`Could not load ${g}`); const data = await r.arrayBuffer(), n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); }
+  let b = bundles.get(g); if (!b) { b = fetch(`${BASE}${g}.json`).then(async (r) => { if (!r.ok) throw new Error(`Could not load ${g}`); const t = atob((await r.text()).slice(1, -1)), raw = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) raw[i] = t.charCodeAt(i); const data = raw.buffer, n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); }
   const { at, data } = await b, q = at[name + end]; if (!q) throw new Error(`Could not find ${name}`); return new Blob([new Uint8Array(data, q[0], q[1])], { type: end === '.webp' ? 'image/webp' : 'application/json' });
 }
 const packs = new Map<string, Promise<Pack>>(), textures = new Map<string, THREE.Texture>(), waits: Promise<unknown>[] = [];
