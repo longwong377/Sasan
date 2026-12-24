@@ -13,7 +13,7 @@ import type { Input } from './input';
 import type { Gifts } from '../sim/fighter';
 import type { PartName } from '../sim/rig';
 import { KITS, type Kit } from './kits';
-import type { PlaceId } from './place';
+import type { PlaceId, Sky } from './place';
 import type { Sound } from './audio';
 import { Battle, type BattlePlan, type Order } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
@@ -22,7 +22,7 @@ import { gore, type View } from './view';
 import { cap, describe, describeClash } from './words';
 
 export interface Man { name: string; /** Naphtha at his belt. */ pots?: number; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
-export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Nobody moves: a portrait. */ still?: boolean; place: PlaceId; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
+export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Nobody moves: a portrait. */ still?: boolean; place: PlaceId; /** The weather. */ sky?: Sky; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
 export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
@@ -35,7 +35,7 @@ export class Match {
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
     const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap ?? 4.4, plan.place), battle = plan.battle ? new Battle(world, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, ranks = plan.battle?.squads.map((q) => KINDS[q.kind]) ?? [];
-    await Promise.all([t.view.enter(plan.place), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
+    await Promise.all([t.view.enter(plan.place, plan.sky), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (plan.still || (i === 0 && plan.mode !== 'demo') ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
     if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].linen = i ? 0 : plan.linen ?? 1; world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;

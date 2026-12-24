@@ -1,6 +1,6 @@
 // Draws the world: the place, the fighters, their weapons, and everything that gets knocked loose.
 import * as THREE from 'three/webgpu';
-import { float, luminance, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { float, luminance, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec3, vec4, equirectUV, texture as textureNode } from 'three/tsl';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { World } from '../sim/world';
 import type { Weapon } from '../sim/rig';
@@ -18,7 +18,7 @@ import { Blaze } from './blaze';
 import { loadTuskers, Tusker } from './tusker';
 import { Elephant } from '../sim/elephant';
 import { settled } from './assets';
-import { Place, type PlaceId } from './place';
+import { Place, type PlaceId, type Sky } from './place';
 
 const { Vector3: V } = THREE;
 import type { Quality } from './place';
@@ -70,11 +70,12 @@ export class View {
   async init() { await this.renderer.init(); this.resize(); }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
 
+  private sky: Sky | undefined;
   /** Go somewhere. Lights, air and reflections all come from the place. */
-  async enter(id: PlaceId) {
-    if (this.place?.id === id) return; const next = await Place.load(id, this.ground, this.quality); await settled();
-    if (this.place) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.sky; this.scene.fog = next.fog; this.renderer.toneMappingExposure = next.look.exposure * this.bright;
-    try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = 1; } catch (e) { console.warn('No reflections:', e); }
+  async enter(id: PlaceId, sky?: Sky) {
+    if (this.place?.id === id && this.sky === sky) return; this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); await settled(); next.weather(sky);
+    if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; { const k = next.air?.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = k ? (textureNode(next.sky, equirectUV()) as any).rgb.mul(vec3(...k)) : null; } this.scene.fog = next.fog; this.setBright(this.bright);
+    try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
   }
   /** Fetch everything a bout needs before the first frame shows it. */
@@ -208,7 +209,7 @@ export class View {
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * (this.quality === 'low' ? 0.8 : 1); this.renderer.setPixelRatio(cap * this.scale); this.renderer.setSize(w, h);
   }
-  private bright = 1; setBright(k: number) { this.bright = k; if (this.place) this.renderer.toneMappingExposure = this.place.look.exposure * k; }
+  private bright = 1; setBright(k: number) { this.bright = k; if (this.place) this.renderer.toneMappingExposure = this.place.look.exposure * (this.place.air?.exposure ?? 1) * k; }
   /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {};
   setQuality(q: Quality) { if (q === this.quality && this.pipe) return; this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
   /** Trade sharpness for smoothness when the machine cannot keep up. */

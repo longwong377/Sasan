@@ -29,6 +29,13 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
   garden: { name: 'The garden of the great house', exposure: 0.98, fog: [0xbccbd2, 30, 220], ground: { soak: 0.35 }, dust: C(0.42, 0.40, 0.34), dusty: 0.06, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 13, grass: { n: 3400, low: C(0.05, 0.10, 0.02), high: C(0.24, 0.40, 0.10), h: 0.16 }, lamps: [], air: 0.35, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.4 },
 };
 interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; water?: number; thin?: number; picture?: string; mesh: MeshInfo }
+/** What the day is like. A place is built for clear weather; these change its light and its air. */
+export type Sky = 'fog' | 'dust' | 'dusk' | 'night';
+interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: number; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
+const SKIES: Record<Sky, Air> = {
+  fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: 0.95, env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0xa67d4c, 7, 82], sun: 0xffc387, share: 0.5, dim: 0.72, env: 0.8, sky: null, exposure: 1 },
+  dusk: { fog: [0x8a4f34, 26, 190], sun: 0xffa062, share: 0.66, dim: 0.46, env: 0.5, sky: [0.80, 0.42, 0.24], exposure: 1.1 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.17, dim: 0.10, env: 0.13, sky: [0.022, 0.034, 0.066], exposure: 1.4 },
+};
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
@@ -47,6 +54,11 @@ const viewTurn: any = uniform(new THREE.Matrix3()).onRenderUpdate(({ camera }: a
 export class Place {
   readonly group = new THREE.Group(); readonly sun: THREE.DirectionalLight; sky!: THREE.Texture; fog: THREE.Fog; private env: THREE.Texture | null = null; private lamps: THREE.Light[] = [];
   private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
+  air: Air | null = null; private dim: any = uniform(1); /** What the sky's light is multiplied by, for water to mirror. */ private tint: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
+  weather(k?: Sky) {
+    const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; this.dim.value = a?.dim ?? 1; if (a?.sky) this.tint.value.set(...a.sky); else this.tint.value.setScalar(a ? 0.7 : 1);
+    this.sun.color.copy(c.sun); if (a) this.sun.color.set(a.sun); this.sun.intensity = c.power * (a?.share ?? 1); this.back = a && a.sky === null ? this.fog.color : null; if (a?.snow && !this.flakes) { this.snowfall(1000); this.flakes = this.group.children.at(-1) as THREE.Mesh; } if (this.flakes) this.flakes.visible = !!a?.snow;
+  }
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
 
   static async load(id: PlaceId, ground: GroundMap, q: Quality) {
@@ -80,7 +92,7 @@ export class Place {
     }
     if (!ground) col = mix(col, col.mul(vec3(0.60, 0.49, 0.37)), smoothstep(1.5, 0, positionWorld.y.add(x.b.mul(0.9))).mul(o.metal || o.gloss || snowy ? 0 : 0.6)).mul(x.b.sub(0.5).mul(0.22).add(1));
     // Soft light from the baked picture; sun and fire are live, with standing shadows from the second picture.
-    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI * this.look.soft), burn = x.g.mul(x.g).mul(K.fire * PI * this.look.burn).mul(this.flick).mul(vec3(1, 0.52, 0.22)), rel: any = positionWorld.xz.sub(this.mid), far = this.look.wide ? this.box * 0.62 : this.look.lamps.length ? 6.5 : 9.6, near = smoothstep(this.look.wide ? this.box * 0.8 : 11, far, max(abs(rel.x), abs(rel.y))); m.lightMapNode = soft.add(ground ? burn.mul(mix(float(1), float(0.35), near)) : burn).mul(ao.mul(0.6).add(0.4));
+    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI * this.look.soft).mul(this.dim), burn = x.g.mul(x.g).mul(K.fire * PI * this.look.burn).mul(this.flick).mul(vec3(1, 0.52, 0.22)), rel: any = positionWorld.xz.sub(this.mid), far = this.look.wide ? this.box * 0.62 : this.look.lamps.length ? 6.5 : 9.6, near = smoothstep(this.look.wide ? this.box * 0.8 : 11, far, max(abs(rel.x), abs(rel.y))); m.lightMapNode = soft.add(ground ? burn.mul(mix(float(1), float(0.35), near)) : burn).mul(ao.mul(0.6).add(0.4));
     (m as any).receivedShadowNode = (s: any) => s.mul(mix(x.r, float(1), near)); // close by, the live shadow is sharper and enough on its own
      (m as any).setupEnvironment = () => null;
     if (ground) marked(ground, o.gloss ? { soak: 0.1 } : this.look.ground, { color: col, normal: vec2(nm.x.mul(2).sub(1), nm.y.mul(-2).add(1)).mul(o.gloss ? 0.25 : 1), rough }, m);
@@ -152,7 +164,7 @@ export class Place {
   private river(o: Surf) {
     const m = new THREE.MeshStandardNodeMaterial(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
     const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = tex(this.sky, vec2((R.z as any).atan(R.x).div(2 * PI).add(0.5), R.y.max(0.01).asin().div(PI).add(0.5)));
-    m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6) as any; return m;
+    m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.mul(this.tint).mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6).mul(this.dim) as any; return m;
   }
   /** On wide ground the live shadows, the grass and the marks underfoot travel with whoever is watched. */
   follow(p: THREE.Vector3, ground: GroundMap) {
@@ -168,9 +180,9 @@ export class Place {
   }
   /** What polished things see: the place itself, from where the fight is. */
   reflections(r: THREE.WebGPURenderer) {
-    const home = this.group.parent, s = new THREE.Scene(); s.background = this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
+    const home = this.group.parent, s = new THREE.Scene(); s.background = this.back ?? this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
     this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
-    for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)); m.needsUpdate = true; } return this.env;
+    for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)).mul(this.dim); m.needsUpdate = true; } return this.env;
   }
   setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); const n = q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
   update(t: number, dt: number, cam: THREE.Camera, motes: Motes) {
