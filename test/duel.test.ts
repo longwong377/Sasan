@@ -70,6 +70,10 @@ describe('defence', () => {
     }
     expect(right).toBeGreaterThanOrEqual(12); expect(wrong).toBeLessThanOrEqual(7);
   });
+  it('a guard in the middle stops nearly every thrust, and one held to the side does not', async () => {
+    let mid = 0, off = 0; for (const weapon of ['sasanian-sword', 'spathion', 'spear']) for (const dist of [1.25, 1.35, 1.42]) { if (!(await exchange({ thrust: true, weapon, dist, guard: [0, 0] })).wounds) mid++; if (!(await exchange({ thrust: true, weapon, dist, guard: [1, 0] })).wounds) off++; }
+    expect(mid).toBeGreaterThanOrEqual(8); expect(off).toBeLessThanOrEqual(5);
+  });
   it('an unguarded thrust lands', async () => { expect((await exchange({ thrust: true })).wounds).toBeGreaterThan(0); });
 });
 

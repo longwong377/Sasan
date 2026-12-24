@@ -7,6 +7,8 @@ from PIL import Image
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 HERE = os.path.dirname(os.path.abspath(__file__)); IRON = ('mail', 'lamellar', 'scale', 'bands')
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); hexa = lambda h: lin(np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.)
 def pack(name):
@@ -38,6 +40,21 @@ def shed(p, over):
     for i, (a, n) in enumerate(zip(p['v'], p['n'])):
         h = T.ray_cast(Vector(a - n * .004), Vector(n), .05); hid[i] = h[0] is not None and Vector(n).dot(h[1]) > -.2
     return p['f'][~hid[p['f']].all(1)]
+def leaves(p):
+    """Which island of the skin picture each point belongs to."""
+    n = len(p['v']); e = np.concatenate([p['f'][:, :2], p['f'][:, 1:]]); return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1]
+def onpaint(p, v, f):
+    """Give a thinned painted thing its picture back: every triangle stays on one island, so front and back never smear together."""
+    isl = leaves(p); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; big = .08; T = cKDTree(np.concatenate([p['v'], p['n'] * big], 1))
+    pick = np.stack([isl[T.query(np.concatenate([v[f].mean(1) * .7 + v[f[:, k]] * .3, fn * big], 1))[1]] for k in range(3)], 1); own = np.array([np.bincount(r).argmax() for r in pick]); trees = {i: np.flatnonzero(isl == i) for i in np.unique(own)}; kd = {i: cKDTree(p['v'][q]) for i, q in trees.items()}
+    seen, V, near, F = {}, [], [], []
+    for t, i in zip(f, own):
+        r = []
+        for q in t:
+            if (q, i) not in seen: seen[q, i] = len(V); V.append(v[q]); near.append(trees[i][kd[i].query(v[q])[1]])
+            r.append(seen[q, i])
+        F.append(r)
+    return np.array(V), np.array(F), np.array(near)
 def thin(p, f, n):
     used, g = np.unique(f, return_inverse=True); v = p['v'][used]; k = np.round(v, 5); _, a, b = np.unique(k, axis=0, return_index=True, return_inverse=True); F = b.ravel()[g.ravel()].reshape(-1, 3); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; F = F[np.unique(np.sort(F, 1), axis=0, return_index=True)[1]]; v2, f2 = M.decimate(v[a], F, max(12, n)) if len(F) > n else (v[a], F)
     q = f2[(f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2])]; _, near = cKDTree(p['v']).query(v2); return v2, q, near
@@ -55,7 +72,9 @@ def make(k, bones, tris):
         c, me, ro = look(p['name'], p, p['o'], p['tint']); v, f, near = thin(p, f, int(tris * share[i] / tot)); j = remap[p['j'][near]].astype(int); add(v, f, p['n'][near], c[near], me[near], ro[near], j, p['w'][near])
     for b, wid in enumerate([k['weapon'], k.get('shield')]):
         if not wid: continue
-        p = piece('w_' + wid); c, me, ro = look('w_' + wid, p, None, 0xffffff); v, f, near = thin(p, p['f'], CAP[wid] if tris > 1000 else CAP[wid] // 3); n = len(v); j = np.zeros((n, 4), int); j[:, 0] = len(bones) + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(v, f, p['n'][near], c[near], me[near], ro[near], j, w, p['uv'][near] if b else None)
+        p = piece('w_' + wid); c, me, ro = look('w_' + wid, p, None, 0xffffff); v, f, near = thin(p, p['f'], CAP[wid] if tris > 1000 else CAP[wid] // 3)
+        if b: v, f, near = onpaint(p, v, f)
+        n = len(v); j = np.zeros((n, 4), int); j[:, 0] = len(bones) + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(v, f, p['n'][near], c[near], me[near], ro[near], j, w, p['uv'][near] if b else None)
     return [np.concatenate(a) for a in (V, F, N, C, X, J, W, UV)]
 def store(P, a):
     v, f, n, c, x, j, w, uv = a; lo, hi = v.min(0), v.max(0); w = np.round(w * 255).astype(int); w[:, 0] += 255 - w.sum(1); s = lambda q: np.round(np.clip(M.to_srgb(q), 0, 1) * 255).astype('u1')

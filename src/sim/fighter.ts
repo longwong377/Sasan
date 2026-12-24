@@ -531,6 +531,8 @@ export class Fighter {
     if (this.cold) return;
     const parts = this.rig.parts, main = this.rig.main, sup = this.support;
     for (const r of main) r.readVel();
+    // Drowning in the first minute because a shield bumped you is nobody's idea of a fight: a player clings to the parapet unless he is thrown over it.
+    if (this.field.drop && !this.auto && !this.heldBy && !this.plunging) for (const r of main) { const out = Math.sign(r.p.x); if (Math.abs(r.p.x) > this.field.x - 0.45 && r.v.x * out > 0) { r.v.x = -0.4 * out; if (r.v.y > 1) r.v.y = 1; } }
     const flying = this.air > 0;
     // Hold the body's weight in proportion to how well it is standing. In the air nothing holds it.
     if (sup > 0 && !flying) {
@@ -896,7 +898,7 @@ export class Fighter {
       // Beat a thrust aside: sweep through it from whichever side our blade is on.
       const mine = m4.copy(hand).addScaledVector(blade, this.weapon!.def.length * 0.4).x;
       if (this.sweep === 0) this.sweep = mine < c.x ? 1 : -1;
-      c.x += this.sweep * (o.phase === 'release' ? 0.28 : -0.12);
+      c.x += this.sweep * (o.phase === 'release' ? 0.44 : -0.12); // tools/thrusts.ts: 0.28 stopped 56 in 100, this 99
     }
     else {
       // Never give ground along the blow's travel: hold the stance's line, pushed slightly into it.

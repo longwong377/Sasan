@@ -33,10 +33,12 @@ export class Stain {
   }
   /** Raise blood to a soft-edged patch of radius r that reaches further along `down`. */
   flood(c: THREE.Vector3, r: number, amount: number, down: THREE.Vector3, reach: number) {
-    const m = this.blood, n = m.n, s = n[0] / BOX.size[0], R = r * reach, at = [c.x, c.y, c.z], w = [down.x, down.y, down.z], lo = at.map((v, i) => Math.max(0, Math.floor((v + Math.min(0, w[i]) * R - r - BOX.lo[i]) * s))), hi = at.map((v, i) => Math.min(n[i] - 1, Math.ceil((v + Math.max(0, w[i]) * R + r - BOX.lo[i]) * s))), k1 = 1 - 1 / reach;
+    const m = this.blood, n = m.n, s = n[0] / BOX.size[0], R = r * reach, at = [c.x, c.y, c.z], w = [down.x, down.y, down.z], lo = at.map((v, i) => Math.max(0, Math.floor((v + Math.min(0, w[i]) * R - r - BOX.lo[i]) * s))), hi = at.map((v, i) => Math.min(n[i] - 1, Math.ceil((v + Math.max(0, w[i]) * R + r - BOX.lo[i]) * s)));
     for (let k = lo[2]; k <= hi[2]; k++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
-      let x = (i + 0.5) / s + BOX.lo[0] - c.x, y = (j + 0.5) / s + BOX.lo[1] - c.y, z = (k + 0.5) / s + BOX.lo[2] - c.z; const t = x * w[0] + y * w[1] + z * w[2]; if (t > 0) { x -= w[0] * t * k1; y -= w[1] * t * k1; z -= w[2] * t * k1; }
-      const d = (x * x + y * y + z * z) / (r * r); if (d >= 1) continue; const q = i + n[0] * (j + n[1] * k), v = amount * 255 * (1 - d * d); if (v > m.data[q]) m.data[q] = v;
+      let x = (i + 0.5) / s + BOX.lo[0] - c.x, y = (j + 0.5) / s + BOX.lo[1] - c.y, z = (k + 0.5) / s + BOX.lo[2] - c.z; const t = x * w[0] + y * w[1] + z * w[2];
+      // It runs in fingers: some threads of cloth carry it twice as far as their neighbours, and none of them quite straight.
+      if (t > 0) { const px = x - w[0] * t, py = y - w[1] * t, pz = z - w[2] * t, wob = 0.012 * Math.sin(t * 34 + c.x * 50), finger = 0.62 + 0.24 * Math.sin((px + wob) * 118 + c.z * 90) * Math.sin((pz + py - wob) * 97 + c.y * 70) + 0.2 * Math.sin((px - pz + wob) * 47 + c.y * 40), kk = t * (1 / (reach * Math.max(0.25, finger)) - 1); x += w[0] * kk; y += w[1] * kk; z += w[2] * kk; }
+      const rag = 1 + 0.22 * Math.sin(x * 71 + y * 53 + c.y * 60) * Math.sin(z * 67 - y * 61 + c.x * 60), d = (x * x + y * y + z * z) / (r * r) * rag * rag; if (d >= 1) continue; const q = i + n[0] * (j + n[1] * k), e = Math.sqrt(d), v = amount * 255 * (1 - e * e * (0.55 + 0.45 * e)); if (v > m.data[q]) m.data[q] = v;
     }
     m.dirty = true;
   }
@@ -55,12 +57,12 @@ const grain = () => texture('t_leather_n', false, true);
 /** Cheap grain in the modelling pose, used to break up every soft edge. */
 const speck = (): any => { const a: any = tex(grain(), bindPos.xy.mul(3.1).add(bindPos.zy.mul(2.3))), b: any = tex(grain(), bindPos.zy.mul(9.7).add(bindPos.xy.mul(7.1))); return a.b.mul(0.6).add(b.b.mul(0.4)); };
 
-function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: number; bias?: number }) {
+function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: number; bias?: number; links?: boolean }) {
   const b: any = (texture3D(stain.blood.t, cell) as any).level(0).r, h: any = (texture3D(stain.hurt.t, cell) as any).level(0), n: any = speck();
-  const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(0.6)).add(opts.bias ?? 0)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
+  const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(1.15)).add(opts.bias ?? 0)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
   const red: any = (mix as any)(FRESH, DARK, thick), grime: any = h.g.mul(0.8).mul(n);
-  const c: any = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : red, run);
-  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.4) : float(0.13).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
+  const c: any = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : opts.links ? red.mul((base as any).dot(vec3(0.3, 0.6, 0.1)).mul(5).min(1.5).add(0.12)) : red, run);
+  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.4) : float(opts.links ? 0.3 : 0.13).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
 }
 /** Tangent-space normal from a map that keeps x and y in red and green. */
 const bent = (t: any, k: any = 1) => t.xy.mul(2).sub(1).mul(k);
@@ -97,7 +99,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
   if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
-  const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1) }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
+  const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
   m.colorNode = Fn(() => {
     If(s.x.greaterThan(0.5), () => { Discard(); });
     const worn = iron ? mix(g.c, g.c.mul(0.45), dent) : mix(g.c, g.c.mul(0.6), dent.mul(0.6));

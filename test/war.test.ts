@@ -15,7 +15,7 @@ const LINES: BattlePlan['squads'] = [{ team: 0, kind: 'spearman', n: 30, x: 0, z
 
 describe('war', () => {
   it('two lines close, fight and lose men without either vanishing at once', async () => {
-    const { b, run } = await field({ squads: LINES }); run(18); const a = b.count(0), z = b.count(1);
+    const { b, run } = await field({ squads: LINES }); run(40); const a = b.count(0), z = b.count(1);
     expect(a + z).toBeLessThan(60); expect(a).toBeGreaterThan(8); expect(z).toBeGreaterThan(8);
   }, 60000);
   it('soldiers near the player get real bodies, and give them back', async () => {

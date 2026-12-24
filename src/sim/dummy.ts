@@ -20,10 +20,13 @@ const DIAGONALS: { name: string; dir: Dir; thrust: boolean }[] = [
   { name: 'low left', dir: [-0.8, 0.5], thrust: false }, { name: 'low right', dir: [0.8, 0.5], thrust: false },
 ];
 
+const inReachOf = (d: number, me: Fighter) => d < 0.52 + me.weapon!.def.length + 0.12;
 export class Dummy implements Mind {
   drill: Drill = 'stand'; line = 0;
   /** Seconds of calm between attacks. */
   pause = 1.5;
+  /** Comes after you when you step out of reach (in the lesson), instead of waiting on his spot. */
+  follows = false;
   private home: { x: number; z: number } | null = null;
   private wait = 1.2; private now = ATTACK_LINES[0];
   constructor(private rng: () => number) {}
@@ -56,6 +59,7 @@ export class Dummy implements Mind {
         }
       } else if (me.phase === 'windup' && me.phaseT < me.windupTime * 0.9) { i.attack = !this.now.thrust; i.thrust = this.now.thrust; }
       [i.dirX, i.dirY] = this.now.dir;
+      if (this.follows && me.phase === 'ready' && !inReachOf(d, me)) { this.home = { x: me.pos.x, z: me.pos.z }; i.moveZ = 0.7; return i; }
       if (me.phase === 'windup' || me.phase === 'release') { if (d > 1.32) i.moveZ = 0.5; return i; }
     }
     // Drift back to its spot, but never by walking into the player.

@@ -8,7 +8,7 @@ import type { SimEvent } from '../sim/types';
 interface Step { title: string; text: (i: Input) => string; need: number; drill?: Drill; line?: number; swing?: (r: SwingReport) => boolean; /** Said when a try was nearly right. */ hint?: (r: SwingReport) => string; heard?: (e: SimEvent, m: Match) => boolean; walk?: boolean }
 const hit = (r: SwingReport) => r.who === 0 && r.hits.length > 0, met = (r: SwingReport) => r.who === 1 && (r.clash === 'parry' || r.clash === 'perfect'), cut = (i: Input) => (i.pad.live ? 'Hold the right trigger, push the right stick' : 'Hold the left mouse button, move the mouse'), guard = (i: Input) => (i.pad.live ? 'Hold the left trigger and push the right stick' : 'Hold the right mouse button and move the mouse');
 const missed = (r: SwingReport) => (r.who === 0 && !r.hits.length ? (r.distance > 1.9 ? 'Too far away. Step in as you swing.' : 'It went past. Let go when he is in front of you.') : '');
-const late = (r: SwingReport) => (r.who !== 1 || met(r) ? '' : !r.guard ? 'Your guard was down.' : r.guard.up < 0.12 ? 'Too late. Raise it as soon as you see the red mark.' : r.guard.off === null ? 'A guard held in the middle only stops thrusts. Move it to the side of the red arc.' : 'Wrong side. Go to the red arc.');
+const late = (r: SwingReport) => (r.who !== 1 || met(r) ? '' : !r.guard ? 'Your guard was down.' : r.guard.up < 0.12 ? 'Too late. Raise it as soon as you see the red mark.' : r.thrust ? 'For the point, keep the guard in the middle.' : r.guard.off === null ? 'A guard held in the middle only stops thrusts. Move it to the side of the red arc.' : 'Wrong side. Go to the red arc.');
 export const STEPS: Step[] = [
   { title: 'Stand up straight', text: (i) => (i.pad.live ? 'Walk round him with the left stick.' : `Walk round him with ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => i.label(k)).join(' ')}. The mouse turns you.`), need: 4, walk: true, drill: 'stand' },
   { title: 'A cut from your right', text: (i) => `${cut(i)} to the left, and let go. The blade goes the way you moved.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x < -0.4, hint: (r) => (r.who === 0 && r.hits.length && r.dir.x > 0.2 ? 'That one came from the other side.' : missed(r)) },
@@ -24,7 +24,7 @@ export const STEPS: Step[] = [
 ];
 export class Lesson {
   at = 0; done = 0; over = false; private said = 0; private note = ''; private walked = 0; private px = 0; private pz = 0; private counted = new Set<SwingReport>(); private guarded = -9; private shown = '';
-  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); this.begin(); }
+  constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); m.dummy!.follows = true; this.begin(); }
   private get step() { return STEPS[this.at]; }
   private begin() { const s = this.step, d = this.m.dummy!; this.done = 0; this.note = ''; if (s.drill) { d.drill = s.drill; d.line = s.line ?? 0; } const p = this.m.me.pos; this.px = p.x; this.pz = p.z; this.walked = 0; for (const r of this.m.measure!.last) if (r) this.counted.add(r); }
   private hit() { this.done++; this.note = ''; this.good(); if (this.done < this.step.need) return; if (this.at + 1 >= STEPS.length) { this.over = true; this.m.heard = null; this.end(); return; } this.at++; this.begin(); }
