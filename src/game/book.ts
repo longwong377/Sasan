@@ -5,6 +5,7 @@ import { FOES } from './people';
 import { ACTS, tale, word } from './scenes';
 import { COUNSEL, fateOf, known, lifeOf, trait, verse } from './cast';
 import * as G from './saga';
+import { apart, portrait } from './likeness';
 import type { Saga } from './saga';
 import type { PartName } from '../sim/rig';
 import { WEAPONS, weaponStats } from '../sim/weapons';
@@ -71,7 +72,6 @@ export class Book {
     return el('aside', 'self', el('h3', '', h.name), el('p', '', `${cap(h.kin)} of the House of ${s.house}, called ${trait(h.trait).name}`), el('p', 'trait', `${trait(h.trait).about} `, el('span', '', trait(h.trait).effect)), dl, gifts);
   }
   /** Two men of one sort have two faces. */
-  private faceOf(foes: G.Opponent[], i: number) { const id = foes[i].face ?? foes[i].id, n = foes.slice(0, i).filter((o) => (o.face ?? o.id) === id).length, more: Record<string, number> = { levy: 4, bully: 3, archer: 2 }, k = n % (more[id] ?? 1); return id + (k ? k + 1 : ''); }
   // ------------------------------------------------------------------ founding a house
   found() {
     const r = this.record(), F = (this.fresh ??= { house: 'burzen', livery: { ...G.HOUSES[0].livery } }), H = G.HOUSES.find((h) => h.id === F.house)!; this.told = null; this.hooks.mirror(F.livery, null, F.house);
@@ -115,7 +115,7 @@ export class Book {
       const aim = { break: 'Break their line.', hold: `Hold for ${w.goal.kind === 'hold' ? w.goal.secs : 0} seconds.`, chief: `Kill ${chief?.name?.replace(/^The /, 'the ') ?? 'their leader'}.`, beast: 'Bring down the elephant.', reach: 'Cut your way through to the far side.' }[w.goal.kind]; const own = w.own.map((o) => `${w.squads[o.i].n} ${G.MEN_NAMES[o.kind]?.[w.squads[o.i].n === 1 ? 0 : 1] ?? o.kind}`);
       kids.push(el('div', 'sides', el('div', '', el('h3', '', 'With you'), el('ul', '', ...list(0).map((t) => el('li', '', cap(t))), ...own.map((t) => el('li', 'own', `${cap(t)} of your own`)), ...(w.beasts ?? []).filter((b) => b.team === 0).map(() => el('li', 'own', 'A war elephant')), ...G.company(s).map((c) => el('li', 'own', c.name)))), el('div', '', el('h3', '', 'Against you'), el('ul', '', ...list(1).map((t) => el('li', '', cap(t))), ...(w.beasts ?? []).filter((b) => b.team === 1).map(() => el('li', '', 'An elephant, out of its mind')), w.engines?.length ? el('li', '', `${cap(num(w.engines.length))} engines throwing fire`) : null, chief ? el('li', '', chief.name) : null))), el('p', 'aim', el('b', '', 'What you must do: '), aim, w.then ? ' After that, it will not go to plan.' : ''), el('p', 'aim', hands.key('Digit1') === 'Back' ? 'Your own men answer to the Back button: follow, hold, advance, charge.' : 'Your own men answer to the keys 1 follow, 2 hold, 3 advance, 4 charge.'));
     } else {
-      kids.push(el('div', 'facesbig', ...foes.map((o, i) => el('figure', '', art('f_' + this.faceOf(foes, i), ''), el('figcaption', '', el('b', '', o.name), el('span', '', cap(o.title)))))), q.says ? el('q', '', word(q.says, s)) : null, el('p', '', foes.length > 1 ? `${cap(num(foes.length))} men at once. Keep them in line, one behind the other.` : f.about)); const co = G.company(s); if (co.length) kids.push(el('p', '', `${co.map((c) => c.name).join(' and ')} will stand with you.`));
+      const faces = apart(foes); kids.push(el('div', 'facesbig', ...foes.map((o, i) => el('figure', '', art(portrait(o.id, faces[i]), ''), el('figcaption', '', el('b', '', o.name), el('span', '', cap(o.title)))))), q.says ? el('q', '', word(q.says, s)) : null, el('p', '', foes.length > 1 ? `${cap(num(foes.length))} men at once. Keep them in line, one behind the other.` : f.about)); const co = G.company(s); if (co.length) kids.push(el('p', '', `${co.map((c) => c.name).join(' and ')} will stand with you.`));
     }
     if (may) { const c = el('input'); c.type = 'checkbox'; c.checked = this.ride; c.addEventListener('change', () => (this.ride = c.checked)); kids.push(el('label', 'check', c, ` Ride ${s.hero.horse!.name}`)); } if (q.ride) kids.push(el('p', '', s.hero.horse ? `You ride ${s.hero.horse.name}.` : 'Someone lends you a horse.'));
     return [this.head(q.title, word(q.text, s)), el('div', 'body', el('div', 'muster', ...kids, this.voices(s, 'before'), this.main(w ? 'To the line' : 'Draw', () => this.hooks.fight(q.ride ? true : may && this.ride))), this.self(s))];

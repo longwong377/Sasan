@@ -110,7 +110,7 @@ def tone(name, p, n, ao, B=None):
         w = lambda q: (lambda t: .0011 * np.abs(np.sin(np.pi * t)) ** .5)((q[:, 1] / .0115 + np.arctan2(q[:, 0], q[:, 2]) / (2 * np.pi))); v = w(p) / .0011; c = C(HIDE) * (.55 + .75 * v + .25 * g)[:, None]; return c, o * 0, np.clip(.62 - .12 * v + .1 * fine, .3, 1), bump(p, n, lambda q: w(q) + .00012 * fbm(q, 300, 2, 34), .0005)
     raise KeyError(name)
 
-def forge(name, parts, W=1024, H=384, file=None, pose=None, bone=None):
+def forge(name, parts, W=1024, H=384, file=None, pose=None, bone=None, paint=False):
     file = file or 'w_' + name
     uv = layout(parts, W, H); k = 0; V, F, N, own = [], [], [], []
     for a, p in enumerate(parts): V.append(p.v); F.append(p.f + k); N.append(p.n); own.append(np.full(len(p.f), a)); k += len(p.v)
@@ -124,6 +124,7 @@ def forge(name, parts, W=1024, H=384, file=None, pose=None, bone=None):
             if len(s): col[i[s]], met[i[s]], ro[i[s]], hh[i[s]] = tone(nm, P[i[s]], h[s], ao[s], p)
     K = np.zeros((H, W), bool); K[r, c] = True
     def im(x): I = np.zeros((H, W, 3), np.float32); I[r, c] = x; return M.dilate(I, K)
+    if paint: print(file, M.save_image(file + '_c', im(M.to_srgb(col)), 84), 'KB'); return
     kb = M.save_image(file + '_c', im(M.to_srgb(col)), 84) + M.save_image(file + '_n', im(np.stack([(hh * Tt).sum(1) * .5 + .5, (hh * Bb).sum(1) * .5 + .5, aa], 1)), 86) + M.save_image(file + '_m', im(np.stack([met, np.clip(ro, 0, 1), 0 * ro], 1)), 80); q = M.Pack(); J = K_ = None
     if pose: Rm, o = pose; m.v = m.v @ Rm.T + o; m.n = m.n @ Rm.T; m.t = m.t @ Rm.T
     if bone: import rigging; J = np.zeros((len(m.v), 4), np.uint8); J[:, 0] = rigging.ID[bone]; K_ = np.zeros((len(m.v), 4), np.uint8); K_[:, 0] = 255
@@ -200,7 +201,46 @@ def roman_face(R):
         c = put(c, step(.80, .815, r), RED); c = put(c, step(.012, .006, np.abs(r - .80)), INK); ray = ((a / (2 * np.pi) * 8 + .5) % 1 - .5) * 2; w = .55 * np.clip((r - .22) / .56, 0, 1); c = put(c, step(.02, .0, np.abs(ray) - w * (1 - np.clip((r - .22) / .56, 0, 1)) * 2.0) * step(.24, .26, r) * step(.79, .77, r), BLUE); c = put(c, step(.33, .315, r), RED); c = put(c, step(.012, .006, np.abs(r - .325)), INK)
         return c, step(.90, 1.0, r) * .3 - .10
     return f
-def board(name, R, dome, face, boss=.066):
+YELLOW, GREEN, BLACK, GOLDP, HIDEC, WHITEC, VIOLET = (np.array(c, float) for c in ((.60, .34, .05), (.045, .14, .06), (.028, .026, .030), (.62, .40, .10), (.24, .125, .058), (.70, .64, .52), (.085, .018, .060)))
+def painted(fn, ground, wear=-.12):
+    """fn(x, y, r, a, put) draws on a disc of radius 1; a runs from the top, clockwise."""
+    def face(R):
+        def f(p):
+            x, y = p[:, 0] / R, p[:, 1] / R; r, a = np.hypot(x, y), np.arctan2(x, y); c = [np.repeat(ground[None], len(p), 0)]
+            def put(k, m): c[0] = mix(c[0], np.repeat(k[None], len(p), 0), np.clip(m, 0, 1))
+            fn(x, y, r, a, put); return c[0], step(.90, 1.0, r) * .3 + wear
+        return f
+    return face
+wedge = lambda v, w, s=.012: step(w + s, w - s, np.abs(v)); ringed = lambda r, a, b, s=.008: step(a - s, a + s, r) * step(b + s, b - s, r)
+def hills(x, y, r, a, put):
+    """The hillmen paint theirs in every colour they can get: bands of teeth, turning."""
+    for lo, hi, n, k1, k2, tw in ((.80, .95, 26, RED, YELLOW, 0), (.60, .80, 18, GREEN, WHITEC, .2), (.40, .60, 14, YELLOW, RED, .1), (.20, .40, 10, WHITEC, BLUE, .3)):
+        u = ((a / (2 * np.pi) + tw / n) * n) % 1; t = np.clip((r - lo) / (hi - lo), 0, 1); band = ringed(r, lo, hi); put(k1, band); put(k2, band * step(-.05, .05, (1 - np.abs(2 * u - 1)) - t))
+        put(BLACK, wedge(r - lo, .006, .005))
+def rebel(x, y, r, a, put):
+    """A black field with a silver moon and a ring of stars: one great house against the king."""
+    put(WHITEC, ringed(r, .885, .915)); m = step(.56, .545, r) * step(.435, .45, np.hypot(x, y - .20)); put(WHITEC, m)
+    n = 12; k = (np.floor(a / (2 * np.pi) * n) + .5) / n * 2 * np.pi; X, Y = x - np.sin(k) * .74, y - np.cos(k) * .74; q = np.arctan2(X, Y) + k; d = np.hypot(X, Y); put(YELLOW, step(.004, -.004, d - .030 - .038 * np.abs(np.cos(q * 2.5)) ** 3))
+    X, Y = x, y - .42; put(YELLOW, step(.004, -.004, np.hypot(X, Y) - .045 - .055 * np.abs(np.cos(np.arctan2(X, Y) * 3)) ** 3))
+def wings(x, y, r, a, put):
+    """The king's own: a pair of wings holding up the moon, gold on violet, in a string of pearls."""
+    put(GOLDP, ringed(r, .80, .815) + ringed(r, .93, .945)); n = 34; u = ((a / (2 * np.pi) * n) % 1 - .5) * 2 * np.pi / n * .872; put(WHITEC, step(.040, .034, np.hypot(u, r - .872)))
+    X = np.abs(x); th = np.arctan2(y + .36, X + .02); R = np.hypot(X, y + .36); span = .74 - .16 * np.clip(th - .5, -1, 1) ** 2 - .16 * np.clip(.55 - th, 0, 1); wing = step(.30, .32, R) * step(1.52, 1.46, th) * step(.02, .08, th); k = 9; f = th / 1.5 * k; tip = .035 * np.abs(np.sin(np.pi * f)); on = wing * step(.006, -.006, R - span - tip) * step(.76, .745, r)
+    put(GOLDP, on); put(VIOLET * .5, on * wedge((f % 1) - .5 + .5 * np.sign(.5 - f % 1), .07, .05) * step(.46, .50, R)); put(RED, on * ringed(R, .44, .475)); put(VIOLET * .5, on * step(.30, .7, np.sin(R * 95) * np.cos(np.pi * f)) * step(.44, .42, R) * .8)
+    put(WHITEC, step(.150, .138, np.hypot(x, y - .44)) * step(.118, .130, np.hypot(x, y - .50))); put(GOLDP, step(.066, .056, np.hypot(x, y - .50)))
+def desert(x, y, r, a, put):
+    """Bare hide, stretched and stitched: rows of thread, and a few lines pressed in with a hot iron."""
+    blot = np.sin(x * 7 + 2 * np.sin(y * 5)) * np.sin(y * 6 + 1.3 * np.sin(x * 4 + 1)); put(HIDEC * .62, step(.2, .9, blot) * .8); put(WHITEC * .8, step(.55, .95, np.sin(x * 4.3 - 1) * np.sin(y * 3.7 + 2)) * .35)
+    for q in (.52, .55, .84): put(BLACK, wedge(r - q, .006, .005) * .8)
+    for q in (.70, .92): put(WHITEC * .8, wedge(r - q, .010, .005) * step(-.1, .2, np.sin(a * (70 if q > .8 else 54))))
+    s = ((a / (2 * np.pi) * 4) % 1 - .5) * 2 * np.pi / 4 * r; put(BLACK, wedge(s, .008, .005) * ringed(r, .55, .84) * .8)
+def chirho(x, y, r, a, put):
+    """The first two letters of a name, as the Emperor's guard carry it at Ravenna."""
+    put(GOLDP, ringed(r, .86, .95)); n = 16; u = ((a / (2 * np.pi) * n) % 1 - .5) * 2 * np.pi / n * .905; put(BLUE, step(.040, .034, np.abs(u) + np.abs(r - .905))); put(WHITEC, ringed(r, .845, .86))
+    w = .050 + .03 * r; bar = wedge(x, .058) * step(.80, .785, np.abs(y)); X = (x + y) * .7071; Y = (x - y) * .7071; bars = np.maximum(bar, np.maximum(wedge(X, .052) * step(.76, .745, np.abs(Y)), wedge(Y, .052) * step(.76, .745, np.abs(X)))); d = np.hypot((x - .10) * 1.05, y - .56); loop = np.maximum(ringed(d, .115, .205), 0) * step(-.01, .02, x); put(GOLDP, np.maximum(bars, loop) * step(.24, .26, r)); put(WHITEC, ringed(r, .235, .27))
+def designs():
+    for n, base, R, dome, boss, fn, g in (('hills', 'shield', .29, .030, .066, hills, RED), ('rebel', 'shield', .29, .030, .066, rebel, BLACK), ('wings', 'shield', .29, .030, .066, wings, VIOLET), ('desert', 'shield', .29, .030, .066, desert, HIDEC), ('chirho', 'scutum', .40, .045, .078, chirho, RED)): board(base, R, dome, painted(fn, g), boss, f'w_{base}_{n}')
+def board(name, R, dome, face, boss=.066, only=None):
     """A round shield: painted hide over boards, metal rim and boss, a bar to hold behind it. The face looks along -z."""
     def fn(x, y, z):
         r = np.sqrt(x * x + y * y + 1e-12); mid = -.052 + dome * (r / R) ** 2; plate = np.maximum(np.abs(z - mid) - .0050, r - R); a = np.arctan2(x, y); rim = np.sqrt((r - R) ** 2 + (z - mid) ** 2) - .0078; k = R * .955
@@ -208,7 +248,7 @@ def board(name, R, dome, face, boss=.066):
         dome_ = np.maximum(np.abs(np.sqrt(x * x + y * y + (z + .036) ** 2 * 1.5) - boss * .92) - .0030, z + .048); fl = np.maximum(np.abs(z + .0585 - dome * (r / R) ** 2) - .0022, r - boss * 1.38); fl = np.maximum(fl, boss * .8 - r); tip = np.sqrt(x * x + y * y + ((z + .1065) / 1.3) ** 2) - .0105
         bar = np.maximum(np.sqrt((x / 1.0) ** 2 + (z * 1.25) ** 2) - .0125 - .002 * np.cos(y * 60), np.abs(y) - .058); foot = np.minimum(slab(x, np.abs(y) - .064, z + .018, .016, .012, .030, .004), slab(x, np.abs(y) - .10, z + .040, .020, .040, .004, .002))
         return {'boards': plate, 'iron': np.minimum(rim, np.minimum(rivet, fl)), 'gold': np.minimum(dome_, tip), 'hide': bar, 'wood': foot}
-    c = Clump((-R - .012, R + .012), (-R - .012, R + .012), (-.125, .020), .0024, 2600, fn, 1.0, label=lambda v, f: np.where(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2] < 0, 0, 1)); c.design = face(R); forge(name, [c], 1024, 1024)
+    c = Clump((-R - .012, R + .012), (-R - .012, R + .012), (-.125, .020), .0024, 2600, fn, 1.0, label=lambda v, f: np.where(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2] < 0, 0, 1)); c.design = face(R); forge(name, [c], 1024, 1024, only, paint=bool(only))
 def shield(): board('shield', .29, .030, persian_face)
 def scutum(): board('scutum', .40, .045, roman_face, .078)
 def bow():

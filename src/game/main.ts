@@ -7,7 +7,7 @@ import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
 import { Hud, row } from './hud';
 import { Input, keyName } from './input';
-import { heroKit } from './kits';
+import { dressed, family, portrait } from './likeness';
 import { progress } from './assets';
 import { Coach, Lesson } from './lesson';
 import { Match, type Plan } from './match';
@@ -39,7 +39,7 @@ const tools = { view, sound, hud, eye, input, slow: () => opt.slow };
 // ---- choices
 const pick = (box: string, name: string, items: [string, string, string][], first: string) => {
   const want = params.get(name) ?? store.get(name), sel = items.some((i) => i[0] === want) ? want : first;
-  $(box).innerHTML = items.map(([v, t, d]) => `<label class="pick"><input type="radio" name="${name}" value="${v}"${v === sel ? ' checked' : ''}><span>${box === 'foes' ? `<img src="assets/d_f_${({ amir: "arab", lancer: "karin" } as Record<string, string>)[v] ?? v}.webp" alt="" loading="lazy">` : ''}<b>${t}</b>${d}</span></label>`).join('');
+  $(box).innerHTML = items.map(([v, t, d]) => `<label class="pick"><input type="radio" name="${name}" value="${v}"${v === sel ? ' checked' : ''}><span>${box === 'foes' ? `<img src="assets/d_${portrait(v, 0)}.webp" alt="" loading="lazy">` : ''}<b>${t}</b>${d}</span></label>`).join('');
 };
 const chosen = (n: string) => (document.querySelector(`input[name=${n}]:checked`) as HTMLInputElement).value, heft = (id: string) => `${weaponStats(WEAPONS[id]).mass.toFixed(1)} kg`;
 pick('weapons', 'weapon', WEAPON_PICKS.map(([v, t, d]) => [v, t, `${d}. ${heft(v)}`]), 'sasanian-sword');
@@ -84,7 +84,7 @@ let demoN = 0; const demo = () => begin(DEMOS[demoN++ % DEMOS.length]);
 const US = () => ({ name: 'you', kit: 'savar', weapon: chosen('weapon'), shield: chosen('off') || undefined, spare: ['spear', 'bow'].includes(chosen('weapon')) ? ['sasanian-sword'] : ['bow'] });
 function duel(): Plan {
   const id = chosen('foe'), f = PEOPLE[id], ride = !!f.mount, me = US(), name = TITLE[id].replace(/^The /, 'the ').replace(/,.*/, '');
-  return { mode: 'fight', place: PLACES[id] ?? 'yard', gap: 4.4, opening: `${cap(name)}. ${ride ? 'Watch the point of his lance' : 'Watch his weapon hand'}`, men: [{ ...me, ...(ride ? { weapon: 'lance', shield: undefined, spare: [me.weapon === 'bow' ? 'sasanian-sword' : me.weapon], mount: { coat: 0, bard: true }, x: 0, z: 26, yaw: 0 } : {}) }, { name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, gifts: f.gifts, bot: f.bot, mount: f.mount, ...(ride ? { x: 2, z: -26, yaw: Math.PI } : {}) }] };
+  return { mode: 'fight', place: PLACES[id] ?? 'yard', gap: 4.4, opening: `${cap(name)}. ${ride ? 'Watch the point of his lance' : 'Watch his weapon hand'}`, men: [{ ...me, ...(ride ? { weapon: 'lance', shield: undefined, spare: [me.weapon === 'bow' ? 'sasanian-sword' : me.weapon], mount: { coat: 0, bard: true }, x: 0, z: 26, yaw: 0 } : {}) }, { name, dress: dressed(id), kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, gifts: f.gifts, bot: f.bot, mount: f.mount, ...(ride ? { x: 2, z: -26, yaw: Math.PI } : {}) }] };
 }
 const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [US(), { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
 const lessonPlan = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.4, men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword' }, { name: 'the dummy', kit: 'levy', weapon: 'spathion' }] });
@@ -105,8 +105,8 @@ const over = () => saga?.stage === 'crowned' || saga?.stage === 'ended', keep = 
 let mirrored = '', standing = false;
 /** The man himself, in his colours, beside the page. */
 function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
-  const H = G.HOUSES.find((h) => h.id === id)!, h = s?.hero, harness = h?.harness ?? [...G.FIRST_HARNESS, ...(H.harness ?? [])], weapon = h?.weapon ?? H.weapon, shield = (h ? h.shield : H.shield) ?? undefined, key = JSON.stringify([l, harness, weapon, shield]); standing = true; if (key === mirrored && match?.plan.still) return; mirrored = key;
-  void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: heroKit(harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
+  const H = G.HOUSES.find((h) => h.id === id)!, h = s?.hero, harness = h?.harness ?? [...G.FIRST_HARNESS, ...(H.harness ?? [])], weapon = h?.weapon ?? H.weapon, shield = (h ? h.shield : H.shield) ?? undefined, key = JSON.stringify([l, harness, weapon, shield, h?.name]); standing = true; if (key === mirrored && match?.plan.still) return; mirrored = key;
+  void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: family(h?.name ?? 'first', s?.house ?? H.name, harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 const book = new Book($('book'), {
   fight: face, changed: (s) => { saga = s; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); keep(); }, found: (id, livery) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); keep(); book.show(saga, null); },

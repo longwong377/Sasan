@@ -5,7 +5,7 @@ import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { World } from '../sim/world';
 import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
-import { Arm, loadArms } from './arms';
+import { Arm, boardOf, loadArms } from './arms';
 import { Arrows } from './arrows';
 import { Crowd, loadCrowd } from './crowd';
 import type { Battle } from '../sim/battle';
@@ -100,8 +100,8 @@ export class View {
     while (this.known < w.horses.length) { const h = w.horses[this.known++]; if (h.away) continue; const s = h instanceof Elephant ? new Tusker(h) : new Steed(h); this.steeds.push(s); this.actors.add(s.group); }
     for (let k = this.steeds.length - 1; k >= 0; k--) { const s = this.steeds[k]; if (s.h.away) { s.group.removeFromParent(); s.dispose(); this.steeds.splice(k, 1); } }
     while (this.figures.length < w.fighters.length) { const i = this.figures.length, q = w.fighters[i], kit = this.kitOf(i); this.figures.length++; if (q.gone) continue; let f = this.closet.get(kit)?.pop(); if (f) f.reuse(q); else f = new Figure(q, kit); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures[i] = f; this.shown.push(f); this.actors.add(f.group); }
-    for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.clean(); const l = this.rack.get(k.def.id) ?? []; l.push(a); this.rack.set(k.def.id, l); this.arms.delete(k); }
-    if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const a = this.rack.get(k.def.id)?.pop() ?? { arm: new Arm(k.def.id), trail: new Trail() }; a.trail.reset(); this.arms.set(k, a); this.actors.add(a.arm.mesh, a.trail.mesh); }
+    for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.clean(); const key = k.def.id + ':' + a.arm.board, l = this.rack.get(key) ?? []; l.push(a); this.rack.set(key, l); this.arms.delete(k); }
+    if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const b = k.def.shield && k.holder >= 0 ? boardOf(k.def.id, this.kitOf(k.holder)?.board) : '', a = this.rack.get(k.def.id + ':' + b)?.pop() ?? { arm: new Arm(k.def.id, b), trail: new Trail() }; a.trail.reset(); this.arms.set(k, a); this.actors.add(a.arm.mesh, a.trail.mesh); }
   }
   private known = 0;
   /** A man has gone back into the ranks, or onto the heap: keep his clothes for the next. */
@@ -110,13 +110,13 @@ export class View {
   async muster(b: Battle, kits: Record<string, Kit>) {
     const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.quality];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
-    const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [q.shield, q.shield] : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
+    const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
   /** A blow lands among men who are only part of the picture. */
   hew(p: { x: number; y: number; z: number; dx: number; dz: number; blunt: boolean; dead: boolean }) { const l = Math.hypot(p.dx, p.dz) || 1; if (gore.on) for (let k = 0; k < (p.blunt ? 5 : 16); k++) this.drops.emit(p, (p.dx / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.6 + Math.random() * 1.6, (p.dz / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.003 + Math.random() * 0.004); if (gore.on && !p.blunt) this.motes.emit(p, { x: p.dx / l, y: 0.3, z: p.dz / l }, this.place.look.mist, 0.06, 0.3, 0.35, 0.5); this.dust({ x: p.x, y: 0.02, z: p.z }, 3, 0.8); }
   clang(x: number, z: number) { if (Math.random() < 0.35) this.sparks.burst({ x: x + rnd(0.3), y: 1.1 + Math.random() * 0.5, z: z + rnd(0.3) }, 5, 2.5); }
   /** Clothes laid out before the battle, so that nobody has to wait for them in the middle of it. */
-  lay(kits: Kit[], weapons: string[]) { const w = this.world!; for (const k of kits) { const f = new Figure(w.fighters[0], k), l = this.closet.get(k) ?? []; l.push(f); this.closet.set(k, l); this.actors.add(f.group); f.sync(1, 0); } for (const id of weapons) { const a = { arm: new Arm(id), trail: new Trail() }, l = this.rack.get(id) ?? []; l.push(a); this.rack.set(id, l); this.actors.add(a.arm.mesh); } }
+  lay(kits: Kit[], weapons: string[]) { const w = this.world!; for (const k of kits) { const f = new Figure(w.fighters[0], k), l = this.closet.get(k) ?? []; l.push(f); this.closet.set(k, l); this.actors.add(f.group); f.sync(1, 0); } for (const key of weapons) { const [id, b = ''] = key.split(':'), a = { arm: new Arm(id, b), trail: new Trail() }, at = id + ':' + b, l = this.rack.get(at) ?? []; l.push(a); this.rack.set(at, l); this.actors.add(a.arm.mesh); } }
   private stowAll() { for (const l of this.closet.values()) for (const f of l) f.group.removeFromParent(); for (const l of this.rack.values()) for (const a of l) a.arm.mesh.removeFromParent(); }
   /** How far the crowd is between two of its own steps. */ part = 1;
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }

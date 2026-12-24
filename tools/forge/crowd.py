@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); IRON = ('mail', 'lamellar', '
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); hexa = lambda h: lin(np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.)
 def pack(name):
     d = json.load(open(f'{M.OUT}/{name}.json')); raw = gzip.decompress(base64.b64decode(d['data'])); T = dict(u8='u1', i8='i1', u16='<u2', i16='<i2', u32='<u4', f32='<f4'); return d['meta'], lambda r: np.frombuffer(raw, T[r[0]], r[2], r[1])
-_p = {}
+_p = {}; WORN = set()
 def piece(name, key='mesh'):
     if name in _p: return _p[name]
     m, g = pack(name); m = m[key]; s = lambda k, lo, hi, n: np.array(lo) + g(m[k]).reshape(-1, n) / 65535. * (np.array(hi) - np.array(lo)); v = s('pos', m['lo'], m['hi'], 3); n = g(m['nrm']).reshape(-1, 4)[:, :3] / 127.
@@ -32,6 +32,8 @@ def look(name, p, o, tint):
         iron = o['tile'] in IRON; mr = mean(f"t_{o['tile']}_m") if iron else (0, o.get('rough', .85)); C = np.repeat(c[None], len(ao), 0); me = np.full(len(ao), mr[0]); ro = np.full(len(ao), mr[1] * (o.get('rough', 1) if iron else 1))
     else:
         C = lin(pic(name + '_c', p['uv'], 8)) * hexa(tint); mm = pic(name + '_m', p['uv'], 8); me, ro = (mm[:, 0], mm[:, 1]) if mm is not None else (np.zeros(len(ao)), np.full(len(ao), .6))
+    if name == 'man':  # brows, lashes and what grows on chin and skull
+        hm = pic('man_h', p['uv'], 2); grown = np.maximum.reduce([hm[:, 0] * .95, hm[:, 1] * (.95 if 'beard' in WORN else .3), hm[:, 2] * (.95 if 'hair' in WORN else .4)]); C = C * (1 - grown)[:, None] + hexa(0x1c120b) * grown[:, None]
     return C * (.45 + .55 * ao)[:, None], me, ro
 def shed(p, over):
     """Drop what the outer layers hide."""
@@ -58,10 +60,14 @@ def onpaint(p, v, f):
 def thin(p, f, n):
     used, g = np.unique(f, return_inverse=True); v = p['v'][used]; k = np.round(v, 5); _, a, b = np.unique(k, axis=0, return_index=True, return_inverse=True); F = b.ravel()[g.ravel()].reshape(-1, 3); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; F = F[np.unique(np.sort(F, 1), axis=0, return_index=True)[1]]; v2, f2 = M.decimate(v[a], F, max(12, n)) if len(F) > n else (v[a], F)
     q = f2[(f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2])]; _, near = cKDTree(p['v']).query(v2); return v2, q, near
-SHARE = dict(man=.16, trousers=.09, boots=.09, tunic=.15, quilted=.14, mail=.14, cuirass=.12, shoulders=.06, vambraces=.05, greaves=.05, longcoat=.18, aventail=.06, neckmail=.06, helm=.09, hair=.06, beard=.04, turban=.08, mask=.06, belt=.03, belt_war=.05, scabbard=.03)
+SHARE = dict(man=.24, trousers=.09, boots=.09, tunic=.15, quilted=.14, mail=.14, cuirass=.12, shoulders=.06, vambraces=.05, greaves=.05, longcoat=.18, aventail=.06, neckmail=.06, helm=.09, hair=.06, beard=.04, turban=.08, mask=.06, belt=.03, belt_war=.05, scabbard=.03)
 CAP = dict(sword=130, spathion=130, spear=110, mace=130, axe=130, lance=90, bow=120, shield=190, scutum=190, dagger=60)
 def make(k, bones, tris):
+    WORN.clear(); WORN.update(q['id'] for q in k['pieces'])
     ps = [dict(piece('man', 'body'), id='man', name='man', o=None, tint=k['skin'])] + [dict(piece('g_' + q['id']), id=q['id'], name='g_' + q['id'], o=q.get('look'), tint=q.get('tint', 0xffffff)) for q in k['pieces']]
+    for p in ps:  # what is worn underneath draws in
+        t = .028 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and any(q['id'] in ('mail', 'quilted') for q in ps) else 0
+        if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - .50) / .12, 0, 1)
     ids = [p['id'] for p in ps]; share = [SHARE.get(i.split('_')[0] if i.startswith('helm') else i, .05) for i in ids]; tot = sum(share); V, F, N, C, X, J, W, UV = [], [], [], [], [], [], [], []; at = 0
     fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values())
     def add(v, f, n, c, me, ro, j, w, uv=None): nonlocal at; UV.append(np.full((len(v), 2), -1.) if uv is None else uv); V.append(v); F.append(f + at); N.append(n); C.append(c); X.append(np.stack([me, ro], 1)); J.append(j); W.append(w); at += len(v)
@@ -70,6 +76,13 @@ def make(k, bones, tris):
         if tris < 1000 and p['id'] in ('belt', 'belt_war', 'scabbard', 'neckmail'): continue
         if not len(f): continue
         c, me, ro = look(p['name'], p, p['o'], p['tint']); v, f, near = thin(p, f, int(tris * share[i] / tot)); j = remap[p['j'][near]].astype(int); add(v, f, p['n'][near], c[near], me[near], ro[near], j, p['w'][near])
+    if tris > 1000:  # eyes, set in open lids
+        import face; r, u = face.BALL if np.isscalar(face.BALL) else .0118, np.linspace(0, 2 * np.pi, 9)[:-1]
+        for s in (-1, 1):
+            e = np.array(face.EYE) * [s, 1, 1]; v = [e + [0, 0, -r * 1.02]]; n = [[0, 0, -1]]; c = [hexa(0x120804)]
+            for q, col in ((.30, 0x1a0c06), (.44, 0x3a1c0c), (.50, 0xb8aa9c), (1.0, 0xc8bcae)):
+                for a in u: d = np.array([np.cos(a) * q, np.sin(a) * q, -np.sqrt(max(0, 1 - q * q))]); v.append(e + d * r); n.append(d); c.append(hexa(col))
+            f = [[0, 1 + (i + 1) % 8, 1 + i] for i in range(8)] + [t for b in range(3) for i in range(8) for t in ([1 + b * 8 + i, 1 + b * 8 + (i + 1) % 8, 1 + (b + 1) * 8 + i], [1 + b * 8 + (i + 1) % 8, 1 + (b + 1) * 8 + (i + 1) % 8, 1 + (b + 1) * 8 + i])]; m = len(v); j = np.zeros((m, 4), int); j[:, 0] = bones.index('head'); w = np.zeros((m, 4)); w[:, 0] = 1; add(np.array(v), np.array(f), np.array(n), np.array(c), np.zeros(m), np.full(m, .15), j, w)
     for b, wid in enumerate([k['weapon'], k.get('shield')]):
         if not wid: continue
         p = piece('w_' + wid); c, me, ro = look('w_' + wid, p, None, 0xffffff); v, f, near = thin(p, p['f'], CAP[wid] if tris > 1000 else CAP[wid] // 3)
@@ -83,4 +96,4 @@ if __name__ == '__main__':
     bones = pack('man')[0]['bones']; want = sys.argv[1:]
     for k in json.load(open(f'{HERE}/kinds.json')):
         if want and k['id'] not in want: continue
-        P = M.Pack(); P.meta['shield'] = k.get('shield'); P.meta['lods'] = [store(P, make(k, bones, t)) for t in (3000, 620)]; print(k['id'], [l['tris'] for l in P.meta['lods']], P.save('c_' + k['id']) // 1024, 'KB', flush=True)
+        P = M.Pack(); sh = k.get('shield'); P.meta['shield'] = sh and (f"{sh}_{k['board']}" if k.get('board') and os.path.exists(f"{M.OUT}/w_{sh}_{k['board']}_c.webp") else sh); P.meta['lods'] = [store(P, make(k, bones, t)) for t in (3600, 620)]; print(k['id'], [l['tris'] for l in P.meta['lods']], P.save('c_' + k['id']) // 1024, 'KB', flush=True)

@@ -13,11 +13,14 @@ export async function loadArms(ids: Iterable<string>) {
   if ([...ids].includes('bow')) await loadArrow();
   await Promise.all([...new Set(ids)].filter((id) => !geos.has(id)).map(async (id) => { const p = await pack('w_' + FILES[id]); geos.set(id, geometry(shape(p, p.meta.mesh))); }));
 }
+/** Shields painted for one army or another; the plain one carries the rosette of the house. */
+const BOARDS = { shield: ['hills', 'rebel', 'wings', 'desert'], scutum: ['chirho'] } as Record<string, string[]>;
+export const boardOf = (id: string, board = '') => (BOARDS[id]?.includes(board) ? board : ''), boardFile = (id: string, board = '') => (boardOf(id, board) ? `w_${FILES[id]}_${board}_c` : undefined);
 const N = new THREE.Vector3(), T = new THREE.Vector3(), D = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 export class Arm {
   readonly mesh: THREE.Mesh; private readonly blood: any = uniform(0); readonly def: WeaponDef;
-  constructor(readonly id: string, tint = 0xffffff) {
-    this.def = WEAPONS[id]; const m = weaponMaterial('w_' + FILES[id], this.def.length, this.blood, tint, this.def.bow ? this.bend : null); m.envMapIntensity = 1.2;
+  constructor(readonly id: string, readonly board = '', tint = 0xffffff) {
+    this.def = WEAPONS[id]; const m = weaponMaterial('w_' + FILES[id], this.def.length, this.blood, tint, this.def.bow ? this.bend : null, boardFile(id, board)); m.envMapIntensity = 1.2;
     this.mesh = new THREE.Mesh(geos.get(id)!, m); this.mesh.castShadow = this.mesh.receiveShadow = true;
     if (this.def.bow) { this.mesh.frustumCulled = false; const g = new THREE.CylinderGeometry(0.0016, 0.0016, 1, 5).translate(0, 0.5, 0), s = new THREE.MeshStandardMaterial({ color: 0xcbbf9e, roughness: 0.8 }); for (let k = 0; k < 2; k++) { const c = new THREE.Mesh(g, s); this.cord.push(c); this.mesh.add(c); } this.nocked = arrowMesh(); this.mesh.add(this.nocked); }
   }
