@@ -8,8 +8,8 @@ import { bent, bindPos, clearView, DARK, facing, FRESH, hardMaterial, lift, wet 
 const { Matrix4: M4, Vector3: V, Quaternion: Q } = THREE;
 /** Bay, chestnut, grey, black, dun: body colour, colour of legs and mane, and how glossy. */
 export const COATS = [
-  { name: 'bay', body: 0x4b2a17, points: 0x0e0907, gloss: 0.5 }, { name: 'chestnut', body: 0x6f3a1f, points: 0x572a16, gloss: 0.5 },
-  { name: 'grey', body: 0xb9b4aa, points: 0x55524e, gloss: 0.55 }, { name: 'black', body: 0x1d1a1b, points: 0x0d0c0d, gloss: 0.36 }, { name: 'dun', body: 0xa98652, points: 0x231910, gloss: 0.5 },
+  { name: 'bay', body: 0x5a321b, points: 0x15100d, gloss: 0.5 }, { name: 'chestnut', body: 0x6f3a1f, points: 0x572a16, gloss: 0.5 },
+  { name: 'grey', body: 0xb9b4aa, points: 0x55524e, gloss: 0.55 }, { name: 'black', body: 0x2b211c, points: 0x14100e, gloss: 0.5 }, { name: 'dun', body: 0xa98652, points: 0x231910, gloss: 0.5 },
 ];
 const geos = new Map<string, THREE.BufferGeometry>();
 export async function loadHorses(bard = true) { await Promise.all(['h_body', 'h_tack', ...(bard ? ['h_bard'] : [])].filter((n) => !geos.has(n)).map(async (n) => { const p = await pack(n); geos.set(n, geometry(shape(p, p.meta.mesh))); })); }

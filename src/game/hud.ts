@@ -66,7 +66,7 @@ export class Hud {
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
-    const me = w.fighters[0], foe = me.foe; $('aim').toggleAttribute('hidden', over);
+    const me = w.fighters[0], foe = me.foe, scene = over || !!me.fin || (me.pinned > 0 && !!me.slayer?.fin); $('aim').toggleAttribute('hidden', scene); if ($('hud').classList.toggle('scene', scene) && me.fin?.foe.alive) $('call').classList.remove('on');
     // How much is left in you: the edges close in as blood and breath go.
     const fade = Math.min(1, Math.max(0, 1 - me.vit.wits) * 0.9 + (1 - me.blood) * 0.5), h = $('hurt'); h.style.opacity = (fade * (0.85 + 0.15 * Math.sin(w.time * 7))).toFixed(3);
     this.mine.show(me, w.time); const look = foe && foe.able && !me.safe && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 14 ? foe : null; $('his').hidden = !look; if (look) { if (look.id !== this.whose) { this.whose = look.id; this.his.fresh(); $('hisname').textContent = cap(this.name(look.id)); } this.his.show(look, w.time); }

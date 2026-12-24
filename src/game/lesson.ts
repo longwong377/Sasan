@@ -73,7 +73,7 @@ export class Tips {
   close() { if (this.now) { this.now = null; this.box.hidden = true; this.box.classList.remove('coach'); } }
   frame(dt: number) {
     const m = this.m, me = m.me; if (m.over || !me.able) { this.close(); return; } this.t += dt;
-    if (this.now) { if (this.t > 11 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 11) this.good(); this.close(); this.rest = 7; } return; }
+    if (this.now) { if (this.t > 8 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 8) this.good(); this.close(); this.rest = 7; } return; }
     if ((this.rest -= dt) > 0 || (me.foe && me.foe.phase === 'windup')) return; const tip = TIPS.find((q) => !this.seen.has(q.id) && q.when(me, m)); if (!tip) { this.rest = 0.3; return; }
     this.now = tip; this.t = 0; this.seen.add(tip.id); this.told([...this.seen].filter(Boolean).join(',')); this.box.classList.add('coach'); this.box.hidden = false; this.box.replaceChildren(el('div', 'now', el('b', '', tip.title)), el('p', '', tip.text(this.input)));
   }

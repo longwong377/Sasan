@@ -44,7 +44,7 @@ export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line
     if (e.bodyTurn > 1.2) bits.push('body turned into it'); else if (e.bodyTurn < -1.2) bits.push('body turned against it');
     return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${shot ? (mine ? '' : 'Shield up, or close in.') : because(e.why, mine)}`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
   }
-  if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name}` : `You took ${name(e.who)}'s ${e.name}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
+  if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name.replace(/^the /, '')}` : `You took ${name(e.who)}'s ${e.name.replace(/^the /, '')}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
   if (e.type === 'splinter') return e.who === me ? { text: 'Your lance flies to pieces', detail: 'Draw something else: wheel or Z.', tone: 'plain' } : { text: `${cap(name(e.who))}'s lance flies to pieces`, detail: '', tone: 'plain' };
   if (e.type === 'split') return e.who === me ? { text: 'Your shield is in pieces', detail: 'Parry with the blade now.', tone: 'bad' } : { text: `${cap(name(e.who))}'s shield is in pieces`, detail: 'Nothing covers that side.', tone: 'good' };
   if (e.type === 'strip') return e.who === me ? { text: 'Your helmet is gone', detail: 'Guard your head.', tone: 'bad' } : { text: `${cap(name(e.who))} lost his helmet`, detail: 'His head is bare.', tone: 'good' };

@@ -378,11 +378,11 @@ def shrub(b, x, z, rx, h, seed=1, rz=None, y=0., flower=None, n=None):
     if flower is not None:
         for i in range(n // 3): a = g.uniform(0, 6.283); e = np.arcsin(g.random() ** .7); d = A(np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)); v = g.uniform(.85, 1.); card(A(x, y, z) + A(d[0] * rx, d[1] * h * .9 + .08, d[2] * rz) * 1.03, d, g.uniform(.13, .20), .5, (v, 0., v * flower))
     b.cards.append((np.array(P), np.array(N), np.array(U, float), np.array(S, float)))
-def bush(b, x, z, r=.45, h=.5, seed=1, y=0., dry=True, n=38):
+def bush(b, x, z, r=.45, h=.5, seed=1, y=0., dry=True, n=84):
     """Camel-thorn and wormwood: a low tangle of grey sprays."""
     g = np.random.default_rng(seed); P, N, U, S = [], [], [], []
     for i in range(n):
-        a = g.uniform(0, 6.283); q = np.sqrt(g.random()); d = A(np.sin(a), 0, np.cos(a)); c = A(x, y + h * (.10 + .75 * g.random() * (1 - .5 * q)), z) + d * r * q * .8; up = A(0, 1, 0) + d * (.35 + .8 * q) + g.normal(0, .12, 3); up /= np.linalg.norm(up); tw = g.uniform(0, 3.14); u = A(np.cos(tw), 0, -np.sin(tw)); s = g.uniform(.30, .62) * h; q_ = g.uniform(.45, .75); k = g.integers(0, 2)
+        a = g.uniform(0, 6.283); q = np.sqrt(g.random()); d = A(np.sin(a), 0, np.cos(a)); c = A(x, y + h * (.10 + .75 * g.random() * (1 - .5 * q)), z) + d * r * q * .8; up = A(0, 1, 0) + d * (.35 + .8 * q) + g.normal(0, .12, 3); up /= np.linalg.norm(up); tw = g.uniform(0, 3.14); u = A(np.cos(tw), 0, -np.sin(tw)); s = g.uniform(.20, .40) * h; q_ = g.uniform(.40, .65); k = g.integers(0, 2)
         Q = [c - u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ + up * s * .7, c - u * s * .5 * q_ + up * s * .7]; P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [A(0, .9, 0) + d * .4] * 6; U += [(k / 4, 0), (k / 4 + .25, 0), (k / 4 + .25, 1), (k / 4, 0), (k / 4 + .25, 1), (k / 4, 1)]; v = g.uniform(.72, 1.); S += [(v, v, .2 * v if dry else v)] * 6
     b.cards.append((np.array(P), np.array(N), np.array(U), np.array(S)))
 def bushes(b, g, n, R0, R1, at=lambda x, z: 0., dry=True, size=(.25, .55)):

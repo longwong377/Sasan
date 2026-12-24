@@ -19,7 +19,7 @@ function kitOut(s: Saga, ride: boolean) {
 }
 /** Everybody in the scene the story has come to, where they stand and what they carry. */
 export function planFor(s: Saga, ride: boolean): Plan {
-  const q = G.sceneOf(s), h = s.hero, w = G.warOf(s), foes = G.opponents(s), mates = G.company(s), up = q.ride || ride, horse = h.horse ?? { coat: 3, bard: false }, many = foes.length > 1 || mates.length > 0;
+  const q = G.sceneOf(s), h = s.hero, w = G.warOf(s), foes = G.opponents(s), mates = G.company(s), up = q.ride || ride, horse = h.horse ?? { coat: 0, bard: false }, many = foes.length > 1 || mates.length > 0;
   const men: Man[] = [{ name: 'you', kit: '', dress: family(h.name, s.house, h.harness, s.livery), ...kitOut(s, up), gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
   const plain = new Set(['levy', 'bully', 'captain', 'arab', 'rebel']);
   const faces = apart(foes);
