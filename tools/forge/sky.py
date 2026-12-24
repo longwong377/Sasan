@@ -6,8 +6,8 @@ import mesh as M
 
 LIGHT = {  # direction of the sun or moon, its colour, its strength
     'yard': ((-9, 6.6, 6), (1.0, .72, .42), 5.2), 'temple': ((-9, 5.4, -7.5), (.50, .66, 1.0), .85), 'vault': ((9, 8.6, 12), (1.0, .82, .58), 6.0),
-    'plain': ((-10, 4.4, -3), (1.0, .77, .52), 4.9), 'town': ((6, 9, -4), (.45, .60, 1.0), .45), 'passage': ((3.4, 9, 4.6), (1.0, .86, .66), 5.4), 'bridge': ((9, 4.6, 6), (1.0, .72, .42), 5.2), 'garden': ((6, 10, 5), (1.0, .93, .80), 6.0)}
-HILLS = {'yard': .85, 'vault': .35, 'plain': .30, 'passage': 1.5, 'bridge': .28, 'garden': .75}
+    'plain': ((-10, 4.4, -3), (1.0, .77, .52), 4.9), 'town': ((6, 9, -4), (.45, .60, 1.0), .45), 'passage': ((3.4, 9, 4.6), (1.0, .86, .66), 5.4), 'bridge': ((9, 4.6, 6), (1.0, .72, .42), 5.2), 'garden': ((6, 10, 5), (1.0, .93, .80), 6.0), 'valley': ((-8, 7.6, 5), (1.0, .90, .74), 5.8), 'shore': ((10, 5.2, -4), (1.0, .82, .60), 5.0), 'mill': ((-7, 6.4, -6), (.50, .66, 1.0), .85)}
+HILLS = {'yard': .85, 'vault': .35, 'plain': .30, 'passage': 1.5, 'bridge': .28, 'garden': .75, 'valley': 1.75, 'shore': .16, 'mill': .4}
 def dirs(W, H):
     u = (np.arange(W) + .5) / W; v = 1 - (np.arange(H) + .5) / H; a = (u - .5) * 2 * np.pi; e = (v - .5) * np.pi; ca = np.cos(e)[:, None]; return np.stack([np.cos(a)[None] * ca, np.repeat(np.sin(e)[:, None], W, 1), np.sin(a)[None] * ca], -1), a, e
 mix = lambda a, b, t: a * (1 - t[..., None]) + b * t[..., None]
@@ -18,8 +18,8 @@ def ridge(a, seed, rough=1.):
 def paint(kind, W=2048):
     H = W // 2; d, a, e = dirs(W, H); s = np.array(LIGHT[kind][0], float); s /= np.linalg.norm(s); mu = (d * s).sum(-1); y = np.clip(d[..., 1], 0, 1); E = np.repeat(e[:, None], W, 1); C = lambda *c: np.array(c, float)
     plane = np.stack([d[..., 0] / (y + .16), np.zeros_like(y), d[..., 2] / (y + .16)], -1)
-    if kind not in ('temple', 'town'):
-        warm = kind in ('yard', 'plain', 'bridge'); top, low = (C(.115, .225, .46), C(.66, .56, .42)) if warm else (C(.17, .31, .56), C(.72, .70, .64)); sky = mix(low, top, 1 - np.exp(-y * (3.0 if warm else 3.6))); sky = sky + C(1., .62, .30)[None, None] * (np.exp(-(1 - mu) * 5) * .30 + np.exp(-(1 - mu) * 38) * .55)[..., None]
+    if kind not in ('temple', 'town', 'mill'):
+        warm = kind in ('yard', 'plain', 'bridge', 'shore'); top, low = (C(.115, .225, .46), C(.66, .56, .42)) if warm else (C(.17, .31, .56), C(.72, .70, .64)); sky = mix(low, top, 1 - np.exp(-y * (3.0 if warm else 3.6))); sky = sky + C(1., .62, .30)[None, None] * (np.exp(-(1 - mu) * 5) * .30 + np.exp(-(1 - mu) * 38) * .55)[..., None]
         w = fb(plane, .9, 3, 5)[..., None] * .7; q = (plane + w) * np.array([1., 1., 2.1]); n = fb(q, .62, 6, 11); n2 = fb(q + s * .32, .62, 5, 11); den = step(.02, .52, n) * step(.015, .20, y) * .85; lit = np.clip(.62 + (n - n2) * 1.5 + .28 * np.exp(-(1 - mu) * 3), 0, 1.25); cl = mix(C(.42, .37, .40), C(1.0, .82, .62) if warm else C(1.0, .94, .84), np.clip(lit, 0, 1)); sky = mix(sky, cl, den * .82)
         for i, (h, base, col, hz) in enumerate(((.105, .030, (.40, .36, .36), .62), (.075, .016, (.30, .25, .21), .40), (.034, .004, (.20, .155, .11), .18))):
             r = base + h * np.clip(ridge(a, 3 + i), 0, 2) * HILLS[kind]; m = step(.0025, -.0015, E - r[None]); f = np.stack([np.cos(a)[None] * np.ones_like(E), E * 9, np.sin(a)[None] * np.ones_like(E)], -1); sh = 1 + .30 * fb(f, 6 + 3 * i, 5, 20 + i) * (1 - hz * .5); c = mix(np.broadcast_to(C(*col), d.shape) * sh[..., None], np.broadcast_to(low * .92, d.shape), np.full(E.shape, hz)); sky = mix(sky, c, m)
@@ -31,7 +31,7 @@ def paint(kind, W=2048):
     if kind == 'town':                                                  # smoke lit from below
         w = fb(plane, .7, 4, 5)[..., None] * 1.1; n1 = fb((plane + w) * np.array([1., 1., 1.5]), .8, 6, 33); den = step(-.25, .40, n1 + .55 * (1 - y)) * .93; glow = np.exp(-y * 3.4); cl = mix(C(.016, .013, .014), C(.62, .19, .045), np.clip(glow * (.55 + .9 * n1) + .03, 0, 1)); sky = mix(sky + star * step(.0, .2, y)[..., None], cl, den); return np.clip(mix(sky, np.broadcast_to(C(.10, .045, .022), d.shape), step(.01, -.03, E)), 0, 1)
     q = plane * np.array([1., 1., 1.7]); n1 = fb(q + fb(plane, .8, 3, 5)[..., None] * .8, .5, 6, 31); den = step(.05, .55, n1) * step(.02, .25, y) * .8; cl = mix(C(.012, .017, .030), C(.17, .23, .36), np.clip(.10 + np.exp(-(1 - mu) * 5) * 1.1 + .25 * n1, 0, 1)); sky = mix(sky + star * step(.0, .1, y)[..., None], cl, den); disc = step(.99994, .99997, mu); face = 1 - .35 * step(-.1, .4, fb((d - s) * 60, 1.1, 4, 6)); sky = mix(sky, np.broadcast_to(C(1., .97, .90), d.shape) * face[..., None], disc)
-    for i, (h, base, hz) in enumerate(((.20, .055, .55), (.13, .020, .25))):
+    for i, (h, base, hz) in enumerate(((.20, .055, .55), (.13, .020, .25)) if kind != 'mill' else ((.05, .012, .55), (.03, .004, .25))):
         r = base + h * np.clip(ridge(a, 7 + i, 1.4), 0, 2) * .72; m = step(.002, -.001, E - r[None]); f = np.stack([np.cos(a)[None] * np.ones_like(E), E * 4, np.sin(a)[None] * np.ones_like(E)], -1); k = fb(f, 5 + 4 * i, 6, 40 + i); k2 = fb(f + np.array([.03, .05, .0]), 5 + 4 * i, 6, 40 + i); rock = step(.05, .30, k); lit = np.clip(.42 + (k - k2) * 5., .08, 1.3); c = mix(np.broadcast_to(C(.105, .145, .23), d.shape) * lit[..., None], np.broadcast_to(C(.013, .018, .030), d.shape), rock * .85); sky = mix(sky, mix(c, np.broadcast_to(C(.030, .044, .078), d.shape), np.full(E.shape, hz)), m)
     return np.clip(mix(sky, np.broadcast_to(C(.030, .042, .070), d.shape), step(.006, -.03, E)), 0, 1)
 if __name__ == '__main__':

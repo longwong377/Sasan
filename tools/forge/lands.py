@@ -2,21 +2,22 @@
 import numpy as np
 from build import A, Build, Frame, arch, rect
 from noise import fbm
-from places import archivolt, altar, band, boulder, brazier, cornice, curtain, cypress, door, ground, jar, ring, rug, shield, spear, turned
+from places import archivolt, altar, band, boulder, brazier, cornice, curtain, cypress, door, ground, jar, ring, rug, shield, spear, turned, ruin
 
 def n2(X, Z, f, o, s): return fbm(np.stack([X, np.zeros_like(X), Z], -1).reshape(-1, 3), f, o, s).reshape(np.shape(X))
-def palm(b, x, z, H=8., seed=1, y=0., lean=.10):
+def palm(b, x, z, H=8., seed=1, y=0., lean=.10, far=False):
     """Date palm: ringed trunk with a slight bend, old boots under a crown of arching fronds."""
     g = np.random.default_rng(seed); t = np.linspace(0, 1, 15); a = g.uniform(0, 6.283); bend = lambda k: A(np.sin(a), 0, np.cos(a)) * lean * H * k ** 2
     th = np.linspace(0, 2 * np.pi, 11); P = []
     for i, k in enumerate(t): r = (.21 - .07 * k + (.10 * np.exp(-k * 14))) * (1.10 if i % 2 else .93); c = A(x, y + k * H, z) + bend(k); P.append(np.stack([c[0] + r * np.sin(th), np.full_like(th, c[1]), c[2] + r * np.cos(th)], 1))
     b.sheet('bark', P, smooth=25., dens=.35); top = A(x, y + H, z) + bend(1.)
-    for i in range(30):
-        q = i * 2.39996 + g.uniform(-.2, .2); up = 1.15 - 1.75 * (i / 30) + g.uniform(-.1, .1); L = g.uniform(2.3, 3.1) * (1 - .15 * (i / 30)); d = A(np.sin(q), 0, np.cos(q)); s = A(np.cos(q), 0, -np.sin(q)); k = np.linspace(0, 1, 9); rib = top + d * (L * k * np.cos(up * (1 - .4 * k)))[:, None] + A(0, 1, 0) * (L * (np.sin(up) * k - .62 * k ** 2.2))[:, None]
+    N_, J_ = (13, 7) if far else (30, 26)                                # seen from a hundred metres, a few broad leaves are enough
+    for i in range(N_):
+        q = i * 2.39996 + g.uniform(-.2, .2); up = 1.15 - 1.75 * (i / N_) + g.uniform(-.1, .1); L = g.uniform(2.3, 3.1) * (1 - .15 * (i / N_)); d = A(np.sin(q), 0, np.cos(q)); s = A(np.cos(q), 0, -np.sin(q)); k = np.linspace(0, 1, 9); rib = top + d * (L * k * np.cos(up * (1 - .4 * k)))[:, None] + A(0, 1, 0) * (L * (np.sin(up) * k - .62 * k ** 2.2))[:, None]
         V, F = [], []
-        for j in range(26):
-            u = .10 + .88 * j / 25; c = np.array([np.interp(u, k, rib[:, m]) for m in range(3)]); c2 = np.array([np.interp(min(1, u + .035), k, rib[:, m]) for m in range(3)]); f = c2 - c; f /= np.linalg.norm(f) + 1e-9; w = .52 * np.sin(np.pi * min(1, u * .92 + .10)) ** .7 + .05
-            for sg in (-1, 1): n = len(V); tip = c + (s * sg * .86 + f * .62 - A(0, .34, 0)) * w; V += [c - f * .022, c + f * .030, tip]; F.append((n, n + 1, n + 2) if sg > 0 else (n + 1, n, n + 2))
+        for j in range(J_):
+            u = .10 + .88 * j / (J_ - 1); c = np.array([np.interp(u, k, rib[:, m]) for m in range(3)]); c2 = np.array([np.interp(min(1, u + .035), k, rib[:, m]) for m in range(3)]); f = c2 - c; f /= np.linalg.norm(f) + 1e-9; w = .52 * np.sin(np.pi * min(1, u * .92 + .10)) ** .7 + .05
+            for sg in (-1, 1): n = len(V); tip = c + (s * sg * .86 + f * .62 - A(0, .34, 0)) * w; wd = 4.5 if far else 1.; V += [c - f * .022 * wd, c + f * .030 * wd, tip]; F.append((n, n + 1, n + 2) if sg > 0 else (n + 1, n, n + 2))
         V = np.array(V); F = np.array(F); b.add('frond', V, F, np.zeros((len(F), 3, 2)) + V[F][..., :2], smooth=10., dens=.12)
 def tent(b, x, z, r=3., h=3.4, mat='tent', seed=1, turn=0., door_=True):
     """Round pavilion: low wall, scalloped eave, peaked roof with a gilt ball."""
@@ -40,6 +41,132 @@ def wall_line(b, x0, x1, z, H, face, seed, holes=(), mat='mudwall', broke=0., de
     g = np.random.default_rng(seed); n = max(3, int((x1 - x0) / .5)); X = np.linspace(x0, x1, n + 1); T = H + .10 * fbm(np.stack([X, X * 0 + seed, X * 0], 1), .9, 3, seed) - broke * np.clip(.5 + 1.4 * fbm(np.stack([X, X * 0 + seed * 3, X * 0], 1), .35, 3, seed + 5), 0, 1) * H * .7
     f = Frame(z, face); b.plate(mat, f, np.concatenate([[(x0, 0)], np.stack([X, T], 1), [(x1, 0)]]), holes, depth=depth, back=True, dens=1.1); return f, T
 
+def poplar(b, x, z, H=11., seed=1, y=0., keep=.45):
+    """Tall narrow tree of the mountain streams: a pale trunk and an upright flame of leaves."""
+    k = len(b.cards); cypress(b, x, z, H, H * .115, seed); P, N, U, S = b.cards[k]; n = len(P) // 6; m = np.repeat(np.random.default_rng(seed).random(n) < keep, 6); c = P.reshape(-1, 6, 3).mean(1).repeat(6, 0); P = c + (P - c) * keep ** -.5; b.cards[k] = ((P + A(0, y, 0))[m], N[m], U[m], S[m])
+def palace(b, x, z, y=0., s=1.):
+    """The White Palace at Ctesiphon from the river side: the great arch between two walls of blind arcades. Seen from far off."""
+    f = Frame((x, y, z), '+z'); W, H = 45. * s, 35. * s; vault = arch(25. * s, 13. * s, 16.5 * s, 30, 'parabola'); holes = [vault]
+    for i, (y0, h, w, n) in enumerate(((1.5, 7.2, 4.4, 5), (10.6, 5.2, 3.0, 7), (17.6, 4.2, 2.4, 8), (23.6, 3.2, 2.0, 9), (28.6, 2.6, 1.8, 10))):
+        for q in (-1, 1): c = np.linspace(15.6, 42.6, n) if y0 < 28 else np.linspace(14.6, 43., n); holes += [(arch(w * s, (h - w * .5) * s, w * .5 * s, 8, base=0., x=q * u * s) + [0, y0 * s]) for u in c]
+    b.plate('white', f, np.array([(-W, 0), (-W, H * .97), (-W * .3, H), (W * .3, H), (W, H * .97), (W, 0)]), holes, depth=1.6 * s, back=False, dens=.10); b.plate('white', f, rect(-W, -12.4 * s, 0, H * .97), w=-1.6 * s, dens=.05); b.plate('white', f, rect(12.4 * s, W, 0, H * .97), w=-1.6 * s, dens=.05)
+    v = np.asarray(vault); b.sheet('white', [f.at(v[:, 0], v[:, 1], -1.6 * s), f.at(v[:, 0], v[:, 1], -46. * s)], flip=True, smooth=50., dens=.06); b.plate('brick', f, v, w=-46. * s, dens=.05)
+    for q in (-1, 1): b.box('white', tuple(sorted((x + q * W, x + q * (W + .1)))), (y, y + H * .97), (z - 46 * s, z), '-y', dens=.05)
+    b.box('white', (x - W, x + W), (y + H * .955, y + H * .97), (z - 46 * s, z - 1.7 * s), dens=.04)
+    for y0 in (9.4, 16.6, 22.6, 27.8, 33.2):
+        for q in (-1, 1): a, c = sorted((q * 12.9 * s, q * W)); b.plate('white', f, rect(a, c, y0 * s, (y0 + .55) * s), depth=.5 * s, w=.5 * s, dens=.08)
+def citywall(b, x0, x1, z, H, y=lambda x, z: 0., seed=1):
+    """Mud-brick wall with round towers, a long way off."""
+    X = np.arange(x0, x1 + 1, 16.); f = Frame((0, 0, z), '+z'); n = len(X); Y = np.array([y(q, z) for q in X])
+    for i in range(n - 1): b.plate('mudwall', f, np.array([(X[i], Y[i] - 2), (X[i], Y[i] + H), (X[i + 1], Y[i + 1] + H), (X[i + 1], Y[i + 1] - 2)]), dens=.06); b.merlons('mudwall', f, X[i] + 2.4, X[i + 1] - 2.4, min(Y[i], Y[i + 1]) + H - .1, w=1.5, h=1.3, gap=.8, d=.6, steps=2)
+    for a, q in zip(X, Y): b.lathe('mudwall', [(2.5, -2), (2.35, H + 1.6), (2.6, H + 1.7), (2.6, H + 2.7), (.0, H + 2.7)], (a, q, z), 12, dens=.08)
+def fold(b, pts, H=.85, seed=1, y=lambda x, z: 0.):
+    """Dry-stone wall of a sheepfold, fallen in places."""
+    g = np.random.default_rng(seed)
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        L = np.hypot(x1 - x0, z1 - z0); n = int(L / .52)
+        for i in range(n):
+            t = (i + .5) / n; top = H * (.55 + .45 * np.sin(t * 9 + seed) ** 2)
+            for k in range(max(1, int(top / .30))): x, z = x0 + (x1 - x0) * t + g.normal(0, .06), z0 + (z1 - z0) * t + g.normal(0, .06); b.box('rock', (x - g.uniform(.24, .33), x + g.uniform(.24, .33)), (y(x, z) + k * .29 - .06, y(x, z) + k * .29 + .25), (z - g.uniform(.18, .26), z + g.uniform(.18, .26)), turn=np.arctan2(-(z1 - z0), x1 - x0) + g.normal(0, .16), bevel=.05, dens=.25)
+def chahartaq(b, x, z, y=0., s=1.):
+    """Old fire-house on a knoll: four piers, four arches and what is left of the dome."""
+    R = 3.6 * s; H = 5.0 * s
+    for face, o in (('+z', (x, y, z + R)), ('-z', (x, y, z - R)), ('+x', (x + R, y, z)), ('-x', (x - R, y, z))): f = Frame(o, face); b.plate('patchy', f, rect(-R, R, -1.5, H), [arch(3.4 * s, 1.9 * s, 1.75 * s, 16, base=-1.4)], depth=1.15 * s, back=True, dens=.35)
+    b.box('patchy', (x - R, x + R), (y + H - .02, y + H + .25 * s), (z - R, z + R), dens=.2); t = np.linspace(.12, 1.0, 9) * np.pi / 2; b.lathe('patchy', [(R * .86, 0), (R * .86, .5 * s)] + [(R * .84 * np.cos(q), .5 * s + R * .92 * np.sin(q)) for q in t[:6]] + [(R * .74 * np.cos(q), .5 * s + R * .84 * np.sin(q)) for q in t[5::-1]] + [(R * .72, 0)], (x, y + H + .2 * s, z), 26, dens=.3)
+def valley():
+    """High pasture in Azerbaijan in early summer: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""
+    b = Build(); b.cards = []; g = np.random.default_rng(12)
+    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2))
+    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'pasture', 230., 60., 40, wave)
+    chahartaq(b, -78, -26, at(-78, -26) - .2, 1.15)
+    for i, (x, z, r, h, m) in enumerate(((-8, 68, 4.4, 5.0, 'tentr'), (4, 72, 5.4, 6.0, 'tentr'), (16, 67, 3.6, 4.0, 'tent'), (-20, 70, 3.4, 3.8, 'tent'), (28, 73, 3.4, 4.0, 'tentr'), (-10, -70, 3.6, 3.8, 'tentb'), (2, -73, 4.6, 5.0, 'tentb'), (14, -69, 3.4, 3.6, 'tent'), (-24, -72, 3.4, 3.8, 'tent'), (27, -72, 3.2, 3.6, 'tentb'))): tent(b, x, z, r, h, m, i, .4 * i)
+    for x in (-12, 0, 11): banner(b, x, 61., 6.2, 'silk', '-z', 1.3, 3.0); banner(b, x + 2, -61.5, 6.0, 'veil', '+z', 1.2, 2.4)
+    for i in range(26): z = -62 + 5.1 * i + g.uniform(-1.6, 1.6); x = 66 + 3.5 * np.sin(z * .07) + g.uniform(-1.4, 1.4); poplar(b, x, z, g.uniform(8.5, 14), i + 1, at(x, z) - .1)
+    for i in range(7): x, z = -64 - g.uniform(0, 8), 26 + 5 * i + g.uniform(-1, 1); poplar(b, x, z, g.uniform(8, 12), i + 40, at(x, z) - .1)
+    fold(b, ((58, -40), (61, -52), (74, -50), (76, -38)), seed=2, y=at); fold(b, ((-58, 52), (-63, 60), (-74, 56)), seed=5, y=at)
+    for i in range(46): t = g.uniform(0, 6.283); R = g.uniform(60, 105); x, z = R * np.sin(t), R * np.cos(t); boulder(b, x, z, g.uniform(.5, 2.6) * (1.5 if abs(x) > 80 else 1), i + 60) if at(x, z) < .6 else None
+    for i, (x, z, r) in enumerate(((-61, -6, 1.7), (-64, -2, 1.1), (60, 14, 1.4), (62, 18, .8), (-59, 38, 1.2), (59, 42, 1.6))): boulder(b, x, z, r, i + 20)
+    cart(b, 47, 50, .9); litter(b, g, 30, 28, 54); b.fires = [(x, .05, z, .6) for x, z in ((-14.5, 63), (9, 64), (-5, -65), (8, -66))]
+    return b
+
+def boat(b, x, z, turn=0., L=6.5, y=0., mast=False, seed=1):
+    """River boat, tarred outside, drawn up on the bank: a deep plank hull with ribs and thwarts."""
+    c, s = np.cos(turn), np.sin(turn); u = np.linspace(-1, 1, 15); q = np.linspace(-1, 1, 9); W = .95 * (1 - np.abs(u) ** 2.6) ** .8 + .015; H = .72 + .55 * np.abs(u) ** 2.4; K = .32 * np.abs(u) ** 3
+    for k, (g_, flip) in enumerate(((1., False), (.93, True))):
+        P = np.array([[(w * g_ * np.sign(j) * abs(j) ** .62, k0 * (1 if not k else 1) + (h - k0) * abs(j) ** 2.1 + .05 * k, a * L / 2 * (g_ ** .4)) for j in q] for a, w, h, k0 in zip(u, W, H, K)]); X, Y, Z = P[..., 0], P[..., 1], P[..., 2]; b.sheet('wood', np.stack([x + X * c + Z * s, y + Y, z - X * s + Z * c], -1), flip=flip, smooth=40., dens=.5)
+    at = lambda a, w: (x + a * c + w * s, z - a * s + w * c)
+    for w in (-.45, .05, .5): p = at(0, w * L / 2); hw = .9 * (1 - abs(w) ** 2.6) ** .8; b.box('wood', (p[0] - hw, p[0] + hw), (y + .46, y + .51), (p[1] - .13, p[1] + .13), turn=turn, bevel=.01, dens=.4)
+    if mast: p = at(0, .4); b.lathe('wood', [(.07, 0), (.05, 4.6), (.0, 4.65)], (p[0], y + .1, p[1]), 8, dens=.3)
+    for w in (-.8, .8): p = at(.3 * np.sign(w), w); b.box('wood', (p[0] - .03, p[0] + .03), (y + .62, y + .68), (p[1] - 1.5, p[1] + 1.5), turn=turn + .15 * w, dens=.3)
+def reeds(b, x, z, r=1.4, n=26, H=2.3, seed=1, y=0.):
+    """A stand of river cane."""
+    g = np.random.default_rng(seed); V, F = [], []
+    for i in range(n):
+        a, d = g.uniform(0, 6.283), r * np.sqrt(g.random()); p = A(x + d * np.sin(a), y - .1, z + d * np.cos(a)); h = H * g.uniform(.65, 1.1); l = A(g.normal(0, .16), 1, g.normal(0, .16)); t = g.uniform(0, 3.14); w = A(np.cos(t), 0, np.sin(t)) * .022; k = len(V); V += [p - w, p + w, p + l * h]; F += [(k, k + 1, k + 2), (k + 1, k, k + 2)]
+        for j in range(3): u = g.uniform(.3, .85); e = g.uniform(0, 6.283); o = p + l * h * u; q = o + A(np.sin(e) * .42, .30, np.cos(e) * .42) * g.uniform(.7, 1.2); s = A(np.cos(e), 0, -np.sin(e)) * .024; k = len(V); V += [o - s, o + s, q]; F += [(k, k + 1, k + 2), (k + 1, k, k + 2)]
+    V = np.array(V); F = np.array(F); b.add('frond', V, F, np.zeros((len(F), 3, 2)) + V[F][..., :2], smooth=10., dens=.12)
+def litter(b, g, n, R0, R1, at=lambda x, z: 0.):
+    """What an army leaves lying about: broken shafts, pegs, a wheel, dropped sacks. Low enough to walk over."""
+    for i in range(n):
+        t = g.uniform(0, 6.283); R = g.uniform(R0, R1); x, z = R * np.sin(t), R * np.cos(t); y = at(x, z); a = g.uniform(0, 3.14); k = g.integers(0, 5)
+        if k < 2: L = g.uniform(.5, 1.3); b.box('wood', (x - .013, x + .013), (y + .003, y + .027), (z - L / 2, z + L / 2), turn=a, dens=.4)
+        elif k == 2: b.lathe('tent', [(.0, 0), (.26, .02), (.30, .12), (.20, .24), (.07, .28), (.09, .34), (.0, .35)], (x, y, z), 10, smooth=40., dens=.4)
+        elif k == 3: [boulder(b, x + g.normal(0, .3), z + g.normal(0, .3), g.uniform(.05, .13), i * 3 + j) for j in range(3)]
+        else: b.box('wood', (x - .2, x + .2), (y, y + .03), (z - .06, z + .06), turn=a, bevel=.01, dens=.4)
+
+def shore():
+    """Low bank of a great river: boats drawn up behind one army, date gardens behind the other, a walled town over the water."""
+    b = Build(); b.cards = []; g = np.random.default_rng(21)
+    def bank(X, Z): c = -61. + 3.4 * np.sin(X * .045) + 1.6 * np.sin(X * .13 + 1); d = np.clip((c - Z) / 7., 0, 1); s = np.maximum(np.maximum(np.abs(X), Z) - 58., 0.); return -2.6 * d * d * (3 - 2 * d) + (1 - d) * (4.5 * (1 - np.exp(-(s / 50.) ** 1.4)) * (.4 + np.clip(.5 + n2(X, Z, .018, 4, 5), 0, 2)) + .4 * np.clip(s / 18, 0, 1) * n2(X, Z, .06, 3, 6))
+    at = lambda x, z: float(bank(np.array([x * 1.]), np.array([z * 1.]))[0])
+    x = np.linspace(-57, 57, 58); X, Z = np.meshgrid(x, np.linspace(57, -57, 58)); b.sheet('silt', np.stack([X, np.minimum(bank(X, Z), 0), Z], -1), np.stack([X, -Z], -1), dens=1.7)
+    xo = np.concatenate([np.linspace(-230, -57, 26), np.linspace(-57, 57, 30)[1:-1], np.linspace(57, 230, 26)])
+    for zs, xs in ((np.linspace(230, 57, 22), xo), (np.linspace(-57, -74, 14), xo)): X, Z = np.meshgrid(xs, zs); b.sheet('silt', np.stack([X, bank(X, Z), Z], -1), np.stack([X, -Z], -1), smooth=60., dens=.35)
+    for xs in (np.linspace(-230, -57, 26), np.linspace(57, 230, 26)): X, Z = np.meshgrid(xs, np.linspace(57, -57, 24)); b.sheet('silt', np.stack([X, bank(X, Z), Z], -1), np.stack([X, -Z], -1), smooth=60., dens=.35)
+    X, Z = np.meshgrid(np.linspace(-260, 260, 30), np.linspace(-58, -236, 16)); b.sheet('water', np.stack([X, X * 0 - .62, Z], -1), np.stack([X, Z], -1), dens=.1)
+    X, D = np.meshgrid(np.linspace(-260, 260, 60), np.linspace(0, 1, 8)); Z = -205 - D * 70 + 5 * np.sin(X * .03); b.sheet('silt', np.stack([X, -1.4 + 4.2 * np.clip(D * 3, 0, 1) ** .7 + 2 * D, Z], -1), np.stack([X, -Z], -1), smooth=60., dens=.1)
+    citywall(b, -70, 122, -236, 13, lambda x, z: 2.6)
+    for i, (x, y0, w, h) in enumerate(((-40, 9, 16, 12), (-6, 9, 26, 17), (34, 8, 14, 11), (66, 9, 20, 14), (96, 8, 12, 9))): b.box('white', (x - w / 2, x + w / 2), (y0, y0 + h), (-262, -246), dens=.05); b.lathe('white', [(w * .32, 0), (w * .30, w * .12)] + [(w * .30 * np.cos(q), w * .12 + w * .30 * np.sin(q)) for q in np.linspace(.15, np.pi / 2, 6)], (x, y0 + h, -254), 16, dens=.06) if i % 2 else None
+    for i, (x, z, t, m) in enumerate(((-44, -60.5, .15, 0), (-36, -59.6, -.2, 1), (-27, -61.5, .1, 0), (-16, -61, .3, 0), (-6, -62.5, -.1, 1), (5, -61.2, .22, 0), (15, -59.5, -.3, 0), (27, -58.8, .05, 1), (38, -59.6, .2, 0), (49, -61.6, -.15, 0))): boat(b, x, z, t, g.uniform(5.6, 7.4), max(at(x, z), -.6) - .06, bool(m), i)
+    for i, (x, z, t) in enumerate(((-22, -78, 1.2), (12, -86, 1.8), (41, -96, 1.4), (-52, -104, 1.7))): boat(b, x, z, t, 7., -.82, True, i)
+    for i in range(30): x = g.uniform(-110, 110); z = -61.5 + 3.4 * np.sin(x * .045) + g.uniform(-2.5, .8); reeds(b, x, z, g.uniform(.9, 2.2), 22, g.uniform(1.7, 2.7), i, at(x, z)) if abs(x) > 52 or g.random() < .25 else None
+    for i in range(20): x = g.uniform(-90, 90); z = g.uniform(64, 104); palm(b, x, z, g.uniform(7.5, 11.5), i + 2, at(x, z) - .1, far=z > 78)
+    for i, (x, z, H) in enumerate(((-62, -20, 9), (-65, -15, 7.6), (-61, 24, 8.6), (63, 6, 9.4), (67, 11, 8), (61, 36, 7.8), (-68, 44, 10), (64, -38, 8.8))): palm(b, x, z, H, i + 60, at(x, z) - .1)
+    for i, (x, z, r_, h, m) in enumerate(((-9, 66, 4.4, 5.0, 'tentr'), (3, 70, 5.4, 6.0, 'tentr'), (15, 66, 3.6, 4.0, 'tent'), (-22, 69, 3.4, 3.8, 'tent'), (27, 71, 3.4, 4.0, 'tentr'))): tent(b, x, z, r_, h, m, i, np.pi)
+    for x in (-14, -3, 9): banner(b, x, 60.5, 6.2, 'silk', '-z', 1.3, 3.0); banner(b, x + 3, -56.5, 5.6, 'veil', '+z', 1.1, 2.2)
+    for x0, z0, x1, z1, s in ((58, -30, 60, 30, 3), (-59, -40, -60, 10, 4)):                        # field walls along the date gardens
+        n = int(abs(z1 - z0) / 6); [ruin(b, Frame((x0 + (x1 - x0) * k / n, 0, 0), '-x' if x0 > 0 else '+x'), *sorted((( z0 + (z1 - z0) * k / n), (z0 + (z1 - z0) * (k + 1) / n))), (1.0, 1.3, .7), .45, 'mudwall', s + k, .25, .3) for k in range(n)]
+    litter(b, g, 40, 24, 52); cart(b, 46, 47, .7); cart(b, -40, -49, 2.0); b.fires = [(x, .05, z, .6) for x, z in ((-15, 62.5), (8, 63), (-20, -54), (22, -54.5))]; return b
+
+def mill():
+    """A water-mill outside Merv by moonlight: a mud-brick mill-house, its feed tower and canal, millstones, sacks, one lamp."""
+    b = Build(); b.cards = []; g = np.random.default_rng(31); ground(b, 'yardmud', 120., 13., 26, lambda X, Z: 2.2 * (1 - np.exp(-(np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 16, 0) / 34.) ** 1.5)) * (.4 + np.clip(.5 + n2(X, Z, .03, 3, 4), 0, 2)))
+    # mill-house: barrel-vaulted, one door, one lit window
+    f = Frame((0, 0, -11.4), '+z'); d = arch(1.5, 1.75, .75, 14); w = arch(.55, .5, .28, 10, base=0) + [2.6, 1.5]; t = np.linspace(np.pi, 0, 19); gable = np.concatenate([[(-4.6, 0)], [(-4.6, 3.1)], np.stack([4.6 * np.cos(t), 3.1 + 2.7 * np.sin(t)], 1)[1:-1], [(4.6, 3.1)], [(4.6, 0)]]); b.plate('mudwall', f, gable, [d, w], depth=.7, back=True, dens=1.2); archivolt(b, f, d, 'rose', .26, .05); door(b, Frame((0, 0, -11.85), '+z'), 0, 1.5, 2.45)
+    e = np.stack([4.6 * np.cos(t), 3.1 + 2.7 * np.sin(t)], 1); b.sheet('mudwall', [[(x, y, z) for x, y in e] for z in (-11.4, -22.)], smooth=50., flip=False, dens=.7); [b.box('mudwall', tuple(sorted((s * 4.6, s * 5.1))), (0, 3.2), (-22, -11.4), '-y', bevel=.05, dens=.7) for s in (-1, 1)]; b.plate('ember', Frame((0, 0, -12.05), '+z'), rect(2.2, 3.0, 1.45, 2.4), dens=.2)
+    for s in (-1, 1): b.box('mudwall', tuple(sorted((s * 3.4, s * 4.7))), (0, .42), (-11.4, -10.9), '-y', bevel=.04, dens=.8)
+    # feed tower and channel on arches from the west, tail-race under the yard wall
+    b.lathe('ashlar', [(1.55, 0), (1.35, 3.9), (1.5, 4.0), (1.5, 4.3), (1.1, 4.3), (1.1, 3.6), (.0, 3.6)], (-7.6, 0, -15.6), 22, dens=.8); f = Frame((0, 0, -14.9), '+z'); b.plate('ashlar', f, np.array([(-46, -.3), (-46, 4.4), (-8.6, 4.2), (-8.6, -.3)]), [arch(2.6, 1.9, 1.3, 14, base=-.2, x=-12.2 - 4.2 * i) for i in range(8)], depth=1.5, back=True, dens=.5)
+    b.sheet('water', [[(-46, 4.32, z), (-7.6, 4.1, z)] for z in (-15.15, -16.15)], dens=.2); b.sheet('water', [[(-6.5, 4.02, -15.2), (-6.3, .1, -15.0)], [(-6.5, 4.02, -14.6), (-6.3, .1, -14.4)]], dens=.2)
+    X, Z = np.meshgrid(np.linspace(-26, -11.6, 14), np.linspace(-11.0, -13.6, 4)); b.sheet('water', np.stack([X, X * 0 + .06, Z], -1), np.stack([X, Z], -1), dens=.3); [b.box('ashlar', (-26, -11.4), (0, .34), (z - .22, z + .22), '-y', bevel=.04, dens=.5) for z in (-10.8, -13.8)]
+    # yard walls, broken here and there
+    ruin(b, Frame((-12.6, 0, 0), '+x'), -13.2, -3.0, (2.4, 2.5, 2.2, 1.2), .6, 'mudwall', 2, .3); ruin(b, Frame((-12.6, 0, 0), '+x'), .2, 13., (1.0, 2.0, 2.4, 2.3), .6, 'mudwall', 3, .3); ruin(b, Frame((12.6, 0, 0), '-x'), -13., 13.2, (2.4, 2.3, 1.4, .8, 1.9, 2.4), .6, 'mudwall', 4, .3)
+    for s in (-1, 1): ruin(b, Frame((0, 0, 13.), '-z'), *sorted((s * 2.2, s * 12.8)), (2.4, 2.2, 1.7, 2.3)[::s], .6, 'mudwall', 6 + s, .3); b.box('ashlar', tuple(sorted((s * 1.7, s * 2.4))), (0, 3.0), (12.6, 13.4), '-y', bevel=.04, dens=.8)
+    b.box('wood', (-2.6, 2.6), (3.0, 3.24), (12.8, 13.1), '-y,+y', bevel=.02, dens=.8)
+    # millstones, sacks, jars
+    for i, (x, z, k) in enumerate(((10.6, -8.6, 0), (10.9, -6.6, 1), (-10.6, 5.8, 0))):
+        ro = np.array([(.10, 0), (.62, 0), (.64, .02), (.64, .16), (.60, .18), (.10, .15), (.10, 0)]); b.lathe('ashlar', ro, (x, 0, z), 24, dens=.7)
+        if k == 0: b.lathe('ashlar', ro, (x + .08, .18, z - .05), 24, dens=.7)
+    q = turned((11.75, .62, -4.4), -1.35); c = np.linspace(0, 2 * np.pi, 25)[:-1]; b.plate('ashlar', q, np.stack([.64 * np.cos(c), .64 * np.sin(c)], 1), [np.stack([.1 * np.cos(-c), .1 * np.sin(-c)], 1)[::2]], depth=.16, back=True, dens=.7)
+    sack = np.array([(.0, 0), (.27, .01), (.33, .16), (.31, .42), (.20, .60), (.07, .68), (.11, .76), (.0, .77)])
+    for i, (x, z, y, s) in enumerate(((5.6, -10.5, 0, 1), (6.3, -10.4, 0, 1.05), (7.0, -10.6, 0, .95), (5.95, -10.55, .58, .9), (8.4, -10.2, 0, 1), (-10.9, -8.3, 0, 1), (-10.6, -7.5, 0, .9))): b.lathe('tent', sack * s, (x, y, z), 14, smooth=45., dens=.6)
+    for x, z, s in ((-6.2, -10.6, 1.), (-6.9, -10.9, .8), (10.9, 10.8, 1.1)): jar(b, x, z, s)
+    cart(b, 9.2, 9.4, .5); cart(b, -9.6, 9.8, 2.2); brazier(b, 3.2, -9.9, 0, .8)
+    for i, (x, z, H) in enumerate(((-15.5, -7, 9), (-17, 3, 11), (-15.6, 10, 9.5), (16, -11, 10), (17.5, 2, 11.5), (15.8, 11, 9), (-20, -24, 12), (12, -26, 11), (4, 22, 10), (-8, 24, 11.5))): poplar(b, x, z, H, i + 3, 0, .7)
+    for i in range(9): x = g.uniform(-26, -13); reeds(b, x, -14.0 + g.normal(0, .2), .7, 16, 1.7, i + 90)
+    citywall(b, -110, 60, 96, 12, lambda x, z: 1.2); litter(b, g, 14, 7, 11.5)
+    b.fires = [(3.2, .76, -9.9, .7), (2.6, 1.9, -11.2, .32)]; return b
+
 def plain():
     """Flat steppe on the edge of the Mesopotamian plain, a camp at each end. Early sun through dust."""
     b = Build(); b.cards = []; g = np.random.default_rng(3)
@@ -51,8 +178,10 @@ def plain():
         x = -34 + 2.05 * i; b.box('wood', (x - .06, x + .06), (0, 1.5), (-64.1, -63.98), '-y', turn=.3 * (i % 3), dens=.15)
     for i, (x, z, H) in enumerate(((-63, 22, 9), (-66, 25, 7.5), (-62, 28, 8.2), (-70, 20, 10), (64, -14, 9.4), (68, -18, 8), (63, -21, 7.2), (70, 30, 9), (66, 34, 8.4), (-68, -34, 9), (-72, -30, 7.6), (-60, 62, 8), (61, 58, 9))): palm(b, x, z, H, i + 3, float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]))
     for i in range(16): t = g.uniform(0, 6.283); R = g.uniform(60, 90); x, z = R * np.sin(t), R * np.cos(t); boulder(b, x, z, g.uniform(.5, 1.8), i + 3)
+    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); palace(b, 62, -178, 5.5); citywall(b, -150, 8, -186, 11, at); citywall(b, 118, 214, -190, 11, at)
+    for i in range(30): x = g.uniform(-60, 180); z = g.uniform(-160, -128); palm(b, x, z, g.uniform(8, 12), i + 50, at(x, z) - .2, far=True)
     f = Frame((-76, 3, -8), '+x'); b.plate('mudwall', f, np.array([(-7, -4), (-7, 7.4), (-5.2, 8.8), (-3, 6.6), (-1, 9.4), (1.5, 8.6), (3.4, 5.2), (5.5, 6.4), (7, 3.0), (7, -4)]), [arch(2.6, 3.0, 1.5, 14)], depth=2.2, back=True, dens=.25)
-    cart(b, 50, 47, .5); cart(b, -47, -50, 2.2); b.fires = [(x, .05, z, .6) for x, z in ((-15.5, 62.5), (8.5, 63), (-6.5, -64), (17, -65))]
+    litter(b, g, 46, 26, 54); [reeds(b, x_, z_, 1.6, 20, 1.6, i, at(x_, z_)) for i, (x_, z_) in enumerate(((-60, -8), (-61, 4), (60, 6), (62, 44), (-62, 46), (60, -44)))]; cart(b, 50, 47, .5); cart(b, -47, -50, 2.2); cart(b, 44, -30, 1.1); b.fires = [(x, .05, z, .6) for x, z in ((-15.5, 62.5), (8.5, 63), (-6.5, -64), (17, -65))]
     return b
 
 def town():

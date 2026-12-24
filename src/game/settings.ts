@@ -14,6 +14,8 @@ export const SETTINGS: Setting[] = [
   { id: 'invert', group: 'Mouse and pad', name: 'Invert up and down', kind: 'check', first: '0' },
   { id: 'rumble', group: 'Mouse and pad', name: 'Gamepad rumble', kind: 'check', first: '1' },
   { id: 'picture', group: 'Picture', name: 'Quality', kind: 'pick', items: [['auto', 'Choose for me'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], first: 'auto' },
+  { id: 'sharp', group: 'Picture', name: 'Sharpness', kind: 'pick', items: [['0', 'Choose for me'], ['0.5', '50%'], ['0.67', '67%'], ['0.75', '75%'], ['1', '100%']], first: '0', note: 'Share of your screen’s own resolution. Lower is smoother.' },
+  { id: 'cap', group: 'Picture', name: 'Frames per second, at most', kind: 'pick', items: [['0', 'As your screen'], ['30', '30'], ['40', '40'], ['60', '60'], ['120', '120']], first: '0' },
   { id: 'bright', group: 'Picture', name: 'Brightness', kind: 'range', min: 0.6, max: 1.6, step: 0.05, first: '1' },
   { id: 'fov', group: 'Picture', name: 'Field of view', kind: 'range', min: -8, max: 20, step: 1, first: '0' },
   { id: 'shake', group: 'Picture', name: 'Camera shake', kind: 'range', min: 0, max: 1, step: 0.1, first: '1' },

@@ -32,11 +32,14 @@ export const FOES: Record<string, Foe> = {
 };
 /** Who may ride with you: hired, spared, or come of their own accord. */
 export interface Ally { id: string; foe: string; name: string; line: string }
+/** These three have lives of their own and join only in their own scenes. */
+export const OWN = ['denag', 'sergios', 'wistahm'];
 export const ALLIES: Ally[] = [
   { id: 'shirzil', foe: 'daylamite', name: 'Shirzil', line: 'He says the hills are full of cousins and the plains are full of money.' },
   { id: 'adurfarn', foe: 'archer', name: 'Adurfarn', line: 'Taught the king’s sons to shoot. Outlived most of them.' },
   { id: 'denag', foe: 'guard', name: 'Denag', line: 'She wears her dead brother’s mask and harness. Nobody has asked her to take them off twice.' },
   { id: 'khingal', foe: 'hephthalite', name: 'Khingal', line: 'Counts his fights on a knotted string. He has started a second string.' },
   { id: 'sergios', foe: 'roman', name: 'Sergios', line: 'A Christian from Edessa who has been on both sides of the wall, and prefers company.' },
-  { id: 'wistahm', foe: 'karin', name: 'Wistahm', line: 'Third son of a great house. Second son of the bottle.' },
+  { id: 'mushel', foe: 'rebel', name: 'Mushel', line: 'An Armenian prince with a famous nose, and a grudge against geography.' },
+  { id: 'wistahm', foe: 'karin', name: 'Wistahm', line: 'Your sister’s son. Third in line to a great house, and second to the bottle.' },
 ];

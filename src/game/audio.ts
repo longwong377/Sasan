@@ -1,12 +1,12 @@
 // All sound is synthesised here, so there is nothing to license.
 type P = { x: number; y: number; z: number };
-type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden';
+type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** Mouth shapes as resonances (Hz). */
 const VOWELS = { a: [760, 1180, 2600], o: [470, 830, 2400], e: [520, 1700, 2500], u: [330, 720, 2250] };
 const AIRS: Record<Air, { wet: number; len: number; dull: number; wind: number; tone: number; fire: number }> = {
   yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.03, tone: 260, fire: 0 }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.075, tone: 420, fire: 0.5 },
-  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.018, tone: 180, fire: 0.16 }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.05, tone: 330, fire: 0 }, town: { wet: 0.12, len: 0.9, dull: 2200, wind: 0.05, tone: 210, fire: 1 }, passage: { wet: 0.3, len: 2.2, dull: 2000, wind: 0.05, tone: 380, fire: 0.1 }, bridge: { wet: 0.06, len: 0.8, dull: 2200, wind: 0.085, tone: 520, fire: 0.05 }, garden: { wet: 0.12, len: 0.8, dull: 2800, wind: 0.02, tone: 420, fire: 0.05 },
+  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.018, tone: 180, fire: 0.16 }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.05, tone: 330, fire: 0 }, valley: { wet: 0.10, len: 2.4, dull: 1500, wind: 0.045, tone: 460, fire: 0 }, shore: { wet: 0.04, len: 0.9, dull: 1900, wind: 0.055, tone: 420, fire: 0 }, mill: { wet: 0.14, len: 0.9, dull: 2400, wind: 0.03, tone: 300, fire: 0.3 }, town: { wet: 0.12, len: 0.9, dull: 2200, wind: 0.05, tone: 210, fire: 1 }, passage: { wet: 0.3, len: 2.2, dull: 2000, wind: 0.05, tone: 380, fire: 0.1 }, bridge: { wet: 0.06, len: 0.8, dull: 2200, wind: 0.085, tone: 520, fire: 0.05 }, garden: { wet: 0.12, len: 0.8, dull: 2800, wind: 0.02, tone: 420, fire: 0.05 },
   dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, tone: 200, fire: 0 },
 };
 export class Sound {
@@ -92,7 +92,7 @@ export class Sound {
   creak(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.16); for (let k = 0; k < 9; k++) this.burst(n, 'bandpass', rnd(420, 900), 14, rnd(0.3, 0.9), 0.05, 0.1 + k * rnd(0.05, 0.085)); }
   private hoofAt = 0;
   /** A hoof: a hollow knock, a thump, and at speed the spray of what it throws up. */
-  hoof(p: P, hard: number) { if (!this.ctx) return; const now = this.ctx.currentTime; if (now - this.hoofAt < 0.022) return; this.hoofAt = now; const n = this.chain(p, 0.16 + 0.55 * hard), soft = this.air === 'plain' || this.air === 'temple' || this.air === 'garden', f = rnd(130, 175); this.tone(n, f, f * 0.45, 0.9, 0.09, 'triangle'); this.burst(n, 'lowpass', soft ? 420 : 900, 0.8, 0.7, 0.07); if (!soft) this.tone(n, rnd(760, 1000), 480, 0.35, 0.035); if (hard > 0.35) this.burst(n, 'bandpass', 1500, 0.7, 0.16 * hard, 0.14, 0.02); }
+  hoof(p: P, hard: number) { if (!this.ctx) return; const now = this.ctx.currentTime; if (now - this.hoofAt < 0.022) return; this.hoofAt = now; const n = this.chain(p, 0.16 + 0.55 * hard), soft = !['yard', 'vault', 'town', 'passage', 'bridge'].includes(this.air), f = rnd(130, 175); this.tone(n, f, f * 0.45, 0.9, 0.09, 'triangle'); this.burst(n, 'lowpass', soft ? 420 : 900, 0.8, 0.7, 0.07); if (!soft) this.tone(n, rnd(760, 1000), 480, 0.35, 0.035); if (hard > 0.35) this.burst(n, 'bandpass', 1500, 0.7, 0.16 * hard, 0.14, 0.02); }
   /** An elephant: a brassy scream over a rumble felt more than heard. */
   trumpet(p: P, k: number) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, n = this.chain(p, 1.1 * k), len = 1.1 + 0.9 * k, a = c.createGain(), sh = c.createWaveShaper(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i / 128 - 1) * 4); sh.curve = cv;

@@ -20,6 +20,7 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => win.show()); win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('sasan://')) e.preventDefault(); });
   win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || (k.key === 'Enter' && k.alt))) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
-  win.webContents.on('render-process-gone', (_e, d) => { console.error('The game stopped:', d.reason); if (d.reason !== 'clean-exit') win.reload(); });
+  // Start again after a crash, but not for ever.
+  let falls = []; win.webContents.on('render-process-gone', (_e, d) => { console.error('The game stopped:', d.reason); if (d.reason === 'clean-exit') return; const now = Date.now(); falls = [...falls.filter((t) => now - t < 120000), now]; if (falls.length < 3) { win.reload(); return; } require('electron').dialog.showErrorBox('Sasan', 'The game stopped three times in two minutes, so it is closing. Your story is saved. A newer graphics driver often helps.'); app.quit(); });
   win.loadURL('sasan://game/index.html');
 });

@@ -41,7 +41,7 @@
       <button id="road" type="button" disabled>Loading</button>
       <p id="house" hidden></p>
       <button id="again" class="quiet" type="button" hidden>Fight again</button>
-      <button id="fresh" class="quiet" type="button" hidden>Found a new house</button>
+      <button id="toHouses" class="quiet" type="button">Your houses</button>
       <button id="learn" class="quiet" type="button">Learn to fight</button>
       <button id="drill" class="quiet" type="button">Practise on a dummy</button>
       <button id="toFight" class="quiet" type="button">A single fight</button>
@@ -49,6 +49,7 @@
       <button id="toHall" class="quiet" type="button">The family chronicle</button>
       <button id="toSets" class="quiet" type="button">Settings</button>
       <button id="toKeys" class="quiet" type="button">Controls</button>
+      <button id="toCredits" class="quiet" type="button">Credits</button>
       <button id="quit" class="quiet" type="button" hidden>Leave the fight</button>
       <button id="leave" class="quiet" type="button" hidden>Quit to desktop</button>
     </nav>
@@ -65,6 +66,8 @@
     <div class="ends"><button id="goWar" type="button">To the line</button><button class="quiet back" type="button">Back</button></div>
   </section>
   <section class="panel wide" data-page="hall"><h2 tabindex="-1">The family chronicle</h2><div id="hall"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="houses"><h2 tabindex="-1">Your houses</h2><p>Three stories can be under way at once.</p><div id="houses"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="credits"><h2 tabindex="-1">Credits</h2><div id="credits"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
   <section class="panel wide" data-page="sets"><h2 tabindex="-1">Settings</h2><div id="sets"></div><div class="ends"><button id="full" class="quiet" type="button">Full screen</button><button class="quiet back" type="button">Back</button></div></section>
   <section class="panel wide" data-page="keys"><h2 tabindex="-1">Controls</h2><dl id="keys"></dl><h3>Change a key</h3><div id="binds"></div><h3>Gamepad</h3><dl id="padkeys"></dl><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
 </main>

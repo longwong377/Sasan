@@ -12,13 +12,15 @@ import { lob, type Shaft } from './shafts';
 import type { World } from './world';
 
 export type Order = 'hold' | 'advance' | 'charge' | 'follow';
-export interface SquadPlan { /** Comes onto the field this many seconds in. */ enter?: number; team: 0 | 1; kind: string; n: number; x: number; z: number; yaw?: number; /** Men in a rank. */ wide?: number; order?: Order; /** Seconds before they move, or fewer if their side is hard pressed. */ wait?: number; /** Obeys the player's orders. */ yours?: boolean; /** The one who leads them, a better man than the rest. */ chief?: { name: string; gifts?: Partial<Gifts>; kit?: string; weapon?: string; shield?: string; might?: number; bot?: string } }
+export interface SquadPlan { /** Belongs to a later stage of the battle; `enter` then counts from its start. */ step?: number; /** Comes onto the field this many seconds in. */ enter?: number; team: 0 | 1; kind: string; n: number; x: number; z: number; yaw?: number; /** Men in a rank. */ wide?: number; order?: Order; /** Seconds before they move, or fewer if their side is hard pressed. */ wait?: number; /** Obeys the player's orders. */ yours?: boolean; /** The one who leads them, a better man than the rest. */ chief?: { name: string; gifts?: Partial<Gifts>; kit?: string; weapon?: string; shield?: string; might?: number; bot?: string } }
 /** A war engine beyond the field that throws fire where the other side stands thickest. */
 export interface EnginePlan { team: 0 | 1; x: number; z: number; every: number; wait?: number }
 export interface BeastPlan { team: 0 | 1; x: number; z: number; yaw?: number }
 /** What decides the day. */
 export type Goal = { kind: 'break' } | { kind: 'hold'; secs: number } | { kind: 'chief' } | { kind: 'beast' } | { kind: 'reach'; z: number };
-export interface BattlePlan { goal?: Goal; engines?: EnginePlan[]; /** War elephants. */ beasts?: BeastPlan[]; squads: SquadPlan[]; /** Most men with real bodies at once, the player aside. */ near?: number }
+/** The next thing to be done, and what is shouted when it comes to that. */
+export interface Step { goal: Goal; say: string }
+export interface BattlePlan { goal?: Goal; /** What follows when the first task is done. */ then?: Step[]; engines?: EnginePlan[]; /** War elephants. */ beasts?: BeastPlan[]; squads: SquadPlan[]; /** Most men with real bodies at once, the player aside. */ near?: number }
 export type State = 'stand' | 'move' | 'fight' | 'swing' | 'hit' | 'down' | 'flee' | 'cheer' | 'real' | 'gone';
 export interface Soldier {
   id: number; k: Kind; team: 0 | 1; squad: Squad; slot: number; x: number; z: number; px: number; pz: number; yaw: number; pyaw: number; v: number; hp: number; st: State; t: number; seed: number;
@@ -38,8 +40,8 @@ export class Battle {
   constructor(readonly w: World, readonly plan: BattlePlan, private pieces: (kit: string) => string[], seed = 1) {
     this.rng = makeRng(seed * 31 + 7);
     for (const p of plan.squads) {
-      const k = KINDS[p.kind], yaw = p.yaw ?? (p.team ? Math.PI : 0), q: Squad = { id: this.squads.length, plan: p, k, team: p.team, men: [], x: p.x, z: p.z, yaw, order: p.order ?? 'advance', morale: 1, broken: false, size: p.n, t: 0, wide: p.wide ?? Math.ceil(Math.sqrt(p.n * 3)), next: 2 + this.rng() * 3, come: !p.enter }; this.squads.push(q);
-      for (let i = 0; i < p.n; i++) { const [x, z] = this.place(q, i), s: Soldier = { id: this.men.length, k, team: p.team, squad: q, slot: i, x, z, px: x, pz: z, yaw, pyaw: yaw, v: 0, hp: k.hp, st: p.enter ? 'gone' : 'stand', t: this.rng() * 3, seed: this.rng(), foe: null, look: this.rng() * 0.4, wait: this.rng() * 2, hitDone: false, clip: 'idle', at: this.rng() * 5, f: null, chief: !!p.chief && i === (q.wide >> 1), still: -1, riderless: false, mind: null, keep: 0 }; if (s.chief) s.hp *= 2; this.men.push(s); q.men.push(s); }
+      const k = KINDS[p.kind], yaw = p.yaw ?? (p.team ? Math.PI : 0), q: Squad = { id: this.squads.length, plan: p, k, team: p.team, men: [], x: p.x, z: p.z, yaw, order: p.order ?? 'advance', morale: 1, broken: false, size: p.n, t: 0, wide: p.wide ?? Math.ceil(Math.sqrt(p.n * 3)), next: 2 + this.rng() * 3, come: !p.enter && !p.step }; this.squads.push(q);
+      for (let i = 0; i < p.n; i++) { const [x, z] = this.place(q, i), s: Soldier = { id: this.men.length, k, team: p.team, squad: q, slot: i, x, z, px: x, pz: z, yaw, pyaw: yaw, v: 0, hp: k.hp, st: p.enter || p.step ? 'gone' : 'stand', t: this.rng() * 3, seed: this.rng(), foe: null, look: this.rng() * 0.4, wait: this.rng() * 2, hitDone: false, clip: 'idle', at: this.rng() * 5, f: null, chief: !!p.chief && i === (q.wide >> 1), still: -1, riderless: false, mind: null, keep: 0 }; if (s.chief) s.hp *= 2; this.men.push(s); q.men.push(s); }
     }
     w.shafts.marks.push({ shot: (s, step) => this.shot(s, step) });
     for (const p of plan.beasts ?? []) this.beasts.push(w.tusker(p.x, p.z, p.yaw ?? (p.team ? Math.PI : 0), p.team));
@@ -52,11 +54,14 @@ export class Battle {
   }
   get me() { return this.w.fighters[0]; }
   count(team: 0 | 1) { let n = 0; for (const s of this.men) if (s.team === team && s.st !== 'down' && s.st !== 'flee' && s.st !== 'gone' && !s.riderless) n++; return n; }
-  strength(team: 0 | 1) { let n = 0, all = 0; for (const s of this.men) if (s.team === team) { all++; if (s.st !== 'down' && s.st !== 'flee' && s.st !== 'gone' && !s.riderless) n++; } return n / Math.max(1, all); }
+  strength(team: 0 | 1) { let n = 0, all = 0; for (const s of this.men) if (s.team === team && (s.squad.plan.step ?? 0) <= this.stage) { all++; if (s.st !== 'down' && s.st !== 'flee' && s.st !== 'gone' && !s.riderless) n++; } return n / Math.max(1, all); }
   command(o: Order) { for (const q of this.squads) if (q.team === 0 && q.plan.yours && !q.broken) { q.order = o; q.t = 1e3; if (o === 'hold') { const live = q.men.filter((m) => this.up(m)); if (live.length) { q.x = live.reduce((a, m) => a + m.x, 0) / live.length; q.z = live.reduce((a, m) => a + m.z, 0) / live.length; q.yaw = this.me.heading; } } } }
   private up(s: Soldier) { return s.st !== 'down' && s.st !== 'gone' && s.st !== 'flee' && !s.riderless; }
   soldier(f: Fighter) { return this.by.get(f.id) ?? null; }
   name(id: number) { const s = this.by.get(id); return s ? (s.chief ? s.squad.plan.chief!.name : s.k.name) : null; }
+
+  /** What sort of man that was. */
+  kind(id: number) { return this.by.get(id)?.k.id ?? null; }
 
   // ------------------------------------------------------------------ minds of the real ones, every physics step
   think() { for (const s of this.men) if (s.f && s.mind) { const f = s.f; f.intent = f.foe ? s.mind.think(f, f.foe, this.w.weapons, this.w.here) : this.wander(s, f); } }
@@ -215,22 +220,34 @@ export class Battle {
   private lay(s: Soldier) { const f = s.f!; s.px = s.x; s.pz = s.z; this.onLeave(f, s); if (s.st === 'real') { s.st = 'move'; s.v = 1; s.hp = Math.max(1, Math.min(s.hp, s.k.hp * f.blood)); if (s.k.mount && !f.mount) { s.st = 'flee'; } } this.w.leave(f); if (s.st === 'down') s.t = 99; s.f = null; s.mind = null; }
 
   // ------------------------------------------------------------------ who holds the field
-  won = false; get goal(): Goal { return this.plan.goal ?? { kind: 'break' }; }
+  won = false; /** Which task the battle has come to, and since when. */ stage = 0; since = 0; /** Told when it moves on. */ onStep: (s: Step) => void = () => {};
+  get goal(): Goal { return (this.stage ? this.plan.then![this.stage - 1].goal : this.plan.goal) ?? { kind: 'break' }; }
+  get steps() { return 1 + (this.plan.then?.length ?? 0); }
+  /** Everyone meant for this stage has come. */
+  private due(q: Squad) { return !q.come && (q.plan.step ?? 0) <= this.stage; }
   /** How many of a squad still stand, the wounded aside. */
   left(i: number) { return this.squads[i].men.filter((s) => s.st !== 'down').length; }
   /** Men sent in later step onto the field in their turn. */
-  private arrive() { for (const q of this.squads) { const e = q.plan.enter; if (!e || q.come || (this.time < e && !(this.count(1) < 3 && q.team === 1 && this.time > 4))) continue; q.come = true; q.t = 0; for (const s of q.men) { s.st = 'stand'; s.t = 0; } this.cries.push({ type: 'fresh', x: q.x, z: q.z, team: q.team, squad: q }); } }
+  private arrive() { for (const q of this.squads) { const e = q.plan.enter ?? 0, on = this.time - (q.plan.step ? this.since : 0); if (q.come || (q.plan.step ?? 0) > this.stage || (on < e && !(this.count(1) < 3 && q.team === 1 && on > 4))) continue; q.come = true; q.t = 0; for (const s of q.men) { s.st = 'stand'; s.t = 0; } this.cries.push({ type: 'fresh', x: q.x, z: q.z, team: q.team, squad: q }); } }
   /** 0 to 1: how near the day's task is to done. */
   /** Where the thing you were sent for is, or the nearest of them when nobody is close. */
   get mark(): { x: number; y: number; z: number; far: number } | null {
     const g = this.goal, me = this.me, to = (x: number, y: number, z: number) => ({ x, y, z, far: Math.hypot(x - me.pos.x, z - me.pos.z) }); if (g.kind === 'reach') return to(me.pos.x * 0.5, 1.2, g.z);
     if (g.kind === 'beast') { const l = this.beasts.filter((e) => e.team === 1 && !e.dead).map((e) => to(e.p.x, 3.9, e.p.z)).sort((a, b) => a.far - b.far); return l[0] ?? null; }
-    let best: ReturnType<typeof to> | null = null; for (const s of this.men) if (s.team === 1 && (this.up(s) || s.st === 'real') && (g.kind !== 'chief' || s.chief)) { const m = to(s.f ? s.f.pos.x : s.x, (s.f ? !!s.f.mount : !!s.k.mount) ? 3 : 2.25, s.f ? s.f.pos.z : s.z); if (!best || m.far < best.far) best = m; }
+    let best: ReturnType<typeof to> | null = null; for (const s of this.men) if (s.team === 1 && (this.up(s) || s.st === 'real') && (g.kind !== 'chief' || (s.chief && s.squad.come))) { const m = to(s.f ? s.f.pos.x : s.x, (s.f ? !!s.f.mount : !!s.k.mount) ? 3 : 2.25, s.f ? s.f.pos.z : s.z); if (!best || m.far < best.far) best = m; }
     return best && (g.kind === 'chief' || best.far > 14) ? best : null;
   }
-  get done() { const g = this.goal, me = this.me; return g.kind === 'hold' ? Math.min(1, this.time / g.secs) : g.kind === 'reach' ? Math.max(0, Math.min(1, (this.startZ - me.pos.z) / (this.startZ - g.z))) : g.kind === 'beast' ? 1 - this.beasts.filter((e) => e.team === 1).reduce((a, e) => a + (e.dead ? 0 : Math.max(0.05, e.life)), 0) / Math.max(1, this.beasts.filter((e) => e.team === 1).length) : 1 - this.strength(1); }
+  get done() { const g = this.goal, me = this.me; return g.kind === 'hold' ? Math.min(1, (this.time - this.since) / g.secs) : g.kind === 'reach' ? Math.max(0, Math.min(1, (this.startZ - me.pos.z) / (this.startZ - g.z || 1))) : g.kind === 'beast' ? 1 - this.beasts.filter((e) => e.team === 1).reduce((a, e) => a + (e.dead ? 0 : Math.max(0.05, e.life)), 0) / Math.max(1, this.beasts.filter((e) => e.team === 1).length) : 1 - this.strength(1); }
   private startZ = 0;
-  private judge() { if (this.over) return; if (!this.startZ) this.startZ = this.me.pos.z; const g = this.goal, me = this.me; if (!me.able) return;
-    if (g.kind === 'hold' ? this.time > g.secs : g.kind === 'reach' ? me.pos.z < g.z : g.kind === 'chief' ? this.squads.some((q) => q.team === 1 && q.plan.chief) && !this.men.some((s) => s.team === 1 && s.chief && (this.up(s) || s.st === 'real')) : g.kind === 'beast' ? this.beasts.some((e) => e.team === 1) && this.beasts.every((e) => e.team === 0 || e.dead) : false) { this.over = 1e-3; this.won = true; for (const q of this.squads) if (q.team === 1) { q.broken = true; for (const m of q.men) if (this.up(m) && !m.f) { m.st = 'flee'; m.t = 0; } } return; }
-    if (g.kind === 'hold' || this.squads.some((q) => q.team === 1 && q.plan.enter && !q.come)) return; const foe = this.squads.filter((q) => q.team === 1), left = this.count(1); if (left === 0 || (foe.every((q) => q.broken || !q.men.some((m) => this.up(m))) && !this.men.some((s) => s.team === 1 && s.st === 'real'))) { this.over = 1e-3; this.won = true; } }
+  /** Is this stage of the day decided, and is there another? */
+  private judge() {
+    if (this.over) return; if (!this.startZ) this.startZ = this.me.pos.z; const g = this.goal, me = this.me; if (!me.able) return;
+    const chiefs = this.squads.filter((q) => q.team === 1 && q.plan.chief && (q.plan.step ?? 0) <= this.stage), foe = this.squads.filter((q) => q.team === 1 && (q.plan.step ?? 0) <= this.stage);
+    const met = g.kind === 'hold' ? this.time - this.since > g.secs : g.kind === 'reach' ? (g.z < this.startZ ? me.pos.z < g.z : me.pos.z > g.z) : g.kind === 'chief' ? chiefs.length > 0 && chiefs.every((q) => q.come) && !this.men.some((s) => s.team === 1 && s.chief && (this.up(s) || s.st === 'real')) : g.kind === 'beast' ? this.beasts.some((e) => e.team === 1) && this.beasts.every((e) => e.team === 0 || e.dead) : false;
+    const swept = g.kind !== 'hold' && !foe.some((q) => this.due(q)) && (this.count(1) === 0 || (foe.every((q) => q.broken || !q.men.some((m) => this.up(m))) && !this.men.some((s) => s.team === 1 && s.st === 'real')));
+    if (!met && !(swept && (g.kind !== 'reach' || this.stage === this.steps - 1 || this.steps === 1))) return;
+    if (met && (g.kind !== 'reach' || this.stage === this.steps - 1)) for (const q of this.squads) if (q.team === 1 && q.come) { q.broken = true; for (const m of q.men) if (this.up(m) && !m.f) { m.st = 'flee'; m.t = 0; } }
+    if (this.stage < this.steps - 1) { this.stage++; this.since = this.time; this.startZ = me.pos.z || 0.01; for (const q of this.squads) if (q.team === 0 && !q.broken) q.morale = Math.min(1.1, q.morale + 0.3); this.onStep(this.plan.then![this.stage - 1]); return; }
+    this.over = 1e-3; this.won = true;
+  }
 }

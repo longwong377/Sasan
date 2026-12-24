@@ -7,6 +7,7 @@ import type { Man, Outcome, Plan } from './match';
 import { FOES } from './people';
 import type { Gifts } from '../sim/fighter';
 import * as G from './saga';
+import { word } from './scenes';
 import type { Opponent, Report, Saga } from './saga';
 import { WEAPONS } from '../sim/weapons';
 
@@ -27,15 +28,15 @@ export function planFor(s: Saga, ride: boolean): Plan {
   if (w) { const me = men[0], n = w.from.wide ?? 99; me.x = w.from.x; me.z = w.from.z; me.yaw = 0; mates.forEach((_, k) => { const m = men[1 + foes.length + k]; m.x = w.from.x + (k ? -1 : 1) * (n < 9 ? 1.5 : 2.2); m.z = w.from.z + 1.2; }); }
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
-  const said = q.says && !w ? `“${q.says}”` : w ? q.title : undefined;
-  return { mode: 'fight', place: q.place, sky: q.sky, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near } : undefined };
+  const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
+  return { mode: 'fight', place: q.place, sky: q.sky, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
 export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
   const foes = G.opponents(s).length, mates = G.company(s), w = G.warOf(s), me = world.fighters[0], man = (k: number) => world.fighters[1 + foes + k], down = (i: number) => !world.fighters[i].alive;
   const felled = (battle?.felled ?? 0) + (battle ? 0 : Array.from({ length: foes }, (_, i) => i + 1).filter(down).length), ride = !!plan.men[0].mount, horse = ride ? world.horses[0] : null;
   return {
-    won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), ...toll, felled,
+    won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled,
     dead: mates.filter((_, k) => !man(k).alive).map((m) => m.id), sore: mates.filter((_, k) => man(k).alive && !man(k).able).map((m) => m.id), left: w && battle ? w.own.map((q) => battle.left(q.i)) : undefined,
     lostHorse: ride && !!s.hero.horse && !!horse?.dead, pots: me.pots, linen: me.linen,
   };

@@ -8,7 +8,7 @@ import { KITS } from '../src/game/kits';
 import { seasoned, planFor, reportOf } from '../src/game/campaign';
 import { BOONS } from '../src/game/legends';
 import * as G from '../src/game/saga';
-import { ACTS, SCENES, TALES } from '../src/game/scenes';
+import { ACTS, SCENES, tale } from '../src/game/scenes';
 import type { Fighter } from '../src/sim/fighter';
 import type { Intent } from '../src/sim/types';
 import { makeRng } from '../src/sim/rng';
@@ -60,7 +60,7 @@ async function alone(id: string, seed: number, bot: BotName): Promise<Leg[]> {
 async function travel(seed: number, bot: BotName): Promise<Leg[]> {
   const g = makeRng(seed * 13 + 5), any = <T>(a: T[]) => a[Math.floor(g() * a.length)], s = G.newSaga(seed, G.HOUSES[seed % 3].id), legs: Leg[] = [];
   for (let k = 0; k < 400 && s.stage !== 'crowned' && s.stage !== 'ended'; k++) {
-    if (s.stage === 'act') G.setOut(s); else if (s.stage === 'map') G.go(s, any(G.open(s))); else if (s.stage === 'tale') { const t = TALES.find((q) => q.id === s.scene)!; G.answer(s, any(t.picks.map((_, i) => i).filter((i) => G.can(s, t.picks[i])))); } else if (s.stage === 'told') G.read(s);
+    if (s.stage === 'act') G.setOut(s); else if (s.stage === 'close') G.close(s); else if (s.stage === 'map') G.go(s, any(G.open(s))); else if (s.stage === 'tale') { const t = tale(s.scene!); G.answer(s, any(t.picks.map((_, i) => i).filter((i) => G.can(s, t.picks[i])))); } else if (s.stage === 'told') G.read(s);
     else if (s.stage === 'ready') { const act = s.act, id = s.scene!, ar = s.hero.harness.length, bo = Object.values(s.hero.boons).reduce((a, c) => a + c, 0), { rep, time, how, q } = await fight(s, bot, seed * 100 + k), foes = G.opponents(s); legs.push({ act, id, row: q.row, won: rep.won, time, blood: rep.blood, how, armour: ar, boons: bo }); if (rep.won) G.won(s, foes, rep); else G.fell(s, foes, rep); }
     else if (s.stage === 'spoils') { const bad = Object.values(s.hero.hurt).some((v) => v! > 0.3) || s.hero.blood < 0.6; G.take(s, bad ? 'r' : (s.goods.find((q) => q.kind === 'armour') ?? any(s.goods)).id); } else if (s.stage === 'dream') G.dream(s, any(s.dreams));
     else if (s.stage === 'market') { for (const q of [...s.goods].sort((a, b) => (a.kind === 'armour' ? -1 : 0) - (b.kind === 'armour' ? -1 : 0))) if (q.kind === 'armour' || q.kind === 'men') G.buy(s, q.id); G.leave(s); } else if (s.stage === 'home') { G.rest(s); for (const w of ['forge', 'infirmary', 'granary', 'books', 'altar', 'stable', 'butts']) G.build(s, w); G.leave(s); }

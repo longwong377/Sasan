@@ -111,7 +111,7 @@ def ruin(b, fr, x0, x1, h, depth=.85, mat='rubble', seed=1, rough=.5, dens=.9):
     while i < n:
         j = i
         while j + 1 < n and abs(H[j + 1] - H[i]) < .1: j += 1
-        if g.random() < .93: drift(b, fr, X[i], X[j + 1], -depth, 0, H[i], g.uniform(.13, .24), .04, seed * 40 + i)
+        if g.random() < .93 and mat == 'rubble': drift(b, fr, X[i], X[j + 1], -depth, 0, H[i], g.uniform(.13, .24), .04, seed * 40 + i)
         i = j + 1
 def boulder(b, x, z, r, seed=1, sink=.3, mat='rock'):
     t, q = np.meshgrid(np.linspace(0, 2 * np.pi, 17), np.linspace(.03, 2.6, 11)); d = np.stack([np.sin(q) * np.sin(t), np.cos(q), np.sin(q) * np.cos(t)], -1); D = d.copy(); D[:, -1] = D[:, 0]; k = 1 + .42 * fbm(D.reshape(-1, 3), 1.15, 4, seed).reshape(q.shape); k = k - .10 * np.round(3 * np.abs(D[..., 0] + .4 * D[..., 2])) / 3; P = D * k[..., None] * A(1, .78, .9) * r; P = P[::-1] + A(x, r * (.78 - sink), z); b.sheet(mat, P, np.stack([t[::-1] * r, -q[::-1] * r], -1), smooth=38., dens=.6)

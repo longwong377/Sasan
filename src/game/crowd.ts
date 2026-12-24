@@ -70,16 +70,19 @@ export class Crowd {
     for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length, true, true); }
     if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
   }
-  sync(alpha: number, dt: number, eye: THREE.Vector3) {
+  sync(alpha: number, dt: number, eye: THREE.Vector3, cam?: THREE.PerspectiveCamera) {
+    // Nobody is drawn who stands well outside the picture. A little slack keeps shadows and lances from popping.
+    let cx = 0, cz = 0, wide = -2; if (cam) { cam.getWorldDirection(tmp); const l = Math.hypot(tmp.x, tmp.z); if (l > 0.3) { cx = tmp.x / l; cz = tmp.z / l; wide = Math.cos(Math.min(3, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.14)); } }
+    const unseen = (x: number, z: number) => { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d > 7 && (dx * cx + dz * cz) / d < wide - 2.5 / d; };
     const me = this.b.me.pos, ex = me.x - eye.x, ez = me.z - eye.z, el = Math.max(0.5, Math.hypot(ex, ez));
     for (const [a, b] of this.ranks.values()) { a.begin(); b.begin(); } this.horses?.begin(); const near2 = this.detail ** 2;
     for (const s of this.b.men) {
       if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(s.k.id)!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = this.cloths[Math.floor(s.seed * 97) % this.cloths.length], size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
       // Anyone between the eye and the player thins out.
       const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el, veil = s.st === 'down' ? 0 : Math.max(0, Math.min(0.93, 1.9 - Math.hypot(x - eye.x, z - eye.z) * 0.9), along > 0 && along < el - 0.3 && off < 0.95 ? Math.min(0.9, (0.95 - off) * 2.4) : 0);
-      if (s.still >= 0) { const c = this.dead.get(s)!; r.put(c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
+      if (s.still >= 0) { const c = this.dead.get(s)!; if (unseen(c.x, c.z)) continue; r.put(c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
       let c = clips.get(s.k.way + ':' + s.clip) ?? clips.get(s.k.way + ':idle')!; let v = this.shows.get(s); if (!v) this.shows.set(s, (v = { clip: s.clip, row: 0, from: c.row, fade: 1, hoof: 0 })); if (v.clip !== s.clip) { v.clip = s.clip; v.from = v.row; v.fade = 0; }
-      const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7);
+      const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7); if (unseen(x, z)) continue;
       if (!s.riderless) { if (v.fade < 1) r.put(x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
       if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
     }

@@ -12,37 +12,51 @@ export interface Shape { pos: Float32Array; nrm: Float32Array; tan: Float32Array
 export const progress = { done: 0, total: 0, onchange: () => {} };
 async function track<T>(p: Promise<T>): Promise<T> { progress.total++; progress.onchange(); const r = await p; progress.done++; progress.onchange(); return r; }
 
+/** Asks again a few times before giving up: a dropped connection is not the end of the story. */
+async function get(url: string): Promise<Response> {
+  for (let k = 0; ; k++) { try { const r = await fetch(url); if (r.ok) return r; if (r.status === 404 || k > 2) throw new Error(`Could not load ${url} (${r.status})`); } catch (e) { if (k > 2 || /\(404\)/.test(String(e))) throw e; } await new Promise((n) => setTimeout(n, 400 * 3 ** k)); }
+}
 /** In the finished build the many small files travel in a few bundles, made by vite.config.ts: a count, an index, then the files end to end. */
 const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', t: 'stone', o: 'stone', crowd: 'ranks' } : {};
 type Bundle = { at: Record<string, [number, number]>; data: ArrayBuffer }; const bundles = new Map<string, Promise<Bundle>>();
 const within = (name: string) => BUNDLED[name.split('_')[0]];
 async function file(name: string, end: string): Promise<Blob> {
-  const g = within(name); if (!g) { const r = await fetch(`${BASE}${name}${end}`); if (!r.ok) throw new Error(`Could not load ${name}`); return r.blob(); }
-  let b = bundles.get(g); if (!b) { b = fetch(`${BASE}${g}.json`).then(async (r) => { if (!r.ok) throw new Error(`Could not load ${g}`); const t = atob((await r.text()).slice(1, -1)), raw = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) raw[i] = t.charCodeAt(i); const data = raw.buffer, n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); }
+  const g = within(name); if (!g) { return (await get(`${BASE}${name}${end}`)).blob(); }
+  let b = bundles.get(g); if (!b) { b = get(`${BASE}${g}.json`).then(async (r) => { const t = atob((await r.text()).slice(1, -1)), raw = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) raw[i] = t.charCodeAt(i); const data = raw.buffer, n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); b.catch(() => bundles.delete(g)); }
   const { at, data } = await b, q = at[name + end]; if (!q) throw new Error(`Could not find ${name}`); return new Blob([new Uint8Array(data, q[0], q[1])], { type: end === '.webp' ? 'image/webp' : 'application/json' });
 }
-const packs = new Map<string, Promise<Pack>>(), textures = new Map<string, THREE.Texture>(), waits: Promise<unknown>[] = [];
+const packs = new Map<string, Promise<Pack>>(), textures = new Map<string, THREE.Texture>(), waits = new Set<Promise<unknown>>();
+/** Pictures are kept at this share of their size: less memory for smaller machines. */ let share = 1; export const setShare = (k: number) => { share = k; };
 export function pack(name: string): Promise<Pack> {
   let p = packs.get(name);
-  if (!p) { p = track(file(name, '.json').then((b) => b.text()).then((t) => openPack(JSON.parse(t)))); packs.set(name, p); }
+  if (!p) { p = track(file(name, '.json').then((b) => b.text()).then((t) => openPack(JSON.parse(t)))); packs.set(name, p); p.catch(() => packs.delete(name)); }
   return p;
 }
-const loader = new THREE.TextureLoader();
+async function decode(b: Blob): Promise<ImageBitmap> {
+  const o: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, i = await createImageBitmap(b, o); if (share >= 1 || Math.min(i.width, i.height) < 512) return i;
+  const w = Math.round(i.width * share), h = Math.round(i.height * share); i.close(); return createImageBitmap(b, { ...o, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+}
+let turn = 0; const LASTING = /^(t_|o_|man)/;
+/** A new bout begins: whatever nobody has asked for since the bout before last may go. */
+export function nextTurn() { turn++; }
+export const sweep = (place: string) => forget((t) => !LASTING.test(t.userData.name) && t.userData.used < turn - 1 && !t.userData.name.startsWith(`p_${place}_`) && t.userData.name !== `sky_${place}`);
+/** Give back the memory of pictures nobody is looking at. */
+export function forget(which: (t: THREE.Texture) => boolean) { for (const [k, t] of textures) if (which(t)) { t.userData.gone = true; t.dispose(); (t.image as ImageBitmap | null)?.close?.(); textures.delete(k); } }
 export function texture(name: string, srgb = false, repeat = false): THREE.Texture {
   const key = `${name}|${srgb}|${repeat}`;
   let t = textures.get(key);
   if (!t) {
-    let ok: () => void = () => {}, no: (e: unknown) => void = () => {};
-    waits.push(track(new Promise<void>((a, b) => { ok = a; no = b; })));
-    if (within(name)) { const q = (t = new THREE.Texture()); q.flipY = false; void file(name, '.webp').then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((i) => { q.image = i; q.needsUpdate = true; ok(); }).catch(no); } else t = loader.load(`${BASE}${name}.webp`, () => ok(), undefined, () => no(new Error(`Could not load ${name}`)));
+    const q = (t = new THREE.Texture()); q.flipY = false; q.userData.name = name;
+    const w: Promise<unknown> = track(file(name, '.webp').then((b) => decode(b)).then((i) => { if (q.userData.gone) { i.close(); return; } q.image = i; q.needsUpdate = true; }));
+    waits.add(w); w.then(() => waits.delete(w), () => { textures.delete(key); setTimeout(() => waits.delete(w), 0); });
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     textures.set(key, t);
   }
-  return t;
+  t.userData.used = turn; return t;
 }
 /** Resolves once every picture asked for so far has arrived. */
-export const settled = async () => { for (let n = -1; n !== waits.length; ) { n = waits.length; await Promise.all(waits); } };
+export const settled = async () => { while (waits.size) await Promise.all(waits); };
 
 const spread = (a: Uint16Array, lo: number[], hi: number[], n: number) => {
   const o = new Float32Array(a.length);
