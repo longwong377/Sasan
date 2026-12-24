@@ -35,6 +35,7 @@ export interface WeaponDef {
   single?: boolean;
   /** How readily its owner thrusts rather than swings, 0..1. */
   thrusty?: number;
+  /** Kilos of arm and shoulder that follow a thrust in. */ press?: number;
   /** A bow: speed of the arrow at full draw, and seconds to get there. Held in the hand he does not draw with; +X looks at the mark. */
   bow?: { speed: number; draw: number };
   /** Held in the off hand, face toward local -Z. `boards`: joules it takes before it comes apart. */
@@ -86,7 +87,7 @@ export const OX_MACE: WeaponDef = {
   ],
 };
 export const AXE: WeaponDef = {
-  id: 'axe', name: 'Axe', length: 0.74, sharp: true, canThrust: false, edge: [0.585, 0.735], edgeX: 0.12, single: true, bite: 1.25, throwSpeed: 11,
+  id: 'axe', name: 'Axe', length: 0.74, sharp: true, canThrust: false, edge: [0.585, 0.735], edgeX: 0.12, single: true, bite: 0.82, throwSpeed: 11,
   pieces: [
     { zone: 'pommel', kind: 'box', half: [0.018, 0.015, 0.018], y: -0.146, mass: 0.05 },
     { zone: 'haft', kind: 'cylinder', half: [0.0145, 0.41, 0.0145], y: 0.27, mass: 0.42 },
@@ -96,7 +97,7 @@ export const AXE: WeaponDef = {
 };
 /** Zhupin: a short heavy javelin, for stabbing or throwing. */
 export const JAVELIN: WeaponDef = {
-  id: 'spear', name: 'Javelin', length: 0.886, sharp: true, canThrust: true, edge: [0.72, 0.886], bite: 0.6, throwSpeed: 15, thrusty: 0.85,
+  id: 'spear', name: 'Javelin', length: 0.886, sharp: true, canThrust: true, edge: [0.70, 0.886], bite: 0.8, press: 2.7, throwSpeed: 15, thrusty: 0.85,
   pieces: [
     { zone: 'haft', kind: 'cylinder', half: [0.0135, 0.625, 0.0135], y: -0.01, mass: 0.62 },
     { zone: 'blade', kind: 'box', half: [0.016, 0.05, 0.007], y: 0.765, mass: 0.16 },

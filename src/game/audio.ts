@@ -1,14 +1,14 @@
 // Plays the sounds the foundry makes: which take, how far off, through what air, and how many at once.
-import { BANK, making, type Ground } from './foundry';
+import { BANK, making, reroll, type Ground } from './foundry';
 type P = { x: number; y: number; z: number };
 type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-interface Look { wet: number; len: number; dull: number; wind: number; fire: number; floor: Ground; hoof: 'earth' | 'stone' | 'wood'; beds?: [string, number][] }
+interface Look { wet: number; len: number; dull: number; wind: number; fire: number; floor: Ground; hoof: 'earth' | 'stone' | 'wood'; beds?: [string, number][]; /** A bird of prey, now and then. */ kite?: number }
 const AIRS: Record<Air, Look> = {
   yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.05, fire: 0, floor: 'earth', hoof: 'earth', beds: [['birds', 0.10]] }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.26, fire: 0.5, floor: 'snow', hoof: 'earth' },
-  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.035, fire: 0.22, floor: 'stone', hoof: 'stone' }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.15, fire: 0, floor: 'sand', hoof: 'earth', beds: [['kite', 0.05]] },
-  valley: { wet: 0.10, len: 2.4, dull: 1500, wind: 0.13, fire: 0, floor: 'grass', hoof: 'earth', beds: [['birds', 0.08], ['kite', 0.05]] }, shore: { wet: 0.04, len: 0.9, dull: 1900, wind: 0.09, fire: 0, floor: 'mud', hoof: 'earth', beds: [['river', 0.08], ['birds', 0.05]] },
-  strait: { wet: 0.05, len: 1.0, dull: 1900, wind: 0.13, fire: 0, floor: 'sand', hoof: 'earth', beds: [['river', 0.13], ['kite', 0.03]] },
+  vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.035, fire: 0.22, floor: 'stone', hoof: 'stone' }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.15, fire: 0, floor: 'sand', hoof: 'earth', kite: 0.05 },
+  valley: { wet: 0.10, len: 2.4, dull: 1500, wind: 0.13, fire: 0, floor: 'grass', hoof: 'earth', beds: [['birds', 0.08]], kite: 0.05 }, shore: { wet: 0.04, len: 0.9, dull: 1900, wind: 0.09, fire: 0, floor: 'mud', hoof: 'earth', beds: [['river', 0.08], ['birds', 0.05]] },
+  strait: { wet: 0.05, len: 1.0, dull: 1900, wind: 0.13, fire: 0, floor: 'sand', hoof: 'earth', beds: [['river', 0.13]], kite: 0.03 },
   mill: { wet: 0.14, len: 0.9, dull: 2400, wind: 0.05, fire: 0.3, floor: 'earth', hoof: 'earth', beds: [['night', 0.10], ['river', 0.14]] }, town: { wet: 0.12, len: 0.9, dull: 2200, wind: 0.10, fire: 1, floor: 'earth', hoof: 'stone' },
   passage: { wet: 0.3, len: 2.2, dull: 2000, wind: 0.13, fire: 0.1, floor: 'stone', hoof: 'stone' }, bridge: { wet: 0.06, len: 0.8, dull: 2200, wind: 0.17, fire: 0.05, floor: 'wood', hoof: 'wood', beds: [['river', 0.30]] },
   garden: { wet: 0.12, len: 0.8, dull: 2800, wind: 0.03, fire: 0.05, floor: 'stone', hoof: 'stone', beds: [['birds', 0.16], ['river', 0.03]] }, dream: { wet: 0.5, len: 3, dull: 3000, wind: 0, fire: 0, floor: 'stone', hoof: 'stone' },
@@ -17,18 +17,18 @@ export type Tongue = 'persian' | 'roman' | 'arab';
 export class Sound {
   ctx: AudioContext | null = null; out!: GainNode; private dry!: GainNode; private room!: ConvolverNode; private wet!: GainNode; noise!: AudioBuffer; volume = 0.8; private air: Air = 'yard';
   private whoosh: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }[] = []; private inOut = 0; private gasp = false; private echo!: GainNode; private beds = new Map<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode; to: number }>(); private takes = new Map<string, AudioBuffer[]>(); private used = new Map<string, number>(); private live = 0; dark = false; private beatAt = 0; private last = new Map<number, number>();
-  ear: (p: P) => { pan: number; near: number; far: number } = () => ({ pan: 0, near: 1, far: 1 });
+  ear: (p: P) => { pan: number; near: number; far: number; behind?: number } = () => ({ pan: 0, near: 1, far: 1 });
   onStart: () => void = () => {};
 
   /** Make the bank ready, a little at a time, while the player reads the title. */
   async forge() {
-    const rest = () => new Promise<void>((n) => setTimeout(n, 0)); let t = performance.now(); for (const [name, [n]] of Object.entries(BANK)) { const l: AudioBuffer[] = []; for (let k = 0; k < n; k++) { const g = making(name, k); for (;;) { const s = g.next(); if (performance.now() - t > 6) { await rest(); t = performance.now(); } if (!s.done) continue; const q = s.value, b = new AudioBuffer({ length: q.l.length, numberOfChannels: q.r ? 2 : 1, sampleRate: 44100 }); b.copyToChannel(q.l as Float32Array<ArrayBuffer>, 0); if (q.r) b.copyToChannel(q.r as Float32Array<ArrayBuffer>, 1); l.push(b); break; } this.takes.set(name, l); } }
+    reroll(); const rest = () => new Promise<void>((n) => setTimeout(n, 0)); let t = performance.now(); for (const [name, [n]] of Object.entries(BANK)) { const l: AudioBuffer[] = []; for (let k = 0; k < n; k++) { const g = making(name, k); for (;;) { const s = g.next(); if (performance.now() - t > 6) { await rest(); t = performance.now(); } if (!s.done) continue; const q = s.value, b = new AudioBuffer({ length: q.l.length, numberOfChannels: q.r ? 2 : 1, sampleRate: 44100 }); b.copyToChannel(q.l as Float32Array<ArrayBuffer>, 0); if (q.r) b.copyToChannel(q.r as Float32Array<ArrayBuffer>, 1); l.push(b); break; } this.takes.set(name, l); } }
     if (this.ctx) this.enter(this.air);
   }
   /** One take of a sound, somewhere. Far things are quieter, duller, later, and more echo than blow. */
   play(name: string, p: P, gain: number, o: { rate?: number; wait?: number; vary?: number } = {}) {
     const c = this.ctx, l = this.takes.get(name); if (!c || !l?.length) return; const e = this.ear(p), g0 = gain * e.near; if (g0 < 0.004 || (this.live > 36 && g0 < 0.12) || this.live > 60) return; const was = this.used.get(name) ?? 0, k = l.length > 1 ? (was + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length : 0; this.used.set(name, k);
-    const s = c.createBufferSource(), g = c.createGain(), n = c.createStereoPanner(), v = o.vary ?? 0.06; s.buffer = l[k]; s.playbackRate.value = (o.rate ?? 1) * rnd(1 - v, 1 + v); g.gain.value = g0; n.pan.value = e.pan; s.connect(g); let out: AudioNode = g; if (e.far > 5) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(700, 17000 * Math.exp(-(e.far - 5) / 17)); g.connect(f); out = f; } out.connect(n); n.connect(this.dry);
+    const s = c.createBufferSource(), g = c.createGain(), n = c.createStereoPanner(), v = o.vary ?? 0.06; s.buffer = l[k]; s.playbackRate.value = (o.rate ?? 1) * rnd(1 - v, 1 + v); g.gain.value = g0; n.pan.value = e.pan; s.connect(g); let out: AudioNode = g; if (e.far > 5 || (e.behind ?? 0) > 0.2) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = Math.max(700, 17000 * Math.exp(-Math.max(0, e.far - 5) / 17) * (1 - 0.72 * (e.behind ?? 0))); g.connect(f); out = f; } /* ears face forward: what is behind you is duller */ out.connect(n); n.connect(this.dry);
     if (e.far > 9) { const w = c.createGain(); w.gain.value = Math.min(1.5, (e.far - 9) / 20); n.connect(w).connect(this.echo); } this.live++; s.onended = () => { this.live--; n.disconnect(); }; s.start(c.currentTime + (o.wait ?? 0) + (e.far > 8 ? e.far / 340 : 0));
   }
   private bed(name: string, to: number, cut = 18000) { const c = this.ctx!; let b = this.beds.get(name); if (!b) { const l = this.takes.get(name); if (!l || to <= 0) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = l[0]; s.loop = true; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = 0; s.connect(f).connect(g).connect(this.sfx); s.start(0, Math.random() * l[0].duration); b = { g, f, s, to: -1 }; this.beds.set(name, b); } if (Math.abs(b.to - to) > 0.002) { b.to = to; b.g.gain.setTargetAtTime(to, c.currentTime, 0.7); } b.f.frequency.setTargetAtTime(cut, c.currentTime, 0.5); }
@@ -58,13 +58,20 @@ export class Sound {
     const c = this.ctx!, t = c.currentTime + wait, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
     a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(a).connect(to); o.start(t); o.stop(t + len + 0.02);
   }
-  clash(p: P, power: number, heavy: boolean, glance: boolean, wood = false) {
-    const k = Math.min(1, power); if (wood) { this.play(heavy || k > 0.6 ? 'boards' : 'board', p, 0.35 + 0.65 * k, { rate: heavy ? 0.9 : 1 }); if (k > 0.75) this.play('steel1', p, 0.12); return; }
-    if (glance) { this.play('slide', p, 0.25 + 0.45 * k); return; } if (heavy) { this.play('maul', p, 0.35 + 0.65 * k); this.play('steel1', p, 0.2 + 0.2 * k, { rate: 0.85 }); } else this.play(k > 0.42 ? 'steel2' : 'steel1', p, 0.25 + 0.75 * k); if (k > 0.8) this.play('board', p, 0.22, { rate: 0.75 });
+  /** Two things meet, and each answers for itself: `by` struck, `on` was struck. */
+  clash(p: P, power: number, heavy: boolean, glance: boolean, wood = false, by = 'sword', on = 'sword') {
+    const k = Math.min(1, power), own = (id: string) => (/mace/.test(id) ? 'maul' : id === 'axe' ? 'axe' : /spear|lance|bow/.test(id) ? 'haft' : id === 'dagger' ? 'small' : id === 'spathion' ? 'broad' : k > 0.42 ? 'steel2' : 'steel1'), a = own(by), b = own(on);
+    if (wood) { this.play(heavy || k > 0.6 ? 'boards' : 'board', p, 0.35 + 0.65 * k, { rate: heavy ? 0.9 : 1, vary: 0.1 }); if (k > 0.35) this.play(a, p, 0.10 + 0.14 * k); return; }
+    if (glance) { this.play(a === 'haft' || b === 'haft' ? 'haft' : 'slide', p, 0.25 + 0.45 * k, { vary: 0.1 }); return; }
+    this.play(a, p, 0.25 + 0.7 * k); if (b !== a) this.play(b, p, 0.16 + 0.42 * k, { wait: 0.002 }); if (heavy && a !== 'maul' && b !== 'maul') this.play('maul', p, 0.3 * k); if (k > 0.8) this.play('board', p, 0.22, { rate: 0.75 });
   }
   /** Mail chinks, scales rattle, a helmet rings under its padding. */
   armour(p: P, power: number, bell: boolean, mail = Math.random() < 0.5) { this.play(bell ? 'helmet' : mail ? 'mail' : 'plates', p, 0.35 + 0.65 * Math.min(1, power)); if (power > 0.7) this.play('blow', p, 0.35, { rate: 0.9 }); }
-  flesh(p: P, power: number, blunt: boolean) { const k = Math.min(1, power); this.play(blunt ? (k > 0.55 ? 'crush' : 'blow') : k > 0.55 ? 'deep' : 'cut', p, 0.6 + 0.6 * k); }
+  /** What was struck says as much as what struck it: a skull knocks, a shin cracks, a belly is wet. */
+  flesh(p: P, power: number, how: boolean | 'stab', part = '') {
+    const k = Math.min(1, power); this.play(how === 'stab' ? 'stab' : how ? (k > 0.55 ? 'crush' : 'blow') : k > 0.55 ? 'deep' : 'cut', p, 0.6 + 0.6 * k, { rate: /hand|foot|forearm|neck/i.test(part) ? 1.14 : /belly|pelvis|chest/i.test(part) ? 0.9 : 1, vary: 0.09 });
+    if (/head/i.test(part)) this.play('skull', p, 0.25 + 0.5 * k); else if (k > 0.5 && !/belly/i.test(part)) this.play('bone', p, 0.5 * k); if (/belly/i.test(part) && k > 0.5) this.play('stab', p, 0.4 * k, { rate: 0.75 });
+  }
   /** A blade going right through a limb. */
   chop(p: P) { this.play('sever', p, 1.35); }
   thud(p: P, g: number) { this.play('fall', p, Math.min(1.2, g), { rate: g > 1.2 ? 0.7 : 1 }); }
@@ -83,6 +90,11 @@ export class Sound {
   /** How loud the music is, 0 to 1. */
   tune = 0.6;
   /** A leaf of heavy paper turned over. */
+  /** Beads on a counting board: the small sounds of a page being used. */
+  private ticked = 0; tick(k: number) {
+    const c = this.ctx; if (!c || c.state !== 'running' || c.currentTime - this.ticked < 0.035) return; this.ticked = c.currentTime; const g = c.createGain(); g.gain.value = 0.05 * k; g.connect(this.sfx); setTimeout(() => g.disconnect(), 400);
+    this.tone(g, rnd(1500, 1750), 1150, 0.7, 0.035, 'triangle'); this.tone(g, rnd(3300, 3700), 2900, 0.25, 0.018); if (k >= 1) { this.tone(g, 210, 120, 1.6, 0.09, 'triangle'); this.tone(g, 1240, 980, 0.5, 0.05, 'triangle', 0.03); }
+  }
   page() { this.play('leaf', { x: 0, y: 0, z: 0 }, 0.3); }
   /** A great breath of fire. */
   blaze(p: P) { this.play('blaze', p, 1.15); }
@@ -109,8 +121,10 @@ export class Sound {
   frame(blades: { p: P; v: number }[], stamina: number, blood: number, t: number) {
     if (!this.ctx) return; const c = this.ctx, now = c.currentTime;
     this.whoosh.forEach((w, i) => { const b = blades[i]; if (!b) { w.g.gain.setTargetAtTime(0, now, 0.03); return; } const e = this.ear(b.p), k = Math.max(0, Math.min(1.3, (b.v - 6) / 14)); w.g.gain.setTargetAtTime(k * k * 0.4 * e.near, now, 0.012); w.f.frequency.setTargetAtTime(260 + b.v * 48, now, 0.015); w.p.pan.setTargetAtTime(e.pan, now, 0.02); });
+    const kite = AIRS[this.air].kite; if (kite && !this.dark && now > this.nextKite) { if (this.nextKite) this.play('kite', this.high(), kite * 7, { vary: 0.12 }); this.nextKite = now + rnd(14, 55); }
     const tired = Math.max(0, 0.6 - stamina) / 0.6; if (tired > 0.12 && t > this.inOut) { const out = (this.gasp = !this.gasp); this.play(out ? 'pant' : 'gasp', { x: 0, y: 0, z: 0 }, (out ? 0.16 : 0.10) * (0.3 + tired), { rate: 0.95 + 0.2 * tired, vary: 0.05 }); this.inOut = t + (out ? 0.62 : 0.5) - 0.26 * tired; } else if (t < this.inOut - 2) this.inOut = t;
     if (blood < 0.75 && t > this.beatAt) { const g = c.createGain(); g.gain.value = 0.75 * (0.85 - blood); g.connect(this.sfx); this.tone(g, 62, 38, 1, 0.13); this.tone(g, 54, 34, 0.7, 0.13, 'sine', 0.17); this.beatAt = t + 0.5 + 0.35 * blood; }
   }
+  private nextKite = 0; /** Somewhere far up. */ private high: () => P = () => ({ x: rnd(-11, 11), y: 9, z: rnd(-11, 11) });
   hush() { if (!this.ctx) return; this.field(0, 0); const n = this.ctx.currentTime; for (const w of this.whoosh) w.g.gain.setTargetAtTime(0, n, 0.03); }
 }

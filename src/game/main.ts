@@ -27,9 +27,14 @@ import { cap, hands } from './words';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 /** Only in the desktop build: saves in a plain file, a way out, and full screen without asking. */
-const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void } }).desktop;
+const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void; failed?(f: () => void): void } }).desktop;
 const kept: Record<string, string> = { ...desk?.saves };
-export const store = { get(k: string) { if (desk) return kept[k] ?? null; try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { if (desk) { kept[k] = v; desk.save(k, v); return; } try { localStorage.setItem('sasan:' + k, v); } catch { /* private window */ } } };
+export const store = { get(k: string) { if (desk) return kept[k] ?? null; try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { if (desk) { kept[k] = v; desk.save(k, v); return; } try { localStorage.setItem('sasan:' + k, v); } catch { unsaved(); } } };
+/** A line across the foot of the screen, whatever page is open. */
+let noted = 0; function note(t: string, ms = 9000) { const e = $('note'); e.textContent = t; e.hidden = false; clearTimeout(noted); noted = window.setTimeout(() => (e.hidden = true), ms); }
+/** Said once a minute at most: a story that is not being kept is worth knowing about before it is lost. */
+let warned = -1e9; function unsaved() { const now = performance.now(); if (now - warned < 60000) return; warned = now; note(desk ? 'Your story could not be written to the disk. Is it full, or locked by another program?' : 'This browser would not keep your story. It may be out of room, or in a private window.'); }
+desk?.failed?.(unsaved);
 /** Whether anything written here is still here a moment later. */
 const keeps = () => { if (desk) return true; try { localStorage.setItem('sasan:try', '1'); return localStorage.getItem('sasan:try') === '1'; } catch { return false; } };
 // WebGL 2 is the path that has been looked at.
@@ -121,6 +126,15 @@ function face(ride: boolean) {
 function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0 }; }
 /** Adds what was done to the totals of all houses. */
 function feats(more: Tally): Deed[] { if (!house.tally || typeof house.tally !== 'object') house.tally = {}; if (!Array.isArray(house.deeds)) house.deeds = []; const got = reckon(house.tally, house.deeds, more); if (got.length) keep(); return got; }
+/** What a fight comes to is written down the moment it is decided, not when the page is turned: nobody dies and then has not. */
+let jotted: Match | null = null;
+function jot() {
+  const m = match; if (!m || !facing || !saga || m === jotted) return; jotted = m; const s = G.load(G.save(saga)); if (!s) return; const o = m.outcome(), n = s.gone.length;
+  if (o.won) G.won(s, G.opponents(s), reportOf(s, facing, m.world, m.battle, o, m.toll(), m.name)); else G.fell(s, G.opponents(s), reportOf(s, facing, m.world, m.battle, o, m.toll(), m.name));
+  store.set(SLOTS[slot], G.save(s)); if (s.gone.length > n) { const g = s.gone[s.gone.length - 1]; store.set('house', JSON.stringify({ ...house, gone: [...house.gone, { name: `${g.name} of ${s.house}`, how: g.how, by: g.by, act: g.act, year: g.year }].slice(-24) })); }
+}
+/** Closing the game in the middle of a fight is leaving the fight, wounds and all. A crash is not. */
+addEventListener('pagehide', () => { if (!playing && !paused || !facing || !saga || !match || lost) return; if (match.over) { jot(); return; } const s = G.load(G.save(saga)), t = match.toll(); if (!s) return; G.flee(s, t.wounds, t.blood); store.set(SLOTS[slot], G.save(s)); });
 /** A fight in the story is over: write it down, then open the book. */
 function settle() {
   const m = match!, s = saga!, o = m.outcome(), foes = G.opponents(s), rep = reportOf(s, facing!, m.world, m.battle, o, m.toll(), m.name), was = s.hero.name, n = s.gone.length; facing = null; if (o.won) G.won(s, foes, rep); else G.fell(s, foes, rep);
@@ -177,6 +191,7 @@ function teach() {
 function advise() { const m = match!; m.me.gifts.luck = Math.max(m.me.gifts.luck, 1); coach = new Coach(m, input, $('lesson'), () => sound.page(), () => { store.set('learned', '1'); hud.call('Good. The rest is practice', 2200); }); }
 /** The lesson's last page: one hungry levy, gently. */
 const first = (): Plan => ({ mode: 'fight', place: 'yard', gap: 4.4, opening: 'A levy at the gate', men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword', gifts: { skin: 1.2, clot: 1.3 } }, { name: 'the levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.9 }] });
+addEventListener('blur', () => { if (playing) input.onPause(); }); addEventListener('gamepaddisconnected', () => { if (playing && input.pad.live) { input.onPause(); note('The gamepad has gone quiet.', 5000); } });
 input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
   if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); } return; } const m = match;
@@ -187,7 +202,7 @@ input.onKey = (k) => {
   if (k === 'KeyV') { input.lockOn = !input.lockOn; hud.call(input.lockOn ? 'Facing him' : 'Free camera', 900); } else if (k === 'KeyH') { eye.inside = !eye.inside; view.hideHead(0, eye.inside); } else if (k === 'Tab') m.next();
   else if (k === 'Escape') { if (m.over) leave(); else input.onPause(); } else if ((k === 'Enter' || (k === 'Space' && input.pad.live)) && m.over) { m.spare(); leave(); }
 };
-let asks = 'auto'; const rung = () => (store.get('auto') ?? guess()) as Quality;
+let touched: Element | null = null, asks = 'auto'; const rung = () => (store.get('auto') ?? guess()) as Quality;
 /** A first guess from the graphics chip's own name; the game steps down by itself if that was too kind. */
 function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'medium' : 'high'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return /hd graphics [2-5]\d{3}|mali|adreno|powervr/.test(c) ? 'low' : 'medium'; return few ? 'medium' : 'high'; }
 buildSettings($('sets'), store, {
@@ -195,7 +210,13 @@ buildSettings($('sets'), store, {
   sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
 });
 buildKeys($('binds'), store, input); buildPad($('padbinds'), store, input);
-view.onSlow = () => { if (asks !== 'auto' || view.quality === 'low') return; const q: Quality = view.quality === 'high' ? 'medium' : 'low'; store.set('auto', q); view.setQuality(q); };
+/** Down when the machine cannot keep up, and up again when it has had room to spare for a while. A step that failed once is not tried again until next time. */
+const RUNGS: Quality[] = ['low', 'medium', 'high']; let roof = 2;
+view.onSlow = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || !k) return; roof = k - 1; store.set('auto', RUNGS[k - 1]); view.setQuality(RUNGS[k - 1]); };
+view.onEasy = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || k >= roof) return; store.set('auto', RUNGS[k + 1]); view.setQuality(RUNGS[k + 1]); };
+// Browsers allow no sound before the first touch, whatever is touched.
+if (desk) sound.start(); else for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sound.start(), { once: true });
+for (const t of ['pointerover', 'focusin']) document.addEventListener(t, (e) => { const b = (e.target as HTMLElement).closest?.('button,label,summary'); if (b && b !== touched && !playing) { touched = b; if (t === 'pointerover' || input.pad.live) sound.tick(0.5); } }); document.addEventListener('click', (e) => { if (!playing && (e.target as HTMLElement).closest?.('button,summary')) sound.tick(1); }); document.addEventListener('input', () => sound.tick(0.7));
 $('leave').hidden = !desk; $('leave').addEventListener('click', () => desk?.quit());
 $('full').addEventListener('click', () => { if (desk) return desk.full(); const d = document; if (d.fullscreenElement) void d.exitFullscreen(); else d.documentElement.requestFullscreen?.().catch(() => {}); });
 // A driver that restarts, or a laptop that slept, takes the picture away for good. The story is saved before every fight, so begin again from there.
@@ -208,7 +229,7 @@ view.renderer.onDeviceLost = () => {
 };
 eye.onJolt = (k) => { if (playing && k > 0.15) input.pad.shake(k, 90 + 140 * Math.min(1, k)); };
 const rt = new THREE.Vector3(), rq = new THREE.Quaternion();
-sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)), far: d }; };
+sound.ear = (p) => { rt.set(p.x, p.y, p.z).sub(eye.at); const d = rt.length(); rt.applyQuaternion(rq.copy(view.camera.quaternion).conjugate()); return { pan: Math.max(-0.8, Math.min(0.8, rt.x / Math.max(1.5, d))), near: Math.min(1, 2.6 / Math.max(1.6, d)), far: d, behind: d > 0.5 ? Math.max(0, rt.z / d) : 0 }; };
 view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.armour(p, 0.3 + 0.6 * k, true); } };
 
 // ---- frame
@@ -236,14 +257,14 @@ function broken() { stop(); view.renderer.setAnimationLoop(null); $('menu').hidd
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : undefined), now); }
   if (!match || busy || (book.open && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
-  if (paused) m.still(); else m.frame(dt); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt);
+  if (paused) m.still(); else m.frame(dt); if (m.over && playing) jot(); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt);
   if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
   if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.fallen.rig.parts.chest.p, time, dt); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); hud.update(m.world, input, view.camera, false, dt); }
   if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
   view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood
-  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } view.adapt(dt * 1000); shown(m); view.render(); // in this order: changing resolution wipes the picture, so draw after it
+  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } view.adapt(dt * 1000, opt.cap ? 1000 / opt.cap : 0); shown(m); view.render(); // in this order: changing resolution wipes the picture, so draw after it
 }
 
 const CREDITS: [string, string][] = [

@@ -223,7 +223,7 @@ export class Swordsman implements Mind {
       this.threat = see.swing;
       // A line used again and again is a line expected.
       const L = see.thrust ? 2 : see.dx > 0 ? 1 : 0; for (let k = 0; k < 3; k++) this.lines[k] *= 0.75; this.lines[L]++;
-      const reads = this.rng() < Math.min(0.98, (s.read + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
+      /* Nobody watches as hard as in the first moments. */ const reads = this.rng() < Math.min(0.98, (s.read + (this.t < 5 && s.read > 0.4 ? 0.22 : 0) + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
       const wild = this.rng();
       if (reads && !see.thrust && this.rng() < s.slip && me.phase !== 'windup' && foe.air <= 0) {
         // Flat and high: go under it. Low: jump it. Steep: lean away.

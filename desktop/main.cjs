@@ -8,7 +8,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let win = null, saves = {};
 /** The last good copy is kept beside the save, so a crash halfway through writing loses nothing. */
 const read = (f) => { try { const o = JSON.parse(fs.readFileSync(f, 'utf8')); return o && typeof o === 'object' ? o : null; } catch { return null; } };
-const write = () => { const f = SAVE(), t = f + '.new'; try { fs.writeFileSync(t, JSON.stringify(saves)); if (read(f)) fs.copyFileSync(f, f + '.old'); fs.renameSync(t, f); } catch (e) { console.error('Could not save:', e.message); } };
+const write = () => { const f = SAVE(), t = f + '.new'; try { fs.writeFileSync(t, JSON.stringify(saves)); if (read(f)) fs.copyFileSync(f, f + '.old'); fs.renameSync(t, f); } catch (e) { console.error('Could not save:', e.message); if (win) win.webContents.send('unsaved'); } };
 ipcMain.on('saves', (e) => { e.returnValue = saves; });
 ipcMain.on('save', (_e, k, v) => { if (typeof k === 'string' && typeof v === 'string') { saves[k] = v; write(); } });
 ipcMain.on('quit', () => app.quit()); ipcMain.on('full', () => win && win.setFullScreen(!win.isFullScreen()));

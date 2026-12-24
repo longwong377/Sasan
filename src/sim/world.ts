@@ -323,7 +323,7 @@ export class World {
     if (zone === 'tip' && def.sharp && along > 0.6) {
       kind = 'thrust';
       // Arm and shoulder follow a thrust in, so more than the blade's own weight is behind it.
-      energy = 0.5 * (w.mass + (lance ? 7 : held ? 1.9 : 0)) * lv.y ** 2 * might * purse; if (lance) energy = Math.min(energy, 150); // ash bends and splinters before it can carry more than that
+      energy = 0.5 * (w.mass + (lance ? 7 : held ? def.press ?? 1.9 : 0)) * lv.y ** 2 * might * purse; if (lance) energy = Math.min(energy, 150); // ash bends and splinters before it can carry more than that
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
       slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true, tough });
     } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {

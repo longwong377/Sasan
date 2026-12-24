@@ -74,9 +74,9 @@ export class View {
 
   private sky: Sky | undefined;
   /** Go somewhere. Lights, air and reflections all come from the place. */
-  async enter(id: PlaceId, sky?: Sky) {
+  async enter(id: PlaceId, sky?: Sky, away = false) {
     this.camera.far = id === 'strait' ? 640 : 260; this.camera.updateProjectionMatrix();
-    nextTurn(); if (this.place?.id === id && this.sky === sky) return; this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); await settled(); next.weather(sky);
+    nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); await settled(); next.weather(sky); next.capital(!away);
     if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; { const k = next.air?.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = k ? (textureNode(next.sky, equirectUV()) as any).rgb.mul(vec3(...k)) : null; } this.scene.fog = next.fog; this.setBright(this.bright);
     try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
@@ -125,7 +125,7 @@ export class View {
   sync(a: number, dt: number) {
     if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
     for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a, dt);
-    this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt); this.crowd?.sync(this.part, dt, this.camera.position, this.camera);
+    this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt, this.camera); this.crowd?.sync(this.part, dt, this.camera.position, this.camera);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
@@ -212,14 +212,15 @@ export class View {
     const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * (this.quality === 'low' ? 0.8 : 1); this.renderer.setPixelRatio(this.fixed ? Math.min(devicePixelRatio, 2) * this.fixed : cap * this.scale); this.renderer.setSize(w, h);
   }
   private bright = 1; setBright(k: number) { this.bright = k; if (this.place) this.renderer.toneMappingExposure = this.place.look.exposure * (this.place.air?.exposure ?? 1) * k; }
-  /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {};
+  /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {}; /** Room to spare for a good while. */ onEasy = () => {}; private wait = 600;
   /** Share of the screen's own sharpness, 0 to let the game choose, and pictures at a smaller size where memory is short. */
   private fixed = 0; setSharp(k: number) { this.fixed = k; this.scale = 1; this.resize(); }
   setQuality(q: Quality) { setShare({ high: 1, medium: 1, low: 0.5 }[q]); if (q === this.quality && this.pipe) return; this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
   /** Trade sharpness for smoothness when the machine cannot keep up. */
-  adapt(ms: number) {
-    if (ms > 21) { this.slow += ms > 60 ? 4 : ms > 34 ? 2 : 1; this.fast = 0; } else if (ms < 13) { this.fast++; this.slow = 0; } else { this.slow = Math.max(0, this.slow - 1); }
-    if (this.fixed) { if (this.slow > 120) { this.slow = 0; this.onSlow(); } } else if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); } else if (this.slow > 90) { this.slow = 0; this.onSlow(); } else if (this.fast > 600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
+  adapt(ms: number, cap = 0) {
+    const goal = Math.max(16.7, cap); if (ms > goal * 1.26) { this.slow += ms > 60 ? 4 : ms > 34 ? 2 : 1; this.fast = Math.max(0, this.fast - 40); } else if (ms < goal * 1.08) { this.fast++; this.slow = Math.max(0, this.slow - 2); } else { this.slow = Math.max(0, this.slow - 1); }
+    const down = () => { this.slow = this.fast = 0; this.wait = Math.min(20000, this.wait * 2); };
+    if (this.fixed) { if (this.slow > 120) { down(); this.onSlow(); } } else if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); down(); this.resize(); } else if (this.slow > 90) { down(); this.onSlow(); } else if (this.fast > this.wait * 3 && this.scale >= 1) { this.fast = 0; this.onEasy(); } else if (this.fast > this.wait && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
   }
   render() { if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera); }
 }

@@ -29,7 +29,7 @@ export function planFor(s: Saga, ride: boolean): Plan {
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
   const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
-  return { mode: 'fight', place: q.place, sky: q.sky, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
+  return { mode: 'fight', place: q.place, sky: q.sky, away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
 export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
