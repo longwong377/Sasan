@@ -39,7 +39,7 @@ export class Match {
     await Promise.all([t.view.enter(plan.place, plan.sky), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (plan.still || (i === 0 && plan.mode !== 'demo') ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
-    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].linen = i ? 0 : plan.linen ?? 1; world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; m.battle = battle; t.input.orders = !!battle; plan.men.forEach((q, i) => { world.fighters[i].linen = i ? 0 : plan.linen ?? 1; world.fighters[i].pots = q.pots ?? (i ? 0 : plan.pots ?? 0); }); t.view.burns = !!(plan.pots || plan.battle?.engines?.length || plan.men.some((m) => m.pots)); await t.view.populate(world, kits); if (battle) { const lay = await t.view.muster(battle, KITS); await t.view.populate2(lay); } { const r = t.view.place.look.reach; t.eye.reach = typeof r === 'number' ? [r, r] : r; } t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.eye.battle = battle; t.hud.clear(); t.hud.field(1, plan.battle ? 1 : -1, 0); t.input.others = () => world.here; return m;
   }
   battle: Battle | null = null; private beat = 0; private stage = 0; /** Someone else who wants to know. */ heard: ((e: SimEvent) => void) | null = null;
   /** An order to the men who follow you. */
@@ -63,7 +63,7 @@ export class Match {
 
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
-    const speed = this.rate * (this.dummy ? this.pace : 1) * this.ease; this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
+    this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease; this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
     if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       if (this.battle && this.beat++ % 4 === 0) this.field(1 / 60); this.battle?.think();
@@ -102,12 +102,16 @@ export class Match {
     switch (e.type) {
       case 'clash': {
         if (e.result === 'bind') { line(describeClash(e, 0, this.name)); break; }
-        const p = Math.min(1, e.energy / 30 + e.speed / 60); sound.clash(e.pos, p, e.heavy, e.result === 'glance', e.wood); line(describeClash(e, 0, this.name)); if (e.a === 0 || e.b === 0) { eye.jolt(p * 0.35); if (e.result === 'perfect') this.slow(0.25, 0.07); } break;
+        const p = Math.min(1, e.energy / 30 + e.speed / 60); sound.clash(e.pos, p, e.heavy, e.result === 'glance', e.wood); line(describeClash(e, 0, this.name)); if (e.a === 0 || e.b === 0) { eye.jolt(p * 0.35); if (e.result === 'perfect') { this.stop(0.055); this.slow(0.3, 0.12); } else if (e.result === 'weak' || p > 0.75) this.stop(0.03); const o = w.fighters[e.a === 0 ? e.b : e.a].pos; eye.push({ x: this.me.pos.x - o.x, z: this.me.pos.z - o.z }, p * (e.result === 'weak' ? 0.8 : 0.4)); } break;
       }
       case 'hit': {
         if (e.victim === 0 && e.attacker > 0) this.killer = e.attacker;
         const pw = POWER[e.severity], mine = e.victim === 0 || e.attacker === 0, metal = e.met.some((m) => !['cloth', 'leather'].includes(m.word)); if (metal) sound.armour(e.pos, Math.min(1, e.energy / 160), e.met.some((m) => m.word === 'helmet'), e.met.some((m) => m.word === 'mail')); if (!metal || (e.gash?.depth ?? 0) > 0.004 || e.kind === 'blunt') sound.flesh(e.pos, pw, e.kind === 'blunt' || e.kind === 'flat');
-        if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (e.victim === 0 && !this.demo) { const a = w.fighters[e.attacker]?.pos ?? { x: w.fighters[0].pos.x - e.dir.x, z: w.fighters[0].pos.z - e.dir.z }; hud.struck(w.fighters[0], a.x, a.z); } if (mine) eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); if (mine && e.severity === 'deep') this.slow(0.3, 0.05); if (mine && (e.severity === 'ruined' || e.severity === 'fatal')) this.slow(0.2, 0.16); break;
+        if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (e.victim === 0 && !this.demo) { const a = w.fighters[e.attacker]?.pos ?? { x: w.fighters[0].pos.x - e.dir.x, z: w.fighters[0].pos.z - e.dir.z }; hud.struck(w.fighters[0], a.x, a.z); } if (mine) {
+          // The blade meets something: for a moment nothing moves, and then everything does.
+          eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); eye.push(e.dir, e.victim === 0 ? 0.35 + pw * 0.9 : pw * 0.45); const blunt = e.kind === 'blunt' ? 1.4 : 1; if (pw > 0.25 || e.energy > 60) this.stop((0.025 + 0.05 * pw) * blunt);
+          if (e.severity === 'deep') this.slow(0.35, 0.1); if (e.severity === 'ruined' || e.severity === 'fatal') this.slow(0.22, 0.24);
+        } break;
       }
       case 'split': sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.6); break;
       case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
@@ -155,7 +159,7 @@ export class Match {
     if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
-    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); } }
+    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slow(0.2, 0.75); } } }
     else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
   }
   /** How you died, and at whose hand. */
@@ -168,5 +172,6 @@ export class Match {
   get settled() { return this.over > (this.yielded && this.won ? 9 : this.demo ? 6 : 4.6); }
   spare() { if (this.over && this.won && this.yielded) this.spared = true; }
   outcome(): Outcome { return { won: this.won, by: this.won ? (this.last?.id ?? 1) : this.killer, how: this.how, yielded: this.yielded, spared: this.spared || (this.won && this.yielded), time: this.world.time }; }
+  /** The blow bites: a few hundredths of a second in which nothing moves. */ private stopT = 0; private stop(t: number) { if (this.t.slow() && !this.dummy && !this.demo) this.stopT = Math.max(this.stopT, t); }
   private slow(rate: number, t: number, always = false) { if ((always || this.t.slow()) && !this.dummy && (rate < this.rate || this.slowT <= 0)) { this.rate = rate; this.slowT = t; } }
 }

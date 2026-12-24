@@ -8,6 +8,20 @@ import { FULL, Vitals } from './vitals';
 import type { Horse } from './horse';
 
 export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer'; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[] }
+/** How a man stands when nothing is happening: hips lowered by `sink`, the front foot `step` ahead and the back foot `back` behind, turned side-on by `side`, and where he keeps his weapon. */
+interface Stance { sink: number; step: number; back: number; side: number; lean: number; bob: number; hand: [number, number, number]; blade: [number, number, number] }
+const STANCES: Record<string, Stance> = {
+  plain: { sink: 0.02, step: 0.18, back: 0.2, side: 0.2, lean: 0.06, bob: 0.4, hand: [0.24, 1.06, -0.34], blade: [-0.16, 0.62, -0.75] },
+  /** Hot blood: upright, the blade up over the shoulder. */ rash: { sink: 0, step: 0.2, back: 0.2, side: 0.1, lean: 0.12, bob: 0.9, hand: [0.27, 1.42, -0.14], blade: [0.16, 0.86, 0.42] },
+  /** Behind the boards, low, the point looking over the rim. */ wall: { sink: 0.09, step: 0.24, back: 0.27, side: 0.34, lean: 0.16, bob: 0.15, hand: [0.32, 1.08, -0.06], blade: [-0.06, 0.3, -0.95] },
+  /** Long and thin: everything he has is out in front. */ reach: { sink: 0.05, step: 0.32, back: 0.3, side: 0.42, lean: 0.08, bob: 0.3, hand: [0.17, 1.2, -0.42], blade: [-0.05, 0.1, -1] },
+  /** Weight on both feet, the iron resting on his shoulder. */ crusher: { sink: 0.05, step: 0.16, back: 0.22, side: 0.12, lean: 0.14, bob: 0.2, hand: [0.29, 1.27, -0.2], blade: [0.2, 0.78, 0.5] },
+  /** On his toes, the blade trailing low as if forgotten. */ dancer: { sink: 0.03, step: 0.12, back: 0.16, side: 0.36, lean: 0.02, bob: 1.3, hand: [0.32, 0.94, -0.22], blade: [0.14, -0.42, -0.85] },
+  /** By the book. */ fencer: { sink: 0.06, step: 0.27, back: 0.25, side: 0.32, lean: 0.05, bob: 0.35, hand: [0.2, 1.12, -0.38], blade: [-0.12, 0.42, -0.9] },
+  /** An axe or a mace in ordinary hands: carried up, where the weight is easy. */ heft: { sink: 0.03, step: 0.2, back: 0.2, side: 0.2, lean: 0.08, bob: 0.35, hand: [0.27, 1.17, -0.27], blade: [0.08, 0.96, 0.12] },
+};
+/** What a blow does to the body that takes it, for the moment that it does it. */
+interface Flinch { part: PartName; x: number; z: number; k: number; t: number; dur: number }
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
@@ -164,6 +178,15 @@ export class Fighter {
   readonly tipVel = new Vector3();
   peakTip = 0;
   private feet: [Foot, Foot];
+  private flinch: Flinch | null = null; /** Weight carried off the middle, over one foot or the other. */ private shift = new Vector3(); private shiftV = new Vector3();
+  /** Seconds of going down on the knees before the rest follows, and out of how many. */ private sinkT = 0; private sinkOf = 1; /** Getting up: how far along, 0 to 1, and whether from his back. */ private rise = -1; private supine = false;
+  /** The way the last blow was going, for falling the same way. */ private shoved = new Vector3(); private shovedT = 9; private shovedK = 0;
+  get stance() { const w = this.weapon?.def; return STANCES[this.style.manner && this.auto ? this.style.manner : w && !w.canThrust ? 'heft' : 'plain'] ?? STANCES.plain; }
+  /** A blow arrives: `dir` is the way it was going, `k` how much of it the body feels, 0 to 1.2. */
+  feel(part: PartName, dir: { x: number; y: number; z: number }, k: number) {
+    if (k < 0.05) return; const l = Math.hypot(dir.x, dir.z) || 1, x = dir.x / l, z = dir.z / l; if (k > this.shovedK || this.shovedT > 0.35) { this.shoved.set(x, 0, z); this.shovedT = 0; this.shovedK = k; }
+    if (this.steady || (this.flinch && this.flinch.t < 0.2 && this.flinch.k > k)) return; const c = Math.cos(this.heading), sn = Math.sin(this.heading); this.flinch = { part, x: x * c - z * sn, z: x * sn + z * c, k: Math.min(1.2, k), t: 0, dur: 0.28 + 0.6 * Math.min(1, k) };
+  }
   private urge = [0, 0];
   private breath = 0;
   time = 0;
@@ -254,8 +277,8 @@ export class Fighter {
   fall() {
     if (!this.able) return; if (this.mount) this.unhorse(true);
     this.letGo(); this.air = 0;
-    this.setPhase('down'); this.downT = 0; this.balance = 0.35;
-    this.rig.setLimp(true); this.buckle();
+    this.setPhase('down'); this.downT = 0; this.balance = 0.35; this.sinkT = 0; this.rise = -1;
+    this.rig.setLimp(true); this.topple();
     this.emit({ type: 'fall', who: this.id, dead: false });
   }
   /** The legs stop holding: knees give first, so nobody dies standing up. */
@@ -264,14 +287,25 @@ export class Fighter {
     const turn = (r: Rigid, k: number) => { r.readVel(); r.w.addScaledVector(right, k); r.writeVel(); };
     turn(p.thighR, 3.2); turn(p.thighL, 2.4); turn(p.shinR, -3.6); turn(p.shinL, -2.6); turn(p.chest, -0.8);
   }
+  /** Nobody falls the same way twice. A great blow throws him the way it was going; loss of blood, or a slow wound, lets him down by way of his knees. */
+  private kneels(cause: string) {
+    if (this.shovedT < 0.3 && this.shovedK > 0.75) return false; if (/skull|spine|neck|trampled|two|head|fell/.test(cause) || this.lameLegs || this.phase === 'finish') return false; this.sinkOf = this.sinkT = 0.75 + 0.55 * ((this.id * 7 + Math.floor(this.time * 10)) % 5) / 4; return true;
+  }
+  /** Go down with the blow, not just under it. */
+  private topple() {
+    const k = this.shovedT < 0.5 ? this.shovedK : 0, d = this.shoved; if (k < 0.1) { this.buckle(); return; } const ax = new Vector3(d.z, 0, -d.x), right = new Vector3(1, 0, 0).applyQuaternion(yawQuat(this.heading)), back = -(d.x * -Math.sin(this.heading) + d.z * -Math.cos(this.heading)) > 0;
+    for (const r of this.rig.main) { r.readVel(); const h = clamp((r.p.y - 0.25) / 1.2, 0, 1.15); r.v.addScaledVector(d, k * 2.5 * h); r.w.addScaledVector(ax, k * 2.6 * (0.3 + 0.7 * h)); r.writeVel(); }
+    // Thrown backward the feet go out from under him; forward the knees give.
+    const p = this.rig.parts; for (const [n, a] of [['thighR', back ? 3.4 : 2.6], ['thighL', back ? 2.2 : 3.4], ['shinR', -3], ['shinL', -3.4]] as [PartName, number][]) { const r = p[n]; r.readVel(); r.w.addScaledVector(right, a); r.writeVel(); }
+  }
   /** `standing` keeps the body on its feet for a moment, as when the head is suddenly gone. */
   die(cause: string, standing = false) {
     if (!this.alive || this.warded(cause)) return;
     const up = this.phase !== 'down' && this.support > 0.5; if (this.mount) this.unhorse(true);
     this.cause = cause; this.letGo();
     this.setPhase('dead'); this.air = 0;
-    if (standing && up) this.fade = 0.55;
-    else { this.drop(); this.shed(); this.rig.setLimp(true); if (up) this.buckle(); this.emit({ type: 'fall', who: this.id, dead: true }); }
+    if (standing && up) this.fade = 0.55; else if (up && this.kneels(cause)) { this.drop(); this.shed(); }
+    else { this.drop(); this.shed(); this.rig.setLimp(true); if (up) this.topple(); this.emit({ type: 'fall', who: this.id, dead: true }); }
     this.emit({ type: 'death', who: this.id, cause });
   }
   /** Mortally hurt: down, and out of the fight, but not yet dead. */
@@ -289,8 +323,7 @@ export class Fighter {
   collapse(cause: string) {
     if (!this.alive || this.dying || this.warded(cause)) return;
     const up = this.phase !== 'down'; if (this.mount) this.unhorse(true); this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.shed(); this.air = 0;
-    this.setPhase('down'); this.downT = 0; this.rig.setLimp(true); if (up) this.buckle();
-    this.emit({ type: 'fall', who: this.id, dead: false }); this.emit({ type: 'collapse', who: this.id, cause });
+    this.setPhase('down'); this.downT = 0; const kneel = up && this.kneels(cause); if (!kneel) { this.rig.setLimp(true); if (up) this.topple(); this.emit({ type: 'fall', who: this.id, dead: false }); } this.emit({ type: 'collapse', who: this.id, cause });
   }
   letGo() {
     if (this.holding) { this.holding.heldBy = null; this.emit({ type: 'grab', who: this.id, foe: this.holding.id, on: false }); this.holding = null; }
@@ -525,6 +558,12 @@ export class Fighter {
   }
 
   private stand(dt: number) {
+    if (this.sinkT > 0) {
+      // Down on the knees first, and only then the rest.
+      this.sinkT -= dt; const u = 1 - this.sinkT / this.sinkOf; this.support = Math.max(0.08, 0.9 - 0.75 * smooth(0.55, 1, u));
+      if (this.sinkT <= 0) { this.sinkT = 0; this.support = 0; this.rig.setLimp(true); const f = new Vector3(0, 0, -1).applyQuaternion(yawQuat(this.heading)), a = new Vector3(1, 0, 0).applyQuaternion(yawQuat(this.heading)), k = this.id % 3; if (k === 1) f.applyAxisAngle(Y, 1.1); else if (k === 2) f.applyAxisAngle(Y, -1.1); for (const r of this.rig.main) { r.readVel(); r.v.addScaledVector(f, 1.1 * clamp(r.p.y, 0, 1)); r.w.addScaledVector(a, -1.6 * clamp(r.p.y, 0, 1)); r.writeVel(); } this.emit({ type: 'fall', who: this.id, dead: !this.alive }); }
+      return;
+    }
     if (this.phase === 'dead') {
       if (this.fade > 0) {
         // Nothing is left to hold the body up but habit.
@@ -537,13 +576,15 @@ export class Fighter {
       this.downT += dt;
       this.support = 0;
       if (!this.dying && this.pinned <= 0 && this.downT > 1.15 + 0.35 * this.load && this.pos.y < 1.2) {
-        this.setPhase('stunned'); this.recoverDur = 0.95; this.support = 0.05;
-        for (const f of this.feet) { f.t = 1; f.pos.set(this.pos.x, 0, this.pos.z); }
+        // Up by way of the hands and one knee, from the side he landed on, facing the way he lies.
+        const c = this.rig.parts.chest, u = tmp1.set(0, 1, 0).applyQuaternion(c.q), f = tmp2.set(0, 0, -1).applyQuaternion(c.q); this.supine = f.y > 0.1; this.heading = this.supine ? Math.atan2(u.x, u.z) : Math.atan2(-u.x, -u.z); this.yawRate = 0; this.rise = 0;
+        this.setPhase('stunned'); this.recoverDur = 1.15 + 0.2 * this.load; this.support = 0.1; for (const f of this.feet) { f.t = 1; f.pos.set(this.pos.x, 0, this.pos.z); }
         // Get up facing the way we meant to.
       }
       return;
     }
-    this.support = Math.min(1, this.support + dt * 1.25);
+    if (this.rise >= 0) { this.rise = this.phase === 'stunned' ? Math.min(1, this.phaseT / this.recoverDur) : 1; if (this.rise >= 1) this.rise = -1; }
+    this.support = Math.min(1, this.support + dt * (this.rise >= 0 ? 2.6 : 1.25));
     if (this.support > 0.85) this.rig.setLimp(false);
   }
 
@@ -569,9 +610,12 @@ export class Fighter {
 
     const i = this.pinned > 0 ? HELD : this.intent, pel = parts.pelvis, chest = parts.chest;
     const yielding = this.phase === 'yield';
-    const kneel = yielding ? 1 : this.lameLegs ? 0.85 : 0;
+    const st = this.stance, fl = this.flinch; if (fl) { fl.t += dt; if (fl.t >= fl.dur) this.flinch = null; } this.shovedT += dt;
+    const jolt = fl ? fl.k * smooth(0, 0.045, fl.t) * (1 - smooth(0.25, 1, fl.t / fl.dur)) : 0, on = fl?.part ?? 'head', legHit = /thigh|shin|foot/.test(on), rising = this.rise >= 0, up = this.rise, sinking = this.sinkT > 0, sunk = sinking ? smooth(0, 0.35, 1 - this.sinkT / this.sinkOf) : 0;
+    const kneel = yielding ? 1 : sinking ? sunk : rising ? 1 - smooth(0.5, 0.92, up) : this.lameLegs ? 0.85 : 0;
     const crouch = this.phase === 'pickup' ? 0.3 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI) : 0;
-    const height = DIM.pelvisY - 0.07 - 0.02 * Math.min(1, Math.hypot(i.moveX, i.moveZ)) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.03 : 0) - 0.03 * (1 - this.stamina);
+    const height = DIM.pelvisY - 0.07 - 0.02 * Math.min(1, Math.hypot(i.moveX, i.moveZ)) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.075 : this.phase === 'windup' ? 0.03 + 0.05 * Math.max(0, this.dir.y) : st.sink) - 0.03 * (1 - this.stamina)
+      - jolt * (legHit ? 0.27 : /chest|pelvis/.test(on) ? 0.1 : 0.04) - (rising ? (this.supine ? 0.32 * (1 - smooth(0.28, 0.6, up)) : 0.2 * (1 - smooth(0.05, 0.3, up))) : 0) + 0.014 * st.bob * Math.sin(this.time * (this.style.manner === 'dancer' ? 9 : 2.6)) * (this.phase === 'ready' && !this.guarding ? 1 : 0);
     yawQuat(this.heading, this.frameQ);
 
     if (this.mount) { this.saddle(dt); } else {
@@ -606,6 +650,13 @@ export class Fighter {
       this.leap = false; this.air = 1e-4; const up = 3.1 - 0.35 * this.load, fx = wish.x * 0.25, fz = wish.z * 0.25;
       for (const r of main) { r.v.y += up; r.v.x += fx; r.v.z += fz; } this.emit({ type: 'jump', who: this.id });
     }
+    // Driven back by what hit him, a step or two.
+    if (jolt > 0 && fl && !this.holding) { tmp2.set(fl.x, 0, fl.z).applyQuaternion(this.frameQ); wish.addScaledVector(tmp2, 1.9 * jolt * (legHit ? 0.4 : 1)); }
+    // The weight goes back over the rear foot to gather a blow, and forward into it.
+    {
+      const w = this.phase === 'windup' && !archer0(this), v = this.phase === 'release' && !archer0(this), k = w ? smooth(0, 1, this.phaseT / this.windupTime) : 0, g = tmp3.set(0, 0, 0); if (w) g.set(-this.dir.x * 0.05 * k * (this.thrust ? 0 : 1), 0, 0.085 * k); else if (v) g.set(this.dir.x * (this.thrust ? 0 : 0.07), 0, this.lameLegs ? -0.04 : -0.17); else if (this.phase === 'ready') g.set(0.022 * st.bob * Math.sin(this.time * 1.3 + this.id), 0, 0);
+      this.shiftV.copy(g).sub(this.shift).multiplyScalar(1 - Math.exp(-(v ? 16 : 9) * dt)); this.shift.add(this.shiftV); if (!this.fin && this.able) { g.copy(this.shiftV).divideScalar(dt).applyQuaternion(this.frameQ); wish.x += g.x; wish.z += g.z; }
+    }
     const grip = flying ? 0 : (this.dodgeT > 0 ? 34 : this.tackle ? 26 : 13) * dt * (0.25 + 0.75 * this.balance) * sup;
     tmp2.set(wish.x - pel.v.x, 0, wish.z - pel.v.z);
     // Push the whole upper body, not just the hips, so walking does not whip the spine.
@@ -628,37 +679,48 @@ export class Fighter {
     this.origin.set(pel.p.x, pel.p.y - DIM.pelvisY, pel.p.z);
 
     // --- torso pose
-    let twist = 0, lean = 0.06, roll = 0;
+    let twist = this.phase === 'ready' && !this.guarding ? -st.side * this.side * (1 - Math.min(1, Math.hypot(pel.v.x, pel.v.z) / 3)) : 0, lean = this.phase === 'ready' ? st.lean : 0.06, roll = 0, hips = 0.35, nod = 0;
     const d = this.dir, archer = !!this.weapon?.def.bow;
     if (archer && (this.phase === 'windup' || this.phase === 'release')) { const k = this.phase === 'release' ? 1 - 0.3 * smooth(0, 0.16, this.phaseT) : smooth(0, 0.7, this.phaseT / this.windupTime); twist = 0.95 * this.side * k; lean = -0.04 - 0.5 * this.pitch; }
     else if (this.phase === 'windup') {
       const k = smooth(0, 1, this.phaseT / this.windupTime);
-      twist = this.thrust ? -0.5 * k * this.side : d.x * 0.75 * k; lean = 0.02 - 0.1 * k * Math.max(0, -d.y);
+      twist = this.thrust ? -0.72 * k * this.side : d.x * 1.02 * k; hips = 0.42; lean = 0.03 - 0.2 * k * Math.max(0, -d.y) + 0.3 * k * Math.max(0, d.y); roll = d.x * 0.14 * k * (this.thrust ? 0 : 1);
     } else if (this.phase === 'release') {
       const k = this.thrust ? smooth(0, 0.18, this.phaseT) : smooth(-1.6, 1.0, this.swingAngle);
-      twist = this.thrust ? (-0.5 + 1.0 * k) * this.side : d.x * (0.75 - 1.4 * k); lean = 0.04 + 0.2 * k;
-    } else if (this.phase === 'recover') lean = 0.16;
+      // The hips go first, the shoulders after, and the arm last.
+      const h = this.thrust ? smooth(-0.04, 0.12, this.phaseT) : smooth(-2.1, 0.1, this.swingAngle);
+      twist = this.thrust ? (-0.72 + 1.35 * k) * this.side : d.x * (1.02 - 1.85 * k); hips = Math.abs(twist) < 0.05 ? 0.4 : clamp(((this.thrust ? (-0.72 + 1.35 * h) * this.side : d.x * (1.02 - 1.85 * h)) * 0.46) / twist, -0.9, 0.9); lean = 0.04 + (0.24 + 0.2 * Math.max(0, -d.y)) * k; roll = this.thrust ? 0 : -d.x * 0.16 * k;
+    } else if (this.phase === 'recover') { const k = 1 - smooth(0.05, 0.42, this.phaseT); lean = 0.12 + 0.16 * k; if (!archer) { twist = this.thrust ? 0.5 * k * this.side : -d.x * 0.75 * k; roll = this.thrust ? 0 : -d.x * 0.1 * k; } }
     else if (this.phase === 'kick') lean = -0.2;
     else if (this.phase === 'shove') lean = 0.3 * smooth(0.08, 0.2, this.phaseT);
-    else if (this.phase === 'stunned') { lean = 0.28; roll = 0.12; }
+    else if (rising) { lean = this.supine ? -1.25 + 1.95 * smooth(0, 0.42, up) - 0.62 * smooth(0.5, 1, up) : 1.3 - 0.75 * smooth(0.08, 0.5, up) - 0.47 * smooth(0.55, 1, up); hips = 0.35; }
+    else if (this.phase === 'stunned') { lean = 0.2; roll = 0.06; }
     else if (yielding) lean = 0.4;
     else if (this.fin) { const down = this.fin.kind === 'impale' || this.fin.kind === 'cleave'; lean = down ? 0.35 + 0.35 * smooth(0.5, 0.7, this.phaseT) : 0.12 + 0.2 * smooth(0.5, 0.75, this.phaseT); }
     else if (this.phase === 'punch') { const k = smooth(0.08, 0.2, this.phaseT) * (1 - smooth(0.26, 0.42, this.phaseT)); twist = 0.5 * k * this.side; lean = 0.12 + 0.12 * k; }
     else if (this.phase === 'throw') { const k = smooth(0.2, 0.34, this.phaseT); twist = (-0.6 + 1.1 * k) * this.side; lean = -0.12 + 0.4 * k; }
     if (this.tackle) lean = 0.55;
+    if (sinking) { lean = 0.12 + 0.75 * smooth(0.3, 1, 1 - this.sinkT / this.sinkOf); nod = 0.5; }
+    // What the blow did: the head snaps, the belly folds, a leg gives, a shoulder is thrown back.
+    let snapX = 0, snapZ = 0, limpHead = 1; if (jolt > 0 && fl) {
+      if (on === 'head') { snapX = fl.z * jolt * 0.95; snapZ = -fl.x * jolt * 0.8; limpHead = 1.6; lean -= fl.z * 0.3 * jolt; roll -= fl.x * 0.3 * jolt; }
+      else if (on === 'chest' || on === 'pelvis') { const front = Math.max(0, fl.z); lean += front * (on === 'pelvis' ? 0.95 : 0.6) * jolt - Math.max(0, -fl.z) * 0.45 * jolt; roll -= fl.x * 0.35 * jolt; nod += 0.35 * jolt * front; twist -= fl.x * 0.3 * jolt; }
+      else if (legHit) { roll += (on.endsWith('R') ? -1 : 1) * 0.42 * jolt; lean += 0.35 * jolt; }
+      else { const q = on.endsWith('R') ? 1 : -1; twist -= q * 0.65 * jolt * (fl.z >= 0 ? 1 : -0.6); roll -= q * 0.22 * jolt; lean += 0.2 * jolt; }
+    }
     if (this.phase === 'pickup') lean = 0.8 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI);
     lean += 0.1 * (1 - smooth(0, 0.5, this.stamina)) + 0.015 * Math.sin(this.breath * 2) + 0.3 * this.crouch * (1 - kneel) - 0.42 * this.leanZ + 0.25 * smooth(0, 0.22, this.landT);
     roll -= 0.5 * this.leanX; if (this.vit.spilled) lean += 0.18;
     if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
-    const tone = sup * (this.phase === 'stunned' ? 0.45 : 1) * (this.alive ? 1 : 0.35);
-    qa.setFromAxisAngle(X, -lean * 0.4);
-    qb.setFromAxisAngle(Y, twist * 0.35);
+    const tone = sup * (rising ? 0.9 : this.phase === 'stunned' ? 0.6 : 1) * (this.alive ? 1 : sinking ? 0.55 : 0.35);
+    qa.setFromAxisAngle(X, -lean * (rising ? 0.75 - 0.35 * smooth(0.5, 1, up) : 0.4));
+    qb.setFromAxisAngle(Y, twist * hips);
     if (this.mount) { const h = this.mount; qc.copy(h.body.q).multiply(qb.setFromAxisAngle(Y, wrap(this.heading - h.heading) * 0.62 + twist * 0.2)); } else qc.copy(this.frameQ).multiply(qb).multiply(qa);
     drive(pel, qc, 16, 0.35, 260 * tone * dt, this.yawRate);
     qa.setFromAxisAngle(X, -lean); qb.setFromAxisAngle(Y, twist); qd.setFromAxisAngle(Z, roll);
     drive(chest, qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd), 18, 0.35, 260 * tone * dt, this.yawRate);
-    qa.setFromAxisAngle(X, clamp(this.pitch * 0.5, -0.4, 0.3) - lean * 0.3 - (yielding ? 0.5 : 0));
-    if (this.rig.has('head')) drive(parts.head, qc.copy(this.frameQ).multiply(qa), 14, 0.3, 200 * tone * dt, this.yawRate);
+    qa.setFromAxisAngle(X, clamp(this.pitch * 0.5, -0.4, 0.3) - lean * 0.3 - (yielding ? 0.5 : 0) - nod + snapX); if (snapZ) qa.multiply(qb.setFromAxisAngle(Z, snapZ));
+    if (this.rig.has('head')) drive(parts.head, qc.copy(this.frameQ).multiply(qa), 14 * limpHead, 0.3, 200 * limpHead * tone * dt, this.yawRate);
 
     if (this.mount) this.straddle(dt, tone); else this.driveLegs(dt, tone, kneel);
     this.driveArms(dt, tone);
@@ -712,13 +774,17 @@ export class Fighter {
     const speed = Math.hypot(pel.v.x, pel.v.z);
     for (let k = 0; k < 2; k++) {
       const s = k === 0 ? 1 : -1, f = this.feet[k], other = this.feet[1 - k];
-      const lame = this.legDamage(k === 0) >= 1 || (this.phase === 'yield' && k === 0);
+      const lame = this.legDamage(k === 0) >= 1 || (this.phase === 'yield' && k === 0) || this.sinkT > 0 || (this.rise >= 0 && !this.supine && this.rise < (k === 0 ? 0.6 : 0.3));
       // The sword-side foot leads; the other braces behind.
-      const lead = (s === this.side ? -0.16 : 0.18) * (1 - 0.6 * Math.min(1, speed / 2));
+      const st = this.stance, going = this.phase === 'release' && !this.weapon?.def.bow && !this.lameLegs, front = going ? 0.36 : this.phase === 'windup' ? 0.14 : this.phase === 'recover' ? 0.28 : st.step, lead = (s === this.side ? -front : going ? 0.26 : st.back) * (1 - 0.6 * Math.min(1, speed / (going ? 5 : 2)));
       tmp1.set(s * 0.13, 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
-      tmp1.x += pel.p.x + pel.v.x * 0.115; tmp1.z += pel.p.z + pel.v.z * 0.115; tmp1.y = 0;
+      tmp4.copy(this.shift).applyQuaternion(this.frameQ); tmp1.x += pel.p.x + pel.v.x * 0.115 - tmp4.x; tmp1.z += pel.p.z + pel.v.z * 0.115 - tmp4.z; tmp1.y = 0;
       const off = Math.hypot(tmp1.x - f.pos.x, tmp1.z - f.pos.z), turn = Math.abs(wrap(this.heading - f.yaw));
-      if (f.t >= 1) {
+      if (this.rise >= 0) {
+        // Rising, the feet are gathered under him one after the other instead of stepping.
+        const u = this.rise, z = this.supine ? (k === 0 ? -0.44 + 0.62 * smooth(0.25, 0.5, u) : -0.36 + 0.2 * smooth(0.3, 0.55, u)) : k === 0 ? 0.34 - 0.18 * smooth(0.58, 0.8, u) : 0.34 - 0.52 * smooth(0.28, 0.46, u), up = this.supine ? 0 : k === 1 ? 0.1 * Math.sin(Math.PI * smooth(0.28, 0.46, u)) : 0.06 * Math.sin(Math.PI * smooth(0.58, 0.8, u));
+        tmp1.set(s * 0.14, 0, z).applyQuaternion(this.frameQ); const e = 1 - Math.exp(-22 * dt); f.pos.x += (pel.p.x + tmp1.x - f.pos.x) * e; f.pos.z += (pel.p.z + tmp1.z - f.pos.z) * e; f.pos.y = up; f.yaw = this.heading - s * 0.18; f.t = 1; if (u > 0.92) f.pos.y = 0;
+      } else if (f.t >= 1) {
         const urge = off / (0.17 + 0.035 * speed) + turn / 0.7;
         // One foot stays planted; only a run or a lunge lets them overlap.
         if (urge > 1 && other.t >= (speed > 3 ? 0.8 : 1) && urge >= this.urge[1 - k] * 0.9) {
@@ -739,10 +805,10 @@ export class Fighter {
       const ankle = tmp3.copy(f.pos); ankle.y += DIM.ankleY;
       let footPitch = 0, strong = 1;
       if (f.t < 1) footPitch = -0.3 * Math.sin(Math.PI * f.t);
-      else if (!kneel) {
+      else if (kneel < 0.3 && !lame) {
         // A trailing foot rolls onto its ball instead of leaving the ground.
         const roll = clamp((Math.hypot(ankle.x - hip.x, ankle.z - hip.z) - 0.24) * 3, 0, 0.8);
-        footPitch = -roll; ankle.y += 0.1 * Math.sin(roll);
+        footPitch = -roll; ankle.y += 0.125 * Math.sin(roll);
       }
       if (this.air > 0) {
         // Knees come up, the feet trail.
@@ -755,7 +821,7 @@ export class Fighter {
         tmp4.x += pel.p.x; tmp4.z += pel.p.z; tmp4.y += this.origin.y;
         ankle.lerp(tmp4, c); footPitch = 1.2 * c; strong = 1.8;
       }
-      if (kneel && lame) footPitch = -1.2;
+      if (kneel && lame) { footPitch = -1.2; ankle.y += 0.075; }
       const bend = tmp5.set(s * 0.25, 0.15, -1).applyQuaternion(this.frameQ);
       twoBone(hip, ankle, DIM.thigh, DIM.shin, bend, true, qa, qb);
       const t = (lame ? 0.6 : 1) * tone * strong;
@@ -851,12 +917,15 @@ export class Fighter {
       hand.set(s * 0.3, 0.86, 0.02); blade.set(s * 0.25, -0.95, 0.3).normalize(); edge.set(0, -0.3, -0.95);
       return { ...TUNE.hold, stiff: 9 };
     }
-    // At rest: point toward the enemy, sinking as the arm tires.
-    hand.set(s * 0.24, 1.06 - 0.12 * tired, -0.34);
-    blade.set(-s * 0.16, 0.62 - 0.75 * tired, -0.75).normalize();
+    // At rest: each man his own way, sinking as the arm tires; the point is never quite still.
+    const q = this.stance, sway = this.phase === 'ready' ? 1 : 0; hand.set(s * q.hand[0] + 0.012 * sway * Math.sin(this.time * 1.7 + this.id), q.hand[1] - 0.12 * tired + 0.01 * sway * Math.sin(this.breath * 2), q.hand[2]);
+    blade.set(s * q.blade[0] + 0.07 * sway * Math.sin(this.time * 1.9 + this.id), q.blade[1] - 0.75 * tired + 0.05 * sway * Math.cos(this.time * 1.4), q.blade[2]).normalize();
+    if (this.rise >= 0) { // the fist on the ground, the weapon flat beside it, until he is up on his knee
+      const k = 1 - smooth(0.42, 0.7, this.rise), z = this.supine ? 0.32 : -0.36; hand.lerp(tmpB.set(s * 0.34, 0.12 - this.origin.y, z), k); blade.lerp(tmpB.set(s * 0.25, 0.04, -1), k).normalize(); edge.set(1, 0, 0); return { torque: 26, force: 260, stiff: 13 };
+    }
     edge.set(0, -0.75, -0.62);
     if (this.phase === 'recover') { hand.set(-this.dir.x * -0.18 + s * 0.08, 1.02, -0.36); return { torque: TUNE.hold.torque * 0.6, force: 200, stiff: 8 }; }
-    if (this.phase === 'stunned') return { torque: 5, force: 90, stiff: 6 };
+    if (this.phase === 'stunned') { hand.set(s * 0.33, 0.98, -0.18); blade.set(s * 0.2, 0.1, -0.95).normalize(); return { torque: 5, force: 90, stiff: 6 }; }
     if (this.phase === 'kick' || this.phase === 'shove') { hand.set(s * 0.34, 1.12, -0.12); blade.set(s * 0.3, 0.9, -0.2).normalize(); }
     return { ...TUNE.hold, stiff: 12 };
   }
@@ -999,7 +1068,8 @@ export class Fighter {
     const elbow = tmp2.set(this.side * (this.phase === 'windup' || this.phase === 'release' ? 0.75 : 0.32), -0.9, 0.35); if (w?.def.bow && this.phase === 'windup') elbow.set(this.side * 0.9, -0.3, 0);
     if (hand.y > sh.y + 0.05) elbow.set(this.side * 1, 0.1, 0.1);
     twoBone(sh, target, DIM.upperArm, DIM.foreArm, elbow.applyQuaternion(this.frameQ), false, qa, qb);
-    const at = tone * (this.armDamage() >= 1 ? 0.12 : 1) * (this.phase === 'stunned' ? 0.4 : 1), quick = this.phase === 'punch' ? 1.6 : 1;
+    const numb = this.flinch && this.flinch.k > 0.25 ? this.flinch : null, dead = (d: number) => (numb && (numb.part === (d > 0 ? 'upperArmR' : 'upperArmL') || numb.part === (d > 0 ? 'foreArmR' : 'foreArmL')) ? 1 - 0.85 * (1 - smooth(0.5, 1, numb.t / numb.dur)) * Math.min(1, numb.k * 1.4) : 1);
+    const at = tone * (this.armDamage() >= 1 ? 0.12 : 1) * (this.phase === 'stunned' && this.rise < 0 ? 0.55 : 1) * dead(this.side), quick = this.phase === 'punch' ? 1.6 : 1;
     if (this.rig.has(this.weaponUpper)) drive(up, qa, 30, 0.45, 900 * at * quick * dt, 0);
     if (this.rig.has(this.weaponFore)) drive(fore, qb, 30, 0.45, 1000 * at * quick * dt, 0);
 
@@ -1019,6 +1089,9 @@ export class Fighter {
     else if (this.vit.windpipe < 0.7) oh.set(o * 0.04, 1.47, -0.13);
     else if (this.armDamage() > 0.5) oh.set(this.side * 0.1, 1.1, -0.2);
     else if (this.wounds.chest > 0.35 || this.wounds.pelvis > 0.35) oh.set(o * 0.05, 1.08, -0.16);
+    // A man who is hit puts his hand where it hurts.
+    if (numb && numb.k > 0.4 && this.phase === 'stunned') { if (numb.part === 'head') oh.set(o * 0.06, 1.6, -0.2); else if (numb.part === 'pelvis') oh.set(0, 1.0, -0.17); else if (numb.part === 'chest') oh.set(o * 0.02, 1.25, -0.2); else if (/fore|upper/.test(numb.part)) oh.set(this.side * 0.12, 1.15, -0.2); else oh.set(o * 0.3, 0.85, -0.25); }
+    if (this.sinkT > 0) oh.set(o * 0.04, 1.08, -0.18); if (this.rise >= 0) { const u = this.rise; oh.set(o * 0.34, 0.1 - this.origin.y, this.supine ? 0.34 : -0.4); if (u > 0.4) oh.lerp(tmpB.set(o * 0.14, 0.62, -0.34), smooth(0.4, 0.6, u)); if (u > 0.75) oh.lerp(tmpB.set(o * 0.2, 1.05, -0.3), smooth(0.75, 1, u)); }
     if (this.air > 0) oh.set(o * 0.42, 1.35, -0.1);
     if (this.weapon?.def.bow && (this.phase === 'windup' || this.phase === 'release')) {
       // The string hand: to the quiver, to the string, and back to the ear.
@@ -1033,7 +1106,7 @@ export class Fighter {
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
     const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p);
     twoBone(osh, oh, DIM.upperArm, DIM.foreArm, (w?.def.bow && this.phase === 'windup' ? tmp2.set(o * 0.9, 0.35, 0.6) : tmp2.set(o * 0.35, -0.9, 0.35)).applyQuaternion(this.frameQ), false, qa, qb);
-    const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1);
+    const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1) * dead(o);
     if (oUp.chunk === 0) drive(oUp, qa, 20, 0.4, 600 * ot * dt, 0);
     if (oFore.chunk === 0) drive(oFore, qb, 20, 0.4, 700 * ot * dt, 0);
   }
@@ -1112,3 +1185,5 @@ function drive(r: Rigid, target: Quaternion, stiff: number, gain: number, maxDw:
   if (eB.length() > maxDw) eB.setLength(maxDw);
   r.w.add(eB);
 }
+/** He has a bow in his hands. */
+function archer0(f: Fighter) { return !!f.weapon?.def.bow; }

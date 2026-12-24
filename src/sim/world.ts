@@ -486,6 +486,7 @@ export class World {
       met: s?.met ?? b.crush?.met ?? [], notes: o.notes, broke: o.broke, spill: o.spill && !this.mild, chunk: r.chunk,
       gash: s ? { at: vec(s!.at), u: vec(s!.u), d: vec(s!.d), half: s!.half, depth: cut ? s!.depth : 0 } : null, holes: (s?.holes ?? []).map((h) => ({ id: h.id, at: vec(h.at) })), thrown: b.thrown,
     };
+    const felt = Math.min(1.2, Math.max(o.harm * 0.95, Math.min(0.55, b.energy * (cut ? 0.0022 : 0.0034)))); if (live) vic.feel(part, b.dir, felt);
     this.events.push(e);
     if (live) this.loosen(vic, part, b);
     if (sever && !this.mild) this.sever(b, s!);

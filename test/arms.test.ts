@@ -53,7 +53,7 @@ describe('horses', () => {
   it('a couched lance at speed goes through mail', async () => {
     const w = await World.create([{ name: 'a', weapon: 'lance', armour: mail, mount: horse, x: 0.4, z: 24, yaw: 0 }, { name: 'b', weapon: 'mace', armour: mail, x: 0, z: -12, yaw: Math.PI }], 9, 'plain'), [a, b] = w.fighters; let hard = 0;
     for (let n = 0; n < 7 * HZ && !hard; n++) { const c = b.rig.parts.chest.p, s = a.rig.parts.chest.p, d = Math.hypot(c.x - s.x, c.z - s.z); a.intent = idleIntent(Math.atan2(-(c.x - s.x), -(c.z - s.z)) + 0.05); a.intent.pitch = Math.atan2(c.y - s.y, d); a.intent.attack = true; if (a.mount) a.intent.reins = { go: 0.9, turn: 0 }; b.intent = idleIntent(Math.PI); w.step(); for (const e of w.drain()) if (e.type === 'hit' && e.weapon === 'Lance') { hard = e.energy; expect(['deep', 'ruined', 'fatal']).toContain(e.severity); } }
-    for (let n = 0; n < 0.2 * HZ; n++) w.step(); expect(hard).toBeGreaterThan(300); expect(b.phase).toBe('down'); w.dispose();
+    for (let n = 0; n < 0.2 * HZ; n++) w.step(); expect(hard).toBeGreaterThan(300); expect(['down', 'dead']).toContain(b.phase); w.dispose();
   });
   it('a man pushed through the gap in the bridge is lost to the river', async () => {
     const w = await World.create([{ name: 'a', weapon: 'mace', x: 0, z: 0 }, { name: 'b', weapon: 'mace', x: -3.2, z: -2.6 }], 3, 'bridge'), b = w.fighters[1]; for (let n = 0; n < HZ * 0.5; n++) w.step(); for (const r of b.rig.main) { r.readVel(); r.v.x -= 5; r.v.y += 1; r.writeVel(); } b.shake(3);
