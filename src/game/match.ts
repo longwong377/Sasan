@@ -32,7 +32,7 @@ export class Match {
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
     const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw })), plan.gap ?? 4.4);
-    await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, [...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => m.spare ?? [])])]); world.mild = !gore.on;
+    await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, [...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])])]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
     if (plan.mode !== 'demo') world.fighters[0].auto = false; await t.view.populate(world, kits); t.eye.reach = t.view.place.look.reach; t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); return m;
@@ -48,11 +48,11 @@ export class Match {
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
     const speed = this.rate * (this.dummy ? this.pace : 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
-    if (!this.demo) { const i = input.read(this.me, this.me.foe, dt); if (this.acc >= DT) this.me.intent = i; }
+    if (!this.demo) { const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       w.fighters.forEach((f, i) => { const m = this.minds[i]; if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.fighters) : idleIntent(f.heading); });
       this.measure?.before(); w.step(); this.acc -= DT; n++;
-      if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = false; }
+      if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = false; }
       const events = w.drain(); this.measure?.after(events); for (const e of events) this.hear(e);
     }
     this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.sync(this.acc / DT, dt * speed);
@@ -78,6 +78,9 @@ export class Match {
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
       case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
       case 'kick': if (e.landed) { sound.thud((w.fighters[e.who].foe ?? w.fighters[e.who]).pos, 0.7); if (e.who === 0) eye.jolt(0.4); } line(describe(e, 0, this.name)); break;
+      case 'draw': sound.creak(w.fighters[e.who].pos); break;
+      case 'loose': sound.twang(e.pos); if (e.who === 0) eye.jolt(0.18); break;
+      case 'stick': sound.stick(e.pos); break;
       case 'step': sound.step(e.pos); break;
       case 'land': sound.thud(w.fighters[e.who].pos, 0.25 + 0.5 * e.hard); break;
       case 'grab': case 'drop': if (!this.over && w.fighters[e.who].able) line(describe(e, 0, this.name)); break;

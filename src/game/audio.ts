@@ -87,6 +87,10 @@ export class Sound {
   /** A great breath of fire. */
   blaze(p: P) { if (!this.ctx) return; const n = this.chain(p, 1.1); this.burst(n, 'lowpass', 90, 1, 1.4, 1.1, 0, 420); this.burst(n, 'bandpass', 500, 0.7, 0.9, 1.3, 0.04, 2400); for (let k = 0; k < 9; k++) this.burst(n, 'highpass', 2600, 1, rnd(0.1, 0.35), 0.03, rnd(0.2, 1.3)); }
   cloth(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.12); this.burst(n, 'bandpass', 1900, 0.8, 0.5, 0.16, 0, 900); }
+  /** Horn and sinew under strain, the string let go, and an arrow going home. */
+  creak(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.16); for (let k = 0; k < 9; k++) this.burst(n, 'bandpass', rnd(420, 900), 14, rnd(0.3, 0.9), 0.05, 0.1 + k * rnd(0.05, 0.085)); }
+  twang(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.55), f = rnd(135, 160); this.tone(n, f, f * 0.93, 0.7, 0.22, 'triangle'); this.tone(n, f * 2.02, f * 1.9, 0.3, 0.12, 'sawtooth'); this.burst(n, 'bandpass', 1500, 1.2, 0.7, 0.05); this.burst(n, 'highpass', 3000, 0.7, 0.25, 0.22, 0.02, 1200); }
+  stick(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.5); this.tone(n, 230, 110, 0.7, 0.07, 'triangle'); this.burst(n, 'lowpass', 1400, 0.8, 0.8, 0.04); this.tone(n, 64, 58, 0.3, 0.3, 'sawtooth'); }
   drop(p: P) { this.armour(p, 0.5, false); this.clash(p, 0.12, false, false); }
   /** Continuous sounds: blades through air, wind and fire, the player's own breath and heart. */
   frame(blades: { p: P; v: number }[], stamina: number, blood: number, t: number) {

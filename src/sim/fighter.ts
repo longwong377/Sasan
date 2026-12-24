@@ -7,7 +7,7 @@ import { Armour } from './armor';
 import { FULL, Vitals } from './vitals';
 
 export type Phase =
-  | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead';
+  | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
 /** A finishing move under way: who, how, and which of its blows have landed. */
 export interface Finish { kind: FinishKind; foe: Fighter; step: number }
@@ -46,6 +46,13 @@ export class Fighter {
   shield: Weapon | null = null;
   /** +1 fights with the right hand, -1 with the left. */
   side = 1;
+  /** The hand he was born to use. */
+  hand = 1;
+  /** Arrows left, and how far the string is back, 0..1. */
+  quiver = 24; pull = 0;
+  /** The shield on his back while both hands are busy. */
+  slung: string | null = null;
+  stow: (w: Weapon) => void = () => {};
   intent: Intent;
 
   phase: Phase = 'ready';
@@ -162,7 +169,8 @@ export class Fighter {
 
   arm(w: Weapon) {
     if (w.hand) w.release(); // shake off a severed hand
-    w.free();
+    w.free(); const bow = !!w.def.bow; this.side = bow ? -this.hand : this.canHold(this.hand) ? this.hand : -this.hand;
+    if (bow && this.shield) { this.slung = this.shield.def.id; const s = this.shield; this.shield = null; this.stow(s); }
     const fore = this.rig.parts[this.weaponFore];
     const grip = handOf(fore);
     // Lay the weapon in the hand pointing forward and up.
@@ -173,6 +181,7 @@ export class Fighter {
     w.place(grip, q, fore.v);
     w.attach(this.id, this.rig.group, fore);
     this.weapon = w;
+    if (!bow && this.slung && this.canHold(-this.side)) { const s = this.forge(this.slung); this.slung = null; if (s) this.bear(s); }
   }
   /** Strap a shield to the off hand. */
   bear(w: Weapon) {
@@ -188,7 +197,7 @@ export class Fighter {
 
   setPhase(p: Phase) {
     if (this.phase === 'finish' && p !== 'finish') { if (this.fin) this.fin.foe.pinned = 0; this.fin = null; }
-    this.phase = p; this.phaseT = 0; if (p !== 'ready' && p !== 'recover') this.guarding = false;
+    this.phase = p; this.phaseT = 0; if (p !== 'ready' && p !== 'recover') this.guarding = false; if (p !== 'windup') this.pull = 0;
   }
 
   stun(t: number) {
@@ -263,6 +272,7 @@ export class Fighter {
     this.dir.x = x / l; this.dir.y = y / l;
   }
   get windupTime() {
+    if (this.weapon?.def.bow) return this.weapon.def.bow.draw / Math.sqrt(this.strength) / this.gifts.quick;
     const inertia = this.weapon ? this.weapon.stats.swingInertia : 0.3;
     return TUNE.windup * this.windupScale * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
   }
@@ -302,7 +312,7 @@ export class Fighter {
     this.pitch += clamp(clamp(i.pitch, -0.8, 0.5) - this.pitch, -3 * dt, 3 * dt);
 
     const canGuard = this.phase === 'ready' || (this.phase === 'recover' && this.phaseT > this.recoverDur * 0.45);
-    if (i.guard && canGuard && this.weapon) {
+    if (i.guard && canGuard && this.weapon && !this.weapon.def.bow) {
       if (!this.guarding) { this.guarding = true; this.guardT = 0; if (this.phase === 'recover') this.setPhase('ready'); this.guarding = true; }
       this.guardT += dt;
     } else if (this.guarding) this.guarding = false;
@@ -323,6 +333,8 @@ export class Fighter {
       case 'ready':
         if (i.finish && this.prey && free) this.end(this.prey.foe, this.prey.kind);
         else if (this.holding && (i.attack || i.thrust)) { this.setPhase('punch'); this.kickDone = false; this.stamina -= 0.05; }
+        else if (this.weapon && i.swap && this.spare.length) { this.setPhase('swap'); this.kickDone = false; }
+        else if (this.weapon?.def.bow && (i.attack || i.thrust)) { if (this.quiver > 0 && this.canHold(this.hand) && this.canHold(-this.hand)) { this.startWindup(false); this.emit({ type: 'draw', who: this.id }); } }
         else if (this.weapon && i.hurl) { this.setPhase('throw'); this.stamina -= 0.08; }
         else if (this.weapon && (i.attack || i.thrust)) this.startWindup(i.thrust);
         else if (!this.weapon && (i.attack || i.thrust) && this.canHold()) { this.setPhase('punch'); this.kickDone = false; this.stamina -= 0.05; }
@@ -338,14 +350,17 @@ export class Fighter {
           if (i.thrust !== this.thrust && this.weapon?.def.canThrust) { this.thrust = i.thrust; this.phaseT = Math.min(this.phaseT, this.windupTime * 0.45); }
           this.setDir(i.dirX, i.dirY);
         }
+        if (this.weapon?.def.bow) { this.pull = smooth(0.12, 1, this.phaseT / this.windupTime); if (this.phaseT > this.windupTime + 1.4) this.stamina -= 0.1 * dt; }
         if (i.feint || i.guard) {
+          this.pull = 0;
           this.stamina -= 0.045; this.setPhase('ready'); this.emit({ type: 'feint', who: this.id });
           break;
         }
         // Holding a ready blow gathers a little more force, then only tires the arm.
         const over = this.phaseT - this.windupTime;
         if (over > 0) { this.charge = Math.min(1, over / 0.45); if (over > 0.6) this.stamina -= 0.09 * dt; }
-        if ((!held && over >= 0) || over > 2.2) {
+        if ((!held && over >= 0) || over > (this.weapon?.def.bow ? 5 : 2.2)) {
+          this.kickDone = false;
           this.setPhase('release'); this.struck.clear(); this.landed = false; this.peakTip = 0;
           this.swingAngle = -TUNE.startAngle; this.stamina -= 0.06;
           this.emit({ type: 'swing', who: this.id, thrust: this.thrust });
@@ -353,6 +368,7 @@ export class Fighter {
         break;
       }
       case 'release': {
+        if (this.weapon?.def.bow) { this.pull = 0; if (this.phaseT > 0.16) this.recover(0.42); break; }
         if (i.feint && this.phaseT < 0.07) { this.stamina -= 0.07; this.setPhase('ready'); this.emit({ type: 'feint', who: this.id }); break; }
         const done = this.thrust ? this.phaseT > 0.34 : this.swingAngle > TUNE.endAngle - 0.12;
         const bitten = this.landed && this.phaseT > this.landedAt + 0.13;
@@ -373,12 +389,15 @@ export class Fighter {
       case 'grab': if (this.phaseT > 0.42) this.setPhase('ready'); break;
       case 'punch': if (this.phaseT > 0.46) this.setPhase('ready'); break;
       case 'finish': if (!this.fin || this.phaseT > FINISH_TIME[this.fin.kind]) this.recover(0.2); break;
+      case 'swap':
+        if (this.phaseT > 0.24 && !this.kickDone && this.weapon) { this.kickDone = true; const was = this.weapon, next = this.forge(this.spare.shift()!); this.spare.push(was.def.id); this.weapon = null; this.stow(was); if (next) { this.arm(next); this.emit({ type: 'pickup', who: this.id }); } }
+        if (this.phaseT > 0.5) this.setPhase('ready'); break;
       case 'throw': if (this.phaseT > 0.62) this.setPhase('ready'); break;
       case 'pickup':
         if (this.phaseT > 0.38 && !this.weapon) {
           const near = this.nearest(loose), w = this.spare.length && this.canHold() ? this.forge(this.spare.shift()!) : near;
           if (w) {
-            if (!this.canHold()) { this.shed(); this.side = -this.side; }
+            if (!this.canHold(this.hand)) this.shed();
             this.arm(w); this.emit({ type: 'pickup', who: this.id });
           } else this.setPhase('ready');
         }
@@ -464,7 +483,7 @@ export class Fighter {
     if (this.fin) this.approach(wish);
     else if (this.able && this.phase !== 'stunned' && this.phase !== 'pickup') {
       let sp = i.moveZ > 0 ? (i.run && this.phase === 'ready' && !this.guarding && !this.crouch ? 4.1 - 0.5 * this.load : 2.3) : 1.85;
-      if (this.phase === 'windup') sp *= 0.8; else if (this.phase === 'release') sp *= 1.05; else if (this.phase === 'recover') sp *= 0.55;
+      if (this.phase === 'windup') sp *= this.weapon?.def.bow ? 0.5 : 0.8; else if (this.phase === 'release') sp *= 1.05; else if (this.phase === 'recover') sp *= 0.55;
       else if (this.phase === 'kick' || this.phase === 'shove') sp *= 0.4;
       if (this.guarding) sp *= 0.75;
       sp *= (1 - 0.45 * this.crouch) * (this.holding || this.heldBy ? 0.4 : 1) * (1 - 0.06 * this.load);
@@ -472,7 +491,7 @@ export class Fighter {
       sp *= [1, 0.3, 0.16][this.lameLegs] * (1 - 0.35 * Math.min(1, Math.max(this.legDamage(true), this.legDamage(false)))) * (0.75 + 0.25 * smooth(0, 0.3, this.stamina));
       const l = Math.hypot(i.moveX, i.moveZ);
       if (l > 0.05) wish.set(i.moveX * 0.88, 0, -i.moveZ).multiplyScalar(sp / Math.max(1, l));
-      if (this.phase === 'release' && this.phaseT < 0.24 && i.moveZ >= 0 && !this.lameLegs) wish.z -= i.moveZ > 0.3 ? 1.5 : 0.6;
+      if (this.phase === 'release' && !this.weapon?.def.bow && this.phaseT < 0.24 && i.moveZ >= 0 && !this.lameLegs) wish.z -= i.moveZ > 0.3 ? 1.5 : 0.6;
       if ((this.phase === 'grab' || this.phase === 'shove' || this.phase === 'kick') && this.phaseT < 0.2 && !this.lameLegs) wish.z -= 2.4; // step in to reach him
       wish.applyQuaternion(this.frameQ);
       // Nobody strolls chest to chest with an armed man: steps toward him fade out inside sword's length.
@@ -512,8 +531,9 @@ export class Fighter {
 
     // --- torso pose
     let twist = 0, lean = 0.06, roll = 0;
-    const d = this.dir;
-    if (this.phase === 'windup') {
+    const d = this.dir, archer = !!this.weapon?.def.bow;
+    if (archer && (this.phase === 'windup' || this.phase === 'release')) { const k = this.phase === 'release' ? 1 - 0.3 * smooth(0, 0.16, this.phaseT) : smooth(0, 0.7, this.phaseT / this.windupTime); twist = 0.95 * this.side * k; lean = -0.04 - 0.5 * this.pitch; }
+    else if (this.phase === 'windup') {
       const k = smooth(0, 1, this.phaseT / this.windupTime);
       twist = this.thrust ? -0.5 * k * this.side : d.x * 0.75 * k; lean = 0.02 - 0.1 * k * Math.max(0, -d.y);
     } else if (this.phase === 'release') {
@@ -637,6 +657,12 @@ export class Fighter {
     handV.set(0, 0, 0); spin.set(0, 0, 0);
     const tired = 1 - smooth(0.05, 0.45, this.stamina);
     const fwd = F.set(0, Math.sin(p), -Math.cos(p));
+    if (this.weapon?.def.bow && !['stunned', 'kick', 'shove', 'punch', 'swap', 'throw', 'pickup'].includes(this.phase) && !this.fin) {
+      const drawn = this.phase === 'windup' ? smooth(0, 0.55, this.phaseT / this.windupTime) : this.phase === 'release' ? 1 : 0, sway = (0.004 + 0.02 * tired) * Math.sin(this.time * 2.7) * drawn;
+      hand.set(s * 0.2, 1.02 - 0.06 * tired, -0.36).lerp(tmpB.set(s * 0.02 + sway, 1.45 + sway * 0.6, 0).addScaledVector(fwd, 0.66), drawn);
+      blade.set(-s * 0.55, 0.62, -0.5).lerp(tmpB.set(-s * 0.12, Math.cos(p), Math.sin(p)), drawn).normalize(); edge.set(0, 0, -1).lerp(fwd, drawn);
+      return drawn > 0.4 ? { torque: 34, force: 420, stiff: 20 } : { ...TUNE.hold, stiff: 13 };
+    }
     if (this.phase === 'windup' || this.phase === 'release') {
       const rel = this.phase === 'release';
       if (this.thrust) {
@@ -850,7 +876,7 @@ export class Fighter {
     }
     // Weapon arm follows the grip, elbow out and down.
     const target = w ? tmp1.copy(w.p).lerp(hand, 0.35) : tmp1.copy(hand);
-    const elbow = tmp2.set(this.side * 0.75, -0.8, 0.45);
+    const elbow = tmp2.set(this.side * (this.phase === 'windup' || this.phase === 'release' ? 0.75 : 0.32), -0.9, 0.35); if (w?.def.bow && this.phase === 'windup') elbow.set(this.side * 0.9, -0.3, 0);
     if (hand.y > sh.y + 0.05) elbow.set(this.side * 1, 0.1, 0.1);
     twoBone(sh, target, DIM.upperArm, DIM.foreArm, elbow.applyQuaternion(this.frameQ), false, qa, qb);
     const at = tone * (this.armDamage() >= 1 ? 0.12 : 1) * (this.phase === 'stunned' ? 0.4 : 1), quick = this.phase === 'punch' ? 1.6 : 1;
@@ -874,11 +900,17 @@ export class Fighter {
     else if (this.armDamage() > 0.5) oh.set(this.side * 0.1, 1.1, -0.2);
     else if (this.wounds.chest > 0.35 || this.wounds.pelvis > 0.35) oh.set(o * 0.05, 1.08, -0.16);
     if (this.air > 0) oh.set(o * 0.42, 1.35, -0.1);
+    if (this.weapon?.def.bow && (this.phase === 'windup' || this.phase === 'release')) {
+      // The string hand: to the quiver, to the string, and back to the ear.
+      const k = this.phaseT / this.windupTime, c = Math.cos(this.pitch), sn = Math.sin(this.pitch);
+      if (this.phase === 'release') oh.set(o * 0.2, 1.48 - 0.3 * sn, 0.14 + 0.12 * smooth(0, 0.1, this.phaseT)); else { const far = 0.52 - 0.6 * this.pull; oh.set(o * 0.03, 1.47 + sn * far, -c * far); if (k < 0.12) oh.lerp(tmpB.set(o * 0.3, 0.95, 0.05), 1 - k / 0.12); }
+    }
+    if (this.phase === 'swap') oh.set(o * 0.2, 0.98, -0.1);
     if (this.shield) { this.carry(o, oh, dt, tone); return; }
     this.toWorld(oh);
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
     const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p);
-    twoBone(osh, oh, DIM.upperArm, DIM.foreArm, tmp2.set(o * 0.8, -0.8, 0.4).applyQuaternion(this.frameQ), false, qa, qb);
+    twoBone(osh, oh, DIM.upperArm, DIM.foreArm, (w?.def.bow && this.phase === 'windup' ? tmp2.set(o * 0.9, 0.35, 0.6) : tmp2.set(o * 0.35, -0.9, 0.35)).applyQuaternion(this.frameQ), false, qa, qb);
     const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1);
     if (oUp.chunk === 0) drive(oUp, qa, 20, 0.4, 600 * ot * dt, 0);
     if (oFore.chunk === 0) drive(oFore, qb, 20, 0.4, 700 * ot * dt, 0);

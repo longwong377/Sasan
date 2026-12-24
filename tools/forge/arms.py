@@ -103,6 +103,8 @@ def tone(name, p, n, ao, B=None):
     if name == 'garnet': return C(GARNET) * (1 + .25 * g)[:, None], o * 0, o * .06, n
     if name == 'eye': return C((.02, .012, .01)), o * 0, o * .1, n
     if name == 'wood': r = ridge(p * [1, .07, 1], 330, 3, 31); a = fbm(p * [1, .12, 1], 90, 3, 32); c = C(WOOD) * (1.25 + .55 * a + .35 * r)[:, None]; return mix(c, C(dirt), dark * .6), o * 0, np.clip(.52 - .10 * r + .15 * dark, .3, 1), bump(p, n, lambda q: .00010 * ridge(q * [1, .07, 1], 330, 2, 31))
+    if name == 'horn': k = fbm(p * [1, .10, 1], 120, 3, 51); c = mix(C((.030, .020, .014)), C((.17, .085, .032)), step(-.3, .6, k)); lace = (np.abs(np.sin(p[:, 1] * 150)) > .93) & (np.abs(p[:, 2]) < .012); c = np.where(lace[:, None], C((.42, .24, .055)), c); return mix(c, C(dirt), dark * .4), o * 0, np.clip(.24 + .12 * k, .12, 1), n
+    if name == 'feather': k = np.sin(p[:, 1] * 2400 + p[:, 0] * 900) * .5 + .5; return C((.36, .31, .24)) * (.65 + .5 * k)[:, None] * np.where(np.abs(p[:, 1] + .335) < .010, .25, 1)[:, None], o * 0, o * .9, n
     if name == 'bone': c = C((.62, .52, .38)) * (1 + .12 * fbm(p * [1, .1, 1], 200, 3, 33))[:, None]; return mix(c, C((.16, .09, .045)), np.clip(dark * 1.3, 0, 1)), o * 0, np.clip(.36 + .2 * dark, .2, 1), n
     if name == 'hide':
         w = lambda q: (lambda t: .0011 * np.abs(np.sin(np.pi * t)) ** .5)((q[:, 1] / .0115 + np.arctan2(q[:, 0], q[:, 2]) / (2 * np.pi))); v = w(p) / .0011; c = C(HIDE) * (.55 + .75 * v + .25 * g)[:, None]; return c, o * 0, np.clip(.62 - .12 * v + .1 * fine, .3, 1), bump(p, n, lambda q: w(q) + .00012 * fbm(q, 300, 2, 34), .0005)
@@ -204,6 +206,18 @@ def board(name, R, dome, face, boss=.066):
     c = Clump((-R - .012, R + .012), (-R - .012, R + .012), (-.125, .020), .0024, 2600, fn, 1.0, label=lambda v, f: np.where(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2] < 0, 0, 1)); c.design = face(R); forge(name, [c], 1024, 1024)
 def shield(): board('shield', .29, .030, persian_face)
 def scutum(): board('scutum', .40, .045, roman_face, .078)
+def bow():
+    """Horn, wood and sinew: thick round the grip, wide flat limbs that sweep back, stiff bone ends that turn forward."""
+    P = [(0, 0, 0), (-.012, .085, 0), (-.060, .20, 0), (-.105, .33, 0), (-.118, .43, 0), (-.092, .53, 0), (-.060, .600, 0)]; R = [.0150, .0145, .0160, .0140, .0095, .0080, .0070]
+    def fn(x, y, z):
+        Y = np.abs(y); w = np.interp(Y, [0, .07, .16, .32, .42, .60], [1.0, 1.0, .60, .60, 1.0, 1.05]); d = path(x, Y, z * w, P, R); wrap = np.maximum(d - .0016, np.abs(y) - .052); ends = np.maximum(d - .0008, .425 - Y); nock = np.sqrt((x + .066) ** 2 + (Y - .588) ** 2) - .0042; ends = np.maximum(ends, -nock)
+        bind = np.minimum(np.abs(Y - .425), np.abs(Y - .115)) - .010; bind = np.maximum(d - .0018, bind); return {'horn': np.maximum(d, np.minimum(.052 - Y, 1)) if False else np.maximum(d, Y - .425), 'hide': wrap, 'bone': ends, 'gold': bind}
+    forge('bow', [Clump((-.150, .040), (-.630, .630), (-.042, .042), .0021, 2200, fn, 1.2, label=lambda v, f: (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2] < 0).astype(int) + 2 * (v[f].mean(1)[:, 1] < 0))], 1024, 512)
+def arrow():
+    def head(x, y, z): r = np.sqrt((x * 1.0) ** 2 + (z * 1.9) ** 2 + 1e-12); s = np.interp(np.clip(y, .372, .425), [.372, .384, .392, .425], [.0046, .0052, .0082, .0004]); return {'iron': np.maximum(r - s, np.maximum(.372 - y, y - .425))}
+    def fl(x, y, z):
+        r = np.sqrt(x * x + z * z + 1e-12); a = np.arctan2(x, z); k = np.abs(((a / (2 * np.pi) * 3) % 1) - .5) / 3 * 2 * np.pi * r; h = np.interp(np.clip(y, -.40, -.27), [-.40, -.385, -.33, -.27], [.004, .0145, .0135, .0035]); return {'feather': np.maximum(np.maximum(k - .0011, r - h), np.maximum(-.40 - y, y + .27))}
+    forge('arrow', [Tube(-.42, .375, lambda y: .0041 + 0 * y, 'wood', 3, 5), Clump((-.012, .012), (.366, .430), (-.008, .008), .0009, 60, head, 1.0), Clump((-.018, .018), (-.404, -.266), (-.018, .018), .0010, 150, fl, 1.0, parts=3)], 512, 128)
 if __name__ == '__main__':
     t = time.time()
-    for n in sys.argv[1:] or ['sword', 'spathion', 'mace', 'oxmace', 'axe', 'spear', 'dagger', 'shield', 'scutum']: globals()[n](); print(f'{time.time() - t:.1f}s', flush=True)
+    for n in sys.argv[1:] or ['sword', 'spathion', 'mace', 'oxmace', 'axe', 'spear', 'dagger', 'shield', 'scutum', 'bow', 'arrow']: globals()[n](); print(f'{time.time() - t:.1f}s', flush=True)

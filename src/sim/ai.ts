@@ -275,3 +275,26 @@ export class Masher implements Mind {
     return i;
   }
 }
+
+/** A bowman: keeps his distance, shoots ahead of a moving man, and draws a blade when the distance is gone. */
+export class Archer implements Mind {
+  private sword: Swordsman; private t = 0; private wait = 1.2; private hold = 0; private strafe = 1; private err = new Vector3(); private blade = false;
+  constructor(readonly skill: Skill, private rng: Rng) { this.sword = new Swordsman(skill, rng); }
+  think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
+    const dt = 1 / HZ, d = gap(me, foe); this.t += dt; const bow = !!me.weapon?.def.bow, close = d < (this.blade ? 6 : 3.4);
+    if (!me.able || !foe.able || !me.weapon) return this.sword.think(me, foe, loose, all);
+    if (bow ? close || me.quiver <= 0 : close || me.quiver <= 0 || !me.spare.includes('bow')) {
+      this.blade = true; if (!bow) return this.sword.think(me, foe, loose, all);
+      const i = idleIntent(bearing(me, foe)); if (me.phase === 'windup') i.feint = true; i.swap = me.phase === 'ready'; i.moveZ = -1; return i;
+    }
+    this.blade = false; const i = idleIntent(bearing(me, foe)); if (!bow) { i.swap = me.phase === 'ready' && me.spare[0] === 'bow'; if (me.phase === 'ready' && me.spare[0] !== 'bow') i.swap = true; return i; }
+    // Lead him, and miss a little: more when hurried, less for a master.
+    const v = foe.rig.parts.pelvis.v, time = d / me.weapon.def.bow!.speed; this.wait -= dt;
+    if (me.phase === 'ready') {
+      if (this.wait <= 0 && me.stamina > 0.25) { i.attack = true; this.hold = 0.05 + this.rng() * (0.5 + this.skill.reaction); const k = (0.05 + this.skill.slop * 0.55) * (0.35 + d / 14); this.err.set((this.rng() + this.rng() - 1) * k, (this.rng() + this.rng() - 1) * k, (this.rng() + this.rng() - 1) * k); }
+      if (this.rng() < dt * 0.5) this.strafe = -this.strafe; i.moveX = this.strafe * 0.5; i.moveZ = d < 7 ? -0.8 : d > 20 ? 0.8 : 0;
+    } else if (me.phase === 'windup') { i.attack = me.phaseT < me.windupTime + this.hold; if (!i.attack) this.wait = 0.5 + this.skill.tempo * (0.35 + 0.5 * this.rng()); }
+    const c = foe.rig.parts.chest.p, tx = c.x + v.x * time + this.err.x, tz = c.z + v.z * time + this.err.z; i.aim = { x: tx, y: c.y - 0.02 + this.err.y, z: tz }; i.yaw = Math.atan2(-(tx - me.pos.x), -(tz - me.pos.z)); i.pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(i.aim.y - 1.45, d) + 4.9 * time * time / Math.max(d, 1)));
+    return i;
+  }
+}

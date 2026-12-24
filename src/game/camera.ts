@@ -36,11 +36,22 @@ export class Eye {
       // Eyes sit in the skull; most of its shaking is taken out, as the real eye does.
       this.bob.set(0, 0.012, -0.108).applyQuaternion(h.q).add(h.p); const look = this.rq.setFromEuler(E.set(input.pitch, this.yaw, 0)); this.to.set(0, 0, -1).applyQuaternion(look); this.at.lerp(this.bob, 1 - Math.exp(-26 * dt)); this.look.copy(this.at).add(this.to); this.finish(t, dt, 78); return;
     }
+    if (input.bow && a.able) {
+      // Down the arrow: close behind the string hand, looking exactly where it will go.
+      const cp = Math.cos(input.pitch), sp = Math.sin(input.pitch), draw = a.pull, R = 1.75 - 0.35 * draw, dk = (a.pos.y - 0.91) * 0.8; this.want.copy(a.pos).addScaledVector(fw, -R * cp).addScaledVector(rt, 0.72 - 0.08 * draw); this.want.y = 1.66 + dk - R * sp * 0.8;
+      this.to.copy(this.want).addScaledVector(fw, 6 * cp); this.to.y += 6 * sp; this.place(this.want, this.to, 22, dt, t, 52 - 16 * draw); return;
+    }
     // Step out to the side as the two men close, so neither hides the other: we on the left, he on the right.
     const duck = (a.pos.y - 0.91) * 0.7, d = input.lockOn && b ? Math.min(4.2, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 4.2;
     this.near += ((input.lockOn && b?.alive ? 1 - Math.min(1, Math.max(0, (d - 1.5) / 2.4)) : 0) - this.near) * (1 - Math.exp(-3.2 * dt)); const k = this.near * this.near * (3 - 2 * this.near), side = 0.3 + 0.42 * k, R = 2.6 + 0.02 * k;
     this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2); this.want.y = 1.84 + 0.06 * k + duck - input.pitch * 0.9;
     const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, 0.16 + 0.12 * k); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50);
+  }
+  /** What the middle of the picture rests on: a man, or the ground. */
+  target(w: World) {
+    const o = this.at, d = this.fw.subVectors(this.look, this.at).normalize(); let far = d.y < -0.01 ? Math.min(60, -o.y / d.y) : 60;
+    for (const f of w.fighters) { if (f.id === 0 || !f.alive) continue; for (const r of f.rig.main) { const t = this.rt.subVectors(r.com, o).dot(d); if (t > 1.2 && t < far && this.rt.lengthSq() - t * t < 0.045) far = t; } }
+    return { x: o.x + d.x * far, y: o.y + d.y * far, z: o.z + d.z * far };
   }
   private place(p: THREE.Vector3, look: THREE.Vector3, k: number, dt: number, t: number, fov: number) {
     const lim = this.reach; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);

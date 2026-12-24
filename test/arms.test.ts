@@ -25,3 +25,15 @@ describe('gifts and sidearms', () => {
     expect(any).toBeGreaterThan(100); expect(together / any).toBeLessThan(0.2); w.dispose();
   });
 });
+
+describe('bow and shield', () => {
+  it('an arrow flies, stands in a shield, and leaves the man behind it whole', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'bow' }, { name: 'b', weapon: 'spathion', shield: 'scutum' }], 9), [a, b] = w.fighters; let wood = 0, hits = 0;
+    for (let n = 0; n < 4 * HZ; n++) { a.intent = idleIntent(0); b.intent = idleIntent(Math.PI); b.intent.guard = true; b.intent.guardX = b.intent.guardY = 0; a.intent.attack = n > 60 && n % 480 < 320; const c = b.shield?.com ?? b.pos; a.intent.aim = { x: c.x, y: c.y, z: c.z }; w.step(); for (const e of w.drain()) { if (e.type === 'clash' && e.wood) wood++; if (e.type === 'hit') hits++; } }
+    expect(wood).toBeGreaterThan(0); expect(hits).toBe(0); expect(w.shafts.list.some((s) => s.state === 'stuck')).toBe(true); expect(a.quiver).toBeLessThan(24); w.dispose();
+  });
+  it('changing from bow to blade leaves nothing behind and brings the shield back', async () => {
+    const w = await World.create([{ name: 'a', weapon: 'bow', spare: ['mace'], shield: 'shield' }, { name: 'b', weapon: 'spathion' }], 6), a = w.fighters[0]; expect(a.shield).toBeTruthy();
+    for (let n = 0; n < HZ * 2; n++) { a.intent = idleIntent(0); a.intent.swap = n === 100; w.step(); } expect(a.weapon?.def.id).toBe('mace'); expect(a.side).toBe(1); expect(a.shield).toBeTruthy(); expect(a.spare).toEqual(['bow']); expect(w.weapons.length).toBe(3); w.dispose();
+  });
+});

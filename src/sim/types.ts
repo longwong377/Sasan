@@ -22,12 +22,16 @@ export interface Intent {
   leanX: number; leanZ: number;
   /** Seize a man at arm's length, let the weapon fly, or end a beaten man. */
   grab: boolean; hurl: boolean; finish: boolean;
+  /** Put this weapon up and take the next from the belt. */
+  swap: boolean;
+  /** The spot an archer looks at. */
+  aim: Vec | null;
 }
 
 export const idleIntent = (yaw = 0): Intent => ({
   moveX: 0, moveZ: 0, run: false, yaw, pitch: 0, attack: false, dirX: -0.8, dirY: -0.6, thrust: false,
   guard: false, guardX: 0.3, guardY: 0.2, feint: false, kick: false, shove: false, dodge: false,
-  pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false,
+  pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false, swap: false, aim: null,
 });
 
 export type HitKind = 'cut' | 'thrust' | 'blunt' | 'flat';
@@ -67,6 +71,7 @@ export type SimEvent =
   | { type: 'collapse'; who: number; cause: string }
   | { type: 'grab'; who: number; foe: number; on: boolean }
   | { type: 'hurl'; who: number }
+  | { type: 'draw'; who: number } | { type: 'loose'; who: number; pos: Vec; pull: number } | { type: 'stick'; pos: Vec; into: 'ground' | 'wall' }
   | { type: 'jump'; who: number } | { type: 'land'; who: number; hard: number }
   | { type: 'finish'; who: number; foe: number; kind: FinishKind }
   | {

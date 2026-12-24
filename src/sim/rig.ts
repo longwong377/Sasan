@@ -434,6 +434,8 @@ export class Weapon extends Rigid {
     this.body.GetCollisionGroup().SetGroupID(r.body.GetCollisionGroup().GetGroupID());
   }
   free() { if (this.stuck) { this.ctx.system.RemoveConstraint(this.stuck); this.stuck = null; this.stuckIn = null; this.body.GetCollisionGroup().SetGroupID(this.looseGroup); } }
+  /** Out of the world altogether. */
+  remove() { this.release(); this.free(); this.ctx.bi.RemoveBody(this.body.GetID()); this.ctx.bi.DestroyBody(this.body.GetID()); }
   place(p: Vector3, q: Quaternion, v: Vector3) {
     const jq = new J.Quat(q.x, q.y, q.z, q.w);
     this.ctx.bi.SetPositionAndRotation(this.body.GetID(), jr(p), jq, J.EActivation_Activate);

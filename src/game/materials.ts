@@ -128,8 +128,9 @@ export function gutMaterial() {
   m.colorNode = mix(mix(vec3(0.42, 0.17, 0.13), vec3(0.27, 0.05, 0.045), n.mul(0.5).add(0.5)), vec3(0.14, 0.008, 0.01), vein.mul(0.6)).mul(wet) as any; m.roughnessNode = float(0.2) as any; m.metalnessNode = float(0); m.clearcoatNode = float(0.8) as any; m.clearcoatRoughnessNode = float(0.12) as any; return m;
 }
 /** Weapons: painted surface plus blood that creeps up from the end that did the work. */
-export function weaponMaterial(piece: string, length: number, blood: { value: number }, tint = 0xffffff) {
+export function weaponMaterial(piece: string, length: number, blood: { value: number }, tint = 0xffffff, bend: any = null) {
   const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), up = bindPos.y.div(length), n = mx_noise_float(bindPos.mul(vec3(90, 14, 90))).mul(0.5).add(mx_noise_float(bindPos.mul(240)).mul(0.25));
+  if (bend) { const P: any = positionGeometry, k = abs(P.y).div(length), kk = k.mul(k); m.positionNode = vec3(P.x.sub(bend.mul(kk).mul(0.15)), P.y.mul(float(1).sub(bend.mul(kk).mul(0.15))), P.z); }
   // Wet steel: a thin film that still shines red, with darker runs where it has gathered.
   const b: any = blood, long = mx_noise_float(bindPos.mul(vec3(62, 7, 62))), reach = up.sub(0.62).mul(0.9).add(b.mul(0.62)).sub(0.42).add(long.mul(0.72)).add(n.mul(0.2)), on = step(0.02, b).mul(smoothstep(0.12, 0.26, up)).mul(wet);
   const film = smoothstep(0.0, 0.16, reach).mul(on), run = smoothstep(0.2, 0.42, reach.add(mx_noise_float(bindPos.mul(vec3(130, 22, 130)).add(9)).mul(0.24))).mul(on), steel = c.rgb.mul(color(tint));

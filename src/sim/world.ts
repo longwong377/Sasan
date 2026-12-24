@@ -2,7 +2,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { J, loadJolt } from './jolt';
 import { loadAnatomy } from './anatomy';
-import { FINISH_TIME, Fighter, type Gifts } from './fighter';
+import { FINISH_TIME, Fighter, PLAIN, type Gifts } from './fighter';
+import { Shafts, lob, type Shaft, type Struck } from './shafts';
 import { Layer, NUM_LAYERS, PARTS, Weapon, initScratch, jr, makeFilters, type PartName, type PhysCtx, PART_NAMES, Rigid, type Split } from './rig';
 import { crush, drive, under, type Crush, type Slice } from './strike';
 import type { FinishKind, HitKind, SimEvent, Vec } from './types';
@@ -49,7 +50,8 @@ export class World {
   private clashCd = 0;
   private bindT = 0; private bindGap = 1;
   private clashThisSwing = new Set<string>();
-  private tick = 0;
+  private tick = 0; private made = 0;
+  readonly shafts = new Shafts();
   /** Consecutive steps where the two blades swapped sides without touching (a physics miss). */
   tunnels = 0;
   private lastSide = 0;
@@ -104,7 +106,7 @@ export class World {
     fighter.blaze = () => { // everyone near is thrown back
       for (const o of this.enemies(fighter)) { const d = o.pos.clone().sub(fighter.pos).setY(0), l = d.length(); if (!o.able || l > 2.8) continue; d.divideScalar(l || 1); o.rig.parts.chest.impulse(d.multiplyScalar(120).setY(20)); o.stun(0.9); o.shake(0.55); }
     };
-    fighter.forge = (id) => this.forge(id, fighter.pos.clone());
+    fighter.forge = (id) => this.forge(id, fighter.pos.clone()); fighter.stow = (w) => this.scrap(w);
     for (const p of PART_NAMES) this.refs.set(fighter.rig.parts[p].ptr, { rigid: fighter.rig.parts[p], fighter, part: p });
     this.fighters.push(fighter);
     fighter.arm(this.forge(sp.weapon, new Vector3(x + 3, 1, z))); if (sp.shield) fighter.bear(this.forge(sp.shield, new Vector3(x - 3, 1, z)));
@@ -112,9 +114,12 @@ export class World {
   }
   /** Put a weapon into the world. */
   forge(id: string, p: Vector3, q = new Quaternion()): Weapon {
-    const w = new Weapon(this.ctx, WEAPONS[id], 100 + this.weapons.length, p, q);
+    const w = new Weapon(this.ctx, WEAPONS[id], 100000 + this.made++, p, q);
     this.refs.set(w.ptr, { rigid: w, weapon: w }); this.weapons.push(w); return w;
   }
+
+  /** Take a weapon out of the world: hung up, or cleared away. */
+  scrap(w: Weapon) { for (let k = this.bites.length - 1; k >= 0; k--) if (this.bites[k].w === w) this.bites.splice(k, 1); this.flown.delete(w); this.refs.delete(w.ptr); w.remove(); const i = this.weapons.indexOf(w); if (i >= 0) this.weapons.splice(i, 1); for (const s of this.shafts.list) if (s.in === w) { s.state = 'rest'; s.p.y = -5; } }
 
   private box(x: number, y: number, z: number, hx: number, hy: number, hz: number) {
     const q = new J.Quat(0, 0, 0, 1);
@@ -145,7 +150,7 @@ export class World {
     this.jolt.Step(DT, 1);
     for (const f of this.fighters) f.read();
     for (const w of this.weapons) w.read();
-    const met = this.resolve();
+    this.volley(); const met = this.resolve();
     if (this.fighters.length === 2) this.watchTunnel(met);
   }
 
@@ -210,7 +215,7 @@ export class World {
     if (att.fin?.foe === vic && held) return true; // finishing blows keep their own time
     const inside = this.bites.find((b) => b.w === w && b.vic === vic);
     if (inside?.r === r) return true;
-    const thrown = !held && w.flying > 0; if (!(held && att.phase === 'release') && !thrown) return !!inside;
+    const thrown = !held && w.flying > 0; if (w.def.bow) return false; if (!(held && att.phase === 'release') && !thrown) return !!inside;
     let done = att.struck; if (thrown) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); }
     const key = `${vic.id}${part}`; if (done.has(key) || done.size >= 3) return !!inside;
     const speed = vel.length(); if (speed < 2.5) return !!inside;
@@ -424,9 +429,34 @@ export class World {
   /** New bodies, joints and grips after a cut. */
   private bodyCut(vic: Fighter, cut: Split) {
     if (cut.made) this.refs.set(cut.made.ptr, { rigid: cut.made, fighter: vic, part: cut.made.part });
-    for (const w of this.weapons) { w.regrip(cut); if (vic.shield === w && w.holder < 0) vic.shield = null; if (vic.weapon === w && w.holder < 0) { vic.weapon = null; this.events.push({ type: 'drop', who: vic.id }); if (vic.phase === 'windup' || vic.phase === 'release') vic.setPhase('stunned'); } }
+    this.shafts.regrip(cut); for (const w of this.weapons) { w.regrip(cut); if (vic.shield === w && w.holder < 0) vic.shield = null; if (vic.weapon === w && w.holder < 0) { vic.weapon = null; this.events.push({ type: 'drop', who: vic.id }); if (vic.phase === 'windup' || vic.phase === 'release') vic.setPhase('stunned'); } }
     for (const l of vic.vit.leaks) { const p = vic.rig.parts[l.part]; if (l.chunk === cut.from && cut.lost.includes(l.part) && p.chunk !== 0) l.chunk = cut.chunk; }
     for (let i = vic.vit.leaks.length - 1; i >= 0; i--) if (vic.vit.leaks[i].chunk !== 0) vic.vit.leaks.splice(i, 1);
+  }
+
+  // ------------------------------------------------------------------ arrows
+  private shoot(f: Fighter) {
+    const w = f.weapon!, b = w.def.bow!, from = w.p.clone().add(tA.set(-f.side * 0.012, 0.03, 0)), v = b.speed * (0.72 + 0.28 * f.strength) * Math.sqrt(f.gifts.cast), aim = tB, i = f.intent.aim; f.quiver--;
+    if (i) aim.set(i.x, i.y, i.z); else { aim.set(0, Math.sin(f.pitch), -Math.cos(f.pitch)).applyAxisAngle(tC.set(0, 1, 0), f.heading).multiplyScalar(14).add(from); }
+    // Nobody bends an arrow round his own back: the body must be more or less behind it.
+    const vel = lob(from, aim, v, new Vector3()), face = tC.set(-Math.sin(f.heading), 0, -Math.cos(f.heading)); const flat = Math.hypot(vel.x, vel.z), turn = Math.acos(Math.min(1, (vel.x * face.x + vel.z * face.z) / (flat || 1))); if (turn > 0.5) { vel.x = face.x * flat; vel.z = face.z * flat; }
+    const sp = Math.hypot(f.rig.parts.pelvis.v.x, f.rig.parts.pelvis.v.z), loose = 0.004 + 0.012 * (1 - f.strength) + 0.006 * sp - 0.003 * f.charge, r = () => (this.dice() + this.dice() - 1) * loose * v; vel.x += r(); vel.y += r(); vel.z += r(); vel.add(tC.copy(f.rig.parts.pelvis.v));
+    this.shafts.loose(from, vel, f.id, f.team, f.might * f.gifts.edge); this.events.push({ type: 'loose', who: f.id, pos: vec(from), pull: 1 });
+  }
+  private seed = 1234567; private dice() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  /** Whoever shot it, or a stand-in when he is not one of the fighters here. */
+  private archer(s: Shaft): Fighter { return this.fighters[s.by] ?? (NOBODY as Fighter); }
+  private volley() {
+    if (!this.shafts.list.length) return;
+    this.shafts.step(DT, this.fighters, (s, h) => this.pierce(s, h), (s, w, f, pos) => {
+      const e = 0.5 * 0.05 * s.v.lengthSq(); this.shafts.stick(s, w, pos.addScaledVector(s.d, 0.1)); w.readVel(); w.impulse(tA.copy(s.d).multiplyScalar(2.4), pos); f.stamina -= 0.02; w.boards -= e * 0.5;
+      this.events.push({ type: 'clash', a: s.by, b: f.id, defender: f.id, speed: 40, energy: e * 0.5, pos: vec(pos), heavy: false, result: 'shield', wood: true }); if (w.broken) { f.shed(); this.events.push({ type: 'split', who: f.id, pos: vec(w.com) }); }
+    }, (s) => this.events.push({ type: 'stick', pos: vec(s.p), into: s.p.y < 0.1 ? 'ground' : 'wall' }));
+  }
+  private pierce(s: Shaft, h: Struck): 'in' | 'off' {
+    const att = this.archer(s), f = h.fighter, sl = h.slice, bare = sl.depth > 0.012;
+    this.land({ att, vic: f, part: h.part, r: h.r, name: 'Arrow', kind: 'thrust', slice: sl, crush: null, local: h.local, speed: h.speed, energy: h.energy, edge: 0, pos: h.pos, dir: h.d, thrown: true, bite: null, why: f.guarding ? 'behind a blade, not a shield' : 'shot from a distance', sure: true, w: null });
+    h.r.readVel(); h.r.impulse(tC.copy(h.d).multiplyScalar(2.6), h.pos); return bare || (sl.met.some((m) => m.through) && sl.skid < 0.5) ? 'in' : 'off';
   }
 
   // ------------------------------------------------------------------ hands, feet and finishing
@@ -446,7 +476,8 @@ export class World {
       if (f.fin) { this.finishing(f); continue; }
       if (f.kickDone) continue;
       const fwd = tB.set(-Math.sin(f.heading), 0, -Math.cos(f.heading));
-      if (phase === 'throw' && phaseT > 0.29 && f.weapon) { f.kickDone = true; this.hurl(f); }
+      if (phase === 'release' && f.weapon?.def.bow) { f.kickDone = true; this.shoot(f); }
+      else if (phase === 'throw' && phaseT > 0.29 && f.weapon) { f.kickDone = true; this.hurl(f); }
       else if (phase === 'punch' && phaseT > 0.17) {
         f.kickDone = true; const o = f.holding ?? this.before(f, 1.0, 0.6); if (!o) { f.stamina -= 0.02; continue; }
         const head = o.rig.has('head') && o.phase !== 'down', r = o.rig.parts[head ? 'head' : 'chest'], d = fwd.clone(), E = (f.weapon ? 30 : 17) * f.strength * f.might * f.gifts.crush * (f.holding ? 1.3 : 1);
@@ -540,6 +571,7 @@ export class World {
   }
 }
 
+const NOBODY: Partial<Fighter> = { id: -1, phase: 'ready', might: 1, gifts: PLAIN, name: 'an archer', thrust: false, bodyTurn: 0 };
 const [tA, tB, tC, tD, tE, tF] = Array.from({ length: 6 }, () => new Vector3());
 const tq = new Quaternion();
 const vec = (v: Vector3): Vec => ({ x: v.x, y: v.y, z: v.z });

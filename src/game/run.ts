@@ -37,6 +37,7 @@ export const FOES: Record<string, Foe> = {
   levy: { title: 'levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.92, names: ['Mahdad', 'Zadoy', 'Windad', 'Kardag', 'Burzoy'], about: 'Pressed into the king’s war and never paid. No armour, slow to read you.' },
   bully: { title: 'collector', kit: 'bully', weapon: 'axe', bot: 'novice', might: 1.06, names: ['Rashnen', 'Gurdag', 'Pusak'], about: 'Works for a moneylender. Strong, careless, and fond of the axe.' },
   daylamite: { title: 'Daylamite', kit: 'daylamite', weapon: 'spear', spare: ['axe'], shield: 'shield', bot: 'soldier', might: 0.97, names: ['Shirzil', 'Gurgen', 'Harosindan', 'Lashkarwarz'], about: 'Hillman from the Caspian. Throws his javelin, then comes in with the axe behind a painted shield.' },
+  archer: { title: 'bowman', kit: 'archer', weapon: 'bow', spare: ['dagger'], bot: 'archer', names: ['Adurfarn', 'Mahgushnasp', 'Shabuhr', 'Yazdgird'], about: 'Was paid by the arrow until the pay stopped. Close the distance, or carry a shield.' },
   hephthalite: { title: 'Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman', names: ['Khingal', 'Mehama', 'Gatfar', 'Tirek'], about: 'A White Hun who sells his sword. Long scale coat, quick feet.' },
   roman: { title: 'Roman', kit: 'boukellarios', weapon: 'spathion', shield: 'scutum', bot: 'swordsman', names: ['Theodoros', 'Leontios', 'Sergios', 'Valentinos'], about: 'The war is over and he has not gone home. Keeps behind his round shield, then answers.' },
   karin: { title: 'savar of Karin', kit: 'karin', weapon: 'mace', spare: ['sasanian-sword'], bot: 'swordsman', might: 1.05, names: ['Zarmihr', 'Sukhra', 'Wistahm'], about: 'A horseman of a great house, on foot for once. Full harness, iron mace.' },
@@ -103,7 +104,7 @@ export const ARMOUR_NAMES: Record<string, [string, string]> = {
   vambraces: ['Splint vambraces', 'Iron bands to the wrist. Most men lose a hand first.'], greaves: ['Splint greaves', 'Iron bands from knee to ankle.'], aventail: ['Mail aventail', 'A curtain of rings around the neck.'],
 };
 const ALSO: Record<string, string[]> = { longcoat: ['cuirass', 'greaves'], neckmail: ['aventail'] };
-export const WEAPON_NAMES: Record<string, string> = { shield: 'small shield', scutum: 'round shield', 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger' };
+export const WEAPON_NAMES: Record<string, string> = { shield: 'small shield', scutum: 'round shield', 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger', bow: 'horn bow' };
 
 const rngOf = (r: Run, salt: number): Rng => makeRng(r.seed * 7919 + r.stop * 131 + r.gone.length * 17 + salt);
 const pickFrom = <T>(a: readonly T[], g: Rng) => a[Math.floor(g() * a.length)];
@@ -111,7 +112,7 @@ function shuffle<T>(a: T[], g: Rng) { const o = [...a]; for (let i = o.length - 
 
 function born(r: { seed: number; gone: Gone[] }, weapon: string): Hero {
   const n = r.gone.length, first = Math.floor(makeRng(r.seed)() * NAMES.length);
-  return { name: NAMES[(first + n * 5) % NAMES.length], kin: KIN[Math.min(n, KIN.length - 1)], harness: [...FIRST_HARNESS], weapon, spare: weapon === 'spear' ? ['sasanian-sword'] : [], boons: {}, hurt: {}, blood: 1, heirloom: null };
+  return { name: NAMES[(first + n * 5) % NAMES.length], kin: KIN[Math.min(n, KIN.length - 1)], harness: [...FIRST_HARNESS], weapon, spare: weapon === 'spear' || weapon === 'bow' ? ['sasanian-sword'] : [], boons: {}, hurt: {}, blood: 1, heirloom: null };
 }
 export function newRun(seed: number, weapon: string, cycle = 0): Run {
   const r = { v: 1 as const, seed, cycle, stop: 0, gone: [] as Gone[], heirs: HEIRS - 1, grudge: null, sworn: null, killed: 0, stage: 'road' as const, spoils: [], dreams: [], draw: 0 };
@@ -197,7 +198,7 @@ export function rise(r: Run, keep: string | null, weapon = 'sasanian-sword') {
 
 /** Which armour each kind of man wears, for picking over afterwards. Kept in step with kits.ts by a test. */
 export const KIT_PIECES: Record<string, string[]> = {
-  levy: [], bully: ['vambraces'], daylamite: ['mail', 'greaves'], hephthalite: ['longcoat', 'vambraces', 'neckmail'], boukellarios: ['mail', 'cuirass', 'neckmail'],
+  levy: [], archer: ['quilted'], bully: ['vambraces'], daylamite: ['mail', 'greaves'], hephthalite: ['longcoat', 'vambraces', 'neckmail'], boukellarios: ['mail', 'cuirass', 'neckmail'],
   karin: ['mail', 'cuirass', 'shoulders', 'vambraces', 'greaves', 'aventail'], mihran: ['mail', 'cuirass', 'shoulders', 'vambraces', 'greaves', 'aventail'], guard: ['mail', 'cuirass', 'shoulders', 'vambraces', 'greaves', 'aventail'], hazarmard: ['mail', 'cuirass', 'shoulders', 'vambraces', 'greaves', 'aventail'],
 };
 export const save = (r: Run) => JSON.stringify(r);

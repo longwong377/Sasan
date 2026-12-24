@@ -16,7 +16,7 @@ export type Names = (i: number) => string;
 export function describe(e: SimEvent, me: number, name: Names): Line | null {
   if (e.type === 'hit') {
     const mine = e.attacker === me; if (!mine && e.victim !== me) return null; const foe = name(mine ? e.victim : e.attacker), part = PART_WORDS[e.part];
-    const verb = { cut: 'cut', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind], whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
+    const shot = e.weapon === 'Arrow', verb = shot ? 'arrow' : { cut: 'cut', thrust: 'thrust', blunt: 'blow', flat: 'slap with the flat' }[e.kind], whose = mine ? `${foe}'s` : 'your', by = mine ? 'Your' : cap(`${foe}'s`);
     const did = e.kind === 'thrust' ? { cut: 'pierced', deep: 'sank deep into' } : e.kind === 'cut' ? { cut: 'opened', deep: 'went deep into' } : { cut: 'bruised', deep: 'crushed into' };
     const held = [...e.met].reverse().find((m) => !m.through && !['cloth', 'leather'].includes(m.word)), torn = e.met.filter((m) => m.through && !['cloth', 'leather'].includes(m.word)).map((m) => m.word);
     // In practice nobody is hurt, so say what the blow would have done.
@@ -27,7 +27,7 @@ export function describe(e: SimEvent, me: number, name: Names): Line | null {
     const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`);
     if (e.kind === 'cut' && e.edgeAngle > 0.45) bits.push(`edge turned ${Math.round(e.edgeAngle * 57.3)}\u00b0`); if (e.kind === 'flat') bits.push('edge not aligned');
     if (e.bodyTurn > 1.2) bits.push('body turned into it'); else if (e.bodyTurn < -1.2) bits.push('body turned against it');
-    return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${mine ? 'He was' : 'You were'} ${e.why}.`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
+    return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${shot ? (mine ? '' : 'Shield up, or close in.') : `${mine ? 'He was' : 'You were'} ${e.why}.`}`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
   }
   if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name}` : `You took ${name(e.who)}'s ${e.name}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
   if (e.type === 'split') return e.who === me ? { text: 'Your shield is in pieces', detail: 'Parry with the blade now.', tone: 'bad' } : { text: `${cap(name(e.who))}'s shield is in pieces`, detail: 'Nothing covers that side.', tone: 'good' };

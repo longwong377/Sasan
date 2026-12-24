@@ -66,6 +66,7 @@ export const KITS: Record<string, Kit> = {
       { id: 'mask' }, { id: 'helm_guard' },
     ],
   },
+  archer: { name: 'Bowman', skin: 0xf4e4d4, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x7a4a2c, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
   levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5a4030, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
   bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
   daylamite: {

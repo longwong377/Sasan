@@ -39,13 +39,13 @@ const FOES: Record<string, Foe> = {
   hephthalite: { name: 'the Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman', place: 'temple', line: 'Long scale coat, quick feet' },
   guard: { name: 'the gyan-avspar', kit: 'guard', weapon: 'mace', bot: 'master', place: 'vault', line: 'Masked and gilded, feints and punishes' },
 };
-for (const id of ['daylamite', 'karin', 'mihran', 'hazarmard']) { const k = KINDS[id]; FOES[id] = { name: id === 'mihran' ? 'the Mihranid' : id === 'karin' ? 'the horseman of Karin' : id === 'hazarmard' ? 'Hazarmard' : 'the Daylamite', kit: k.kit, weapon: k.weapon, spare: k.spare, shield: k.shield, might: k.might, bot: k.bot, place: ({ daylamite: 'yard', karin: 'temple', mihran: 'yard', hazarmard: 'vault' } as const)[id as 'karin'], line: k.about }; }
+for (const id of ['archer', 'daylamite', 'karin', 'mihran', 'hazarmard']) { const k = KINDS[id]; FOES[id] = { name: id === 'mihran' ? 'the Mihranid' : id === 'karin' ? 'the horseman of Karin' : id === 'hazarmard' ? 'Hazarmard' : id === 'archer' ? 'the bowman' : 'the Daylamite', kit: k.kit, weapon: k.weapon, spare: k.spare, shield: k.shield, might: k.might, bot: k.bot, place: ({ archer: 'yard', daylamite: 'yard', karin: 'temple', mihran: 'yard', hazarmard: 'vault' } as const)[id as 'karin'], line: k.about }; }
 pick('foes', 'foe', Object.entries(FOES).map(([k, f]) => [k, cap(f.name), f.line]), 'levy');
 const KEYS: [string, string][] = [
   ['Hold left mouse', 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust.'], ['Hold right mouse', 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
   ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['W A S D', 'Step. Shift forward runs; Shift with any other step springs that way.'],
   ['Space, C', 'Jump. Crouch: high cuts pass over you.'], ['X or Alt + step', 'Lean with your feet planted.'], ['Q, F', 'Call off a swing. Kick.'], ['E', 'Shove, finish a beaten man, take up a weapon.'],
-  ['G, R', 'Seize him. Throw your weapon.'], ['Tab, V, H', 'Next foe. Free the camera. Look through the helmet.'],
+  ['Wheel or Z', 'Bow or blade. Bow: hold left mouse to draw, let go to shoot, right mouse eases the string.'], ['G, R', 'Seize him. Throw your weapon.'], ['Tab, V, H', 'Next foe. Free the camera. Look through the helmet.'],
 ];
 $('keys').innerHTML = KEYS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 const bind = (id: string, apply: (e: HTMLInputElement) => void) => { const e = $<HTMLInputElement>(id), was = store.get(id); if (was !== null) { if (e.type === 'checkbox') e.checked = was === '1'; else e.value = was; } const f = () => { store.set(id, e.type === 'checkbox' ? (e.checked ? '1' : '0') : e.value); apply(e); }; e.addEventListener('input', f); apply(e); };
@@ -73,7 +73,7 @@ const DEMOS: Plan[] = [
   { mode: 'demo', place: 'temple', men: [{ name: 'the Persian', kit: 'savar', weapon: 'mace', bot: 'swordsman' }, { name: 'the Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman' }], gap: 3 },
 ];
 let demoN = 0; const demo = () => begin(DEMOS[demoN++ % DEMOS.length]);
-const US = () => ({ name: 'you', kit: 'savar', weapon: chosen('weapon'), shield: chosen('off') || undefined });
+const US = () => ({ name: 'you', kit: 'savar', weapon: chosen('weapon'), shield: chosen('off') || undefined, spare: ['spear', 'bow'].includes(chosen('weapon')) ? ['sasanian-sword'] : ['bow'] });
 const duel = (): Plan => { const f = FOES[chosen('foe')]; return { mode: 'fight', place: f.place, gap: 4.4, opening: `${cap(f.name)}. Watch his weapon hand`, men: [US(), { name: f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, bot: f.bot }] }; };
 const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [US(), { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
 function play(plan: Plan): Promise<void> {

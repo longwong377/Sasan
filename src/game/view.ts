@@ -6,6 +6,7 @@ import type { World } from '../sim/world';
 import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
 import { Arm, loadArms } from './arms';
+import { Arrows } from './arrows';
 import { Figure, loadFigures } from './figure';
 import { Drops, gore, GroundMap, Guts, Loose, Motes, Sparks } from './gore';
 import type { Kit } from './kits';
@@ -39,7 +40,7 @@ const CHIP = new THREE.Color(0.34, 0.2, 0.1);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; figures: Figure[] = [];
-  private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private world: World | null = null; private kits: Kit[] = [];
+  private arms = new Map<Weapon, { arm: Arm; trail: Trail }>(); private actors = new THREE.Group(); private arrows = new Arrows(); private world: World | null = null; private kits: Kit[] = [];
   private drops = new Drops(); private motes = new Motes(); private sparks = new Sparks(); private guts: Guts[] = []; private loose: Loose[] = []; private feet = new Map<number, number>(); private time = 0;
   private scale = 1; private slow = 0; private fast = 0; quality: Quality = 'high';
   /** Something heard that only the picture side knows about: a helmet on stone, a splash. */
@@ -47,7 +48,7 @@ export class View {
 
   constructor(private host: HTMLElement, forceWebGL: boolean) {
     const r = (this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; host.appendChild(r.domElement);
-    this.scene.add(this.actors, this.drops.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
+    this.scene.add(this.actors, this.arrows.group, this.drops.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
   }
   /** Film-like finish: glow from fire and bright steel, richer contrast, darker corners. Fading senses drain the colour. */
   private pipe: THREE.RenderPipeline | null = null; private glow: any = null; readonly fade: any = uniform(0);
@@ -80,6 +81,7 @@ export class View {
   private meet() {
     const w = this.world!;
     while (this.figures.length < w.fighters.length) { const i = this.figures.length, f = new Figure(w.fighters[i], this.kits[i % this.kits.length]); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures.push(f); this.actors.add(f.group); }
+    for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.dispose(); this.arms.delete(k); }
     if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const arm = new Arm(k.def.id), trail = new Trail(); this.arms.set(k, { arm, trail }); this.actors.add(arm.mesh, trail.mesh); }
   }
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
@@ -87,8 +89,10 @@ export class View {
   sync(a: number, dt: number) {
     if (!this.world) return; this.time += dt; this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
     for (const f of this.figures) f.sync(a, dt);
+    this.arrows.sync(this.world.shafts, a);
     for (const [w, { arm, trail }] of this.arms) {
-      arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null, v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
+      arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
+      const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
       if (dt > 0) trail.update(t1.set(0, w.def.length * 0.5, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail);
       if (dt > 0 && gore.on && arm.gory > 0.3 && v > 9 && Math.random() < dt * 20 * arm.gory) this.drops.emit(t2, w.v.x + rnd(0.5), w.v.y, w.v.z + rnd(0.5), 0.0028);
     }
@@ -147,6 +151,7 @@ export class View {
         if (this.fire) { this.fire.t = 1.5; this.fire.who = e.who; } break;
       }
       case 'clash': if (e.wood) { this.dust(e.pos, 3, 0.4); this.chips(e.pos, 3 + Math.round(5 * Math.min(1, e.energy / 90))); } else if (e.result !== 'bind') this.sparks.burst(e.pos, Math.round(3 + 20 * Math.min(1, e.energy / 30 + e.speed / 60)), 2 + 2.6 * Math.min(1, e.energy / 40)); break;
+      case 'stick': if (e.into === 'ground') this.dust(e.pos, 2, 0.4); else this.chips(e.pos, 3); break;
       case 'split': { this.chips(e.pos, 34); for (const [k, { arm }] of this.arms) if (k.broken) arm.mesh.visible = false; break; }
       case 'step': {
         const b = this.ground.at(e.pos.x, e.pos.z), was = this.feet.get(e.who) ?? 0, now = b > 0.35 ? 1 : was * 0.72, who = w.fighters[e.who]; this.feet.set(e.who, now);

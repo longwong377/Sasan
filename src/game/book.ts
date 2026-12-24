@@ -70,7 +70,7 @@ export class Book {
       el('div', 'cards two', this.card('spoil', () => this.hooks.again('sasanian-sword', r.cycle), el('b', '', 'Another branch of the family'), el('span', 'about', 'Start the road again from the yard.')), this.card('spoil', () => this.hooks.close(), el('b', '', 'Close the book'), el('span', 'about', 'Enough for one night.')))];
   }
 }
-export const WEAPON_PICKS: [string, string, string][] = [['sasanian-sword', 'Long sword', 'Cuts and thrusts'], ['mace', 'Iron mace', 'Breaks what armour hides'], ['axe', 'Axe', 'Bites deep'], ['spear', 'Javelin', 'Stab, or throw']];
+export const WEAPON_PICKS: [string, string, string][] = [['sasanian-sword', 'Long sword', 'Cuts and thrusts'], ['mace', 'Iron mace', 'Breaks what armour hides'], ['axe', 'Axe', 'Bites deep'], ['spear', 'Javelin', 'Stab, or throw'], ['bow', 'Bow', 'Horn and sinew, with a sword at the belt']];
 export function weaponPicks(first: string, on: (w: string) => void) {
   return WEAPON_PICKS.map(([v, t, d]) => { const i = el('input'); i.type = 'radio'; i.name = 'carry'; i.value = v; i.checked = v === first; i.addEventListener('change', () => on(v)); return el('label', 'pick', i, el('span', '', el('b', '', t), `${d}. ${weaponStats(WEAPONS[v]).mass.toFixed(1)} kg`)); });
 }

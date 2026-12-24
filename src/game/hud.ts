@@ -25,16 +25,18 @@ export class Hud {
     if (over) { $('breath').classList.remove('on'); this.prompt(''); return; }
     const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
     this.reticle(me, foe, input, cam, dt);
+    const bow = me.weapon?.def.bow, q = $('quiver'); q.hidden = !bow; if (bow) { const t = `${me.quiver} arrows`; if (q.textContent !== t) q.textContent = t; }
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
     this.prompt(me.fin || !me.able ? '' : me.prey ? `E|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? 'F|kick free' : me.holding ? 'E|throw him down' : !me.weapon ? (near ? 'Hold E|take up the weapon' : 'G|seize him bare-handed') : '');
   }
   private reticle(me: Fighter, foe: Fighter | null, input: Input, cam: THREE.Camera, dt: number) {
     const aim = $('aim'), t = foe?.rig.parts.chest.p;
     // The marks sit on the enemy's chest, where the eyes already are.
-    let x = 0, y = 0; if (t) { const p = this.at.copy(t).project(cam); if (p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.9) { x = p.x; y = p.y; } }
+    let x = 0, y = 0; if (t && !input.bow) { const p = this.at.copy(t).project(cam); if (p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.9) { x = p.x; y = p.y; } }
     const k = 1 - Math.exp(-20 * dt); this.ax += (x - this.ax) * k; this.ay += (y - this.ay) * k; const pos = `${(50 + this.ax * 50).toFixed(2)}% ${(50 - this.ay * 50).toFixed(2)}%`; if (pos !== this.last) { this.last = pos; [aim.style.left, aim.style.top] = pos.split(' '); }
     let arrow = '', arc = '', warn = '', side = '';
-    if (input.attacking && me.phase !== 'release') {
+    if (input.bow) { const r = me.phase === 'windup' ? 26 - 19 * me.pull + 5 * (1 - me.strength) : 26; arrow = `M${-r - 8} 0H${-r}M${r} 0H${r + 8}M0 ${r}V${r + 8}`; }
+    else if (input.attacking && me.phase !== 'release') {
       if (input.thrust) arrow = 'M0 20V-22M-8 -13L0 -23L8 -13';
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
