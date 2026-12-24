@@ -34,7 +34,7 @@ class Trail {
   }
 }
 
-const FLAME = new THREE.Color(2.6, 0.7, 0.08), BREATH = new THREE.Color(0.62, 0.68, 0.78);
+const BREATH = new THREE.Color(0.62, 0.68, 0.78);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; figures: Figure[] = [];
@@ -68,9 +68,11 @@ export class View {
   /** Fetch everything a bout needs before the first frame shows it. */
   async prepare(kits: Kit[], weapons: string[]) { await Promise.all([loadFigures(kits), loadArms(weapons)]); await settled(); }
   /** Put these fighters on the stage. Resolves when they can be drawn without a hitch or a missing picture. */
+  /** Siyavash's fire, around whoever it saved. */
+  private fire: { mesh: THREE.Mesh; t: number; who: number } | null = null;
   async populate(w: World, kits: Kit[]) {
     for (const f of this.figures) f.dispose(); for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
-    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.clear(); this.drops.clear(); this.meet();
+    this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.clear(); this.drops.clear(); this.meet(); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null;
     await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
@@ -82,7 +84,7 @@ export class View {
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
 
   sync(a: number, dt: number) {
-    if (!this.world) return; this.time += dt; this.meet();
+    if (!this.world) return; this.time += dt; this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
     for (const f of this.figures) f.sync(a, dt);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null, v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
@@ -139,7 +141,7 @@ export class View {
       case 'strip': { const f = this.figures[e.who], m = f.strip(e.piece), h = f.f.rig.list.find((r) => r.part === 'head'); if (m) { this.actors.add(m); this.loose.push(new Loose(m, h?.p ?? e.pos, e.vel, e.spin, h?.q ?? new THREE.Quaternion(), (p, k) => { this.onSound('helmet', p, k); this.dust(p, 2, 0.4); })); this.sparks.burst(e.pos, 12, 3); } break; }
       case 'ward': { // fire that does not burn him
         const f = w.fighters[e.who].pos; for (let k = 0; k < 5; k++) this.sparks.burst({ x: f.x, y: 0.4 + k * 0.35, z: f.z }, 24, 5);
-        for (let k = 0; k < 46; k++) { const a = Math.random() * 6.28, r = 0.3 + Math.random() * 0.25; this.motes.emit({ x: f.x + Math.sin(a) * r, y: Math.random() * 1.5, z: f.z + Math.cos(a) * r }, { x: Math.sin(a) * 2.2, y: 1.4 + Math.random() * 2, z: Math.cos(a) * 2.2 }, FLAME, 0.14, 0.5, 0.5 + Math.random() * 0.6, 0.55, 2.4, 1.5); } break;
+        if (this.fire) { this.fire.t = 1.5; this.fire.who = e.who; } break;
       }
       case 'clash': if (e.result !== 'bind') this.sparks.burst(e.pos, Math.round(3 + 20 * Math.min(1, e.energy / 30 + e.speed / 60)), 2 + 2.6 * Math.min(1, e.energy / 40)); break;
       case 'step': {

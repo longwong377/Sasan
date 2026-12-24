@@ -14,6 +14,7 @@ export const scenes: Record<string, Scene> = {
   arm: { gap: 1.36, time: 3, act: (_, t, a, b) => { a.might = 1.8; a.intent.dirX = 1; a.intent.dirY = 0; a.intent.attack = t > 0.2 && t < 0.9; b.intent.yaw = Math.PI; } },
   leg: { gap: 1.25, time: 4, act: (_, t, a) => { a.might = 2.2; a.intent.pitch = -0.62; a.intent.dirX = -1; a.intent.dirY = -0.2; a.intent.attack = t > 0.2 && t < 0.9; } },
   hurl: { gap: 4, time: 2.5, act: (_, t, a) => { a.intent.hurl = t > 0.2 && t < 0.25; } },
+  ward: { gap: 1.4, specs: [{ ...sword, gifts: { ward: 1 } }, { ...cloth }], time: 3, act: (_, t, a) => { if (t > 0.5 && t < 0.505 && a.gifts.ward) a.die('run through the heart'); } },
   trip: { gap: 1.0, time: 3, act: (_, t, a) => { if (t > 0.2 && t < 0.25) a.intent.grab = true; if (t > 0.8 && t < 0.85) a.intent.kick = true; } },
   tackle: { gap: 4, time: 3, act: (_, t, a) => { a.intent.moveZ = 1; a.intent.run = true; a.intent.shove = t > 0.75 && t < 0.8; } },
   jump: { gap: 5, time: 2.2, act: (_, t, a) => { a.intent.jump = t > 0.3 && t < 0.35; a.intent.moveZ = 0.5; } },
