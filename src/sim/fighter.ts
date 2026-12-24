@@ -303,10 +303,18 @@ export class Fighter {
     return TUNE.windup * this.windupScale * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
   }
 
+  /** Strips of clean linen, and how far along he is with binding a wound. */ linen = 0; binding = 0;
+  get bleeding() { return this.vit.flow > 0.0035; }
+  private bind(dt: number): boolean {
+    const ok = this.intent.tend && this.linen > 0 && this.able && this.air === 0 && !this.mount && !this.heldBy && !this.holding && this.phase === 'ready' && (this.bleeding || this.vit.shock > 0.45); if (!ok) { this.binding = Math.max(0, this.binding - dt * 2); return false; }
+    this.binding += dt / 2.4; if (this.binding >= 1) { this.binding = 0; this.linen--; const l = [...this.vit.leaks].sort((a, b) => b.rate - a.rate); l.forEach((q, i) => (q.rate *= i < 2 ? 0.08 : 0.4)); this.vit.shock = Math.max(0, this.vit.shock - 0.3); this.emit({ type: 'bound', who: this.id }); } return true;
+  }
+
   think(dt: number, loose: Weapon[]) {
     if (this.field.drop) this.plunge();
     if (this.pinned > 0) this.pinned -= dt;
     const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
+    if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
     this.time += dt; this.phaseT += dt;
     this.riposteT = Math.max(0, this.riposteT - dt);
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }

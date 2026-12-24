@@ -23,6 +23,7 @@ export interface Intent {
   /** Seize a man at arm's length, let the weapon fly, or end a beaten man. */
   grab: boolean; hurl: boolean; finish: boolean;
   /** Throw a pot of naphtha. */ pot: boolean;
+  /** Held: bind the worst wound. */ tend: boolean;
   /** Put this weapon up and take the next from the belt. */
   swap: boolean;
   /** The spot an archer looks at. */
@@ -36,7 +37,7 @@ export interface Intent {
 export const idleIntent = (yaw = 0): Intent => ({
   moveX: 0, moveZ: 0, run: false, yaw, pitch: 0, attack: false, dirX: -0.8, dirY: -0.6, thrust: false,
   guard: false, guardX: 0.3, guardY: 0.2, feint: false, kick: false, shove: false, dodge: false,
-  pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false, pot: false, swap: false, aim: null, ride: false, reins: null,
+  pickup: false, yield: false, crouch: false, jump: false, leanX: 0, leanZ: 0, grab: false, hurl: false, finish: false, pot: false, tend: false, swap: false, aim: null, ride: false, reins: null,
 });
 
 export type HitKind = 'cut' | 'thrust' | 'blunt' | 'flat';
@@ -78,6 +79,7 @@ export type SimEvent =
   | { type: 'hurl'; who: number }
   | { type: 'draw'; who: number } | { type: 'loose'; who: number; pos: Vec; pull: number } | { type: 'stick'; pos: Vec; into: 'ground' | 'wall' }
   | { type: 'hoof'; horse: number; leg: number; pos: Vec; hard: number } | { type: 'beast'; horse: number; by: number; pos: Vec; harm: number; stopped: boolean; dead: boolean }
+  | { type: 'bound'; who: number }
   | { type: 'blaze'; what: 'burst' | 'alight' | 'out' | 'toss'; pos: Vec; who: number }
   | { type: 'tusker'; horse: number; what: 'trumpet' | 'mad' | 'tower' | 'trunk' | 'blind' | 'crew' | 'quake' | 'swat'; pos: Vec; who?: number }
   | { type: 'mount'; who: number; up: boolean; thrown: boolean } | { type: 'snap'; who: number; pos: Vec } | { type: 'trample'; who: number; by: number; pos: Vec; hard: number }

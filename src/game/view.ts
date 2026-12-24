@@ -21,7 +21,8 @@ import { settled } from './assets';
 import { Place, type PlaceId } from './place';
 
 const { Vector3: V } = THREE;
-export type Quality = 'high' | 'low';
+import type { Quality } from './place';
+export type { Quality };
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
@@ -62,7 +63,7 @@ export class View {
   /** Film-like finish: glow from fire and bright steel, richer contrast, darker corners. Fading senses drain the colour. */
   private pipe: THREE.RenderPipeline | null = null; private glow: any = null; readonly fade: any = uniform(0);
   private finish() {
-    this.pipe?.dispose(); this.pipe = null; if (this.quality !== 'high' || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
+    this.pipe?.dispose(); this.pipe = null; if (this.quality === 'low' || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
     const shown: any = renderOutput(c.add(this.glow), THREE.AgXToneMapping, THREE.SRGBColorSpace), grey: any = luminance(shown.rgb), rich = mix(vec3(grey), shown.rgb, float(1.24).sub((this.fade as any).mul(1.0))), curve = rich.mul(rich.mul(rich.mul(-1.05).add(1.6)).add(0.45)).max(0), d = screenUV.sub(0.5).length();
     const out: any = mix(rich, curve, 0.62).mul(smoothstep(0.98, 0.32, d).mul(0.26).add(0.74)); this.pipe = new THREE.RenderPipeline(this.renderer); this.pipe.outputColorTransform = false; this.pipe.outputNode = vec4(out, 1) as any;
   }
@@ -72,7 +73,7 @@ export class View {
   /** Go somewhere. Lights, air and reflections all come from the place. */
   async enter(id: PlaceId) {
     if (this.place?.id === id) return; const next = await Place.load(id, this.ground, this.quality); await settled();
-    if (this.place) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.sky; this.scene.fog = next.fog; this.renderer.toneMappingExposure = next.look.exposure;
+    if (this.place) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.sky; this.scene.fog = next.fog; this.renderer.toneMappingExposure = next.look.exposure * this.bright;
     try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
   }
@@ -104,7 +105,7 @@ export class View {
   release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
-    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = this.quality === 'high' ? 26 : 13;
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.quality];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
     const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [q.shield, q.shield] : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
@@ -205,13 +206,15 @@ export class View {
 
   resize() {
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.8; this.renderer.setPixelRatio(cap * this.scale); this.renderer.setSize(w, h);
+    const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * (this.quality === 'low' ? 0.8 : 1); this.renderer.setPixelRatio(cap * this.scale); this.renderer.setSize(w, h);
   }
-  setQuality(q: Quality) { this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
+  private bright = 1; setBright(k: number) { this.bright = k; if (this.place) this.renderer.toneMappingExposure = this.place.look.exposure * k; }
+  /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {};
+  setQuality(q: Quality) { if (q === this.quality && this.pipe) return; this.quality = q; this.scale = 1; this.place?.setQuality(q); this.resize(); this.finish(); }
   /** Trade sharpness for smoothness when the machine cannot keep up. */
   adapt(ms: number) {
     if (ms > 21) { this.slow++; this.fast = 0; } else if (ms < 13) { this.fast++; this.slow = 0; } else { this.slow = Math.max(0, this.slow - 1); }
-    if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); } else if (this.fast > 600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
+    if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); } else if (this.slow > 90) { this.slow = 0; this.onSlow(); } else if (this.fast > 600 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
   }
   render() { if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera); }
 }

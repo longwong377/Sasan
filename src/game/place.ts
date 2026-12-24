@@ -7,6 +7,7 @@ import { geometry, pack, shape, texture, type MeshInfo } from './assets';
 import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
+export type Quality = 'high' | 'medium' | 'low';
 export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
@@ -48,7 +49,7 @@ export class Place {
   private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
 
-  static async load(id: PlaceId, ground: GroundMap, q: 'high' | 'low') {
+  static async load(id: PlaceId, ground: GroundMap, q: Quality) {
     const p = new Place(id, PLACES[id]); ground.setup(p.look.wide ? 40 : 20); p.box = id === 'plain' ? 17 : 12; const k = await pack('p_' + id), M = (p.meta = k.meta as Meta), s = p.sun;
     p.sky = texture('sky_' + id, true); p.sky.mapping = THREE.EquirectangularReflectionMapping; s.color.setRGB(...M.light.tint); s.intensity = M.light.power; s.position.set(...M.light.from).normalize().multiplyScalar(46); s.castShadow = true;
     Object.assign(s.shadow.camera, { left: -p.box, right: p.box, top: p.box, bottom: -p.box, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
@@ -152,7 +153,7 @@ export class Place {
     this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
     for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)); m.needsUpdate = true; } return this.env;
   }
-  setQuality(q: 'high' | 'low') { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * (q === 'high' ? 1 : 0.4)); const n = q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
+  setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); const n = q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
   update(t: number, dt: number, cam: THREE.Camera, motes: Motes) {
     const f = 1 + 0.13 * Math.sin(t * 11.3) * Math.sin(t * 4.1) + 0.09 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 2.3); this.flick.value = f; for (const l of this.lamps) l.intensity = l.userData.power * f; const e = cam.matrixWorld.elements; this.right.value.set(e[0], 0, e[2]).normalize();
     // Dust hanging in the light.

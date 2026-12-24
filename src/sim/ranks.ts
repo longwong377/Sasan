@@ -16,6 +16,8 @@ export const KINDS: Record<string, Kind> = Object.fromEntries(([
   { id: 'daylamite', name: 'a Daylamite', kit: 'daylamite', weapon: 'axe', shield: 'shield', spare: ['dagger'], bot: 'novice', grit: 0.6, might: 0.95, way: 'sword', hp: 4, skill: 0.36, cover: 0.7, ...foot },
   { id: 'bowman', name: 'a bowman', kit: 'archer', weapon: 'bow', spare: ['dagger'], bot: 'archer', grit: 0.35, might: 0.7, way: 'bow', hp: 2, skill: 0.2, cover: 0.2, ...foot },
   { id: 'savar', name: 'a savar', kit: 'mihran', weapon: 'lance', spare: ['mace', 'sasanian-sword'], bot: 'rider', grit: 0.8, might: 0.95, way: 'lance', hp: 6, skill: 0.45, cover: 0.8, ...horse, mount: { coat: 0, bard: true } },
+  { id: 'rebel', name: 'one of the rebels', kit: 'rebelfoot', weapon: 'spear', shield: 'shield', spare: ['sasanian-sword'], bot: 'levy', grit: 0.45, might: 0.78, way: 'spear', hp: 3, skill: 0.31, cover: 0.64, ...foot },
+  { id: 'rebelrider', name: 'a rebel horseman', kit: 'karin', weapon: 'lance', spare: ['mace', 'sasanian-sword'], bot: 'rider', grit: 0.75, might: 0.92, way: 'lance', hp: 5, skill: 0.43, cover: 0.78, ...horse, mount: { coat: 3, bard: false } },
   { id: 'guard', name: 'a man of the guard', kit: 'guard', weapon: 'sasanian-sword', shield: 'shield', spare: ['mace'], bot: 'soldier', grit: 0.75, might: 0.95, way: 'sword', hp: 6, skill: 0.5, cover: 0.85, ...foot },
   { id: 'roman', name: 'a Roman', kit: 'roman', weapon: 'spear', shield: 'scutum', spare: ['spathion'], bot: 'levy', grit: 0.5, might: 0.75, way: 'spear', hp: 4, skill: 0.33, cover: 0.75, ...foot },
   { id: 'romansword', name: 'a Roman', kit: 'roman', weapon: 'spathion', shield: 'scutum', bot: 'novice', grit: 0.5, might: 0.75, way: 'sword', hp: 4, skill: 0.35, cover: 0.75, ...foot },

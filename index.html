@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sasan</title>
-<meta name="claude:search" content="Sasan is a playable third-person sword-fighting game set in Sasanian Persia in 628. Ride a seven-stop road from the family yard to the empty throne of Ctesiphon, with physics-driven weapons, layered armour, real wounds, gifts from the Book of Kings and heirs who carry on. Also has single bouts and a practice dummy.">
+<meta name="claude:search" content="Sasan is a playable third-person sword-fighting game set in Sasanian Persia, 590 to 651. Lead a minor noble house through four parts of a branching story, from the rebellion of Bahram Chobin to the fall of the empire: physics-driven duels, layered armour and real wounds, horseback, battles with your own men, war elephants and naphtha, a home to rebuild, and heirs who carry on. Also has a guided lesson, single fights, battles and a practice dummy.">
 <link rel="stylesheet" href="/src/game/style.css">
 </head>
 <body>
@@ -17,49 +17,53 @@
     <path id="arc" d="" fill="none"/>
     <path id="arrow" d="" fill="none"/>
   </svg>
+  <div id="task" aria-live="polite"></div>
   <div id="field" hidden><span class="bar left"><i id="ours"></i></span><b id="felled"></b><span class="bar right"><i id="theirs"></i></span></div>
   <div id="breath"><i></i></div>
   <ol id="log" aria-live="polite"></ol>
   <section id="drills" aria-label="Practice" hidden></section>
+  <section id="lesson" aria-live="polite" hidden></section>
   <section id="numbers" aria-label="Last swings" hidden></section>
   <div id="quiver" hidden></div>
   <div id="prompt" hidden></div>
   <div id="call"></div>
   <div id="hint"></div>
+  <div id="rate" hidden></div>
 </div>
-<main id="menu">
-  <section class="panel">
+<main id="menu" data-page="title">
+  <section class="panel" data-page="title">
     <h1>Sasan</h1>
-    <p id="lede">Persia, 628. The King of Kings is dead, and every great house has a sword in its hand.</p>
+    <p id="lede">Persia, 590 to 651. One small house, four parts of a war, and the end of an empire.</p>
     <div id="result" hidden></div>
-    <div id="setup">
+    <nav id="home">
       <button id="road" type="button" disabled>Loading</button>
       <p id="house" hidden></p>
-      <details id="single"><summary>A single fight</summary>
-        <fieldset><legend>Your weapon</legend><div class="row" id="weapons"></div></fieldset>
-        <fieldset><legend>In the other hand</legend><div class="row" id="offs"></div></fieldset>
-        <fieldset><legend>The man you face</legend><div class="row" id="foes"></div></fieldset>
-        <button id="go" class="quiet" type="button" disabled>Fight</button>
-      </details>
-      <button id="drill" class="quiet" type="button" disabled>Practise on a dummy</button>
-    </div>
-    <details id="settings"><summary>Settings</summary>
-      <label>Your foes <select id="foeskill"><option value="0">Gentle</option><option value="1" selected>Fair</option><option value="2">Merciless</option></select></label>
-      <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
-      <label class="check"><input id="invert" type="checkbox"> Invert up and down</label>
-      <label>Music <input id="tune" type="range" min="0" max="1" step="0.05" value="0.6"></label>
-      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
-      <label class="check"><input id="gore" type="checkbox" checked> Blood and severed limbs</label>
-      <label class="check"><input id="slow" type="checkbox" checked> Slow motion on decisive blows</label>
-      <label class="check"><input id="tell" type="checkbox" checked> Show where a blow is coming from</label>
-      <label class="check"><input id="high" type="checkbox" checked> High quality</label>
-      <label class="check"><input id="webgpu" type="checkbox"> Try WebGPU graphics (untested, reloads)</label>
-    </details>
+      <button id="again" class="quiet" type="button" hidden>Fight again</button>
+      <button id="fresh" class="quiet" type="button" hidden>Found a new house</button>
+      <button id="learn" class="quiet" type="button">Learn to fight</button>
+      <button id="drill" class="quiet" type="button">Practise on a dummy</button>
+      <button id="toFight" class="quiet" type="button">A single fight</button>
+      <button id="toWar" class="quiet" type="button">A battle</button>
+      <button id="toHall" class="quiet" type="button">The family chronicle</button>
+      <button id="toSets" class="quiet" type="button">Settings</button>
+      <button id="toKeys" class="quiet" type="button">Controls</button>
+      <button id="quit" class="quiet" type="button" hidden>Leave the fight</button>
+    </nav>
   </section>
-  <section class="keys" id="how" aria-label="Controls">
-    <h2>How to fight</h2>
-    <dl id="keys"></dl>
+  <section class="panel wide" data-page="fight"><h2 tabindex="-1">A single fight</h2>
+    <fieldset><legend>The man you face</legend><div class="row grid" id="foes"></div></fieldset>
+    <fieldset><legend>Your weapon</legend><div class="row grid" id="weapons"></div></fieldset>
+    <fieldset><legend>In the other hand</legend><div class="row" id="offs"></div></fieldset>
+    <div class="ends"><button id="go" type="button">Fight</button><button class="quiet back" type="button">Back</button></div>
   </section>
+  <section class="panel wide" data-page="war"><h2 tabindex="-1">A battle</h2><p>Whole lines of men on both sides, and one of them is you. Orders: 1 follow, 2 hold, 3 advance, 4 charge.</p>
+    <fieldset><legend>Where</legend><div class="row grid" id="wars"></div></fieldset>
+    <label class="check"><input type="checkbox" id="mounted"> On horseback, where there is room</label>
+    <div class="ends"><button id="goWar" type="button">To the line</button><button class="quiet back" type="button">Back</button></div>
+  </section>
+  <section class="panel wide" data-page="hall"><h2 tabindex="-1">The family chronicle</h2><div id="hall"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="sets"><h2 tabindex="-1">Settings</h2><div id="sets"></div><div class="ends"><button id="full" class="quiet" type="button">Full screen</button><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="keys"><h2 tabindex="-1">Controls</h2><dl id="keys"></dl><h3>Change a key</h3><div id="binds"></div><h3>Gamepad</h3><dl id="padkeys"></dl><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
 </main>
 <div id="book" hidden></div>
 <div id="veil" hidden><p></p></div>

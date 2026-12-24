@@ -4,7 +4,11 @@
 import type { Fighter } from '../sim/fighter';
 import { wrap } from '../sim/fighter';
 import { idleIntent, type Intent } from '../sim/types';
+import { Pad, PAD_NAMES } from './pad';
 
+/** What each key does, for the page where they can be changed. The names on the left never change; the keys behind them may. */
+export const ACTIONS: [string, string][] = [['KeyW', 'Step forward'], ['KeyS', 'Step back'], ['KeyA', 'Step left'], ['KeyD', 'Step right'], ['ShiftLeft', 'Run, or spring aside'], ['Space', 'Jump'], ['KeyC', 'Crouch'], ['KeyX', 'Lean'], ['KeyQ', 'Call off a swing'], ['KeyF', 'Kick'], ['KeyE', 'Shove, finish, take up, mount'], ['KeyG', 'Seize a man'], ['KeyR', 'Throw your weapon'], ['KeyZ', 'Next weapon'], ['KeyT', 'Throw a fire pot'], ['KeyB', 'Bind a wound'], ['Tab', 'Next foe'], ['KeyV', 'Free the camera'], ['KeyH', 'Look through the helmet'], ['Digit1', 'Order: follow'], ['Digit2', 'Order: hold'], ['Digit3', 'Order: advance'], ['Digit4', 'Order: charge']];
+export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Left Shift').replace('ShiftRight', 'Right Shift').replace(/^Arrow/, '').replace('ControlLeft', 'Left Ctrl').replace('AltLeft', 'Left Alt').replace(/^Numpad/, 'Num ').replace('Backquote', '`').replace('CapsLock', 'Caps Lock');
 const OURS = new Set(['Space', 'KeyF', 'KeyE', 'KeyQ', 'KeyG', 'KeyC', 'KeyX', 'KeyR', 'Tab', 'AltLeft', 'AltRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'KeyZ']);
 export class Input {
   locked = false; lockOn = true; sensitivity = 1; active = false; invert = false;
@@ -19,23 +23,35 @@ export class Input {
   steed = false; /** The number keys give orders instead. */ orders = false;
   onPause = () => {}; onKey = (_: string) => {};
 
+  readonly pad = new Pad(); /** Keys the player has moved: ours to theirs. */ private binds: Record<string, string> = {}; private theirs: Record<string, string> = {}; /** Presses stay down until pressed again. */ sticky = false; /** The guard finds the side by itself. */ helped = false;
+  rebind(b: Record<string, string>) { this.binds = { ...b }; this.theirs = {}; for (const [k, v] of Object.entries(b)) if (k !== v) this.theirs[v] = k; }
+  /** What to press for one of our keys, in the words of whatever is in the player's hands. */
+  label(k: string) { return this.pad.live ? PAD_NAMES[k] ?? keyName(this.binds[k] ?? k) : keyName(this.binds[k] ?? k); }
+  /** The key as the game knows it. A key that was given away does nothing any more. */
+  private ours(c: string) { return this.theirs[c] ?? (this.binds[c] && this.binds[c] !== c ? '' : c); }
+  /** The trigger's swing was called off; it counts again once let go. */ private off = false; private get L() { return this.lmb || (this.pad.cut && !this.off); } private get R() { return this.rmb || this.pad.guard; } private get M() { return this.mmb || this.pad.thrust; }
+  /** Look at the pad once a frame, whatever is on the screen. */
+  poll() { const p = this.pad, cut = p.cut, g = p.guard; p.poll(); if (!p.live) return; if (!p.cut) this.off = false; if (this.active) for (const k of p.fresh) { if (k === 'KeyQ') this.off = true; this.taps.add(k); this.onKey(k); } if (p.cut && !cut) { this.drag.x = this.drag.y = 0; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; } if (p.guard && !g) this.guard = { x: 0, y: 0 }; }
+
   constructor(private el: HTMLElement) {
-    addEventListener('keydown', (e) => {
+    for (const t of ['keydown', 'mousedown']) addEventListener(t, () => (this.pad.live = false), true);
+    addEventListener('keydown', (e0) => {
+      const e = { code: this.ours(e0.code), repeat: e0.repeat, preventDefault: () => e0.preventDefault() };
       if (!this.active) { this.onKey(e.code); return; }
       if (OURS.has(e.code)) e.preventDefault();
       if (e.code === 'KeyQ') this.lmb = this.mmb = false; // a called-off swing stays off until the next press
       if (!e.repeat) { this.keys.add(e.code); this.taps.add(e.code); this.onKey(e.code); }
     });
-    addEventListener('keyup', (e) => { if (this.active && OURS.has(e.code)) e.preventDefault(); this.keys.delete(e.code); });
+    addEventListener('keyup', (e0) => { const e = { code: this.ours(e0.code), preventDefault: () => e0.preventDefault() }; if (this.active && OURS.has(e.code)) e.preventDefault(); this.keys.delete(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.lmb = this.rmb = this.mmb = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('mousedown', (e) => {
       if (!this.active) return; e.preventDefault(); if (!document.pointerLockElement) this.capture(); this.drag.x = this.drag.y = 0;
-      if (e.button === 0) { this.lmb = true; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; }
+      if (this.sticky && ((e.button === 0 && this.lmb) || (e.button === 2 && this.rmb))) { this.lmb = this.rmb = false; return; } if (e.button === 0) { if (this.sticky) this.rmb = false; this.lmb = true; this.thrust = false; this.dir = this.dir.x > 0 ? { x: -0.8, y: -0.6 } : { x: 0.8, y: -0.6 }; }
       if (e.button === 1) this.mmb = true; if (e.button === 2) { this.rmb = true; this.lmb = this.mmb = false; this.guard = { x: 0, y: 0 }; }
     });
     el.addEventListener('wheel', (e) => { if (!this.active) return; e.preventDefault(); if (Math.abs(e.deltaY) > 8) this.taps.add('KeyZ'); }, { passive: false });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.lmb = false; if (e.button === 1) this.mmb = false; if (e.button === 2) this.rmb = false; });
+    addEventListener('mouseup', (e) => { if (this.sticky && e.button !== 1) return; if (e.button === 0) this.lmb = false; if (e.button === 1) this.mmb = false; if (e.button === 2) this.rmb = false; });
     addEventListener('mousemove', (e) => { if (this.active) { this.mx += Math.max(-250, Math.min(250, e.movementX)); this.my += Math.max(-250, Math.min(250, e.movementY)); } });
     document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === this.el; if (!on && this.locked && this.active) this.onPause(); this.locked = on; });
   }
@@ -43,34 +59,40 @@ export class Input {
   capture() { try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* not allowed here */ } }
   free() { if (document.pointerLockElement) document.exitPointerLock(); this.lmb = this.rmb = this.mmb = false; this.keys.clear(); this.taps.clear(); }
   reset(yaw: number) { this.yaw = yaw; this.offset = this.pitch = this.mx = this.my = 0; this.lmb = this.rmb = this.mmb = false; }
-  get attacking() { return this.lmb || this.mmb; }
-  get guarding() { return this.rmb; }
+  get attacking() { return this.L || this.M; }
+  get guarding() { return this.R; }
   get leaning() { return this.keys.has('KeyX') || this.keys.has('AltLeft') || this.keys.has('AltRight'); }
 
   read(me: Fighter, foe: Fighter | null, dt: number): Intent {
-    const s = 0.0024 * this.sensitivity; let dx = this.mx, dy = this.my; this.mx = this.my = 0;
+    const s = 0.0024 * this.sensitivity; let dx = this.mx, dy = this.my; this.mx = this.my = 0; const p = this.pad;
+    if (p.live) {
+      // The right stick looks about; with a trigger held it chooses the cut or places the guard instead.
+      const l = Math.hypot(p.rx, p.ry), busy = !me.weapon?.def.bow && (p.cut || p.guard), n = 950 * dt; if (busy) { if (p.guard && !p.cut) this.guard = { x: p.rx, y: -p.ry }; else if (l > 0.35 && me.phase !== 'release') { this.dir = { x: p.rx / l, y: -p.ry / l }; this.thrust = this.dir.y > 0.8; } dx += p.rx * n * 0.25; } else { dx += p.rx * Math.abs(p.rx) * n; dy += p.ry * Math.abs(p.ry) * n * 0.7; }
+    }
     const bow = (this.bow = !!me.weapon?.def.bow), rides = !!me.mount;
     if (bow) { const k = me.phase === 'windup' ? 0.42 : 0.9; dx *= k; dy *= k; }
-    else if (this.lmb && me.phase !== 'release') {
+    else if (this.L && me.phase !== 'release') {
       const d = this.drag; d.x += dx; d.y -= dy; const l = Math.hypot(d.x, d.y); if (l > 90) { d.x *= 90 / l; d.y *= 90 / l; }
       if (l > 14) { this.dir = { x: d.x / l, y: d.y / l }; this.thrust = this.dir.y > 0.8; } dx *= 0.22; dy *= 0.1;
-    } else if (this.rmb) {
+    } else if (this.R) {
       this.guard.x += dx / 85; this.guard.y -= dy / 85; const l = Math.hypot(this.guard.x, this.guard.y); if (l > 1) { this.guard.x /= l; this.guard.y /= l; dx *= 0.35; } else dx *= 0.08; dy *= 0.05;
     }
     const turn = -dx * s; this.pitch = Math.max(rides ? -1 : -0.6, Math.min(bow ? 0.55 : 0.42, this.pitch - dy * s * (this.invert ? -0.8 : 0.8)));
     if (this.lockOn && !bow && !rides && foe && foe.alive) {
-      const b = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z)); this.offset += turn; if (me.phase !== 'release') this.offset *= Math.exp(-(this.lmb ? 1 : 2.6) * dt);
+      const b = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z)); this.offset += turn; if (me.phase !== 'release') this.offset *= Math.exp(-(this.L ? 1 : 2.6) * dt);
       this.offset = Math.max(-1.7, Math.min(1.7, this.offset)); this.pitch *= Math.exp(-0.9 * dt); const to = wrap(b + this.offset - this.yaw); this.yaw += Math.abs(to) > 0.9 ? to * (1 - Math.exp(-12 * dt)) : to; // swing round to a new man, do not snap
     } else { this.yaw += turn; this.offset = 0; }
 
-    const i = idleIntent(this.yaw), k = (c: string) => this.keys.has(c), t = (c: string) => this.taps.has(c); i.pitch = this.pitch;
-    const x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), z = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+    if (this.helped && this.R && foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release')) { const e = 1 - Math.exp(-9 * dt), gx = foe.thrust ? 0 : foe.dir.x, gy = foe.thrust ? 0 : -foe.dir.y; this.guard.x += (gx - this.guard.x) * e; this.guard.y += (gy - this.guard.y) * e; }
+    const i = idleIntent(this.yaw), k = (c: string) => this.keys.has(c) || (p.live && p.held.has(c)), t = (c: string) => this.taps.has(c); i.pitch = this.pitch;
+    let x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0), z = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+    if (p.live && !x && !z && (p.lx || p.ly)) { x = p.lx; z = -p.ly; }
     if (this.leaning) { i.leanX = x; i.leanZ = -z; } else { i.moveX = x; i.moveZ = z; }
     // Shift with a forward step runs; with any other step it springs that way.
-    const shift = k('ShiftLeft') || k('ShiftRight'), tap = t('ShiftLeft') || t('ShiftRight'); i.run = shift && z > 0; i.dodge = tap && (x !== 0 || z < 0) && z <= 0 && !this.leaning;
-    i.attack = this.lmb; i.thrust = this.mmb || (this.lmb && this.thrust); i.dirX = this.dir.x; i.dirY = this.dir.y;
-    i.guard = this.rmb; i.guardX = this.guard.x; i.guardY = this.guard.y; i.feint = t('KeyQ'); i.kick = t('KeyF'); i.jump = t('Space'); i.crouch = k('KeyC'); i.grab = t('KeyG'); i.hurl = t('KeyR') && !!me.weapon;
-    i.swap = t('KeyZ') || (!this.orders && t('Digit1')); i.pot = t('KeyT');
+    const shift = k('ShiftLeft') || k('ShiftRight'), tap = t('ShiftLeft') || t('ShiftRight'); i.run = shift && z > 0.3; i.dodge = tap && (Math.abs(x) > 0.3 || z < 0) && z <= 0.3 && !this.leaning;
+    i.attack = this.L; i.thrust = this.M || (this.L && this.thrust); i.dirX = this.dir.x; i.dirY = this.dir.y;
+    i.guard = this.R; i.guardX = this.guard.x; i.guardY = this.guard.y; i.feint = t('KeyQ'); i.kick = t('KeyF'); i.jump = t('Space'); i.crouch = k('KeyC'); i.grab = t('KeyG'); i.hurl = t('KeyR') && !!me.weapon;
+    i.swap = t('KeyZ') || (!this.orders && t('Digit1')); i.pot = t('KeyT'); i.tend = k('KeyB');
     i.ride = t('KeyE') && !me.prey && (rides || (this.steed && !me.holding));
     if (rides) this.assist(me, i, x);
     i.finish = t('KeyE') && !!me.prey; i.shove = t('KeyE') && !me.prey && !i.ride && (!!me.weapon || !!me.holding); i.pickup = k('KeyE') && !me.weapon && !i.ride;
@@ -78,9 +100,9 @@ export class Input {
   }
   /** From the saddle: a blow finds the height of the man it is meant for, and a couched lance is steadied a little toward him. */
   private assist(me: Fighter, i: Intent, turn: number) {
-    const h = me.mount!; if (!turn && !this.rmb) { /* the horse goes where it is pointed; only the keys turn it */ } let best: Fighter | null = null, bd = this.near; const lance = !!me.weapon?.def.couch, far = lance ? 14 : 3.4;
+    const h = me.mount!; if (!turn && !this.R) { /* the horse goes where it is pointed; only the keys turn it */ } let best: Fighter | null = null, bd = this.near; const lance = !!me.weapon?.def.couch, far = lance ? 14 : 3.4;
     for (const f of this.others()) { if (f === me || f.team === me.team || !f.alive || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z), a = Math.abs(wrap(Math.atan2(-(f.pos.x - me.pos.x), -(f.pos.z - me.pos.z)) - this.yaw)); if (d > far || a > (lance ? 0.28 : 1.3)) continue; const s = d * (1 + a); if (s < bd) { bd = s; best = f; } }
-    if (!best || me.weapon?.def.bow || !(this.lmb || this.mmb || me.phase === 'release' || me.phase === 'windup')) return; const c = best.rig.parts.chest.p, sh = me.rig.parts.chest.p, d = Math.max(0.6, Math.hypot(c.x - sh.x, c.z - sh.z) - 0.2), to = Math.atan2(c.y + 0.05 - sh.y, d); i.pitch = i.pitch * 0.25 + to * 0.75;
+    if (!best || me.weapon?.def.bow || !(this.L || this.M || me.phase === 'release' || me.phase === 'windup')) return; const c = best.rig.parts.chest.p, sh = me.rig.parts.chest.p, d = Math.max(0.6, Math.hypot(c.x - sh.x, c.z - sh.z) - 0.2), to = Math.atan2(c.y + 0.05 - sh.y, d); i.pitch = i.pitch * 0.25 + to * 0.75;
     if (lance && h.speed > 3) i.yaw += Math.max(-0.16, Math.min(0.16, wrap(Math.atan2(-(c.x - sh.x), -(c.z - sh.z)) + me.side * 0.05 - i.yaw))) * 0.75;
   }
   private readonly near = 99; others: () => Fighter[] = () => [];

@@ -9,9 +9,9 @@ export class Eye {
   readonly at = new V(0, 3, 6); readonly look = new V(0, 1.2, 0); private yaw = 0; private shake = 0; private want = new V(); private to = new V(); private rt = new V(); private fw = new V();
   /** Seen through the eyes of the man himself. */
   inside = false; private cine: { a: Fighter; b: Fighter; t: number; dur: number; side: number } | null = null; private bob = new V(); private rq = new THREE.Quaternion();
-  reach: [number, number] = [8.5, 8.5]; private near = 0;
+  reach: [number, number] = [8.5, 8.5]; /** The player's own taste. */ wider = 0; steady = 1; private near = 0;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
-  jolt(k: number) { this.shake = Math.max(this.shake, k); }
+  onJolt = (_: number) => {}; jolt(k: number) { this.shake = Math.max(this.shake, k * this.steady); this.onJolt(k); }
   reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = 0; }
   /** Step round to the side to watch a killing move. */
   watch(a: Fighter, b: Fighter, dur: number) { const s = this.rt.subVectors(this.at, a.pos), d = this.fw.subVectors(b.pos, a.pos); this.cine = { a, b, t: 0, dur, side: s.x * -d.z + s.z * d.x > 0 ? 1 : -1 }; }
@@ -20,6 +20,11 @@ export class Eye {
   menu(w: World, t: number, dt: number) {
     const [a, b] = w.fighters, mid = this.to.copy(a.pos).add(b.pos).multiplyScalar(0.5), g = t * 0.1 + 0.6, r = 4.2; this.want.set(mid.x + Math.sin(g) * r, 1.5, mid.z + Math.cos(g) * r); mid.y = 0.95;
     this.rt.subVectors(mid, this.want).cross(UP).normalize(); if (innerWidth > 820) mid.addScaledVector(this.rt, -1.15); this.place(this.want, mid, 2.2, dt, t, 44);
+  }
+  /** A portrait of the man himself, standing to the right of the page that is about him. */
+  mirror(w: World, t: number, dt: number) {
+    const a = w.fighters[0].pos, wide = innerWidth > 1000, g = Math.sin(t * 0.22) * 0.5 + 0.25, r = 3.35; this.want.set(a.x - Math.sin(g) * r, 1.5, a.z - Math.cos(g) * r); this.to.set(a.x, 1.02, a.z);
+    this.rt.subVectors(this.to, this.want).setY(0).cross(UP).normalize(); if (wide) this.to.addScaledVector(this.rt, -0.98); this.place(this.want, this.to, 4, dt, t, 42);
   }
   /** After the last blow: the fallen man, from low down, turning slowly. */
   after(p: THREE.Vector3, t: number, dt: number) { const g = t * 0.14, r = 2.9; this.want.set(p.x + Math.sin(g) * r, 1.35, p.z + Math.cos(g) * r); this.to.set(p.x, 0.55, p.z); this.place(this.want, this.to, 2.4, dt, t, 46); }
@@ -61,7 +66,7 @@ export class Eye {
     const [lx, lz] = this.reach; p.x = Math.max(-lx, Math.min(lx, p.x)); p.z = Math.max(-lz, Math.min(lz, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);
   }
   private finish(t: number, dt: number, fov: number) {
-    const c = this.cam; if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); } c.position.copy(this.at); this.shake *= Math.exp(-9 * dt); const s = this.shake * 0.035; c.position.x += Math.sin(t * 71) * s; c.position.y += Math.sin(t * 83) * s; c.lookAt(this.look);
+    const c = this.cam; fov += this.wider; if (Math.abs(c.fov - fov) > 0.05) { c.fov += (fov - c.fov) * (1 - Math.exp(-6 * dt)); c.updateProjectionMatrix(); } c.position.copy(this.at); this.shake *= Math.exp(-9 * dt); const s = this.shake * 0.035; c.position.x += Math.sin(t * 71) * s; c.position.y += Math.sin(t * 83) * s; c.lookAt(this.look);
   }
 }
 const UP = new V(0, 1, 0), E = new THREE.Euler(0, 0, 0, 'YXZ');

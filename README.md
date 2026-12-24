@@ -36,6 +36,6 @@ The picture uses WebGL 2. WebGPU can be tried in Settings or with `?webgpu`, but
 - `src/sim`: the fight itself, 240 steps a second, no graphics or browser code. The same seed gives the same fight. Player and computer both act through one small `Intent`.
 - `src/game`: picture, sound, music, input, the book, and `run.ts`, the rules of the road.
 - `tools/forge`: the Python scripts that sculpt, paint and light everything in `public/assets`.
-- `tools/arena.ts`, `tools/road.ts`: the computer plays itself, one bout or a whole road, and prints who wins and why.
+- `tools/arena.ts`, `tools/story.ts`: the computer plays itself, one bout or whole campaigns, and prints who wins and why.
 - `test`: `npm test`.
 - `docs/SOURCES.md`: what is evidence and what is guesswork. `docs/DESIGN.md`: the plan.

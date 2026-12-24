@@ -12,10 +12,19 @@ export interface Shape { pos: Float32Array; nrm: Float32Array; tan: Float32Array
 export const progress = { done: 0, total: 0, onchange: () => {} };
 async function track<T>(p: Promise<T>): Promise<T> { progress.total++; progress.onchange(); const r = await p; progress.done++; progress.onchange(); return r; }
 
+/** In the finished build the many small files travel in a few bundles, made by vite.config.ts: a count, an index, then the files end to end. */
+const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', t: 'stone', o: 'stone', crowd: 'ranks' } : {};
+type Bundle = { at: Record<string, [number, number]>; data: ArrayBuffer }; const bundles = new Map<string, Promise<Bundle>>();
+const within = (name: string) => BUNDLED[name.split('_')[0]];
+async function file(name: string, end: string): Promise<Blob> {
+  const g = within(name); if (!g) { const r = await fetch(`${BASE}${name}${end}`); if (!r.ok) throw new Error(`Could not load ${name}`); return r.blob(); }
+  let b = bundles.get(g); if (!b) { b = fetch(`${BASE}${g}.bin`).then(async (r) => { if (!r.ok) throw new Error(`Could not load ${g}`); const data = await r.arrayBuffer(), n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); }
+  const { at, data } = await b, q = at[name + end]; if (!q) throw new Error(`Could not find ${name}`); return new Blob([new Uint8Array(data, q[0], q[1])], { type: end === '.webp' ? 'image/webp' : 'application/json' });
+}
 const packs = new Map<string, Promise<Pack>>(), textures = new Map<string, THREE.Texture>(), waits: Promise<unknown>[] = [];
 export function pack(name: string): Promise<Pack> {
   let p = packs.get(name);
-  if (!p) { p = track(fetch(`${BASE}${name}.json`).then((r) => { if (!r.ok) throw new Error(`Could not load ${name}`); return r.json(); }).then(openPack)); packs.set(name, p); }
+  if (!p) { p = track(file(name, '.json').then((b) => b.text()).then((t) => openPack(JSON.parse(t)))); packs.set(name, p); }
   return p;
 }
 const loader = new THREE.TextureLoader();
@@ -25,7 +34,7 @@ export function texture(name: string, srgb = false, repeat = false): THREE.Textu
   if (!t) {
     let ok: () => void = () => {}, no: (e: unknown) => void = () => {};
     waits.push(track(new Promise<void>((a, b) => { ok = a; no = b; })));
-    t = loader.load(`${BASE}${name}.webp`, () => ok(), undefined, () => no(new Error(`Could not load ${name}`)));
+    if (within(name)) { const q = (t = new THREE.Texture()); q.flipY = false; void file(name, '.webp').then((b) => createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((i) => { q.image = i; q.needsUpdate = true; ok(); }).catch(no); } else t = loader.load(`${BASE}${name}.webp`, () => ok(), undefined, () => no(new Error(`Could not load ${name}`)));
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     textures.set(key, t);

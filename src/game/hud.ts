@@ -14,11 +14,13 @@ export class Hud {
   say(l: Line | null) {
     if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 2) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 4200);
   }
-  private lines = '';
+  private lines = ''; private job = '';
+  /** What must be done today. */
+  task(t: string) { if (t === this.job) return; this.job = t; $('task').textContent = t; }
   /** How much of each side still stands; a negative number hides the scales. */
   field(ours: number, theirs: number, felled: number) { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? String(felled) : ''; }
   call(t: string, ms: number) { const c = $('call'); c.textContent = t; c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
-  clear() { this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
+  clear() { this.task(''); this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
@@ -28,9 +30,9 @@ export class Hud {
     if (over) { $('breath').classList.remove('on'); this.prompt(''); return; }
     const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
     this.reticle(me, foe, input, cam, dt);
-    const bow = me.weapon?.def.bow, q = $('quiver'); q.hidden = !bow; if (bow) { const t = `${me.quiver} arrows`; if (q.textContent !== t) q.textContent = t; }
+    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) q.textContent = t;
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
-    this.prompt(me.fin || !me.able ? '' : me.prey ? `E|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? 'F|kick free' : me.holding ? 'E|throw him down' : !me.weapon ? (near ? 'Hold E|take up the weapon' : 'G|seize him bare-handed') : '');
+    const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? `${K('KeyF')}|kick free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
   }
   private reticle(me: Fighter, foe: Fighter | null, input: Input, cam: THREE.Camera, dt: number) {
     const aim = $('aim'), t = foe?.rig.parts.chest.p;
