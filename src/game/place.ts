@@ -130,7 +130,7 @@ export class Place {
     inside.filter((f) => f[3] === 1.5).forEach(([x, y, z], i) => {
       const s = Math.sign(x), wall = x - s * 1.9, H = y / 0.28, r = (k: number) => (Math.sin((i + 1) * 12.9 + k * 78.2) * 43758.5453) % 1, a = (k: number) => Math.abs(r(k));
       for (let k = 0; k < 4; k++) out.push([wall + s * 0.28, H * 0.5 + a(k) * 0.25, z - 2.1 + k * 1.4 + r(k + 5) * 0.4, 0.7 + a(k + 9) * 0.9]);
-      out.push([wall + s * 0.15, 0.05, z - s, 1.05], [wall + s * 0.05, 0.02, z - s + 0.45, 0.6]); if (i % 2) out.push([wall - s * 0.9, 0.02, z + r(20) * 2, 0.45]); up.push([wall + s * 2.2, H * 0.62, z, 5.5 + a(30) * 3]);
+      out.push([wall - s * 0.16, 0.05, z - s, 1.05], [wall - s * 0.22, 0.02, z - s + 0.45, 0.6]); if (i % 2) out.push([wall - s * 0.9, 0.02, z + r(20) * 2, 0.45]); up.push([wall + s * 2.2, H * 0.62, z, 5.5 + a(30) * 3]);
     });
     this.flames(out, 3); this.smoke(up);
   }
