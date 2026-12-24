@@ -77,6 +77,12 @@ describe('the calendar', () => {
   });
   it('what a house has been decides how it can end', () => { const s = newSaga(3); s.act = 3; s.flags = ['terms', 'east']; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_terms', 'end_east']); s.dread = 8; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_east', 'end_sell']); s.flags.push('sold'); expect(barred(s, 'end_east')).toBeTruthy(); });
   it('keeps what was sworn', () => { const s = newSaga(3, 'burzen', 0, undefined, undefined, [], null, 'alone'); expect(s.men).toEqual({}); const t = newSaga(3, 'burzen', 0, undefined, undefined, [], null, 'last'); expect(t.heirs).toBe(0); });
+  it('a healthy story comes back exactly as it was, and a damaged one can still be played', () => {
+    for (let k = 0; k < 12; k++) { const { s } = play(k, HOUSES[k % 3].id, 0.9); expect(JSON.parse(save(load(save(s))!))).toEqual(JSON.parse(save(s))); }
+    const base = newSaga(5); base.oath = 'king'; base.stage = 'act'; draw(base); base.stage = 'map';
+    for (const key of Object.keys(base)) if (!['v', 'hero', 'act'].includes(key)) for (const junk of [undefined, null, 'x', 7]) { const t = JSON.parse(save(base)); if (junk === undefined) delete t[key]; else t[key] = junk; const s = load(JSON.stringify(t)); if (!s) continue; expect(() => { open(s); save(s); }, `${key}=${junk}`).not.toThrow(); }
+    const lost = JSON.parse(save(base)); lost.scene = 'a_scene_that_was_cut'; lost.stage = 'ready'; lost.map.nodes[0].ref = 'gone'; const s = load(JSON.stringify(lost))!; expect(s.stage).toBe('map'); expect(open(s).length).toBeGreaterThan(0);
+  });
   it('conversations lead somewhere', () => { for (const t of [...TALES, ...THREADS]) for (const p of t.picks) if (p.on) expect(tale(p.on), p.on).toBeTruthy(); });
   it('tells a later house what the last one did not hear', () => {
     const turns = new Set(['oath', ...ACTS.flatMap((a) => (a.hinge ?? []).map((h) => h[0] as string))]); // the turning points come to every house

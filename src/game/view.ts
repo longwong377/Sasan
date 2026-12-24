@@ -205,7 +205,6 @@ export class View {
         if (Math.random() < 0.45) this.dust(e.pos, 1, 0.45); break;
       }
       case 'land': this.dust(w.fighters[e.who].pos.clone().setY(0), 4 + Math.round(e.hard * 5), 1); break;
-      case 'fall': { const p = w.fighters[e.who].pos; setTimeout(() => this.dust({ x: p.x, y: 0.02, z: p.z }, 14, 1.3), 430); this.ground.stamp(p.x, p.z, 0.4, 0.35, 1); break; }
     }
   }
 
@@ -222,9 +221,18 @@ export class View {
   setPart(k: 'shade' | 'crowd' | 'glow' | 'skins', v: string) { if (this.apart[k] === v) return; this.apart[k] = v; if (k === 'shade') this.place?.setShade(this.level('shade')); else if (k === 'glow') this.finish(); else if (k === 'skins') this.share(); else if (this.crowd) this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')]; }
   private share() { setShare(this.apart.skins === 'auto' ? { high: 1, medium: 1, low: 0.5 }[this.quality] : +this.apart.skins); }
   setQuality(q: Quality) { const same = q === this.quality && !!this.place; this.quality = q; this.share(); if (same) return; this.scale = 1; this.place?.setQuality(q); this.place?.setShade(this.level('shade')); this.resize(); this.finish(); }
+  /** A body has come down here. */
+  landed(p: { x: number; z: number }, k: number) { this.dust({ x: p.x, y: 0.03, z: p.z }, Math.round(8 + 12 * k), 0.8 + 0.6 * k); this.ground.stamp(p.x, p.z, 0.4, 0.35, 1); }
+  /** How long the screen itself takes over a picture. Some show thirty, forty or fifty a second whatever they are given, and are not to be mistaken for a slow machine. */
+  private beat = 16.7; private runs: number[] = []; private before = 0;
+  private listen(ms: number) {
+    this.runs.push(ms); if (this.runs.length < 90) return; const a = this.runs.sort((x, y) => x - y), mid = a[45], low = a[9], high = a[81]; this.runs = [];
+    if (high - low < mid * 0.12) { for (const hz of [30, 40, 48, 50, 60]) if (Math.abs(mid - 1000 / hz) < 0.9) { if (this.before && mid > this.before * 0.96) this.beat = 1000 / hz; this.before = mid; return; } }
+    this.before = mid; if (mid < this.beat * 0.94) this.beat = Math.max(16.7, mid);
+  }
   /** Trade sharpness for smoothness when the machine cannot keep up. */
   adapt(ms: number, cap = 0) {
-    const goal = Math.max(16.7, cap); if (ms > goal * 1.26) { this.slow += ms > 60 ? 4 : ms > 34 ? 2 : 1; this.fast = Math.max(0, this.fast - 40); } else if (ms < goal * 1.08) { this.fast++; this.slow = Math.max(0, this.slow - 2); } else { this.slow = Math.max(0, this.slow - 1); }
+    this.listen(ms); const goal = Math.max(this.beat, cap); if (ms > goal * 1.26) { this.slow += ms > 60 ? 4 : ms > 34 ? 2 : 1; this.fast = Math.max(0, this.fast - 40); } else if (ms < goal * 1.08) { this.fast++; this.slow = Math.max(0, this.slow - 2); } else { this.slow = Math.max(0, this.slow - 1); }
     const down = () => { this.slow = this.fast = 0; this.wait = Math.min(20000, this.wait * 2); };
     if (this.fixed) { if (this.slow > 120) { down(); this.onSlow(); } } else if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); down(); this.resize(); } else if (this.slow > 90) { down(); this.onSlow(); } else if (this.fast > this.wait * 3 && this.scale >= 1) { this.fast = 0; this.onEasy(); } else if (this.fast > this.wait && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
   }

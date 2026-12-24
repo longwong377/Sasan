@@ -8,7 +8,7 @@ import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
 import { deed, DEEDS, reckon, type Deed, type Tally } from './deeds';
 import { Hud, row } from './hud';
-import { Input, keyName } from './input';
+import { Input } from './input';
 import { dressed, family, portrait } from './likeness';
 import { progress } from './assets';
 import { Coach, Lesson, Tips } from './lesson';
@@ -305,7 +305,7 @@ $('credits').replaceChildren(...CREDITS.flatMap(([a, b]) => { const h = document
 async function boot() {
   void sound.forge(); const road = $<HTMLButtonElement>('road'); progress.onchange = () => { if (road.disabled) road.textContent = `Loading ${Math.floor((100 * progress.done) / Math.max(progress.total, 60))}%`; const n = progress.total - since.total; $('bar').style.transform = `scaleX(${n > 4 ? ((progress.done - since.done) / Math.max(1, progress.total - since.done)).toFixed(3) : 0})`; }; const rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
   try {
-    await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); $('hint').textContent = `${keyName('Escape')} pauses`; road.focus({ preventScroll: true });
+    await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); road.focus({ preventScroll: true });
     // Small window into the running game, for automated checks.
     Object.assign(window, { duel: { get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get lesson() { return lesson; }, get saga() { return saga; }, set saga(s) { saga = s; }, set facing(p: Plan | null) { facing = p; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend, stage: saga?.stage }) } });
   } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }

@@ -358,4 +358,14 @@ export function rest(s: Saga) { if (s.stage !== 'home' || s.rested) return; s.re
 export function hold(s: Saga, w: string) { const h = s.hero; if (!h.spare.includes(w)) return; h.spare = [h.weapon, ...h.spare.filter((q) => q !== w)]; h.weapon = w; h.heirloom = null; }
 export const score = (s: Saga) => s.fame * 10 + s.kills * 5 + s.silver + s.works.length * 40 + s.act * 200 + (s.end ? 600 : 0) + s.cycle * 300 + (s.vow && s.end ? 500 : 0);
 export const save = (s: Saga) => JSON.stringify(s);
-export function load(t: string | null): Saga | null { if (!t) return null; try { const s = JSON.parse(t) as Saga; if (!s || s.v !== 3 || !s.hero || !ACTS[s.act]) return null; s.boss ??= null; s.met ??= 0; s.side ??= null; s.mourned ??= []; s.knew ??= {}; s.old ??= []; s.lore ??= null; s.day ??= null; s.vow ??= null; s.hero.trait ??= temper(s); return s; } catch { return null; } }
+export function load(t: string | null): Saga | null { if (!t) return null; try { const s = JSON.parse(t) as Saga; if (!s || s.v !== 3 || !s.hero || !ACTS[s.act]) return null; return repair(s); } catch { return null; } }
+/** A story written by an older game, or half written, is made whole where it can be. Anything missing gets what a new house would have, and a road that leads nowhere is drawn again. */
+export function repair(s: Saga): Saga {
+  const whole = newSaga(s.seed || 1, HOUSES.find((h) => h.name === s.house)?.id); whole.hero.horse = null;
+  const like = (into: Record<string, unknown>, from: Record<string, unknown>) => { for (const [k, v] of Object.entries(from)) { const have = into[k]; if (have === undefined || (Array.isArray(v) && !Array.isArray(have)) || (typeof v === 'number' && !Number.isFinite(have)) || (v && typeof v === 'object' && !Array.isArray(v) && (!have || typeof have !== 'object'))) into[k] = v; } };
+  s.hero.trait ??= temper(s); like(s as never, whole as never); like(s.hero as never, whole.hero as never); like(s.livery as never, whole.livery as never);
+  const real = (id: string | null | undefined) => { try { return id === 'rival' ? s.rivals.length > 0 : !!id && !!sceneById(id); } catch { return false; } }, m = s.map, fights = new Set<Row>(['duel', 'fight', 'battle', 'boss'] as Row[]);
+  const sound = Array.isArray(m?.nodes) && m.nodes.length > 0 && Array.isArray(m.path) && Number.isInteger(m.at) && m.at < m.nodes.length && m.nodes.every((n) => Array.isArray(n.to) && n.to.every((k) => !!m.nodes[k]) && (!fights.has(n.kind) || n.ref === 'last' || n.ref === 'rival' || real(n.ref)));
+  if (s.act === 0 && !s.oath) { if (s.stage !== 'tale' || s.scene !== 'oath') s.stage = 'act'; } else if (!sound && !(s.stage === 'told' && s.scene === 'oath') && !['act', 'close', 'ended', 'crowned', 'heir', 'choice'].includes(s.stage)) { draw(s); s.stage = 'map'; s.scene = null; s.side = null; }
+  if (s.stage === 'ready' && !real(s.scene)) { s.scene = null; s.side = null; s.stage = 'map'; } if (s.stage === 'tale' && !tale(s.scene ?? '')) { s.scene = null; s.stage = 'map'; } if (s.side && !real(s.side)) s.side = null; if (!WEAPONS[s.hero.weapon]) s.hero.weapon = whole.hero.weapon; return s;
+}

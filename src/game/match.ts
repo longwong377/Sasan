@@ -77,7 +77,13 @@ export class Match {
       if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = i.ride = i.pot = false; }
       const events = w.drain(); this.measure?.after(events); for (const e of events) { this.watch?.see(e, w.time); this.hear(e); this.heard?.(e); }
     }
+    if (this.falling.size) this.landings(dt * speed); if (this.battle?.lapsed && !this.over && (this.nag -= dt) < 0) { this.nag = 7; this.t.hud.call('There is no line any more', 3200, 'Hold it yourself, or the day is lost'); this.t.sound.horn(false); }
     this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.part = this.battle ? (((this.beat - 1) % 4) + this.acc / DT) / 4 : 1; view.sync(this.acc / DT, dt * speed);
+  }
+  private nag = 1; private falling = new Map<number, { t: number; v: number }>();
+  /** A body makes its noise when it gets to the ground, and as hard as it got there. */
+  private landings(dt: number) {
+    for (const [id, q] of this.falling) { const f = this.world.fighters[id], c = f.rig.parts.chest, p = f.rig.parts.pelvis; q.t += dt; q.v = Math.max(q.v, -c.v.y, -p.v.y); const low = c.p.y < p.p.y ? c : p; if (low.p.y > f.pos.y + 0.3 && q.t < 2.5) { if (q.t > 0.6 && f.phase === 'ready') this.falling.delete(id); continue; } this.falling.delete(id); if (q.t >= 2.5) continue; const k = Math.min(1.3, 0.35 + q.v * 0.2); this.t.sound.thud(low.p, k); this.t.view.landed(low.p, k); }
   }
   private din = 0; private said = 2.5;
   /** Which tongue a man shouts in, by what he wears. */
@@ -151,7 +157,7 @@ export class Match {
       case 'splash': sound.splash(e.pos); break;
       case 'land': sound.thud(w.fighters[e.who].pos, 0.25 + 0.5 * e.hard); break;
       case 'grab': case 'drop': if (!this.over && w.fighters[e.who].able) line(describe(e, 0, this.name)); break;
-      case 'fall': { const p = w.fighters[e.who].pos; setTimeout(() => sound.thud(p, 0.9), 420); break; }
+      case 'fall': this.falling.set(e.who, { t: 0, v: 0 }); break;
       case 'collapse': this.down(e.who, e.cause); break;
       case 'yield': this.down(e.who, e.who ? 'too badly hurt to go on' : 'your body could carry you no further', true); break;
       case 'death': this.down(e.who, e.cause); break;
@@ -163,7 +169,7 @@ export class Match {
   private down(who: number, cause: string, begs = false) {
     const { hud } = this.t, w = this.world; if (this.dummy) return;
     if (cause.includes('throat') || cause.includes('drowned')) this.t.sound.gurgle(w.fighters[who].pos); else if (!/beheaded|skull|spine|neck/.test(cause)) this.t.sound.groan(w.fighters[who].pos, who);
-    if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } else if (this.won && who > 0 && w.fighters[who].team !== this.me.team) this.last = w.fighters[who]; return; }
+    if (this.over) { if (this.yielded && this.last?.id === who && !w.fighters[who].alive) { this.yielded = false; this.over = Math.max(this.over, 0.5); this.how = who ? 'you killed him as he begged' : 'cut down as you begged'; if (!this.demo) hud.call(who ? 'He is dead' : 'No mercy', 2600); } else if (this.won && who > 0 && w.fighters[who].team !== this.me.team) this.last = w.fighters[who]; return; }
     if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
@@ -182,7 +188,7 @@ export class Match {
   get scene(): [Fighter, Fighter | null] { const m = this.me, l = this.last; if (!this.won || !l || l === m) return [m, null]; return l.able || Math.hypot(l.pos.x - m.pos.x, l.pos.z - m.pos.z) > 4 ? [m, null] : [l, m]; }
   /** When the dust has settled and the result can be shown. */
   get settled() { return this.over > (this.yielded && this.won ? 9 : this.demo ? 6 : 4.6); }
-  spare() { if (this.over && this.won && this.yielded) this.spared = true; }
+  spare() { if (this.over && this.won && this.yielded) { this.spared = true; if (!this.demo) this.t.hud.call('He lives', 1800); } }
   outcome(): Outcome { return { won: this.won, by: this.won ? (this.last?.id ?? 1) : this.killer, how: this.how, yielded: this.yielded, spared: this.spared || (this.won && this.yielded), time: this.world.time }; }
   /** The blow bites: a few hundredths of a second in which nothing moves. */ private stopT = 0; private stop(t: number) { if (this.t.slow() && !this.dummy && !this.demo) this.stopT = Math.max(this.stopT, t); }
   private slow(rate: number, t: number, always = false) { if ((always || this.t.slow()) && !this.dummy && (rate < this.rate || this.slowT <= 0)) { this.rate = rate; this.slowT = t; } }
