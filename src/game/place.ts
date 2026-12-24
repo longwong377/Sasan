@@ -126,7 +126,15 @@ export class Place {
   /** Patches of burning ground, kept ready. */
   /** Flames that clothe a man, at life size. */
   coats(n: number) { return Array.from({ length: n }, (_, q) => { const r = this.flames(Array.from({ length: 13 }, (_, k) => { const a = (k + q * 0.37) * 2.4, y = (k / 13) * 1.25; return [Math.sin(a) * 0.17, y, Math.cos(a) * 0.17, 0.42 + 0.22 * ((k * 0.618) % 1)] as [number, number, number, number]; }), 2) as THREE.Mesh; r.visible = false; return r; }); }
-  pools(n: number) { return Array.from({ length: n }, (_, q) => { const r = this.flames(Array.from({ length: 19 }, (_, k) => { const a = (k + q * 0.37) * 2.4, d = Math.sqrt((k + 0.4) / 19) * 0.95, tall = k % 3 ? 0.5 : 1; return [Math.sin(a) * d, 0, Math.cos(a) * d, 0.18 + 0.60 * tall * (1 - d * 0.6) * (0.6 + ((k * 0.37) % 1) * 0.6)] as [number, number, number, number]; }), 2) as THREE.Mesh; r.visible = false; return r; }); }
+  pools(n: number) {
+    // Burning oil lies on the ground: a bed of it glows and crawls, with many low tongues and a few tall ones standing in it.
+    const g = new THREE.CircleGeometry(1.12, 28).rotateX(-Math.PI / 2), m = new THREE.MeshBasicNodeMaterial(), P: any = positionWorld, t: any = time, d: any = positionGeometry.xz.length(), a = mx_noise_float(vec3(P.x.mul(3.1), P.z.mul(3.1), t.mul(0.9))), b = mx_noise_float(vec3(P.x.mul(9).add(a.mul(2)), P.z.mul(9), t.mul(2.2))), rim = smoothstep(1.0, 0.55, d.add(a.mul(0.22))), hot = rim.mul(smoothstep(-0.35, 0.65, a.add(b.mul(0.7))));
+    m.colorNode = mix(vec3(0.55, 0.05, 0.004), vec3(1.0, 0.50, 0.10), hot).mul(hot).mul(this.look.fire * 0.8); m.opacityNode = rim.mul(0.55); m.transparent = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; m.fog = false;
+    return Array.from({ length: n }, (_, q) => {
+      const r = this.flames(Array.from({ length: 34 }, (_, k) => { const a = (k + q * 0.37) * 2.4, d = Math.sqrt((k + 0.4) / 34) * 0.97, luck = (k * 0.37) % 1, tall = k % 5 === 0 ? 0.52 + 0.34 * luck : k % 2 ? 0.17 + 0.10 * luck : 0.27 + 0.14 * luck; return [Math.sin(a) * d, -tall * 0.05, Math.cos(a) * d, tall * (1.1 - d * 0.35)] as [number, number, number, number]; }), 2) as THREE.Mesh;
+      const bed = new THREE.Mesh(g, m); bed.position.y = 0.035; bed.renderOrder = 5; r.add(bed); r.visible = false; return r;
+    });
+  }
   private flames(list: [number, number, number, number][], sheets = 4): THREE.Mesh {
     const all: number[] = []; for (const [x, y, z, s] of list) for (let k = 0; k < sheets; k++) all.push(x + (k ? Math.cos(k * 2.1) * s * 0.10 : 0), y - s * 0.06, z + (k ? Math.sin(k * 2.1) * s * 0.10 : 0), k ? -s * (0.62 + 0.1 * k) : s);
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = all.length / 4;

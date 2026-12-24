@@ -224,11 +224,11 @@ export class Battle {
     if ((this.pause -= 1) > 0) return; const lead = me.mount ? 0.9 : 0.25, cx = me.pos.x + me.rig.parts.pelvis.v.x * lead, cz = me.pos.z + me.rig.parts.pelvis.v.z * lead, cap = this.plan.near ?? 9; let foes = 0, mates = 0, dead: Soldier | null = null, nd = 0;
     for (const s of this.men) {
       const f = s.f; if (!f) continue; const d = Math.hypot(s.x - me.pos.x, s.z - me.pos.z); if (s.st === 'down') { nd++; if (f.phase !== 'yield' && (!f.alive || (f.dying && s.t > 13 && f.pinned <= 0)) && s.t > 4 && (!dead || s.t > dead.t) && (d > 4 || nd > 9)) dead = s; s.t += 1 / 60; continue; }
-      if (s.st === 'real') { if (d > (f.mount ? FAR + 8 : FAR) && f.able && f.phase !== 'release') { this.lay(s); this.pause = 4; return; } if (s.team) foes++; else mates++; }
+      if (s.st === 'real') { if (d > (f.mount ? FAR + 13 : FAR) && f.able && f.phase !== 'release') { this.lay(s); this.pause = 4; return; } if (s.team) foes++; else mates++; }
     }
     if (dead && nd > 6) { this.lay(dead); this.pause = 6; return; }
-    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 13 : NEAR; const maxF = Math.round(cap * 0.42), maxM = cap - maxF;
-    this.near(cx, cz, bd, (s) => { if (s.f || s.st === 'gone' || s.st === 'down' || s.st === 'flee' || s.riderless || (s.team ? foes >= maxF : mates >= maxM || mates > foes)) return; const d = Math.hypot(s.x - cx, s.z - cz) + (s.team ? 0 : 2) - (s.chief ? 4 : 0) + (s.st === 'swing' ? 1 : 0); if (d < bd) { bd = d; best = s; } }); if (best) { this.raise(best); this.pause = 5; }
+    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 24 : NEAR; const maxF = Math.round(cap * 0.42), maxM = cap - maxF;
+    this.near(cx, cz, bd, (s) => { if (s.f || s.st === 'gone' || s.st === 'down' || s.st === 'flee' || s.riderless || (s.team ? foes >= maxF : mates >= maxM || mates > foes)) return; if (me.mount && !s.k.mount && Math.hypot(s.x - cx, s.z - cz) > 13) return; /* two horses close twenty metres in a second: a rider must have a body, and a lance down, well before that */ const d = Math.hypot(s.x - cx, s.z - cz) + (s.team ? 0 : 2) - (s.chief ? 4 : 0) + (s.st === 'swing' ? 1 : 0); if (d < bd) { bd = d; best = s; } }); if (best) { this.raise(best); this.pause = 5; }
   }
   /** Give him a body. */
   private raise(s: Soldier) {

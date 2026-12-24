@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), fs = require('fs');
 const [out, ...only] = process.argv.slice(2);
 // name, width, height, camera x y z, look-at x y z, lens, title size in parts of the height (0: none), title place
 const SHOTS = [
-  ['header_capsule', 920, 430, [0.55, 0.80, -2.35], [0.62, 1.52, 0], 38, 0.62, 'left'], ['small_capsule', 462, 174, [0.45, 1.30, -2.3], [0.62, 1.55, 0], 27, 0.84, 'left'], ['main_capsule', 1232, 706, [0.55, 0.72, -2.7], [0.62, 1.55, 0], 42, 0.46, 'left'],
+  ['header_capsule', 920, 430, [0.62, 0.80, -2.6], [1.18, 1.52, 0], 38, 0.52, 'left'], ['small_capsule', 462, 174, [0.62, 0.90, -2.9], [1.27, 1.50, 0], 29, 0.66, 'left'], ['main_capsule', 1232, 706, [0.55, 0.72, -2.7], [0.62, 1.55, 0], 44, 0.42, 'left'],
   ['vertical_capsule', 748, 896, [0.15, 0.72, -2.9], [0.02, 1.62, 0], 46, 0.27, 'top'], ['library_capsule', 600, 900, [0.15, 0.72, -3.0], [0.02, 1.66, 0], 47, 0.22, 'top'], ['library_hero', 3840, 1240, [0.7, 0.75, -2.9], [0.72, 1.45, 0], 34, 0, ''], ['library_logo', 1280, 720, [0, 0, 0], [0, 0, 0], 0, 0.8, 'logo'],
 ];
 /** The mark: the spread wings, crescent and star that the kings of the house wore above their crowns, over the name. Drawn here, after the coins. */
@@ -23,12 +23,12 @@ const MARK = `<svg viewBox="-120 -52 240 172" width="100%" height="100%" style="
   }, MARK);
   for (const [name, w, h, eye, at, fov, size, where] of SHOTS.filter((s) => !only.length || only.includes(s[0]))) {
     await p.setViewportSize({ width: w, height: h });
-    await p.evaluate(async ([w, h, eye, at, fov, size, where]) => {
+    await p.evaluate(async ([w, h, eye, at, fov, size, where, name]) => {
       const V = window.duel.view, C = V.camera, t = document.getElementById('cap'); await new Promise((r) => setTimeout(r, 200)); V.renderer.setPixelRatio(1); V.renderer.setSize(w, h);
       const L = where === 'logo', H = h * size; document.getElementById('dark').style.cssText = L ? 'display:none' : `position:fixed;inset:0;z-index:98;background:${where === 'left' ? 'linear-gradient(90deg,#1c0a05c8 0,#1c0a0560 38%,#0000 60%),' : where === 'top' ? 'linear-gradient(180deg,#1c0a05c0 0,#1c0a0540 30%,#0000 42%),' : ''}radial-gradient(ellipse at 55% 45%,#0000 55%,#12060399 100%)`; V.renderer.domElement.style.visibility = L ? 'hidden' : ''; if (L) { document.documentElement.style.background = document.body.style.background = 'transparent'; document.getElementById('stage').style.background = 'transparent'; }
-      t.style.cssText = `position:fixed;z-index:99;height:${H}px;width:${H * 1.395}px;${where === 'left' ? `left:${w * 0.03}px;top:${(h - H) / 2}px` : L ? `left:${(w - H * 1.395) / 2}px;top:${(h - H) / 2}px` : `left:${(w - H * 1.395) / 2}px;top:${h * 0.03}px`};display:${size ? 'block' : 'none'}`; if (L) return;
+      t.style.cssText = `position:fixed;z-index:99;height:${H}px;width:${H * 1.395}px;${where === 'left' ? `left:${w * 0.03}px;top:${name === 'main_capsule' ? h * 0.05 : (h - H) / 2}px` : L ? `left:${(w - H * 1.395) / 2}px;top:${(h - H) / 2}px` : `left:${(w - H * 1.395) / 2}px;top:${h * 0.03}px`};display:${size ? 'block' : 'none'}`; if (L) return;
       for (const a of V.arms.values()) a.trail.mesh.visible = false; V.figures[1].group.visible = where === 'top'; for (const a of V.arms.values()) if (a.arm.id === 'spathion' || a.arm.id === 'scutum') a.arm.mesh.visible = where === 'top'; C.aspect = w / h; C.fov = fov; C.updateProjectionMatrix(); C.position.set(...eye); C.lookAt(...at); C.updateMatrixWorld(true); V.place.right.value.set(-1, 0, 0); for (let k = 0; k < 2; k++) V.pipe.render(); await document.fonts.ready;
-    }, [w, h, eye, at, fov, size, where]);
+    }, [w, h, eye, at, fov, size, where, name]);
     await p.screenshot(where === 'logo' ? { path: `${out}/${name}.png`, omitBackground: true, timeout: 60000 } : { path: `${out}/${name}.jpg`, type: 'jpeg', quality: 93, timeout: 60000 }); console.log(name, w, h);
   }
   await b.close();
