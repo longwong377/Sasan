@@ -403,7 +403,7 @@ export class World {
     const s = t.a.weapon!.def.shield ? t.a.weapon! : t.b.weapon!, w = s === t.a.weapon ? t.b.weapon! : t.a.weapon!; if (w.def.shield) return;
     const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); const lance = att.lancing; if ((att.phase !== 'release' && !lance) || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key);
     const force = lance ? 18 : momentumAt(att, t.pos), fresh = def.guarding && def.guardT < 0.22, energy = 0.5 * w.effMass(t.pos, tA.copy(t.vel).normalize()) * speed * speed * att.might;
-    def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) / def.grit; const weak = force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; def.shake(weak ? 0.2 : 0.03);
+    def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; const weak = force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; def.shake(weak ? 0.2 : 0.03);
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
     if (weak) { def.stun(0.22 / def.grit); att.recover(0.4); } else { def.riposteT = fresh ? 0.75 : 0.45; att.recover(fresh ? 0.75 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; }
     s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }

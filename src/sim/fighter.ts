@@ -307,7 +307,7 @@ export class Fighter {
   get windupTime() {
     if (this.weapon?.def.bow) return this.weapon.def.bow.draw / Math.sqrt(this.strength) / this.gifts.quick;
     const inertia = this.weapon ? this.weapon.stats.swingInertia : 0.3;
-    return TUNE.windup * this.windupScale * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
+    return TUNE.windup * this.windupScale * (this.shield ? 1 + 0.045 * Math.max(0, this.shield.def.shield!.r - 0.29) / 0.05 : 1) /* big boards get in the way of your own arm */ * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
   }
 
   /** Strips of clean linen, and how far along he is with binding a wound. */ linen = 0; binding = 0;
