@@ -22,7 +22,7 @@ class Paper:
     def array(s, w, h): return (np.asarray(s.im.resize((w, h), Image.LANCZOS)) / 255.) ** 2.2
 RED, DEEP, BLUE, SKY, GOLD, CREAM, GREEN, LEAF, ROSE, BLACK, WHITE = (.27, .024, .020), (.12, .010, .014), (.020, .040, .115), (.075, .20, .30), (.55, .34, .085), (.60, .50, .34), (.050, .115, .045), (.14, .24, .070), (.55, .17, .15), (.012, .010, .012), (.72, .68, .60)
 
-def carpet(W=15., L=21., px=2048):
+def carpet(W=15., L=21., px=4096):
     """The Spring of Khosrow, imagined: a formal garden with streams, paths, trees in blossom and beds of flowers inside a border of pearls."""
     g = np.random.default_rng(12); p = Paper(L, W, 260, DEEP); cx, cy = L / 2, W / 2
     def flower(x, y, r, c, k=6, c2=GOLD): a = g.random() * 6; [p.disc(x + np.cos(a + i * 6.283 / k) * r * .62, y + np.sin(a + i * 6.283 / k) * r * .62, r * .46, c) for i in range(k)]; p.disc(x, y, r * .36, c2)
