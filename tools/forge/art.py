@@ -59,7 +59,7 @@ def carpet(W=15., L=21., px=2048):
             t = np.linspace(0, 1, 90); q = k * .145 + .034 * np.sin(t * (x1 - x0 + y1 - y0) * 7.5 + k * 1.3); P = np.stack([x0 + .06 + t * (x1 - x0 - .12), cy + q], 1) if lng else np.stack([cx + q, y0 + .06 + t * (y1 - y0 - .12)], 1); p.path(P, (.22, .42, .50) if k % 2 else (.035, .11, .20), .030, False)
         for i in range(9): t = (i + .5) / 9; x, y = (x0 + t * (x1 - x0), cy + (.25 if i % 2 else -.25)) if lng else (cx + (.25 if i % 2 else -.25), y0 + t * (y1 - y0)); s = 1 if i % 3 else -1; p.shape([(x - .15, y), (x, y + .055), (x + .13, y), (x + .21, y + .06), (x + .21, y - .06), (x + .13, y), (x, y - .055)], WHITE if i % 2 else GOLD)
     rosette(cx, cy, 1.55); p.disc(cx, cy, .50, GOLD); rosette(cx, cy, .46)
-    A = p.array(px, int(round(px * W / L))); n = A.shape; f = nz(1024, 5, 3, 5); f2 = nz(1024, 90, 4, 3); y, x = np.mgrid[0:n[0], 0:n[1]]; q = f[y * 1024 // n[1] % 1024, x * 1024 // n[1]]; r = f2[y % 1024, x % 1024]; A = A * (1 + .16 * q + .16 * r)[..., None]; A = A * .88 + G(A, (1, 1, 0)) * .12; print('carpet', M.save_image('t_carpet', A * .92, 86, True) // 1024, 'KB')
+    A = p.array(px, int(round(px * W / L))); n = A.shape; f = nz(1024, 5, 3, 5); f2 = nz(1024, 90, 4, 3); y, x = np.mgrid[0:n[0], 0:n[1]]; q = f[y * 1024 // n[1] % 1024, x * 1024 // n[1]]; r = f2[y % 1024, x % 1024]; A = A * (1 + .16 * q + .16 * r)[..., None]; A = A * .88 + G(A, (1, 1, 0)) * .12; m = A.mean((0, 1)); A = (A - m) * .62 + m * .82; print('carpet', M.save_image('t_carpet', A, 86, True) // 1024, 'KB')
 
 def horse(p, x, y, s, f, coat, cloth, rider, crown=False, lance=True, mail=True):
     """A horseman in profile. f: 1 faces right. s: height of the horse at the shoulder, metres."""
