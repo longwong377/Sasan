@@ -1,0 +1,91 @@
+"""Every garment and piece of soft armour: how thick, how loose, where it ends."""
+import numpy as np
+from shell import *
+from noise import ridge
+
+def ang(B): return np.arctan2(B.x, -B.z + .01)
+def ripple(B, seed, f): p = np.stack(np.broadcast_arrays(B.x, B.y, B.z), -1).reshape(-1, 3); return fbm(p, f, 2, seed).reshape(np.broadcast(B.x, B.y, B.z).shape).astype(np.float32)
+def cone(B, top, bot, rt, rb, folds=0, k=9, seed=3, pw=1.0, c=.01):
+    """A hanging skirt: an oval that widens downward, with folds that deepen toward the hem."""
+    t = np.clip((top - B.y) / (top - bot), 0, 1.15) ** pw; rx, rz = rt[0] + (rb[0] - rt[0]) * t, rt[1] + (rb[1] - rt[1]) * t; a = np.arctan2(B.x, -(B.z - c)); w = ripple(B, seed, 5)
+    f = 1 + folds * t * (np.cos(a * k + 2.2 * w + 3 * t) * .62 + np.cos(a * k * 1.9 + 1.7 + 3 * w) * .38); r = np.sqrt((B.x / rx) ** 2 + ((B.z - c) / rz) ** 2); return ((r - f) * np.minimum(rx, rz)).astype(np.float32)
+
+def folds(y, a, seed, freq=24, slant=1.2):
+    """Irregular folds that wrap around a limb: y along it, a around it."""
+    y, a = np.broadcast_arrays(y, a); s = np.sin(a + seed); p = lambda f, k: np.stack([(y * f + slant * s).ravel(), np.cos(a).ravel() * k, np.sin(a).ravel() * k], 1)
+    n = ridge(p(freq, 1.1), 1, 1, seed) * .65 + noise(p(freq * 2.1, 1.7), 1, seed + 5) * .35; return n.reshape(y.shape).astype(np.float32)
+wrist = lambda v, end: np.where(v[:, 0] > .30, -((v - S) @ UA.R)[:, 1] - end, -9)
+collar = lambda v, y0, tilt=.35: v[:, 1] - y0 - tilt * (v[:, 2] - .02) - 3 * np.maximum(np.hypot(v[:, 0], v[:, 2] - .02) - .098, 0)
+low = lambda v, y0: np.where(v[:, 0] > .33, -9, y0 - v[:, 1])
+
+def trousers(B):
+    y = B.l[1]; a = np.arctan2(B.l[0], -B.l[2])
+    loose = .009 + .026 * st_(.05, .22, y) * (1 - st_(.44, .54, y)) + .022 * st_(.46, .55, y) * (1 - st_(.60, .645, y)); amp = .0075 * st_(.06, .28, y) * (1 - .4 * st_(.62, .645, y))
+    d = np.minimum(B.legsoft, B.soft + .012) - loose - folds(y, a, 11, 17, 1.6) * amp; d = np.maximum(d, B.y - 1.06)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum(-((v - H) @ TH.R)[:, 1] - .645, v[:, 1] - 1.03)
+
+def tunic(B, hem=.50, flare=(.285, .265)):
+    y = B.a[1]; w = ripple(B, 21, 7); a = np.arctan2(B.a[0], -B.a[2])
+    sl = .012 + .015 * st_(.02, .20, y) * (1 - st_(.36, .50, y)) + .010 * st_(.38, .46, y) * (1 - st_(.485, .505, y)); amp = .0070 * st_(.06, .24, y) * (1 - .8 * st_(.485, .505, y))
+    d = smin(B.soft - .013 - .004 * w, B.armsoft - sl - folds(y, a, 21, 21, 1.4) * amp, .035); sk = cone(B, 1.05, hem, (.152, .124), flare, .080, 9, 23, .85); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .512), low(v, hem + .012), collar(v, 1.500)])
+
+def mail(B, sleeve=.33, hem=.655, off=.021):
+    y = B.a[1]; w = ripple(B, 31, 6); sl = off + .012 * st_(.05, .2, y); a = np.arctan2(B.a[0], -B.a[2])
+    d = smin(B.soft - off - .003 * w, B.armsoft - sl - folds(y, a, 31, 18, 1.0) * .0045 * st_(.06, .2, y), .045); sk = cone(B, 1.05, hem, (.163, .134), (.232, .212), .060, 8, 33, .9); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)
+    # belted: drawn in at the waist
+    d = d + .010 * np.exp(-((B.y - 1.065) / .018) ** 2)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, sleeve), low(v, hem + .012), collar(v, 1.505)])
+
+def cuirass(B):
+    """Laced lamellae around the chest and belly, hung from the shoulders."""
+    d = B.soft - .036; d = d + .007 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .80, (.176, .148), (.212, .196), 0, 1, 1, .9); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025)
+    def clip(v):
+        x, y, z = v.T; arm = .110 - np.hypot(x - .250, (y - 1.400) / 1.45); neck = y - (1.420 + .30 * np.maximum(z, -.03) + 2.2 * np.clip(x - .075, 0, .03)); return np.maximum.reduce([.812 - y, arm, neck, x - .235])
+    return Field(B, d.astype(np.float32)), clip
+def shoulders(B):
+    """Lamellar flaps over the upper arm."""
+    y = B.a[1]; a = np.arctan2(B.a[0], -B.a[2]); d = smin(B.armsoft - .034 - .008 * st_(.02, .16, y), B.soft - .040, .05)
+    def clip(v):
+        l = (v - S) @ UA.R; ay = -l[:, 1]; out = np.arctan2(np.abs(l[:, 2]), l[:, 0]); return np.maximum.reduce([ay - .185, -ay - .035, out - 1.95, .168 - v[:, 0]])
+    return Field(B, d.astype(np.float32)), clip
+
+def aventail(B):
+    """Mail curtain: hangs from the helmet rim, over the face below the eyes, onto the shoulders."""
+    h = np.minimum(B.head, B.trunk + .012); r = np.sqrt((B.x / 1.0) ** 2 + ((B.z - .004) / 1.10) ** 2); t = np.clip((1.655 - B.y) / .22, 0, 1); hang = (r - (.099 + .030 * t + .055 * t ** 2.2)); w = ripple(B, 41, 8); a = np.arctan2(B.x, -B.z)
+    d = smin(h - .020, hang.astype(np.float32) - .0045 * t * np.cos(a * 9 + 2 * w), .03); d = np.maximum(d, B.y - 1.72)
+    def clip(v):
+        x, y, z = v.T; a = np.arctan2(np.abs(x), -z); top = 1.690 - .046 * step(1.05, .72, a) ; hem = 1.425 + .035 * np.cos(a * 2) * 0 - .018 * np.abs(np.sin(a * 7)); return np.maximum(y - top, hem - y)
+    return Field(B, d.astype(np.float32)), clip
+
+def under(d, below, gap, k=.004):
+    """Keep an outer layer outside the one beneath it, wherever both exist."""
+    return smin(d, below - gap, k)
+
+def boots(B):
+    """Soft riding boots to below the knee."""
+    y = B.l[1]; from scipy.ndimage import gaussian_filter as G; f = G(B.feet, 2.4, mode='nearest') - .012; a = np.arctan2(B.l[0], -B.l[2]); leg = B.legsoft - .0085 - .010 * st_(.60, .52, y) - folds(y, a, 51, 26, 1.0) * .0035 * st_(.70, .78, y) * (1 - st_(.85, .88, y)); d = smin(leg, f, .02); d = np.maximum(d, .002 - B.y)
+    sole = np.maximum(f - .004, np.abs(B.y - .010) - .008); d = np.minimum(d, sole); return Field(B, d.astype(np.float32)), lambda v: v[:, 1] - .415 - .25 * (v[:, 2] < 0) * np.abs(v[:, 2])
+def greaves(B):
+    """Laminated shin guards over the boots."""
+    d = B.legsoft - .024 - .004 * np.exp(-((B.l[1] - .47) / .02) ** 2)
+    def clip(v): l = (v - H) @ TH.R; y = -l[:, 1]; a = np.arctan2(np.abs(l[:, 0] - .002), -l[:, 2]); return np.maximum.reduce([y - .775, .445 + .05 * np.clip(a, 0, 2) ** 2 * .35 - y, a - 1.95])
+    return Field(B, d.astype(np.float32)), clip
+def vambraces(B):
+    """Laminated tubes over the forearms."""
+    y = B.a[1]; d = B.armsoft - .026 - .008 * st_(.44, .33, y)
+    def clip(v): l = (v - S) @ UA.R; return np.maximum.reduce([-l[:, 1] - .520, l[:, 1] + .325 + .10 * np.maximum(-l[:, 2], 0), np.hypot(l[:, 0], l[:, 2]) - .13])
+    return Field(B, d.astype(np.float32)), clip
+def longcoat(B, under_=None):
+    """Knee-length lamellar coat, split for riding."""
+    d = B.soft - .034; d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .46, (.176, .148), (.285, .262), .02, 7, 1, .85); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); arm = B.armsoft - .032 - .010 * st_(.02, .16, B.a[1]); d = smin(d, arm, .04)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .215), low(v, .475), collar(v, 1.495)])
+def quilted(B):
+    """Padded coat for men who cannot afford iron."""
+    d = B.soft - .026; d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .60, (.170, .140), (.250, .230), .03, 7, 1, .85); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); d = smin(d, B.armsoft - .024, .04)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .235), low(v, .612), collar(v, 1.500)])
+def neckmail(B):
+    """Mail curtain with an open face."""
+    F, _ = aventail(B)
+    def clip(v): x, y, z = v.T; a = np.arctan2(np.abs(x), -z); return np.maximum.reduce([y - 1.690, 1.430 - .018 * np.abs(np.sin(a * 7)) - y, (1.02 - .55 * step(1.56, 1.48, y)) - a])
+    return F, clip
