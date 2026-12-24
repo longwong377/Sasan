@@ -59,7 +59,7 @@ export class Place {
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
     for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
-    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') p.ashfall(); if (p.look.grass) p.meadow(p.look.grass, ground); return p;
+    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); } if (p.look.grass) p.meadow(p.look.grass, ground); return p;
   }
 
   private surface(o: Surf, lm: THREE.Texture, lx: THREE.Texture, ground: GroundMap | null) {
@@ -124,6 +124,25 @@ export class Place {
   }
   private tufts: THREE.InstancedBufferGeometry | null = null; private grass: THREE.Mesh | null = null;
   /** Sparks and ash on the hot wind of the burning town. */
+  /** Fire where it can be seen: along the broken wall tops and out of the burnt doorways, with smoke standing over the roofs. */
+  private alight(inside: [number, number, number, number][]) {
+    const out: [number, number, number, number][] = [], up: [number, number, number, number][] = [];
+    inside.filter((f) => f[3] === 1.5).forEach(([x, y, z], i) => {
+      const s = Math.sign(x), wall = x - s * 1.9, H = y / 0.28, r = (k: number) => (Math.sin((i + 1) * 12.9 + k * 78.2) * 43758.5453) % 1, a = (k: number) => Math.abs(r(k));
+      for (let k = 0; k < 4; k++) out.push([wall + s * 0.28, H * 0.5 + a(k) * 0.25, z - 2.1 + k * 1.4 + r(k + 5) * 0.4, 0.7 + a(k + 9) * 0.9]);
+      out.push([wall + s * 0.15, 0.05, z - s, 1.05], [wall + s * 0.05, 0.02, z - s + 0.45, 0.6]); if (i % 2) out.push([wall - s * 0.9, 0.02, z + r(20) * 2, 0.45]); up.push([wall + s * 2.2, H * 0.62, z, 5.5 + a(30) * 3]);
+    });
+    this.flames(out, 3); this.smoke(up);
+  }
+  /** Columns of smoke, each a few soft sheets that climb, spread and lean with the wind; lit red from below. */
+  private smoke(list: [number, number, number, number][], sheets = 5) {
+    const all: number[] = [], b: number[] = []; for (const [x, y, z, s] of list) for (let k = 0; k < sheets; k++) { all.push(x, y, z, s); b.push(k / sheets, (x * 0.37 + z * 0.71 + k * 0.618) % 1); }
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = all.length / 4;
+    const at: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(all), 4), 'vec4'), l: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(b), 2), 'vec2'), t: any = time, age: any = l.x.add(t.mul(0.045)).fract(), e: any = positionGeometry, size = at.w.mul(age.mul(1.25).add(0.45)), m = new THREE.MeshBasicNodeMaterial();
+    m.positionNode = at.xyz.add(vec3(age.mul(age).mul(6), age.mul(13), age.mul(2))).add((this.right as any).mul(e.x.mul(size))).add(vec3(0, 1, 0).mul(e.y.mul(size)));
+    const a: any = varying(age, 'v_sage'), sd: any = varying(l.y.mul(31).add(l.x.mul(7)), 'v_sseed'), U: any = uv().sub(0.5).mul(2), n = mx_noise_float(vec3(U.mul(1.5), sd.add(t.mul(0.12)))).add(mx_noise_float(vec3(U.mul(3.6), sd.add(t.mul(0.2)))).mul(0.5)), body = smoothstep(1.0, 0.25, U.length().add(n.mul(0.45)));
+    m.colorNode = mix(vec3(0.34, 0.085, 0.022), vec3(0.030, 0.020, 0.017), smoothstep(0.0, 0.42, a.add(U.y.mul(0.10)).add(n.mul(0.08)))); m.opacityNode = body.mul(smoothstep(1, 0.72, max(abs(U.x), abs(U.y)))).mul(smoothstep(0, 0.10, a)).mul(smoothstep(1, 0.45, a)).mul(0.62); m.transparent = true; m.depthWrite = false; m.fog = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 4; this.group.add(mesh);
+  }
   private ashfall(n = 420) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const r = new Float32Array(n * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random();
     const s: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(r, 4), 'vec4'), t: any = time, box = vec3(26, 9, 26), m = new THREE.MeshBasicNodeMaterial(), at = s.xyz.mul(box).add(vec3(0.9, 0.55, 0.4).mul(t.mul(s.w.mul(0.8).add(0.5)))).add(vec3((t.mul(s.w.add(1)).add(s.x.mul(40)) as any).sin().mul(0.4), 0, (t.mul(s.x.add(1.2)).add(s.z.mul(40)) as any).sin().mul(0.4))), c: any = cameraPosition, low = vec3(c.x.sub(13), 0, c.z.sub(13)), p: any = at.sub(low).mod(box).add(low), size = s.w.mul(0.008).add(0.004), e: any = positionGeometry, hot: any = varying(step(0.45, s.y), 'v_hot');
