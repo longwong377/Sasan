@@ -27,6 +27,15 @@ export class Stain {
     }
     m.dirty = true;
   }
+  /** Raise blood to a soft-edged patch of radius r that reaches further along `down`. */
+  flood(c: THREE.Vector3, r: number, amount: number, down: THREE.Vector3, reach: number) {
+    const m = this.blood, n = m.n, s = n[0] / BOX.size[0], R = r * reach, at = [c.x, c.y, c.z], w = [down.x, down.y, down.z], lo = at.map((v, i) => Math.max(0, Math.floor((v + Math.min(0, w[i]) * R - r - BOX.lo[i]) * s))), hi = at.map((v, i) => Math.min(n[i] - 1, Math.ceil((v + Math.max(0, w[i]) * R + r - BOX.lo[i]) * s))), k1 = 1 - 1 / reach;
+    for (let k = lo[2]; k <= hi[2]; k++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
+      let x = (i + 0.5) / s + BOX.lo[0] - c.x, y = (j + 0.5) / s + BOX.lo[1] - c.y, z = (k + 0.5) / s + BOX.lo[2] - c.z; const t = x * w[0] + y * w[1] + z * w[2]; if (t > 0) { x -= w[0] * t * k1; y -= w[1] * t * k1; z -= w[2] * t * k1; }
+      const d = (x * x + y * y + z * z) / (r * r); if (d >= 1) continue; const q = i + n[0] * (j + n[1] * k), v = amount * 255 * (1 - d * d); if (v > m.data[q]) m.data[q] = v;
+    }
+    m.dirty = true;
+  }
   /** Send changes to the graphics card, at most every few frames. */
   flush(dt: number) { this.wait -= dt; if (this.wait > 0) return; for (const m of [this.blood, this.hurt]) if (m.dirty) { m.dirty = false; m.t.needsUpdate = true; this.wait = 0.05; } }
   clear() { for (const m of [this.blood, this.hurt]) { m.data.fill(0); m.dirty = true; } this.gashes.clear(); }
@@ -121,7 +130,9 @@ export function gutMaterial() {
 /** Weapons: painted surface plus blood that creeps up from the end that did the work. */
 export function weaponMaterial(piece: string, length: number, blood: { value: number }, tint = 0xffffff) {
   const m = new THREE.MeshStandardNodeMaterial(), c: any = tex(texture(piece + '_c', true)), nm: any = tex(texture(piece + '_n')), mm: any = tex(texture(piece + '_m')), up = bindPos.y.div(length), n = mx_noise_float(bindPos.mul(vec3(90, 14, 90))).mul(0.5).add(mx_noise_float(bindPos.mul(240)).mul(0.25));
-  const b: any = blood, run = smoothstep(0.42, 0.62, up.sub(1).add(b.mul(1.05)).add(n.mul(0.45)).add(0.25).mul(step(0.02, b))).mul(smoothstep(0.1, 0.25, up)).mul(wet);
-  m.colorNode = mix(c.rgb.mul(color(tint)), mix(FRESH, DARK, smoothstep(0.3, 1, b).mul(0.6)), run.mul(0.94)); m.roughnessNode = mix(mm.g, float(0.14), run); m.metalnessNode = mm.r.mul(run.mul(0.85).oneMinus()); m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm))); return m;
+  // Wet steel: a thin film that still shines red, with darker runs where it has gathered.
+  const b: any = blood, long = mx_noise_float(bindPos.mul(vec3(62, 7, 62))), reach = up.sub(0.62).mul(0.9).add(b.mul(0.62)).sub(0.42).add(long.mul(0.72)).add(n.mul(0.2)), on = step(0.02, b).mul(smoothstep(0.12, 0.26, up)).mul(wet);
+  const film = smoothstep(0.0, 0.16, reach).mul(on), run = smoothstep(0.2, 0.42, reach.add(mx_noise_float(bindPos.mul(vec3(130, 22, 130)).add(9)).mul(0.24))).mul(on), steel = c.rgb.mul(color(tint));
+  m.colorNode = mix(mix(steel, steel.mul(vec3(0.34, 0.022, 0.016)), film.mul(0.9)), mix(FRESH, DARK, 0.65), run.mul(0.92)); m.roughnessNode = mix(mix(mm.g, float(0.2), film.mul(0.7)), float(0.12), run); m.metalnessNode = mm.r.mul(run.mul(0.9).oneMinus()); m.aoNode = nm.b; m.normalNode = facing(lift(bent(nm))); return m;
 }
 export { bindPos, speck, lift, bent, facing, DARK, FRESH };

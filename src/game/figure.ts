@@ -36,23 +36,24 @@ export async function loadFigures(kits: Kit[]) {
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
 export const shapeOf = (id: string) => shapes.get(id)!;
-/** How far each layer draws in where something is worn over it, so nothing pokes through. */
-const TUCK: Record<string, number> = { man: 0.012, trousers: 0.022, tunic: 0.007, mail: 0.005, quilted: 0.006 };
+/** How far each layer draws in under another, so nothing pokes through. Baggy trousers go deep into boots but stay clear of the skin elsewhere. */
+const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, mail: 0.005, quilted: 0.006 };
+const tuck = (id: string, over: string) => (id === 'trousers' && TIGHT.includes(over) ? 0.022 : TUCK[id] ?? 0);
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
   const key = `${id}<${over.join()}`; let g = geos.get(key); if (g) return g;
-  const s = shapes.get(id)!, deep = TUCK[id] ?? 0; g = geometry(s); geos.set(key, g); if (!deep || !over.length || !s.joints) return g;
+  const s = shapes.get(id)!; g = geometry(s); geos.set(key, g); if (!TUCK[id] || !over.length || !s.joints) return g;
   const n = s.pos.length / 3, hid = new Float32Array(n), p = new V(), d = new V(), into = {} as Record<PartName, THREE.Matrix4>;
   for (const part of PART_NAMES) into[part] = ANATOMY.toRegion[part].clone().multiply(ANATOMY.toBind[part].clone().invert());
   for (let i = 0; i < n; i++) {
     let b = 0; for (let k = 1; k < 4; k++) if (s.weights![i * 4 + k] > s.weights![i * 4 + b]) b = k;
     const part = owners[s.joints[i * 4 + b]][0][0], reg: RegionName = regionOf(part), M = into[part]; p.fromArray(s.pos, i * 3).applyMatrix4(M); d.fromArray(s.nrm, i * 3).transformDirection(M);
-    look: for (let r = 0; r < 7; r++) { for (const o of over) if (ANATOMY.covered(o, reg, p.x, p.y, p.z) >= 0) { hid[i] = 1; break look; } p.addScaledVector(d, 0.009); }
+    for (let r = 0; r < 7; r++) { for (const o of over) { const k = tuck(id, o); if (k > hid[i] && ANATOMY.covered(o, reg, p.x, p.y, p.z) >= 0) hid[i] = k; } p.addScaledVector(d, 0.009); }
   }
   // Ease the change so the edge of a sleeve leaves no step. Points doubled at texture seams move together.
   const at = new Map<string, number>(), same = new Int32Array(n); for (let i = 0; i < n; i++) { const k = `${Math.round(s.pos[i * 3] * 1e4)},${Math.round(s.pos[i * 3 + 1] * 1e4)},${Math.round(s.pos[i * 3 + 2] * 1e4)}`; const f = at.get(k); if (f === undefined) { at.set(k, i); same[i] = i; } else same[i] = f; }
   let h = hid; for (let r = 0; r < 3; r++) { const sum = new Float32Array(n), cnt = new Float32Array(n); for (let t = 0; t < s.idx.length; t += 3) for (let a = 0; a < 3; a++) { const i = same[s.idx[t + a]], j = same[s.idx[t + ((a + 1) % 3)]]; sum[i] += h[j]; cnt[i]++; sum[j] += h[i]; cnt[j]++; } const o = new Float32Array(n); for (let i = 0; i < n; i++) { const k = same[i]; o[i] = cnt[k] ? Math.min(h[k], (h[k] + sum[k]) / (1 + cnt[k])) : h[k]; } h = o; }
-  const pos = s.pos.slice(); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] -= s.nrm[same[i] * 3 + k] * deep * h[i];
+  const pos = s.pos.slice(); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] -= s.nrm[same[i] * 3 + k] * h[i];
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g;
 }
 
@@ -136,7 +137,7 @@ export class Skeleton {
       if (f.p.y < -5 || f.p.distanceToSquared(root) > 1) { f.p.copy(root).addScaledVector(down, K); f.v.set(0, 0, 0); f.p2.copy(f.p).addScaledVector(down, H); f.v2.set(0, 0, 0); }
       // Upper piece.
       f.v.y -= 9.8 * h * 1.3; f.v.multiplyScalar(Math.exp(-3.6 * h)); f.v.addScaledVector(t3.copy(root).addScaledVector(down, K).sub(f.p), 18 * h); f.p.addScaledVector(f.v, h);
-      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out);
+      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out, t4.set(0, -1, 0).applyQuaternion(P.q));
       f.p.copy(root).addScaledVector(d, K); f.v.addScaledVector(t3.copy(f.p).sub(was), 0.10 / Math.max(h, 1e-3)); f.v.addScaledVector(d, -f.v.dot(d));
     }
     // Cloth between two flaps spans them: no flap lags far behind its neighbours.
@@ -145,7 +146,7 @@ export class Skeleton {
       const f = this.skirt[i], d = D[i]; if (this.lean[i] > 0) d.addScaledVector(this.outs[i], this.lean[i]).normalize(); f.p.copy(R[i]).addScaledVector(d, K);
       // Lower piece hangs from the knuckle; cloth resists folding right back on itself.
       f.v2.y -= 9.8 * h * 1.5; f.v2.multiplyScalar(Math.exp(-3.0 * h)); f.v2.addScaledVector(t3.copy(f.p).addScaledVector(d, H).sub(f.p2), 9 * h); f.p2.addScaledVector(f.v2, h);
-      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i]); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
+      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i], t4.set(0, -1, 0).applyQuaternion(P.q)); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
       f.p2.copy(f.p).addScaledVector(e, H); f.v2.addScaledVector(t3.copy(f.p2).sub(was), 0.10 / Math.max(h, 1e-3)); f.v2.addScaledVector(e, -f.v2.dot(e));
     }
     for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.6 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
@@ -154,23 +155,25 @@ export class Skeleton {
       q1.setFromUnitVectors(N[i], D[i]).multiply(P.q); this.put('skirt' + i, R[i], q1); q1.setFromUnitVectors(N[i], e).multiply(P.q); this.put('skirt' + (i + 8), this.skirt[i].p, q1);
     }
   }
-  /** Turn a flap outward until all of it lies outside both legs. */
-  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3) {
-    for (let pass = 0; pass < 2; pass++) for (const n of LEGS) {
-      const T = x[n]; if (!T) continue; const l = n[0] === 't' ? DIM.thigh : DIM.shin, r0 = n[0] === 't' ? 0.120 : 0.102;
-      a1.set(0, l / 2 + (n[0] === 't' ? -0.04 : 0), 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p).sub(a1);
-      for (const s of [0.4, 0.7, 1]) {
-        const r = r0 - 0.075 * (1 - s) * (n[0] === 't' ? 1 : 0); t1.copy(root).addScaledVector(d, L * s); const u = Math.min(1, Math.max(0, t2.copy(t1).sub(a1).dot(a2) / a2.lengthSq())); t2.copy(a1).addScaledVector(a2, u); t3.copy(t1).sub(t2);
-        // Always outward from the hips or upward off the leg, so a flap never slips round behind.
-        const len = t3.length(); if (len >= r) continue; mv.copy(out).addScaledVector(UP, 0.5 * Math.abs(a2.y) < 0.12 ? 1 : 0.15).normalize();
-        const side = t3.dot(mv), need = Math.sqrt(Math.max(0, r * r - (len * len - side * side))) - side; if (need > 0) d.multiplyScalar(L * s).addScaledVector(mv, need).normalize();
+  /** Keep a flap on the outer side of both legs: find the least angle, swinging out from the hips, at which its whole width clears them. */
+  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3, down: THREE.Vector3) {
+    sv.crossVectors(out, down).normalize(); let least = -9;
+    for (const n of LEGS) {
+      const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; a1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l, 0).applyQuaternion(T.q);
+      for (let k = up ? 1 : 0; k <= 7; k++) {
+        const u = k / 7, r = up ? 0.05 + 0.066 * smooth(0, 0.5, u) : 0.1 - 0.03 * u; t1.copy(a1).addScaledVector(a2, u).sub(root);
+        const e = Math.max(0, Math.abs(t1.dot(sv)) - 0.062); if (e >= r) continue; const re = Math.sqrt(r * r - e * e), o = t1.dot(out), dn = t1.dot(down), far = Math.hypot(o, dn); if (far > L + re || o < -0.12) continue;
+        least = Math.max(least, Math.atan2(o, dn) + Math.asin(Math.min(1, re / Math.max(far, 1e-4))) * (far > L ? 1 - (far - L) / re : 1));
       }
     }
+    const o = d.dot(out), dn = d.dot(down), w = d.dot(sv), now = Math.atan2(o, dn), flat = Math.hypot(o, dn); least = Math.min(least, 2.1);
+    if (now < least) d.copy(sv).multiplyScalar(w).addScaledVector(out, Math.sin(least) * flat).addScaledVector(down, Math.cos(least) * flat).normalize();
+    // The ground holds up whatever would hang through it.
+    if (root.y + d.y * L < 0.02) { d.y = Math.max(-1, Math.min(1, (0.02 - root.y) / L)); const k = Math.sqrt(Math.max(1e-6, 1 - d.y * d.y) / Math.max(1e-6, d.x * d.x + d.z * d.z)); d.x *= k; d.z *= k; d.normalize(); }
   }
   private dirs = vecs(); private ends = vecs(); private roots = vecs(); private downs = vecs(); private outs = vecs(); private lean = new Float32Array(8);
 }
-const UP = new V(0, 1, 0);
-const LEGS: PartName[] = ['thighR', 'thighL', 'shinR', 'shinL'], mv = new V();
+const LEGS: PartName[] = ['thighR', 'thighL', 'shinR', 'shinL'], sv = new V(), t4 = new V();
 
 type Hit = Extract<SimEvent, { type: 'hit' }>; type Sever = Extract<SimEvent, { type: 'sever' }>;
 /** One connected piece of a man: all of him to begin with. */
@@ -209,7 +212,7 @@ export class Figure {
       let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
       p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt);
     }
-    if (dt > 0) this.run(dt); this.stain.flush(dt);
+    if (dt > 0) { this.run(dt); this.soak(dt); } this.stain.flush(dt);
   }
   private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }
   private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>; private here = {} as Record<PartName, boolean>;
@@ -254,6 +257,16 @@ export class Figure {
       if (Math.random() < 0.25) { r.toWorld(t.p, t2); let best = deep; for (const j of JOINTS) { const o = j.a === t.part ? j.b : j.b === t.part ? j.a : null; if (!o) continue; const q = this.pieces.get(t.piece)!.parts[o]; if (!q) continue; q.toLocal(t2, t3); const dd = ANATOMY.probe(o, t3).depth; if (dd > best + 0.004) { best = dd; t.part = o; t.p.copy(t3); } } }
     }
   }
+  /** Cloth and mail drink from an open wound: the patch spreads while it runs, further downhill than up. */
+  private soak(dt: number) {
+    if (this.f.safe || (this.drink -= dt) > 0) return; const v = this.f.vit, step = 0.16 - this.drink; this.drink = 0.16;
+    for (const l of v.leaks) {
+      const flow = l.rate * Math.max(0.1, v.pressure); if (flow < 0.0008) continue; const r = this.pieces.get(l.chunk)?.parts[l.part]; if (!r) continue; const had = (this.lost.get(l) ?? 0) + flow * step; this.lost.set(l, had);
+      const M = ANATOMY.toBind[l.part], down = a1.set(0, -1, 0).applyQuaternion(q1.copy(r.q).conjugate()).transformDirection(M); a2.set(l.at.x, l.at.y, l.at.z).applyMatrix4(M); this.stain.flood(a2, 0.022 + 0.17 * Math.cbrt(Math.min(1.2, had)), 0.95, down, 2.4);
+    }
+  }
+  private drink = 0;
+  private lost = new WeakMap<object, number>();
   private get over() { return Math.max(0, this.worn.length - 6); }
 
   /** Part the picture along the plane that parted the bodies. */

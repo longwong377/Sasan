@@ -32,7 +32,8 @@ export function texture(name: string, srgb = false, repeat = false): THREE.Textu
   }
   return t;
 }
-export const settled = async () => { while (waits.length) await waits.shift(); };
+/** Resolves once every picture asked for so far has arrived. */
+export const settled = async () => { for (let n = -1; n !== waits.length; ) { n = waits.length; await Promise.all(waits); } };
 
 const spread = (a: Uint16Array, lo: number[], hi: number[], n: number) => {
   const o = new Float32Array(a.length);

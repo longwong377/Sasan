@@ -27,7 +27,7 @@ class Trail {
   update(base: THREE.Vector3, tip: THREE.Vector3, power: number, tone: THREE.Color) {
     if (!this.pts.length) for (let i = 0; i < this.n; i++) this.pts.push(base.clone(), tip.clone());
     this.pts.unshift(this.pts[this.n * 2 - 2].copy(base), this.pts[this.n * 2 - 1].copy(tip)); this.pts.length = this.n * 2; this.strength.unshift(power); this.strength.length = this.n; let any = false;
-    for (let i = 0; i < this.n; i++) { this.pts[i * 2].toArray(this.pos, i * 6); this.pts[i * 2 + 1].toArray(this.pos, i * 6 + 3); const a = (this.strength[i] ?? 0) * (1 - i / (this.n - 1)) ** 1.6; if (a > 0.01) any = true; this.col.set([tone.r, tone.g, tone.b, 0, tone.r, tone.g, tone.b, a * 0.26], i * 8); }
+    for (let i = 0; i < this.n; i++) { this.pts[i * 2].toArray(this.pos, i * 6); this.pts[i * 2 + 1].toArray(this.pos, i * 6 + 3); const a = (this.strength[i] ?? 0) * (1 - i / (this.n - 1)) ** 1.6; if (a > 0.01) any = true; this.col.set([tone.r, tone.g, tone.b, 0, tone.r, tone.g, tone.b, a * 0.13], i * 8); }
     this.mesh.visible = any; (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
   }
 }
@@ -57,9 +57,11 @@ export class View {
   }
   /** Fetch everything a bout needs before the first frame shows it. */
   async prepare(kits: Kit[], weapons: string[]) { await Promise.all([loadFigures(kits), loadArms(weapons)]); await settled(); }
-  populate(w: World, kits: Kit[]) {
+  /** Put these fighters on the stage. Resolves when they can be drawn without a hitch or a missing picture. */
+  async populate(w: World, kits: Kit[]) {
     for (const f of this.figures) f.dispose(); for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
     this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.clear(); this.drops.clear(); this.meet();
+    await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
   private meet() {

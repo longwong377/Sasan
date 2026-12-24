@@ -33,7 +33,7 @@ export class Match {
     await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, world.weapons.map((w) => w.def.id))]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
-    if (plan.mode !== 'demo') world.fighters[0].auto = false; t.view.populate(world, kits); t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); return m;
+    if (plan.mode !== 'demo') world.fighters[0].auto = false; await t.view.populate(world, kits); t.input.reset(plan.men[0].yaw ?? 0); t.eye.reset(plan.men[0].yaw ?? 0); t.hud.clear(); return m;
   }
   dispose() { this.world.dispose(); }
   get me() { return this.world.fighters[0]; }
