@@ -87,7 +87,7 @@ export class Swordsman implements Mind {
   private readonly delay: number;
   private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number } | null = null;
   private planT = 0;
-  private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
+  private fond = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
   private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
   constructor(readonly skill: Skill, private rng: Rng) {
@@ -112,24 +112,28 @@ export class Swordsman implements Mind {
       if (me.prey?.foe === foe && me.phase === 'ready' && this.rng() < 0.02) { if (this.rng() < s.finish) i.finish = true; else this.begs = 99; }
       i.moveZ = foe.alive && this.begs !== 99 && s.finish > 0 ? (d > 1.3 ? 0.7 : 0) : d < 2.4 ? -0.6 : 0; return i;
     }
-    if (me.blood < 0.3 || me.vit.shock > 1 || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
+    const fear = foe.gifts.dread; if (me.blood < 0.3 * fear || me.vit.shock > 1 / fear || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields * fear ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
     if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && this.rng() < 0.03 * s.finish) { i.finish = true; return i; }
     if (me.heldBy && this.rng() < 0.02) { i.shove = true; return i; }
     if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
     if (!me.weapon) {
       if (d < 1.0 && this.kickCd <= 0) { i.shove = true; this.kickCd = 1; return i; }
+      if (me.spare.length && me.canHold()) { i.pickup = true; i.moveZ = d < 2.4 ? -1 : 0; return i; }
       if (seek(me, i, loose)) return i;
       i.moveZ = -1; return i;
     }
 
     // Where is he weakest? Looked at again whenever his armour changes.
-    const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); }
+    const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0;
     // Several against one take turns: the rest spread out and wait.
     const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), busy = mates.some((o) => o.phase === 'windup' || o.phase === 'release');
     if (this.duck) { if (this.t > this.duck.until) this.duck = null; else { i.crouch = this.duck.low; i.leanZ = this.duck.lean; i.jump = this.duck.jump; i.moveZ = this.duck.lean ? -0.5 : 0; return i; } }
 
     const reach = 0.52 + me.weapon.def.length;
     const foeReach = foe.weapon ? 0.55 + foe.weapon.def.length : 0;
+
+    // A javelin is for throwing, if there is something else to draw.
+    if (me.spare.length && (me.weapon.def.throwSpeed ?? 0) > 14 && me.phase === 'ready' && d > 2.7 && d < 7 && Math.abs(wrap(face - me.heading)) < 0.12 && this.t > 0.9 && this.rng() < 0.008) { i.hurl = true; i.pitch = Math.atan2(foe.pos.y + 0.25 - 1.35, d); return i; }
 
     // --- defend against what we have had time to see
     const coming = !this.plan?.commit && (see.phase === 'windup' || see.phase === 'release') && see.armed && d < foeReach + 0.55;
@@ -243,7 +247,7 @@ export class Swordsman implements Mind {
     }
     // Pick a mark: mostly the weakest for good fighters, anything for bad ones. A point is chosen when it pays better.
     const m = this.marks ?? []; let mark = { y: 1.35, cut: 0.5, stab: 0.5 }, top = -1;
-    const poke = this.rng() < 0.16 + 0.55 * this.skill.eye * Math.max(0, Math.max(0, ...m.map((q) => q.stab)) - Math.max(0, ...m.map((q) => q.cut)));
+    const poke = this.rng() < (this.fond ?? 0) || this.rng() < 0.16 + 0.55 * this.skill.eye * Math.max(0, Math.max(0, ...m.map((q) => q.stab)) - Math.max(0, ...m.map((q) => q.cut)));
     for (const q of m) { const v = (poke ? q.stab : q.cut) * (0.25 + this.skill.eye) + this.rng() * (1.1 - 0.7 * this.skill.eye); if (v > top) { top = v; mark = q; } }
     if (!poke && mark.y < 0.8 && Math.abs(best[0]) < 0.5) best = this.rng() < 0.5 ? [-1, 0] : [1, 0];
     const thrust = poke;

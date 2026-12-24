@@ -18,6 +18,8 @@ export class Vitals {
   /** Belly laid open. */
   spilled = false;
   private stopped = 0;
+  /** How readily his blood stops: 1 for an ordinary man. */
+  clotting = 1;
   time = 0;
   /** Blood as the fight feels it: 1 whole, 0 at the point of fainting (45% gone). */
   get blood() { return Math.max(0, Math.min(1, (this.litres / FULL - 0.55) / 0.45)); }
@@ -30,7 +32,7 @@ export class Vitals {
   step(dt: number, effort: number): string | null {
     this.time += dt; const p = this.pressure;
     let worst = 0, main: Leak | null = null;
-    for (const l of this.leaks) { this.litres -= l.rate * p * (0.85 + 0.4 * effort) * dt; l.rate *= Math.exp((-0.693 * dt) / l.clot); if (l.rate > worst) { worst = l.rate; main = l; } }
+    for (const l of this.leaks) { this.litres -= (l.rate * p * (0.85 + 0.4 * effort) * dt) / (0.5 + 0.5 * this.clotting); l.rate *= Math.exp((-0.693 * dt * this.clotting) / l.clot); if (l.rate > worst) { worst = l.rate; main = l; } }
     if (this.heart <= 0) this.stopped += dt;
     const breath = this.windpipe * (0.5 * this.lungs[0] + 0.5 * this.lungs[1]);
     this.air = Math.min(1, Math.max(0, this.air + dt * (breath > 0.35 ? 0.2 * breath : -0.075 * (1 - breath) * (0.8 + 0.5 * effort))));

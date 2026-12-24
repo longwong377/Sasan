@@ -37,6 +37,7 @@ export type Severity = 'graze' | 'cut' | 'deep' | 'ruined' | 'fatal';
 export interface Vec { x: number; y: number; z: number }
 
 export type SimEvent =
+  | { type: 'ward'; who: number; cause: string }
   | { type: 'swing'; who: number; thrust: boolean }
   | { type: 'whiff'; who: number }
   | {

@@ -2,10 +2,11 @@
 import { Quaternion, Vector3 } from 'three';
 import { J, loadJolt } from './jolt';
 import { loadAnatomy } from './anatomy';
-import { FINISH_TIME, Fighter } from './fighter';
+import { FINISH_TIME, Fighter, type Gifts } from './fighter';
 import { Layer, NUM_LAYERS, PARTS, Weapon, initScratch, jr, makeFilters, type PartName, type PhysCtx, PART_NAMES, Rigid, type Split } from './rig';
 import { crush, drive, under, type Crush, type Slice } from './strike';
 import type { FinishKind, HitKind, SimEvent, Vec } from './types';
+import { FULL } from './vitals';
 import { WEAPONS, zoneAt } from './weapons';
 import { bruise, wound, type Outcome } from './wound';
 import type JoltNS from 'jolt-physics/wasm-compat';
@@ -23,7 +24,12 @@ interface Blow {
   speed: number; energy: number; edge: number; pos: Vector3; dir: Vector3; thrown: boolean; bite: Bite | null; why: string; sure: boolean; w: Weapon | null;
 }
 
-export interface FighterSpec { name: string; weapon: string; armour?: string[]; team?: number; x?: number; z?: number; yaw?: number; might?: number }
+export interface FighterSpec {
+  name: string; weapon: string; armour?: string[]; team?: number; x?: number; z?: number; yaw?: number; might?: number;
+  /** More weapons at the belt. */ spare?: string[];
+  gifts?: Partial<Gifts>;
+  /** Wounds carried in from an earlier fight, and how much blood he has (0..1). */ hurt?: Partial<Record<PartName, number>>; blood?: number;
+}
 
 export class World {
   readonly fighters: Fighter[] = [];
@@ -93,7 +99,12 @@ export class World {
   /** Bring a fighter in, at the start or halfway through. */
   join(sp: FighterSpec, x: number, z: number, yaw: number): Fighter {
     const i = this.fighters.length, fighter = new Fighter(this.ctx, i, sp.name, x, z, yaw, (e) => this.events.push(e), sp.armour ?? [], sp.team ?? i);
-    fighter.might = sp.might ?? 1;
+    fighter.might = sp.might ?? 1; Object.assign(fighter.gifts, sp.gifts); Object.assign(fighter.wounds, sp.hurt); fighter.spare.push(...(sp.spare ?? []));
+    fighter.armour.temper = fighter.gifts.coat; fighter.vit.clotting = fighter.gifts.clot; if (sp.blood !== undefined) fighter.vit.litres = FULL * (0.55 + 0.45 * sp.blood);
+    fighter.blaze = () => { // everyone near is thrown back
+      for (const o of this.enemies(fighter)) { const d = o.pos.clone().sub(fighter.pos).setY(0), l = d.length(); if (!o.able || l > 2.8) continue; d.divideScalar(l || 1); o.rig.parts.chest.impulse(d.multiplyScalar(120).setY(20)); o.stun(0.9); o.shake(0.55); }
+    };
+    fighter.forge = (id) => this.forge(id, fighter.pos.clone());
     for (const p of PART_NAMES) this.refs.set(fighter.rig.parts[p].ptr, { rigid: fighter.rig.parts[p], fighter, part: p });
     this.fighters.push(fighter);
     fighter.arm(this.forge(sp.weapon, new Vector3(x + 3, 1, z)));
@@ -205,7 +216,7 @@ export class World {
     const speed = vel.length(); if (speed < 2.5) return !!inside;
 
     const inv = tq.copy(w.q).conjugate(), lp = tA.copy(pos).sub(w.p).applyQuaternion(inv), lv = tB.copy(vel).applyQuaternion(inv), def = w.def;
-    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = held ? att.might : 1;
+    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin;
     const toR = r.q.clone().conjugate(), blade = new Vector3(0, 1, 0).applyQuaternion(w.q), local = r.toLocal(pos, new Vector3());
     let kind: HitKind, energy: number, slice: Slice | null = null, hit: Crush | null = null, edge = 0, c = new Vector3(), yc = def.length;
     if (zone === 'tip' && def.sharp && along > 0.6) {
@@ -213,20 +224,20 @@ export class World {
       // Arm and shoulder follow a thrust in, so more than the blade's own weight is behind it.
       energy = 0.5 * (w.mass + (held ? 2.2 : 0)) * lv.y ** 2 * might;
       w.toWorld(c.set(0, def.length, 0), c); const back = Math.max(0, -0.0 + c.clone().sub(pos).dot(blade)); c.addScaledVector(blade, -back);
-      slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true });
+      slice = drive({ part, keep: r.keep, armour: r.chunk === 0 || !vic.rig.has(part) ? vic.armour : vic.armour, c: r.toLocal(c, new Vector3()), u: new Vector3(1, 0, 0).applyQuaternion(w.q).applyQuaternion(toR), d: blade.clone().applyQuaternion(toR), lo: -0.02, hi: 0.02, joules: energy, point: true, tough });
     } else if ((zone === 'blade' || zone === 'tip') && def.sharp && !(def.single && lv.x < 0)) {
       const flat = Math.hypot(lv.x, lv.z); edge = Math.acos(Math.min(1, Math.abs(lv.x) / Math.max(flat, 1e-3)));
       energy = (0.5 * m * flat * flat + 16 * arm * Math.min(1, flat / 9)) * might * (def.bite ?? 1);
-      if (edge > 1.0) { kind = 'flat'; hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), energy * 0.35); }
+      if (edge > 1.0) { kind = 'flat'; hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), (energy * 0.35) / tough); }
       else {
         kind = 'cut'; yc = Math.min(def.length, Math.max(def.edge[0], lp.y));
         const draw = Math.min(1, Math.abs(lv.y) / Math.max(flat, 1)), d = dir.clone().addScaledVector(blade, -dir.dot(blade)).normalize();
         w.toWorld(c.set(def.edgeX ?? 0, yc, 0), c);
-        slice = drive({ part, keep: r.keep, armour: vic.armour, c: r.toLocal(c, new Vector3()), u: blade.clone().applyQuaternion(toR), d: d.applyQuaternion(toR), lo: def.edge[0] - yc, hi: def.edge[1] - yc, joules: energy * (1 + 0.25 * draw), drag: 1 + 3.2 * Math.sin(edge) ** 2 });
+        slice = drive({ part, keep: r.keep, armour: vic.armour, c: r.toLocal(c, new Vector3()), u: blade.clone().applyQuaternion(toR), d: d.applyQuaternion(toR), lo: def.edge[0] - yc, hi: def.edge[1] - yc, joules: energy * (1 + 0.25 * draw), drag: 1 + 3.2 * Math.sin(edge) ** 2, tough });
       }
     } else {
-      kind = 'blunt'; energy = (0.5 * m * speed * speed + 9 * arm) * (zone === 'head' ? 1.15 : 0.35) * might;
-      hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), energy);
+      kind = 'blunt'; energy = (0.5 * m * speed * speed + 9 * arm) * (zone === 'head' ? 1.15 : 0.35) * blunt;
+      hit = crush(part, vic.armour, local, dir.clone().applyQuaternion(toR), energy / tough);
     }
     if (energy < 5) return !!inside;
     if (slice && !slice.thick && !slice.met.length) return !!inside; // passed close by
@@ -426,7 +437,7 @@ export class World {
       if (phase === 'throw' && phaseT > 0.29 && f.weapon) { f.kickDone = true; this.hurl(f); }
       else if (phase === 'punch' && phaseT > 0.17) {
         f.kickDone = true; const o = f.holding ?? this.before(f, 1.0, 0.6); if (!o) { f.stamina -= 0.02; continue; }
-        const head = o.rig.has('head') && o.phase !== 'down', r = o.rig.parts[head ? 'head' : 'chest'], d = fwd.clone(), E = (f.weapon ? 30 : 17) * f.strength * f.might * (f.holding ? 1.3 : 1);
+        const head = o.rig.has('head') && o.phase !== 'down', r = o.rig.parts[head ? 'head' : 'chest'], d = fwd.clone(), E = (f.weapon ? 30 : 17) * f.strength * f.might * f.gifts.crush * (f.holding ? 1.3 : 1);
         this.fist(f, o, r, new Vector3(0, head ? 0.0 : 0.08, -0.1), d, E, f.weapon ? 'Pommel' : 'Fist'); o.stun(0.35); o.shake(0.16);
       } else if (phase === 'grab' && phaseT > 0.16) {
         f.kickDone = true; const o = this.before(f, 1.05, 0.6); if (!o || o.phase === 'release' || !f.canHold(-f.side) || o.heldBy) { f.stamina -= 0.02; continue; }
@@ -440,11 +451,11 @@ export class World {
         if (o.phase === 'down') { // the boot, on a man who is down
           const h = o.rig.parts.head, c = o.rig.parts.chest, near = o.rig.has('head') && h.p.distanceTo(f.pos) < c.p.distanceTo(f.pos) + 0.1 ? h : c; this.fist(f, o, near, near.toLocal(tC.copy(near.p).setY(near.p.y + 0.1), new Vector3()), new Vector3(0, -1, 0), 34 * f.strength * f.might, 'Boot'); continue;
         }
-        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.2, thrown = f.holding === o, j = f.tackle ? 230 : shove ? 125 : 105;
+        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.2, thrown = f.holding === o, j = (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip;
         o.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.75 : 0.35))); o.rig.parts.pelvis.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.25 : 0.65)));
         if (!o.steady) o.guarding = false; o.stamina -= 0.08; if (f.heldBy === o) o.letGo();
         if (thrown) { f.letGo(); o.rig.parts.chest.impulse(tC.set(to.x * 40, 30, to.z * 40)); o.shake(2); continue; } // swept off his feet
-        o.shake((f.tackle ? 1.05 - 0.4 * o.crouch : shove ? 0.4 : 0.3) + (open ? 0.3 : 0)); o.stun(shove ? 0.42 : 0.5); if (f.tackle) f.shake(0.2);
+        o.shake(((f.tackle ? 1.05 - 0.4 * o.crouch : shove ? 0.4 : 0.3) + (open ? 0.3 : 0)) * f.gifts.grip); o.stun(shove ? 0.42 : 0.5); if (f.tackle) f.shake(0.2);
       }
     }
     // The hand on a man's collar is a real tie between two bodies.
@@ -490,7 +501,7 @@ export class World {
   }
   /** Let the weapon fly, turning so that the point arrives first. */
   private hurl(f: Fighter) {
-    const w = f.weapon!, o = f.foe, from = w.com.clone(), aim = new Vector3(0, Math.sin(f.pitch), -Math.cos(f.pitch)).applyAxisAngle(new Vector3(0, 1, 0), f.heading), v = (w.def.throwSpeed ?? 10.5) * (0.6 + 0.4 * f.strength);
+    const w = f.weapon!, o = f.foe, from = w.com.clone(), aim = new Vector3(0, Math.sin(f.pitch), -Math.cos(f.pitch)).applyAxisAngle(new Vector3(0, 1, 0), f.heading), v = (w.def.throwSpeed ?? 10.5) * (0.6 + 0.4 * f.strength) * Math.sqrt(f.gifts.cast);
     let far = 5; if (o && o.alive) { const to = o.rig.parts.chest.p.clone().sub(from), d = to.length(); if (to.normalize().dot(aim) > 0.93) { far = d; aim.copy(to); } }
     const time = far / v; aim.multiplyScalar(v); aim.y += 4.9 * time; f.weapon = null; w.release(); w.thrower = f.id; w.flying = 1e-4; this.flown.set(w, new Set());
     this.ctx.bi.SetObjectLayer(w.body.GetID(), Layer.WEAPON); w.read();

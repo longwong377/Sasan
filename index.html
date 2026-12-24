@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sasan</title>
-<meta name="claude:search" content="A playable third-person sword duel in a plain grey courtyard, Persian against Roman. Mouse-directed cuts, thrusts and guards with physics-driven weapons, wounds instead of health bars, ragdolls and three opponent skill levels. An early combat test for a historical melee action game.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<meta name="claude:search" content="Sasan is a playable third-person sword-fighting game set in Sasanian Persia in 628. Ride a seven-stop road from the family yard to the empty throne of Ctesiphon, with physics-driven weapons, layered armour, real wounds, gifts from the Book of Kings and heirs who carry on. Also has single bouts and a practice dummy.">
 <link rel="stylesheet" href="/src/game/style.css">
 </head>
 <body>
@@ -33,14 +31,19 @@
     <p id="lede">Persia, 628. The King of Kings is dead, and every great house has a sword in its hand.</p>
     <div id="result" hidden></div>
     <div id="setup">
-      <fieldset><legend>Your weapon</legend><div class="row" id="weapons"></div></fieldset>
-      <fieldset><legend>The man you face</legend><div class="row" id="foes"></div></fieldset>
-      <button id="go" type="button" disabled>Loading</button>
+      <button id="road" type="button" disabled>Loading</button>
+      <p id="house" hidden></p>
+      <details id="single"><summary>A single fight</summary>
+        <fieldset><legend>Your weapon</legend><div class="row" id="weapons"></div></fieldset>
+        <fieldset><legend>The man you face</legend><div class="row" id="foes"></div></fieldset>
+        <button id="go" class="quiet" type="button" disabled>Fight</button>
+      </details>
       <button id="drill" class="quiet" type="button" disabled>Practise on a dummy</button>
     </div>
     <details id="settings"><summary>Settings</summary>
       <label>Mouse speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
       <label class="check"><input id="invert" type="checkbox"> Invert up and down</label>
+      <label>Music <input id="tune" type="range" min="0" max="1" step="0.05" value="0.6"></label>
       <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
       <label class="check"><input id="gore" type="checkbox" checked> Blood and severed limbs</label>
       <label class="check"><input id="slow" type="checkbox" checked> Slow motion on decisive blows</label>
@@ -54,6 +57,8 @@
     <dl id="keys"></dl>
   </section>
 </main>
+<div id="book" hidden></div>
+<div id="veil" hidden><p></p></div>
 <script type="module" src="/src/game/main.ts"></script>
 </body>
 </html>

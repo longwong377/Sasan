@@ -47,6 +47,8 @@ export interface Blow {
   /** 1 for a true edge, more for a turned one. */
   drag?: number;
   point?: boolean;
+  /** Toughness of the flesh and bone; 1 is ordinary. */
+  tough?: number;
 }
 
 /** Layers lying over a spot, outermost first. */
@@ -69,7 +71,7 @@ export function drive(b: Blow): Slice {
   const over = layersAt(b.part, b.armour, b.c, b.d);
   A.normal(b.part, b.c, n0); const square = n0.lengthSq() ? Math.max(0, -n0.dot(b.d)) : 1;
   const hard = over.reduce((m, p) => Math.max(m, STUFF[p.stuff].hard), 0), skid = Math.min(0.92, hard * (1 - square * square) * (stab ? 1.25 : 1));
-  const joules = b.joules * (1 - skid), drag = b.drag ?? 1;
+  const joules = b.joules * (1 - skid), drag = (b.drag ?? 1) * (b.tough ?? 1), firm = b.tough ?? 1, temper = b.armour?.temper ?? 1;
   C.copy(b.c).applyMatrix4(M); turn(M, b.u, U); turn(M, b.d, V);
   const wide = stab ? 0.015 : reg === 'trunk' ? 0.21 : 0.13, a0 = -wide, a1 = wide, nu = stab ? 3 : Math.max(1, Math.min(NU, Math.round((a1 - a0) / DU))), du = stab ? 0.012 : (a1 - a0) / nu;
   const s0 = -0.08, ns = Math.min(NS, Math.round((stab ? 0.40 : reg === 'trunk' ? 0.40 : 0.30) / DS) + 20);
@@ -89,7 +91,7 @@ export function drive(b: Blow): Slice {
         if (!(bits[p][g >> 3] & (1 << (g & 7)))) continue;
         const q = p * nu + i;
         if (k - last[q] > 5) {
-          const m = STUFF[pieces[p].stuff], whole = b.armour!.whole(pieces[p].id, reg, left, x, y, z), full = stab ? m.stab / nu : m.cut * du, c = full * whole;
+          const m = STUFF[pieces[p].stuff], whole = b.armour!.whole(pieces[p].id, reg, left, x, y, z), full = stab ? m.stab / nu : m.cut * du, c = full * whole * temper;
           cost[k] += c; iron[k] += c; hits.push({ p, k, x, y, z, full });
         }
         last[q] = k;
@@ -100,7 +102,7 @@ export function drive(b: Blow): Slice {
       const a = du * DS, hard = R.bone[g] < bIn; if (hard) boneAll += a; else fleshAll += a;
       if (!on) continue;
       if (kIn < 0) kIn = k; kOut = k; if (first[i] < 0) first[i] = k;
-      if (hard) { bo[k] += a; cost[k] += stab ? (GRIT.stabBone * DS) / nu : GRIT.bone * a * drag; } else { fl[k] += a; cost[k] += stab ? (GRIT.stabFlesh * DS) / nu : GRIT.flesh * a * drag; }
+      if (hard) { bo[k] += a; cost[k] += stab ? (GRIT.stabBone * DS * firm) / nu : GRIT.bone * a * drag; } else { fl[k] += a; cost[k] += stab ? (GRIT.stabFlesh * DS * firm) / nu : GRIT.flesh * a * drag; }
       const o = R.which[g]; if (o && R.organ[g] < (o === NO - 1 ? 138 : 128)) org[k * NO + o] += a;
     }
   }
@@ -155,7 +157,7 @@ export function crush(part: PartName, armour: Armour | null, c: Vector3, d: Vect
   const square = n0.lengthSq() ? Math.max(0.1, -n0.dot(d)) : 1, hard = over.reduce((m, p) => Math.max(m, STUFF[p.stuff].hard), 0.15), skid = Math.min(0.75, hard * (1 - square * square) * 0.8);
   const reg = regionOf(part), left = part.endsWith('L'); C.copy(c).applyMatrix4(ANATOMY.toRegion[part]);
   let e = joules * (1 - skid);
-  for (const p of over) { const m = STUFF[p.stuff], w = armour!.whole(p.id, reg, left, C.x, C.y, C.z); armour!.wear(p.id, reg, left, C.x, C.y, C.z, Math.min(0.5, (e / 160) * (1 - m.crush + 0.2))); e *= 1 - (1 - m.crush) * w; }
+  for (const p of over) { const m = STUFF[p.stuff], w = armour!.whole(p.id, reg, left, C.x, C.y, C.z); armour!.wear(p.id, reg, left, C.x, C.y, C.z, Math.min(0.5, (e / 160) * (1 - m.crush + 0.2))); e *= Math.max(0.25, 1 - (1 - m.crush) * w * armour!.temper); }
   const b = under(part, c), frac = e / b.joules;
   return { joules: e, bone: b.bone, frac, broke: frac >= 1, met: over.map((p) => ({ id: p.id, word: STUFF[p.stuff].word, through: false })), skid };
 }

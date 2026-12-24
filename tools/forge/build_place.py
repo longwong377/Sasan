@@ -1,18 +1,19 @@
 """Turns a place into game files: one mesh per surface, a baked picture of soft light, and one of where the sun and the fires reach.
 Usage: build_place.py yard|temple|vault [size of the light picture] [samples]"""
-import sys, time
+import os, sys, time
 import bpy, numpy as np
 from numba import njit, prange
 import build as B, mesh as M, places, sky
 from noise import fbm
-T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
+RAW = os.environ.get('RAW', '/tmp'); T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 # Every surface: picture, metres it spans, tint, roughness, metal. `over`: what shows where the plaster has fallen.
 STUCCO = (1, .97, .90)
 MATS = {
     'plaster': dict(c='t_plaster', span=3.2, rough=.93, over='t_brick', overspan=1.92), 'mud': dict(c='t_plaster', span=3.2, rough=.95, tint=(.80, .60, .40)), 'brick': dict(c='t_brick', span=1.92, rough=.93), 'rubble': dict(c='t_rubble', span=2.4, rough=.95), 'patchy': dict(c='t_plaster', span=3.2, rough=.94, over='t_rubble', overspan=2.4, bare=.34),
-    'flags': dict(c='t_flags', span=3.6, rough=.88), 'wood': dict(c='t_wood', span=1.2, rough=.78), 'marble': dict(c='t_marble', span=4.8, rough=.22, gloss=1), 'snow': dict(c='t_snow', span=4., rough=.75), 'rock': dict(c='t_rock', span=6., rough=.95), 'ground': dict(c='t_earth', span=3., rough=.96),
+    'flags': dict(c='t_flags', span=3.6, rough=.88), 'wood': dict(c='t_wood', span=1.2, rough=.78), 'marble': dict(c='t_marble', span=4.8, rough=.22, gloss=1), 'snow': dict(c='t_snow', span=4., rough=.75), 'rock': dict(c='t_rock', span=6., rough=.95), 'ground': dict(c='t_earth', span=3., rough=.96, floor=1),
     'rose': dict(c='o_rose', span=.42, rough=.86), 'vine': dict(c='o_vine', span=.62, rough=.86), 'palm': dict(c='o_palm', span=.64, rough=.86), 'palmcap': dict(c='o_palm', span=.52, rough=.86), 'wings': dict(c='o_wings', span=1.1, rough=.86), 'shield': dict(c='t_shield', span=1., rough=.62),
     'rug': dict(pattern=1, span=.62, tints=((.20, .022, .016), (.50, .30, .10), (.030, .045, .11)), rough=.95), 'silk': dict(pattern=1, span=.24, tints=((.035, .055, .15), (.55, .36, .10), (.30, .035, .025)), rough=.6), 'veil': dict(pattern=1, span=.9, tints=((.16, .012, .020), (.56, .36, .10), (.05, .04, .10)), rough=.7, thin=1),
+    'slab': dict(c='t_slab', span=2.4, rough=.25, gloss=1), 'heaven': dict(c='t_heaven', span=2.2, rough=.7), 'floor': dict(c='t_marble', span=4.8, rough=.2, gloss=1, floor=1), 'carpet': dict(c='t_carpet', size=[21, 15], rough=.94, floor=1, weave=1), 'mosaic': dict(c='t_mosaic', size=[13, 3.6], rough=.35), 'derafsh': dict(c='t_derafsh', size=[3.4, 3.4], rough=.7, weave=1), 'gilt': dict(flat=(.62, .40, .13), rough=.42, metal=.85), 'blue': dict(flat=(.028, .055, .13), rough=.85),
     'gold': dict(flat=(.83, .56, .20), rough=.28, metal=1.), 'bronze': dict(flat=(.40, .235, .095), rough=.42, metal=1.), 'iron': dict(flat=(.16, .15, .14), rough=.55, metal=.9), 'clay': dict(flat=(.40, .22, .125), rough=.9), 'shaft': dict(flat=(.21, .125, .065), rough=.75), 'bark': dict(flat=(.13, .09, .06), rough=.95), 'ember': dict(flat=(.06, .02, .01), rough=1., glow=(1., .25, .04)), 'dark': dict(flat=(.01, .008, .007), rough=1.),
 }
 def mean(m):
@@ -21,7 +22,7 @@ def mean(m):
     if 'flat' in d: return np.array(d['flat'])
     if 'pattern' in d: t = np.array(d['tints']); return t[0] * .55 + t[1] * .25 + t[2] * .2
     from PIL import Image
-    a = np.asarray(Image.open(f"{M.OUT}/{d['c']}_c.webp").convert('RGB').resize((64, 64))) / 255.; return (a ** 2.2).mean((0, 1)) * np.array(d.get('tint', (1, 1, 1)))
+    a = np.asarray(Image.open(f"{M.OUT}/{d['c']}{'' if 'size' in d else '_c'}.webp").convert('RGB').resize((64, 64))) / 255.; return (a ** 2.2).mean((0, 1)) * np.array(d.get('tint', (1, 1, 1)))
 
 def layout(P, D, I, margin):
     """Flat layout for the light picture, bigger where it matters."""
@@ -71,7 +72,12 @@ def smooth(img, pos, nrm, ok, texel, rounds):
     for r in range(rounds): o = img.copy(); _smooth(img, pos, nrm, ok, 2 ** r, texel * 2 ** r * 2.6, o); img = o
     return img
 
+def shine(id, mats, Mt, P, N, uv, size, b, spp):
+    L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ())); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
+    soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id != 'yard' else np.zeros_like(soft); say('fires'); np.savez(f'{RAW}/bake_{id}_{size}.npz', soft=soft, sun=sun, burn=burn); return soft, sun, burn
+
 def go(id, size=1024, spp=32):
+    if id == 'temple': MATS['ground'] = dict(c='t_snow', span=4., rough=.8, floor=1)
     b = getattr(places, id)(); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); uv = layout(P, D, I, 3. / size); say('laid out')
     # corner data -> shared vertices, per surface
     pk = M.Pack(); pk.meta = dict(place=id, mats={}, fires=[list(map(float, f)) for f in getattr(b, 'fires', [])], light=dict(zip(('from', 'tint', 'power'), sky.LIGHT[id]))); whole = []
@@ -81,12 +87,13 @@ def go(id, size=1024, spp=32):
     if getattr(b, 'cards', None):
         c = [np.concatenate([x[k] for x in b.cards]) for k in range(4)]; q = M.Mesh.__new__(M.Mesh); q.v, q.n, q.uv = c[0], B.unit(c[1]), c[2]; q.f = np.arange(len(q.v)).reshape(-1, 3); q.t = np.tile(B.A(1, 0, 0), (len(q.v), 1)); q.w = np.ones(len(q.v)); pk.meta['leaf'] = pk.mesh(q, col=pk.array(np.repeat(np.round(c[3] * 255).astype('u1')[:, None], 3, 1)))
     # light
-    L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ())); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
-    soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id != 'yard' else np.zeros_like(soft); say('fires')
+    raw = f'{RAW}/bake_{id}_{size}.npz'
+    if '--again' in sys.argv and os.path.exists(raw): z = np.load(raw); soft, sun, burn = z['soft'], z['sun'], z['burn']; say('light from last time')
+    else: soft, sun, burn = shine(id, mats, Mt, P, N, uv, size, b, spp)
     q = M.Mesh.__new__(M.Mesh); k = np.cumsum([0] + [len(w.v) for w in whole[:-1]]); q.v, q.n, q.uv, q.t, q.w = [np.concatenate([getattr(w, a) for w in whole]) for a in ('v', 'n', 'uv', 't', 'w')]; q.f = np.concatenate([w.f + o for w, o in zip(whole, k)]); r, c, p, n, _, _ = M.texels(q, size, size); ok = np.zeros((size, size), bool); ok[r, c] = True; pos, nrm = np.zeros((size, size, 3)), np.zeros((size, size, 3)); pos[r, c], nrm[r, c] = p, n
     e1 = np.linalg.norm(q.v[q.f[:, 1]] - q.v[q.f[:, 0]], axis=1).sum() / max(1e-9, (np.linalg.norm(q.uv[q.f[:, 1]] - q.uv[q.f[:, 0]], axis=1) * size).sum()); say(f'{e1 * 100:.1f} cm per texel, {ok.mean() * 100:.0f}% used')
     d = np.array(sky.LIGHT[id][0], float); d /= np.linalg.norm(d); cs = (nrm * d).sum(-1); full = np.clip(cs, .02, 1) * sky.LIGHT[id][2] / np.pi * np.mean(sky.LIGHT[id][1]); mask = np.clip(sun.mean(-1) / full, 0, 1) * (cs > .02)
     soft = smooth(soft, pos, nrm, ok, e1, 4); burn = smooth(burn, pos, nrm, ok, e1, 4); mask = smooth(mask[..., None], pos, nrm, ok, e1 * .6, 1)[..., 0]; top = float(np.percentile(soft[ok], 99.7)); ftop = float(np.percentile(burn[ok].mean(-1), 99.5)) or 1.
-    # how strong the fires are against a plain sum of 1/d^2, so live and baked firelight agree
-    pk.meta['lm'] = dict(top=top, fire=ftop); A_ = M.dilate(np.clip(soft / top, 0, 1), ok, 8); old = np.zeros((size, size)); old[r, c] = .5 + .95 * fbm(p, .62, 5, 3); X = M.dilate(np.stack([mask, np.sqrt(np.clip(burn.mean(-1) / ftop, 0, 1)), np.clip(old, 0, 1)], -1), ok, 8)     # third: where plaster has weathered; a = M.save_image(f'p_{id}_l', A_, 92, True) + M.save_image(f'p_{id}_x', X, 88); say('pictures', a // 1024, 'KB', 'mesh', pk.save('p_' + id) // 1024, 'KB', 'top', round(top, 3), round(ftop, 3))
-if __name__ == '__main__': go(sys.argv[1], *map(int, sys.argv[2:]))
+    # second picture: sun, firelight, and where plaster has weathered
+    pk.meta['lm'] = dict(top=top, fire=ftop); A_ = M.dilate(np.clip(soft / top, 0, 1), ok, 8); old = np.zeros((size, size)); old[r, c] = .5 + .95 * fbm(p, .62, 5, 3); X = M.dilate(np.stack([mask, np.sqrt(np.clip(burn.mean(-1) / ftop, 0, 1)), np.clip(old, 0, 1)], -1), ok, 8); a = M.save_image(f'p_{id}_l', A_, 92, True) + M.save_image(f'p_{id}_x', X, 88); say('pictures', a // 1024, 'KB', 'mesh', pk.save('p_' + id) // 1024, 'KB', 'top', round(top, 3), round(ftop, 3))
+if __name__ == '__main__': go(sys.argv[1], *[int(a) for a in sys.argv[2:] if a.isdigit()])

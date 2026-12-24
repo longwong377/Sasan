@@ -66,4 +66,31 @@ export const KITS: Record<string, Kit> = {
       { id: 'mask' }, { id: 'helm_guard' },
     ],
   },
+  levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5a4030, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
+  daylamite: {
+    name: 'Daylamite', skin: 0xf3dcc8, pieces: [
+      { id: 'trousers', look: { tile: 'linen', tint: 0x4a4536, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x5c4028, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x35503c, rough: 0.88 } },
+      { id: 'mail', look: { tile: 'mail', tint: dark, scale: 1.25 } }, { id: 'greaves', look: { tile: 'leather', tint: 0x70492c, rough: 0.6, scale: 0.4 } }, { id: 'belt_war' }, { id: 'hair' }, { id: 'beard' },
+    ],
+  },
+  karin: harness('Savar of Karin', { cloth: silk(0x1f4a3a, 0xe0c070, 0x7a1f1a), legs: 0x3c2f22, metal: dark, plate: { tile: 'lamellar', tint: 0xb98a5a }, helm: 'helm_persian' }),
+  mihran: harness('House of Mihran', { cloth: silk(0x16161c, 0xd8b45a, 0x8a1a16), legs: 0x1a1a20, metal: 0x77736e, plate: { tile: 'lamellar', tint: 0x6d6a68 }, helm: 'helm_persian' }),
+  hazarmard: { ...harness('Hazarmard', { cloth: silk(0x5a0f12, 0xf0cf80, 0x141418), legs: 0x1c1014, metal: 0x6a625c, plate: { tile: 'scale', tint: 0x7d7168, scale: 2.2 }, helm: 'helm_guard' }) },
 };
+KITS.hazarmard.pieces.splice(-1, 0, { id: 'mask' });
+
+interface Dress { cloth: ShellLook; legs: number; metal: number; plate: ShellLook; helm: string }
+/** A horseman's full harness in the colours of his house. `only` leaves out what he does not own. */
+function harness(name: string, d: Dress, only?: string[]): Kit {
+  const all: Piece[] = [
+    { id: 'trousers', look: { tile: 'linen', tint: d.legs, rough: 0.8 } }, { id: 'boots', look: { tile: 'leather', tint: 0x9a5c36, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: d.cloth }, { id: 'quilted', look: { tile: 'linen', tint: 0xa89468, rough: 0.92, scale: 0.6 } },
+    { id: 'mail', look: { tile: 'mail', tint: d.metal, scale: 1.25 } }, { id: 'cuirass', look: d.plate }, { id: 'shoulders', look: { ...d.plate, scale: (d.plate.scale ?? 1) * 0.85 } }, { id: 'vambraces', look: { tile: 'bands', tint: d.metal, scale: 0.8 } }, { id: 'greaves', look: { tile: 'bands', tint: d.metal } },
+    { id: 'belt_war' }, { id: 'scabbard' }, { id: 'aventail', look: { tile: 'mail', tint: d.metal, scale: 1.15 } }, { id: 'beard' }, { id: d.helm },
+  ], base = ['trousers', 'boots', 'tunic', 'belt_war', 'scabbard'];
+  if (!only) return { name, pieces: all.filter((p) => p.id !== 'quilted' && p.id !== 'beard') };
+  const has = (id: string) => base.includes(id) || only.includes(id) || id === d.helm && only.includes('helm_persian');
+  return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'quilted' ? has('quilted') && !only.includes('mail') : has(p.id))) };
+}
+/** The hero in what he owns so far. */
+export const heroKit = (owned: string[]): Kit => harness('House of Burzen', { cloth: silk(0x8a1a16, 0xe9c987, 0x1c3f63), legs: 0x2a3f58, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: 'helm_persian' }, owned);

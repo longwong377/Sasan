@@ -130,7 +130,7 @@ def leaf_cards(n=512):
             x, y = x2, y2; a += g.normal(0, .035)
     for q in range(2):
         for i in range(5): twig(n * (.25 + .5 * q) + g.uniform(-14, 14), n * .99, np.pi / 2 + g.uniform(-.30, .30), n * g.uniform(.72, .97), 5.0, 2)
-    im = im.resize((n, n), Image.LANCZOS); a = np.asarray(im).astype(float); m = a[..., 3] > 40; rgb_ = M.dilate(a[..., :3] / 255 * 1., m, 24); out = np.concatenate([np.clip(rgb_, 0, 1) * 255, a[..., 3:]], -1).round().astype(np.uint8); Image.fromarray(out, 'RGBA').save(f'{M.OUT}/t_leaf.webp', quality=84, method=5); print('leaf', os.path.getsize(f'{M.OUT}/t_leaf.webp') // 1024, 'KB', round(m.mean(), 2))
+    im = im.resize((n, n), Image.LANCZOS); a = np.asarray(im).astype(float); m = a[..., 3] > 40; rgb_ = M.dilate(a[..., :3] / 255 * 1., m, 200); out = np.concatenate([np.clip(rgb_, 0, 1) * 255, a[..., 3:]], -1).round().astype(np.uint8); Image.fromarray(out, 'RGBA').save(f'{M.OUT}/t_leaf.webp', quality=84, method=5, exact=True); print('leaf', os.path.getsize(f'{M.OUT}/t_leaf.webp') // 1024, 'KB', round(m.mean(), 2))
 def shield(n=512):
     x, y = grid(n, 1.); x, y = x * 2 - 1, 1 - y * 2; r, t = np.hypot(x, y), np.arctan2(y, x); f = nz(n, 7, 95, 5); c = tint((n, n), (.27, .040, .028)); k = 28; p = np.hypot(((t / 6.28318 * k) % 1 - .5) * 6.28318 / k * .84, r - .84) - .055; pet = r - (.30 + .22 * np.abs(np.cos(4 * t))); g = lambda q, w=.01: st(w, -w, q)
     for m_, col in ((g(np.abs(r - .84) - .10), (.045, .055, .12)), (g(p), (.58, .50, .36)), (g(np.abs(r - .73) - .014), (.52, .33, .09)), (g(np.abs(r - .95) - .014), (.52, .33, .09)), (g(pet), (.52, .33, .09)), (g(r - (.20 + .16 * np.abs(np.cos(4 * t + 1.5708)))), (.045, .055, .12))): c = lerp(c, tint((n, n), col), m_)

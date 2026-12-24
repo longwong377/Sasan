@@ -27,11 +27,13 @@ export class Armour {
   private left = new Map<string, number>();
   /** Blows a piece has taken in total; straps give way in the end. */
   readonly strain: Record<string, number> = {};
+  /** 1 for ordinary make; more holds longer. */
+  temper = 1;
   constructor(ids: string[]) { this.pieces = ids.filter((i) => ARMOUR[i]).map((i) => ARMOUR[i]).sort((a, b) => b.over - a.over); }
   get weight() { let w = 0; for (const p of this.pieces) if (!this.gone.has(p.id)) w += p.weight; return w; }
   has(id: string) { return !this.gone.has(id) && this.pieces.some((p) => p.id === id); }
   helmet() { return this.pieces.find((p) => p.id.startsWith('helm') && !this.gone.has(p.id)) ?? null; }
   private key(id: string, r: RegionName, left: boolean, x: number, y: number, z: number) { const f = 0.022; return `${id}${r[0]}${left ? 'L' : ''}${Math.round(x / f)},${Math.round(y / f)},${Math.round(z / f)}`; }
   whole(id: string, r: RegionName, left: boolean, x: number, y: number, z: number) { return this.left.get(this.key(id, r, left, x, y, z)) ?? 1; }
-  wear(id: string, r: RegionName, left: boolean, x: number, y: number, z: number, by: number) { const k = this.key(id, r, left, x, y, z); this.left.set(k, Math.max(0, (this.left.get(k) ?? 1) - by)); }
+  wear(id: string, r: RegionName, left: boolean, x: number, y: number, z: number, by: number) { const k = this.key(id, r, left, x, y, z); this.left.set(k, Math.max(0, (this.left.get(k) ?? 1) - by / this.temper)); }
 }

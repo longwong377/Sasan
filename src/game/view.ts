@@ -34,6 +34,7 @@ class Trail {
   }
 }
 
+const FLAME = new THREE.Color(2.6, 0.7, 0.08), BREATH = new THREE.Color(0.62, 0.68, 0.78);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; figures: Figure[] = [];
@@ -89,7 +90,15 @@ export class View {
       if (dt > 0 && gore.on && arm.gory > 0.3 && v > 9 && Math.random() < dt * 20 * arm.gory) this.drops.emit(t2, w.v.x + rnd(0.5), w.v.y, w.v.z + rnd(0.5), 0.0028);
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
+    if (dt > 0 && this.place.look.ground.snow) this.breathe(dt);
     this.drops.update(dt, this.figures, this.ground); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes);
+  }
+  /** In the cold, every breath shows. Tired men blow harder and faster. */
+  private breathe(dt: number) {
+    for (const f of this.figures) {
+      const q = f.f, h = q.rig.list.find((r) => r.part === 'head'); if (!h || q.safe || !q.alive) continue; const tired = 1 - q.stamina, beat = this.time * (1.7 + 3.6 * tired) + q.id * 2.1, out = Math.sin(beat); if (out < 0.35 || Math.random() > dt * (22 + 40 * tired)) continue;
+      t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.05, 0.42, 1.1 + Math.random() * 0.7, 0.10 + 0.10 * tired, 3.2, 0.16);
+    }
   }
   /** Blood leaves with the beat of the heart, from where the wound really is. */
   private bleed(dt: number) {
@@ -128,6 +137,10 @@ export class View {
         r.toWorld(t1.set(e.at.x, e.at.y, e.at.z), t1); t2.set(e.normal.x, e.normal.y, e.normal.z).applyQuaternion(r.q); this.spray(t1, t2, 46, 2.4, e.who); this.spray(t1, t2.negate(), 14, 1.2, e.who); if (e.by >= 0) this.smear(e.by, 0.4); break;
       }
       case 'strip': { const f = this.figures[e.who], m = f.strip(e.piece), h = f.f.rig.list.find((r) => r.part === 'head'); if (m) { this.actors.add(m); this.loose.push(new Loose(m, h?.p ?? e.pos, e.vel, e.spin, h?.q ?? new THREE.Quaternion(), (p, k) => { this.onSound('helmet', p, k); this.dust(p, 2, 0.4); })); this.sparks.burst(e.pos, 12, 3); } break; }
+      case 'ward': { // fire that does not burn him
+        const f = w.fighters[e.who].pos; for (let k = 0; k < 5; k++) this.sparks.burst({ x: f.x, y: 0.4 + k * 0.35, z: f.z }, 24, 5);
+        for (let k = 0; k < 46; k++) { const a = Math.random() * 6.28, r = 0.3 + Math.random() * 0.25; this.motes.emit({ x: f.x + Math.sin(a) * r, y: Math.random() * 1.5, z: f.z + Math.cos(a) * r }, { x: Math.sin(a) * 2.2, y: 1.4 + Math.random() * 2, z: Math.cos(a) * 2.2 }, FLAME, 0.14, 0.5, 0.5 + Math.random() * 0.6, 0.55, 2.4, 1.5); } break;
+      }
       case 'clash': if (e.result !== 'bind') this.sparks.burst(e.pos, Math.round(3 + 20 * Math.min(1, e.energy / 30 + e.speed / 60)), 2 + 2.6 * Math.min(1, e.energy / 40)); break;
       case 'step': {
         const b = this.ground.at(e.pos.x, e.pos.z), was = this.feet.get(e.who) ?? 0, now = b > 0.35 ? 1 : was * 0.72, who = w.fighters[e.who]; this.feet.set(e.who, now);

@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { Rig, Rigid, Weapon, twoBone, basis, yawQuat, DIM, type PartName, type PhysCtx, PART_NAMES } from './rig';
 import { idleIntent, type FinishKind, type Intent, type SimEvent } from './types';
 import { Armour } from './armor';
-import { Vitals } from './vitals';
+import { FULL, Vitals } from './vitals';
 
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead';
@@ -12,6 +12,17 @@ export type Phase =
 /** A finishing move under way: who, how, and which of its blows have landed. */
 export interface Finish { kind: FinishKind; foe: Fighter; step: number }
 export const FINISH_TIME: Record<FinishKind, number> = { behead: 1.2, crush: 1.1, impale: 1.35, open: 1.2, throat: 1.0, cleave: 1.2 };
+
+/** What a man has beyond the ordinary: 1 throughout for anyone else, higher is better. */
+export interface Gifts {
+  /** Effort costs less breath, breath comes back sooner. */ wind: number; breath: number;
+  /** Bleeding stops sooner; flesh and bone resist; armour holds. */ clot: number; skin: number; coat: number;
+  /** Edges and points bite deeper; blunt blows land harder. */ edge: number; crush: number;
+  /** Hard to stagger; strong in holds, shoves and throws; throws weapons faster; quicker to strike. */ poise: number; grip: number; cast: number; quick: number;
+  /** Others lose heart sooner. */ dread: number;
+  /** Mortal wounds he will walk away from. */ ward: number;
+}
+export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0 };
 
 export const TUNE = {
   strike: { torque: 6.8, force: 230, spin: 10.5, lead: 0.7, thrustSpeed: 7 },
@@ -69,6 +80,12 @@ export class Fighter {
   auto = true;
   /** Extra force behind every blow; 1 for an ordinary man. */
   might = 1;
+  readonly gifts: Gifts = { ...PLAIN };
+  /** Weapons at the belt, drawn when the hand is empty. */
+  readonly spare: string[] = [];
+  forge: (id: string) => Weapon | null = () => null;
+  /** Called when a mortal wound is shrugged off. */
+  blaze: () => void = () => {};
   /** Loss of use, part by part: 1 is ruined. */
   readonly wounds = Object.fromEntries(PART_NAMES.map((p) => [p, 0])) as Record<PartName, number>;
   cause = '';
@@ -169,14 +186,14 @@ export class Fighter {
   }
 
   stun(t: number) {
-    if (!this.able || this.steady || this.pinned > 0) return;
+    if (!this.able || this.steady || this.pinned > 0) return; t /= Math.sqrt(this.gifts.poise);
     if (this.phase === 'stunned') { this.recoverDur = Math.max(this.recoverDur - this.phaseT, t); this.phaseT = 0; return; }
     this.setPhase('stunned'); this.recoverDur = t;
   }
   /** Knock the fighter's poise. Below zero, they go down. */
   shake(amount: number) {
     if (this.steady || this.pinned > 0) return;
-    this.balance -= amount * (this.air > 0 ? 1.6 : 1) * (1 - 0.25 * this.crouch) * (1 - 0.15 * this.load);
+    this.balance -= (amount / this.gifts.poise) * (this.air > 0 ? 1.6 : 1) * (1 - 0.25 * this.crouch) * (1 - 0.15 * this.load);
     if (this.safe) { this.balance = Math.max(0.15, this.balance); return; }
     if (this.balance < 0 && this.able) this.fall();
   }
@@ -195,7 +212,7 @@ export class Fighter {
   }
   /** `standing` keeps the body on its feet for a moment, as when the head is suddenly gone. */
   die(cause: string, standing = false) {
-    if (!this.alive) return;
+    if (!this.alive || this.warded(cause)) return;
     const up = this.phase !== 'down' && this.support > 0.5;
     this.cause = cause; this.letGo();
     this.setPhase('dead'); this.air = 0;
@@ -204,8 +221,14 @@ export class Fighter {
     this.emit({ type: 'death', who: this.id, cause });
   }
   /** Mortally hurt: down, and out of the fight, but not yet dead. */
+  /** Some men will not die when they should. Nothing helps against losing the head. */
+  private warded(cause: string) {
+    if (this.gifts.ward <= 0 || this.dying || cause === 'beheaded' || cause === 'cut in two' || !this.rig.has('head') || !this.rig.has('pelvis')) return false;
+    this.gifts.ward--; const v = this.vit, w = this.wounds; v.heart = v.brain = v.windpipe = v.air = v.spine = 1; v.lungs = v.lungs.map((l) => Math.max(l, 0.6)); v.shock = 0.2; v.litres = Math.max(v.litres, FULL * 0.8); for (const l of v.leaks) l.rate *= 0.1;
+    for (const p of ['head', 'chest', 'pelvis'] as const) w[p] = Math.min(w[p], 0.6); this.stamina = 1; this.balance = 1; this.emit({ type: 'ward', who: this.id, cause }); this.blaze(); return true;
+  }
   collapse(cause: string) {
-    if (!this.alive || this.dying) return;
+    if (!this.alive || this.dying || this.warded(cause)) return;
     const up = this.phase !== 'down'; this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.air = 0;
     this.setPhase('down'); this.downT = 0; this.rig.setLimp(true); if (up) this.buckle();
     this.emit({ type: 'fall', who: this.id, dead: false }); this.emit({ type: 'collapse', who: this.id, cause });
@@ -235,7 +258,7 @@ export class Fighter {
   }
   get windupTime() {
     const inertia = this.weapon ? this.weapon.stats.swingInertia : 0.3;
-    return TUNE.windup * this.windupScale * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength);
+    return TUNE.windup * this.windupScale * (0.78 + 0.62 * inertia) / Math.sqrt(this.strength) / this.gifts.quick;
   }
 
   think(dt: number, loose: Weapon[]) {
@@ -253,7 +276,8 @@ export class Fighter {
     }
     const resting = this.phase === 'ready' && !this.guarding && !this.holding && !this.heldBy, lungs = (this.vit.lungs[0] + this.vit.lungs[1]) / 2;
     const cap = 0.35 + 0.65 * smooth(0, 0.8, this.blood) - 0.15 * Math.min(1, this.wounds.chest) - 0.3 * (1 - lungs);
-    if (this.stamina < cap) this.stamina = Math.min(cap, this.stamina + dt * (resting ? 0.13 : this.guarding ? 0.03 : 0.02) * (1.1 - 0.35 * this.load));
+    if (this.stamina < cap) this.stamina = Math.min(cap, this.stamina + dt * (resting ? 0.13 : this.guarding ? 0.03 : 0.02) * (1.1 - 0.35 * this.load) * this.gifts.breath);
+    const rested = this.stamina;
     this.balance = Math.min(1, this.balance + dt * (this.phase === 'stunned' ? 0.12 : 0.3));
     const low = i.crouch && this.able && this.phase !== 'kick' ? 1 : 0;
     this.crouch += clamp(low - this.crouch, -5 * dt, 5 * dt);
@@ -299,7 +323,7 @@ export class Fighter {
         else if (i.kick && !this.lameLegs && this.air <= 0) { this.setPhase('kick'); this.kickDone = false; this.stamina -= 0.07; }
         else if (i.shove) { this.tackle = i.run && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.6; this.setPhase('shove'); this.kickDone = false; this.stamina -= this.tackle ? 0.12 : 0.06; }
         else if (i.grab && free && !this.holding) { this.setPhase('grab'); this.kickDone = false; this.stamina -= 0.05; }
-        else if (i.pickup && !this.weapon && this.nearest(loose)) this.setPhase('pickup');
+        else if (i.pickup && !this.weapon && ((this.spare.length && this.canHold()) || this.nearest(loose))) this.setPhase('pickup');
         break;
       case 'windup': {
         const held = i.thrust || i.attack;
@@ -346,7 +370,7 @@ export class Fighter {
       case 'throw': if (this.phaseT > 0.62) this.setPhase('ready'); break;
       case 'pickup':
         if (this.phaseT > 0.38 && !this.weapon) {
-          const w = this.nearest(loose);
+          const near = this.nearest(loose), w = this.spare.length && this.canHold() ? this.forge(this.spare.shift()!) : near;
           if (w) {
             if (!this.canHold()) this.side = -this.side;
             this.arm(w); this.emit({ type: 'pickup', who: this.id });
@@ -358,8 +382,9 @@ export class Fighter {
     if (this.holding) {
       this.holdT += dt; const h = this.holding; this.stamina -= 0.05 * dt; h.stamina -= 0.05 * dt;
       // A hold lasts as long as the holder's strength beats the other's.
-      if (this.holdT > 1.3 + 1.6 * this.stamina * (1.2 - 0.6 * h.stamina) || !h.alive || !this.able) this.letGo();
+      if (this.holdT > (1.3 + 1.6 * this.stamina * (1.2 - 0.6 * h.stamina)) * this.gifts.grip / h.gifts.grip || !h.alive || !this.able) this.letGo();
     }
+    if (this.stamina < rested) this.stamina = rested - (rested - this.stamina) / this.gifts.wind;
     this.stamina = Math.max(0, this.stamina);
     this.stand(dt);
   }

@@ -13,14 +13,16 @@ export interface GroundLook { soak: number; snow?: boolean }
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
 export interface PlaceLook {
   name: string; exposure: number; fog: [number, number, number]; ground: GroundLook; dust: THREE.Color; dusty: number; mist: THREE.Color; trail: THREE.Color; reach: number; lamps: Lamp[]; air: number; bloom: number;
+  /** How much to lift the baked soft light and firelight. */
+  soft: number; burn: number; fire: number;
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 export const PLACES: Record<PlaceId, PlaceLook> = {
-  yard: { name: 'The family yard', exposure: 1.05, fog: [0xc2ab88, 26, 190], ground: { soak: 0.75 }, dust: C(0.42, 0.34, 0.24), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [], air: 0.5, bloom: 0.16 },
-  temple: { name: 'The fire temple', exposure: 1.35, fog: [0x1a2433, 14, 120], ground: { soak: 1, snow: true }, dust: C(0.55, 0.62, 0.72), dusty: 0.3, mist: C(0.14, 0.01, 0.012), trail: C(0.7, 0.8, 1), reach: 11.6, lamps: [{ at: [0, 2.5, -13.4], tint: 0xff8a3a, power: 190, reach: 34, shadow: true }, { at: [7.5, 2.2, 10.5], tint: 0xff9a4c, power: 60, reach: 24 }], air: 1, bloom: 0.4 },
-  vault: { name: 'The great vault of Ctesiphon', exposure: 1.05, fog: [0x8a7458, 24, 170], ground: { soak: 0.65 }, dust: C(0.4, 0.34, 0.26), dusty: 0.1, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [{ at: [-6, 4.5, -9], tint: 0xffa656, power: 70, reach: 26 }], air: 0.8, bloom: 0.24 },
+  yard: { name: 'The family yard', exposure: 1.05, fog: [0xc2ab88, 26, 190], ground: { soak: 0.75 }, dust: C(0.42, 0.34, 0.24), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [], air: 0.5, bloom: 0.16, soft: 1, burn: 1, fire: 1.7 },
+  temple: { name: 'The fire temple', exposure: 1.35, fog: [0x1a2433, 14, 120], ground: { soak: 1, snow: true }, dust: C(0.55, 0.62, 0.72), dusty: 0.3, mist: C(0.14, 0.01, 0.012), trail: C(0.7, 0.8, 1), reach: 11.6, lamps: [{ at: [0, 2.9, -16], tint: 0xff8a3a, power: 460, reach: 40, shadow: true }, { at: [7.6, 2.3, 12.2], tint: 0xff9a4c, power: 95, reach: 26 }], air: 1, bloom: 0.2, soft: 1.5, burn: 1.7, fire: 0.85 },
+  vault: { name: 'The great vault of Ctesiphon', exposure: 1.05, fog: [0x8a7458, 24, 170], ground: { soak: 0.65 }, dust: C(0.4, 0.34, 0.26), dusty: 0.1, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [{ at: [5.5, 5.6, -9.5], tint: 0xffa656, power: 60, reach: 26 }], air: 0.8, bloom: 0.24, soft: 1.7, burn: 4.2, fire: 1.3 },
 };
-interface Surf { c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; thin?: number; picture?: string; mesh: MeshInfo }
+interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; thin?: number; picture?: string; mesh: MeshInfo }
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
@@ -43,20 +45,21 @@ export class Place {
 
   static async load(id: PlaceId, ground: GroundMap, q: 'high' | 'low') {
     const p = new Place(id, PLACES[id]), k = await pack('p_' + id), M = (p.meta = k.meta as Meta), s = p.sun;
-    p.sky = texture('sky_' + id, true); p.sky.mapping = THREE.EquirectangularReflectionMapping; s.color.setRGB(...M.light.tint); s.intensity = M.light.power; s.position.set(...M.light.from).normalize().multiplyScalar(30); s.castShadow = true;
-    Object.assign(s.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 2, far: 60 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
+    p.sky = texture('sky_' + id, true); p.sky.mapping = THREE.EquirectangularReflectionMapping; s.color.setRGB(...M.light.tint); s.intensity = M.light.power; s.position.set(...M.light.from).normalize().multiplyScalar(46); s.castShadow = true;
+    Object.assign(s.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
     for (const l of p.look.lamps) {
       const L = l.shadow ? new THREE.SpotLight(l.tint, l.power, l.reach, 0.95, 0.5, 2) : new THREE.PointLight(l.tint, l.power, l.reach, 2); L.position.set(...l.at); L.userData.power = l.power;
       if (l.shadow) { const S = L as THREE.SpotLight; S.target.position.set(0, 0.6, 0); S.castShadow = true; S.shadow.mapSize.set(1024, 1024); S.shadow.camera.near = 3; S.shadow.camera.far = 32; S.shadow.bias = -0.002; S.shadow.normalBias = 0.02; p.group.add(S.target); } p.lamps.push(L); p.group.add(L);
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
-    for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, name === 'ground' ? ground : null); m.lightsNode = name === 'ground' ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = name !== 'ground' && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
-    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); return p;
+    for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
+    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); if (M.fires.length) p.flames(M.fires); if (p.look.ground.snow) p.snowfall(); return p;
   }
 
   private surface(o: Surf, lm: THREE.Texture, lx: THREE.Texture, ground: GroundMap | null) {
     const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_metre'), L: any = uv(), x: any = tex(lx, L), K = this.meta.lm; let nm: any = null, col: any, rough: any = float(o.rough), ao: any = float(1);
-    if (o.c) { const q = T.div(o.span!), t: any = tex(texture(o.c + '_c', true, true), q); nm = tex(texture(o.c + '_n', false, true), q); col = t.rgb.mul(v3(o.tint ?? [1, 1, 1])); }
+    if (o.size) { col = (tex(texture(o.c!, true), T.div(vec2(...o.size))) as any).rgb; if (o.weave) { const w: any = tex(texture('t_linen_n', false, true), T.mul(9)); nm = w; col = col.mul(w.b.mul(0.7).add(0.42)); } }
+    else if (o.c) { const q = T.div(o.span!), t: any = tex(texture(o.c + '_c', true, true), q); nm = tex(texture(o.c + '_n', false, true), q); col = t.rgb.mul(v3(o.tint ?? [1, 1, 1])); }
     else if (o.pattern) { const q = T.div(o.span!), t: any = tex(texture('t_roundel', false, true), q), c = o.tints!, w: any = tex(texture('t_linen_n', false, true), T.mul(24)); nm = w; col = mix(mix(v3(c[0]), v3(c[1]), t.r), v3(c[2]), t.g).mul(w.b.mul(0.5).add(0.5)); rough = rough.sub(t.r.mul(0.15)); }
     else col = v3(o.flat!);
     if (o.over) { // plaster fallen away from the masonry behind it, more so near the ground
@@ -64,12 +67,16 @@ export class Place {
       col = mix(col.mul(lip.mul(0.28).oneMinus()), t.rgb.mul(smoothstep(lim, lim + 0.07, v).mul(0.42).add(0.55)), gone); nm = mix(nm, n2, gone);
     }
     if (nm) { ao = nm.b; col = col.mul(ao.mul(0.35).add(0.65)); }
-    if (!ground) col = mix(col, col.mul(vec3(0.60, 0.49, 0.37)), smoothstep(1.5, 0, positionWorld.y.add(x.b.mul(0.9))).mul(o.metal ? 0 : 0.6)).mul(x.b.sub(0.5).mul(0.22).add(1));
+    const snowy = this.look.ground.snow && !o.floor && !o.metal && !o.glow && o.c !== 't_snow';
+    if (snowy) { // snow settles on whatever faces the open sky
+      const sky = (tex(lm, L) as any).g, k = smoothstep(0.46, 0.66, normalWorld.y.add(mx_noise_float(positionWorld.mul(2.3)).mul(0.24)).add(nm ? nm.b.sub(0.7).mul(0.3) : 0)).mul(smoothstep(0.16, 0.34, sky)); col = mix(col.mul(0.86), vec3(0.74, 0.79, 0.86), k); rough = mix(rough, float(0.8), k); if (nm) nm = mix(nm, vec3(0.5, 0.5, 0.95), k.mul(0.8));
+    }
+    if (!ground) col = mix(col, col.mul(vec3(0.60, 0.49, 0.37)), smoothstep(1.5, 0, positionWorld.y.add(x.b.mul(0.9))).mul(o.metal || o.gloss || snowy ? 0 : 0.6)).mul(x.b.sub(0.5).mul(0.22).add(1));
     // Soft light from the baked picture; sun and fire are live, with standing shadows from the second picture.
-    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI), burn = x.g.mul(x.g).mul(K.fire * PI).mul(this.flick).mul(vec3(1, 0.52, 0.22)); m.lightMapNode = soft.add(ground ? burn.mul(0.35) : burn).mul(ao.mul(0.6).add(0.4));
-    const near = smoothstep(11, 9.6, max(abs(positionWorld.x), abs(positionWorld.z))); (m as any).receivedShadowNode = (s: any) => s.mul(mix(x.r, float(1), near)); // close by, the live shadow is sharper and enough on its own
+    const soft = (tex(lm, L) as any).rgb.mul(K.top * PI * this.look.soft), burn = x.g.mul(x.g).mul(K.fire * PI * this.look.burn).mul(this.flick).mul(vec3(1, 0.52, 0.22)), far = this.look.lamps.length ? 6.5 : 9.6, near = smoothstep(11, far, max(abs(positionWorld.x), abs(positionWorld.z))); m.lightMapNode = soft.add(ground ? burn.mul(mix(float(1), float(0.35), near)) : burn).mul(ao.mul(0.6).add(0.4));
+    (m as any).receivedShadowNode = (s: any) => s.mul(mix(x.r, float(1), near)); // close by, the live shadow is sharper and enough on its own
      (m as any).setupEnvironment = () => null;
-    if (ground) marked(ground, this.look.ground, { color: col, normal: vec2(nm.x.mul(2).sub(1), nm.y.mul(-2).add(1)), rough }, m);
+    if (ground) marked(ground, o.gloss ? { soak: 0.1 } : this.look.ground, { color: col, normal: vec2(nm.x.mul(2).sub(1), nm.y.mul(-2).add(1)).mul(o.gloss ? 0.25 : 1), rough }, m);
     else { m.colorNode = col; m.roughnessNode = rough; m.metalnessNode = float(o.metal ?? 0); if (nm) m.normalNode = facing(lift(bent(nm))); }
     if (o.metal || o.gloss) this.glossy.push({ m, n: col, k: o.metal ?? 0 }); if (o.glow) m.emissiveNode = v3(o.glow).mul(this.flick).mul(2.2); if (o.thin) m.side = THREE.DoubleSide; return m;
   }
@@ -77,15 +84,28 @@ export class Place {
     const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'); m.colorNode = vec4(t.rgb.mul(c.r.mul(c.r)).mul(0.62), t.a); m.alphaTest = 0.45; m.roughnessNode = float(0.85); m.side = THREE.DoubleSide; m.normalNode = (viewTurn as any).mul(varying(attribute('normal', 'vec3'), 'v_leafn')).normalize(); m.alphaToCoverage = true;
     const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false; this.group.add(mesh);
   }
-  /** Fire: a few upright sheets that always face the eye, shaped by rising noise. */
+  /** Fire: overlapping sheets that always face the eye, torn upward by rising noise, with sparks above. */
   private flames(list: [number, number, number, number][]) {
-    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 4).translate(0, 0.5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = list.length;
-    const at: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4), 'vec4'), m = new THREE.MeshBasicNodeMaterial(), p: any = positionGeometry, s = at.w; m.positionNode = at.xyz.add((this.right as any).mul(p.x.mul(s).mul(1.15))).add(vec3(0, 1, 0).mul(p.y.mul(s).mul(1.75)));
-    const U: any = uv().sub(vec2(0.5, 0)).mul(vec2(2, 1)), seed: any = varying(at.x.mul(3.1).add(at.z.mul(1.7)), 'v_seed'), t = (time as any).mul(1.0), n = mx_noise_float(vec3(U.x.mul(1.7), U.y.mul(2.0).sub(t.mul(2.1)), seed.add(t.mul(0.4)))), n2 = mx_noise_float(vec3(U.x.mul(4.4), U.y.mul(4.2).sub(t.mul(3.7)), seed.add(7)));
-    const lean = U.x.add(n.mul(0.34).mul(U.y)).add(n2.mul(0.14).mul(U.y)), w = pow(U.y.oneMinus().max(0), 0.8).mul(0.62).mul(smoothstep(-0.05, 0.16, U.y)).mul(n2.mul(0.25).add(1)), body = smoothstep(0, 0.42, w.sub(abs(lean)).add(n.mul(0.10))), heat = body.mul(U.y.mul(0.75).oneMinus());
-    m.colorNode = mix(mix(vec3(0.75, 0.10, 0.01), vec3(1.0, 0.42, 0.06), smoothstep(0.1, 0.5, heat)), vec3(1.0, 0.86, 0.46), smoothstep(0.45, 0.95, heat)).mul(body).mul(this.look.air * 1.4 + 2.2); m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.fog = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; this.group.add(mesh);
+    const all: number[] = []; for (const [x, y, z, s] of list) for (let k = 0; k < 4; k++) all.push(x + (k ? Math.cos(k * 2.1) * s * 0.10 : 0), y - s * 0.06, z + (k ? Math.sin(k * 2.1) * s * 0.10 : 0), k ? -s * (0.62 + 0.1 * k) : s);
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = all.length / 4;
+    const at: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(all), 4), 'vec4'), m = new THREE.MeshBasicNodeMaterial(), p: any = positionGeometry, s = abs(at.w); m.positionNode = at.xyz.add((this.right as any).mul(p.x.mul(s).mul(1.5))).add(vec3(0, 1, 0).mul(p.y.mul(s).mul(1.9)));
+    const U: any = uv().sub(vec2(0.5, 0)).mul(vec2(2.4, 1)), h = U.y, seed: any = varying(at.x.mul(3.1).add(at.z.mul(1.7)).add(at.w.mul(9)), 'v_seed'), t: any = time;
+    const n1 = mx_noise_float(vec3(U.x.mul(1.3), h.mul(1.7).sub(t.mul(1.7)), seed.add(t.mul(0.35)))), n2 = mx_noise_float(vec3(U.x.mul(3.3).add(n1), h.mul(3.0).sub(t.mul(3.1)), seed.add(5))), n3 = mx_noise_float(vec3(U.x.mul(8), h.mul(5.5).sub(t.mul(5.2)), seed.add(11)));
+    const x = U.x.add(n1.mul(0.55).mul(h)).add(n2.mul(0.30).mul(h.mul(0.8).add(0.08))), w = smoothstep(-0.10, 0.10, h).mul(pow(h.mul(0.92).oneMinus().max(0), 0.72)).mul(0.60), tear = n2.mul(0.42).add(n3.mul(0.24)).mul(h.mul(0.9).add(0.12)), body = smoothstep(0, 0.30, w.sub(abs(x)).sub(tear.max(-0.2).mul(0.55))), heat = body.mul(h.mul(0.92).oneMinus()).add(n3.mul(0.05));
+    m.colorNode = mix(mix(vec3(0.55, 0.045, 0.004), vec3(1.0, 0.30, 0.030), smoothstep(0.05, 0.42, heat)), vec3(1.0, 0.74, 0.30), smoothstep(0.48, 1.0, heat)).mul(body.mul(body)).mul(this.look.fire); m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.fog = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; this.group.add(mesh);
+    const big = list.filter((f) => f[3] > 0.6); if (!big.length) return; const per = 14, e: number[] = []; for (const f of big) for (let k = 0; k < per; k++) e.push(f[0], f[1] + 0.2, f[2], f[3], Math.random(), Math.random(), Math.random(), Math.random());
+    const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(e), 8), c = new THREE.InstancedBufferGeometry(), r = new THREE.PlaneGeometry(1, 1); c.index = r.index; c.setAttribute('position', r.attributes.position); c.setAttribute('uv', r.attributes.uv); c.setAttribute('home', new THREE.InterleavedBufferAttribute(ib, 4, 0)); c.setAttribute('luck', new THREE.InterleavedBufferAttribute(ib, 4, 4)); c.instanceCount = e.length / 8;
+    const H: any = attribute('home', 'vec4'), L: any = attribute('luck', 'vec4'), age: any = t.mul(L.x.mul(0.25).add(0.22)).add(L.y).fract(), wob = vec3((age.mul(9).add(L.z.mul(20)) as any).sin(), 0, (age.mul(8).add(L.w.mul(20)) as any).cos()).mul(age.mul(0.32).add(0.05)), k = new THREE.MeshBasicNodeMaterial(), sz = H.w.mul(0.011).mul(L.z.add(0.6));
+    k.positionNode = H.xyz.add(vec3(L.z.sub(0.5).mul(0.3), age.mul(age.mul(0.5).add(1)).mul(2.1), L.w.sub(0.5).mul(0.3)).mul(H.w)).add(wob.mul(H.w)).add((this.right as any).mul(p.x.mul(sz))).add(vec3(0, 1, 0).mul(p.y.mul(sz).mul(1.6))); k.colorNode = vec3(1, 0.36, 0.06).mul(5); k.opacityNode = smoothstep(0.5, 0.1, uv().sub(0.5).length()).mul(varying(smoothstep(1, 0.4, age).mul(step(0.35, L.w)), 'v_life')); k.transparent = true; k.blending = THREE.AdditiveBlending; k.depthWrite = false; k.fog = false; const s2 = new THREE.Mesh(c, k); s2.frustumCulled = false; s2.renderOrder = 6; this.group.add(s2);
   }
 
+  /** Snow coming down: every flake's path is worked out on the graphics card. */
+  private snowfall(n = 1400) {
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; const r = new Float32Array(n * 4); for (let i = 0; i < r.length; i++) r[i] = Math.random();
+    const s: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(r, 4), 'vec4'), t: any = time, box = vec3(24, 11, 24), m = new THREE.MeshBasicNodeMaterial(), sway = vec3((t.mul(s.w.add(0.6)).add(s.x.mul(40)) as any).sin().mul(0.22), 0, (t.mul(s.x.add(0.5)).add(s.w.mul(40)) as any).sin().mul(0.22));
+    const at = s.xyz.mul(box).add(vec3(0.55, -1, 0.25).mul(t.mul(s.w.mul(0.5).add(0.75)))).add(sway), c: any = cameraPosition, low = vec3(c.x.sub(12), 0, c.z.sub(12)), p: any = at.sub(low).mod(box).add(low), size = s.w.mul(0.010).add(0.007), d = p.sub(c).length(), e: any = positionGeometry;
+    m.positionNode = p.add((this.right as any).mul(e.x.mul(size).mul(2))).add(vec3(0, 1, 0).mul(e.y.mul(size).mul(2.4))); m.colorNode = vec3(0.55, 0.62, 0.75).mul(this.flick.mul(0.2).add(0.8)); m.opacityNode = smoothstep(0.5, 0.18, uv().sub(0.5).length()).mul(smoothstep(0.5, 1.8, varying(d, 'v_far'))).mul(0.75); m.transparent = true; m.depthWrite = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; this.group.add(mesh);
+  }
   /** What polished things see: the place itself, from where the fight is. */
   reflections(r: THREE.WebGPURenderer) {
     const home = this.group.parent, s = new THREE.Scene(); s.background = this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; s.add(this.group); this.group.updateMatrixWorld(true);

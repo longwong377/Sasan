@@ -78,6 +78,12 @@ export class Sound {
   effort(p: P, who: number, k = 1) { if (!this.ctx || !this.may(who, 0.9)) return; this.voice(this.chain(p, 0.2 * k), this.pitch(who), [1.25, 1.4, 0.95], rnd(0.13, 0.22), Math.random() < 0.6 ? 'u' : 'o', 0.9, 0.5); }
   groan(p: P, who: number) { if (!this.ctx) return; const n = this.chain(p, 0.35); this.voice(n, this.pitch(who), [1.3, 1.1, 0.8, 0.62], rnd(1.1, 1.7), 'o', 1, 0.45); }
   gurgle(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.6); for (let k = 0; k < 16; k++) this.burst(n, 'bandpass', rnd(260, 820), 9, rnd(0.2, 0.7), 0.05, k * rnd(0.05, 0.09)); }
+  /** How loud the music is, 0 to 1. */
+  tune = 0.6;
+  /** A leaf of heavy paper turned over. */
+  page() { if (!this.ctx) return; const n = this.chain({ x: 0, y: 0, z: 0 }, 0.4); this.burst(n, 'bandpass', 900, 0.7, 0.35, 0.28, 0, 3600); this.burst(n, 'highpass', 3200, 0.8, 0.2, 0.09, 0.24); }
+  /** A great breath of fire. */
+  blaze(p: P) { if (!this.ctx) return; const n = this.chain(p, 1.1); this.burst(n, 'lowpass', 90, 1, 1.4, 1.1, 0, 420); this.burst(n, 'bandpass', 500, 0.7, 0.9, 1.3, 0.04, 2400); for (let k = 0; k < 9; k++) this.burst(n, 'highpass', 2600, 1, rnd(0.1, 0.35), 0.03, rnd(0.2, 1.3)); }
   cloth(p: P) { if (!this.ctx) return; const n = this.chain(p, 0.12); this.burst(n, 'bandpass', 1900, 0.8, 0.5, 0.16, 0, 900); }
   drop(p: P) { this.armour(p, 0.5, false); this.clash(p, 0.12, false, false); }
   /** Continuous sounds: blades through air, wind and fire, the player's own breath and heart. */

@@ -42,6 +42,7 @@ class Build:
         if back: s.add(mat, fr.at(P[:, 0], P[:, 1], w - depth), T[:, ::-1], P[T[:, ::-1]] + off, **k)
         if depth and rim:
             for q, l in enumerate(loops):
+                if rim == 'holes' and q == 0: continue
                 area = .5 * np.sum(l[:, 0] * np.roll(l[:, 1], -1) - np.roll(l[:, 0], -1) * l[:, 1]); l = l[::-1] if (area < 0) == (q == 0) else l      # outer runs one way, holes the other
                 C = np.concatenate([l, l[:1]]); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]); G = np.stack([fr.at(C[:, 0], C[:, 1], w - depth), fr.at(C[:, 0], C[:, 1], w)], 0); s.sheet(edge or mat, G, np.stack([np.stack([L, np.zeros_like(L)], 1), np.stack([L, np.full_like(L, depth)], 1)], 0), **{**k, 'smooth': 30.})
     def box(s, mat, x, y, z, skip='', off=0., turn=0., bevel=0., **k):
