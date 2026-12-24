@@ -16,18 +16,24 @@ export class Hud {
   }
   private lines = ''; private job = '';
   /** What must be done today. */
+  /** A mark over what you were sent for; on the rim of the picture, pointing, when it is out of sight. */
+  mark(m: { x: number; y: number; z: number; far: number } | null, cam: THREE.Camera) {
+    const g = $('goal'); g.hidden = !m; if (!m) return; const v = this.at.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse), behind = v.z > -0.1, vx = v.x, vy = v.y; v.set(m.x, m.y, m.z).project(cam); let x = v.x, y = v.y, turn = 0; const edge = behind || Math.abs(x) > 0.93 || y > 0.80 || y < -0.86;
+    if (edge) { let dx = behind ? vx : x, dy = behind ? Math.min(-Math.abs(vy), -Math.abs(vx) * 0.35) : y; const k = 1 / Math.max(Math.abs(dx) / 0.93, Math.abs(dy) / (dy > 0 ? 0.72 : 0.80), 1e-4); x = dx *= k; y = dy *= k; turn = Math.atan2(dx * innerWidth, -dy * innerHeight); }
+    g.classList.toggle('edge', edge); g.style.transform = `translate(${((0.5 + x / 2) * innerWidth).toFixed(1)}px,${((0.5 - y / 2) * innerHeight).toFixed(1)}px)`; (g.firstElementChild as HTMLElement).style.transform = edge ? `rotate(${(-turn).toFixed(3)}rad)` : ''; const t = m.far > 6 ? `${Math.round(m.far)} m` : ''; if (g.lastElementChild!.textContent !== t) g.lastElementChild!.textContent = t;
+  }
   task(t: string) { if (t === this.job) return; this.job = t; $('task').textContent = t; }
   /** How much of each side still stands; a negative number hides the scales. */
   field(ours: number, theirs: number, felled: number) { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? String(felled) : ''; }
   call(t: string, ms: number) { const c = $('call'); c.textContent = t; c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
-  clear() { this.task(''); this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
+  clear() { this.task(''); $('goal').hidden = true; this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
     const me = w.fighters[0], foe = me.foe; $('aim').toggleAttribute('hidden', over);
     // How much is left in you: the edges close in as blood and breath go.
     const fade = Math.min(1, Math.max(0, 1 - me.vit.wits) * 0.9 + (1 - me.blood) * 0.5), h = $('hurt'); h.style.opacity = (fade * (0.85 + 0.15 * Math.sin(w.time * 7))).toFixed(3);
-    if (over) { $('breath').classList.remove('on'); this.prompt(''); return; }
+    if (over) { $('goal').hidden = true; $('breath').classList.remove('on'); this.prompt(''); return; }
     const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
     this.reticle(me, foe, input, cam, dt);
     const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) q.textContent = t;

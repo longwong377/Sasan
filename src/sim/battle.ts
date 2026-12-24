@@ -221,6 +221,13 @@ export class Battle {
   /** Men sent in later step onto the field in their turn. */
   private arrive() { for (const q of this.squads) { const e = q.plan.enter; if (!e || q.come || (this.time < e && !(this.count(1) < 3 && q.team === 1 && this.time > 4))) continue; q.come = true; q.t = 0; for (const s of q.men) { s.st = 'stand'; s.t = 0; } this.cries.push({ type: 'fresh', x: q.x, z: q.z, team: q.team, squad: q }); } }
   /** 0 to 1: how near the day's task is to done. */
+  /** Where the thing you were sent for is, or the nearest of them when nobody is close. */
+  get mark(): { x: number; y: number; z: number; far: number } | null {
+    const g = this.goal, me = this.me, to = (x: number, y: number, z: number) => ({ x, y, z, far: Math.hypot(x - me.pos.x, z - me.pos.z) }); if (g.kind === 'reach') return to(me.pos.x * 0.5, 1.2, g.z);
+    if (g.kind === 'beast') { const l = this.beasts.filter((e) => e.team === 1 && !e.dead).map((e) => to(e.p.x, 3.9, e.p.z)).sort((a, b) => a.far - b.far); return l[0] ?? null; }
+    let best: ReturnType<typeof to> | null = null; for (const s of this.men) if (s.team === 1 && (this.up(s) || s.st === 'real') && (g.kind !== 'chief' || s.chief)) { const m = to(s.f ? s.f.pos.x : s.x, (s.f ? !!s.f.mount : !!s.k.mount) ? 3 : 2.25, s.f ? s.f.pos.z : s.z); if (!best || m.far < best.far) best = m; }
+    return best && (g.kind === 'chief' || best.far > 14) ? best : null;
+  }
   get done() { const g = this.goal, me = this.me; return g.kind === 'hold' ? Math.min(1, this.time / g.secs) : g.kind === 'reach' ? Math.max(0, Math.min(1, (this.startZ - me.pos.z) / (this.startZ - g.z))) : g.kind === 'beast' ? 1 - this.beasts.filter((e) => e.team === 1).reduce((a, e) => a + (e.dead ? 0 : Math.max(0.05, e.life)), 0) / Math.max(1, this.beasts.filter((e) => e.team === 1).length) : 1 - this.strength(1); }
   private startZ = 0;
   private judge() { if (this.over) return; if (!this.startZ) this.startZ = this.me.pos.z; const g = this.goal, me = this.me; if (!me.able) return;

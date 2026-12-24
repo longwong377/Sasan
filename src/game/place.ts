@@ -31,10 +31,10 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
 interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; water?: number; thin?: number; picture?: string; mesh: MeshInfo }
 /** What the day is like. A place is built for clear weather; these change its light and its air. */
 export type Sky = 'fog' | 'dust' | 'dusk' | 'night';
-interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: number; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
+interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: [number, number, number]; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
 const SKIES: Record<Sky, Air> = {
-  fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: 0.95, env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0xa67d4c, 7, 82], sun: 0xffc387, share: 0.5, dim: 0.72, env: 0.8, sky: null, exposure: 1 },
-  dusk: { fog: [0x8a4f34, 26, 190], sun: 0xffa062, share: 0.66, dim: 0.46, env: 0.5, sky: [0.80, 0.42, 0.24], exposure: 1.1 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.17, dim: 0.10, env: 0.13, sky: [0.022, 0.034, 0.066], exposure: 1.4 },
+  fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: [0.95, 0.95, 0.95], env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0xa67d4c, 7, 82], sun: 0xffc387, share: 0.5, dim: [0.98, 0.70, 0.42], env: 0.8, sky: null, exposure: 1 },
+  dusk: { fog: [0x8a4f34, 26, 190], sun: 0xffa062, share: 0.66, dim: [0.60, 0.44, 0.40], env: 0.5, sky: [0.80, 0.42, 0.24], exposure: 1.1 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.27, dim: [0.13, 0.17, 0.25], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
 };
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
@@ -54,9 +54,9 @@ const viewTurn: any = uniform(new THREE.Matrix3()).onRenderUpdate(({ camera }: a
 export class Place {
   readonly group = new THREE.Group(); readonly sun: THREE.DirectionalLight; sky!: THREE.Texture; fog: THREE.Fog; private env: THREE.Texture | null = null; private lamps: THREE.Light[] = [];
   private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
-  air: Air | null = null; private dim: any = uniform(1); /** What the sky's light is multiplied by, for water to mirror. */ private tint: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
+  air: Air | null = null; private dim: any = uniform(new THREE.Vector3(1, 1, 1)); /** What the sky's light is multiplied by, for water to mirror. */ private tint: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
   weather(k?: Sky) {
-    const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; this.dim.value = a?.dim ?? 1; if (a?.sky) this.tint.value.set(...a.sky); else this.tint.value.setScalar(a ? 0.7 : 1);
+    const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; this.dim.value.set(...(a?.dim ?? [1, 1, 1])); if (a?.sky) this.tint.value.set(...a.sky); else this.tint.value.setScalar(a ? 0.7 : 1);
     this.sun.color.copy(c.sun); if (a) this.sun.color.set(a.sun); this.sun.intensity = c.power * (a?.share ?? 1); this.back = a && a.sky === null ? this.fog.color : null; if (a?.snow && !this.flakes) { this.snowfall(1000); this.flakes = this.group.children.at(-1) as THREE.Mesh; } if (this.flakes) this.flakes.visible = !!a?.snow;
   }
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
