@@ -231,7 +231,7 @@ export class World {
     for (const f of this.here) f.save();
     for (const w of this.weapons) w.save(); for (const h of this.stable) h.save();
     if (this.tick % 12 === 0) this.aim(false);
-    if (this.tick % 6 === 0) for (const f of this.here) f.settle(DT * 6);
+    if (this.tick % 6 === 0) for (const f of this.here) { f.settle(DT * 6); if (!f.counted && (f.dying || !f.alive)) { f.counted = true; const by = this.fighters[f.lastBy]; if (by && by !== f && by.team !== f.team && by.able) by.reap(); } }
     this.watch();
     for (const f of this.here) f.think(DT, this.weapons);
     this.herd(); for (const f of this.here) f.drive(DT);
@@ -315,7 +315,7 @@ export class World {
     const purse = done.size && [...done].some((q) => q.startsWith(`${vic.id}`)) ? 0.42 : 1;
 
     const inv = tq.copy(w.q).conjugate(), lp = tA.copy(pos).sub(w.p).applyQuaternion(inv), lv = tB.copy(vel).applyQuaternion(inv), def = w.def;
-    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin;
+    const zone = zoneAt(def, lp.y, lp.x), along = lv.y / speed, dir = vel.clone().normalize(), m = w.effMass(pos, dir), arm = held ? att.strength * (1 + 0.5 * att.charge) : 0, might = (held ? att.might * att.rage : att.gifts.cast) * (def.sharp ? att.gifts.edge : 1), blunt = (held ? att.might * att.rage : att.gifts.cast) * att.gifts.crush, tough = vic.gifts.skin * (vic.guarding ? 1 + 0.3 * vic.way('esfandiyar') : 1);
     const toR = r.q.clone().conjugate(), blade = new Vector3(0, 1, 0).applyQuaternion(w.q), local = r.toLocal(pos, new Vector3());
     let kind: HitKind, energy: number, slice: Slice | null = null, hit: Crush | null = null, edge = 0, c = new Vector3(), yc = def.length;
     if (zone === 'tip' && def.sharp && along > 0.6) {
@@ -405,9 +405,9 @@ export class World {
     const s = t.a.weapon!.def.shield ? t.a.weapon! : t.b.weapon!, w = s === t.a.weapon ? t.b.weapon! : t.a.weapon!; if (w.def.shield) return;
     const def = this.fighters[s.holder], att = this.fighters[w.holder], key = 'S' + def.id, speed = t.vel.length(); const lance = att.lancing; if ((att.phase !== 'release' && !lance) || speed < 2.2 || att.team === def.team || att.struck.has(key)) return; att.struck.add(key);
     const force = lance ? 18 : momentumAt(att, t.pos), fresh = def.guarding && def.guardT < 0.22, energy = 0.5 * w.effMass(t.pos, tA.copy(t.vel).normalize()) * speed * speed * att.might;
-    def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; const weak = att.heavy || force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; def.shake(att.heavy ? 0.5 : weak ? 0.2 : 0.03);
+    def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; let weak = att.breaks || force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; const held = weak && def.holds(); if (held) weak = false; def.shake(held ? 0.06 : att.breaks ? 0.5 : weak ? 0.2 : 0.03); if (fresh && !weak) def.fresh();
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
-    if (weak) { def.stun((att.heavy ? 0.55 : 0.22) / def.grit); att.recover(0.4); } else { def.riposteT = fresh ? 0.8 : 0.45; def.sharpen = fresh ? 0.48 : 0.66; if (fresh) att.wide = 0.62; att.recover(fresh ? 0.85 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; }
+    if (weak) { def.stun((att.breaks ? 0.55 : 0.22) / def.grit); att.recover(0.4); } else { def.riposteT = fresh ? 0.8 : 0.45; def.sharpen = fresh ? 0.48 : 0.66; if (fresh) att.wide = 0.62; att.recover(fresh ? 0.85 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; }
     s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }
   }
 
@@ -450,8 +450,8 @@ export class World {
         const force = momentumAt(att, t.pos);
         // A tired or late arm lets a heavy blow through: the physics decides, this only tires it further.
         def.stamina -= (fresh ? 0.02 : 0.045) + force * (fresh ? 0.004 : 0.009);
-        const weak = att.heavy || force * (1.35 - 0.75 * def.stamina) > 8.6;
-        def.shake(att.heavy ? 0.45 : weak ? 0.24 : fresh ? 0 : 0.05);
+        let weak = att.breaks || force * (1.35 - 0.75 * def.stamina) > 8.6; const held = weak && def.holds(); if (held) weak = false; if (fresh && !weak) def.fresh();
+        def.shake(held ? 0.06 : att.breaks ? 0.45 : weak ? 0.24 : fresh ? 0 : 0.05);
         if (weak) { push('weak'); def.stun(fresh ? 0.16 : 0.3); att.recover(0.34); return; }
         push(fresh ? 'perfect' : 'parry');
         def.riposteT = fresh ? 0.8 : 0.5; def.sharpen = fresh ? 0.46 : 0.64; if (fresh) att.wide = 0.62;
@@ -487,7 +487,7 @@ export class World {
       met: s?.met ?? b.crush?.met ?? [], notes: o.notes, broke: o.broke, spill: o.spill && !this.mild, chunk: r.chunk,
       gash: s ? { at: vec(s!.at), u: vec(s!.u), d: vec(s!.d), half: s!.half, depth: cut ? s!.depth : 0 } : null, holes: (s?.holes ?? []).map((h) => ({ id: h.id, at: vec(h.at) })), thrown: b.thrown,
     };
-    const felt = Math.min(1.2, Math.max(o.harm * 0.95, Math.min(0.55, b.energy * (cut ? 0.0022 : 0.0034)))); if (live) vic.feel(part, b.dir, felt);
+    const felt = Math.min(1.2, Math.max(o.harm * 0.95, Math.min(0.55, b.energy * (cut ? 0.0022 : 0.0034)))); if (live) vic.feel(part, b.dir, felt); if (live && wasUp && vic.team !== att.team && (o.harm > 0.05 || b.energy > 25)) { const lent = (id: string) => this.events.push({ type: 'boon', who: att.id, id }); if (b.thrown && att.way?.('arash')) { vic.shake(0.55 + 0.25 * att.way('arash')); lent('arash'); } else if (!b.sure && att.way?.('rostam') && att.charge > 0.85) { vic.shake(0.3 + 0.2 * att.way('rostam')); lent('rostam'); } else if (!b.sure && att.answering && att.way?.('fereydun')) lent('fereydun'); }
     this.events.push(e);
     if (live) this.loosen(vic, part, b);
     if (sever && !this.mild) this.sever(b, s!);
@@ -593,14 +593,14 @@ export class World {
       } else if ((phase === 'kick' && phaseT > 0.25) || (phase === 'shove' && phaseT > (f.tackle ? 0.1 : 0.14))) {
         const shove = phase === 'shove', o = this.before(f, shove ? (f.tackle ? 1.05 : 1.25) : 1.42, 0.65, !shove);
         if (f.tackle && !o && phaseT < 0.5) continue; // still running at him
-        const looks = o ? tA.copy(f.pos).sub(o.pos).setY(0).normalize().dot(tC.set(-Math.sin(o.heading), 0, -Math.cos(o.heading))) : 0, aware = looks > 0.25, braced = !!o && shove && aware && o.phase === 'ready' && (o.crouch > 0.5 || o.guarding) && f.holding !== o;
+        const looks = o ? tA.copy(f.pos).sub(o.pos).setY(0).normalize().dot(tC.set(-Math.sin(o.heading), 0, -Math.cos(o.heading))) : 0, aware = looks > 0.25, braced = !!o && shove && !(f.tackle && f.way('bahram')) && aware && o.phase === 'ready' && (o.crouch > 0.5 || o.guarding) && f.holding !== o;
         f.kickDone = true; this.events.push({ type: 'kick', who: f.id, landed: !!o, shove, braced, tackle: f.tackle, foe: o?.id });
         if (!o) { f.shake(shove ? 0.06 : 0.18); f.stamina -= 0.03; continue; }
         const to = tA.copy(o.pos).sub(f.pos).setY(0).normalize();
         if (o.phase === 'down') { // the boot, on a man who is down
           const h = o.rig.parts.head, c = o.rig.parts.chest, near = o.rig.has('head') && h.p.distanceTo(f.pos) < c.p.distanceTo(f.pos) + 0.1 ? h : c; this.fist(f, o, near, near.toLocal(tC.copy(near.p).setY(near.p.y + 0.1), new Vector3()), new Vector3(0, -1, 0), 34 * f.strength * f.might, 'Boot'); continue;
         }
-        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware), j = (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
+        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware || f.way('tahmuras') > 0), j = (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
         o.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.75 : 0.35))); o.rig.parts.pelvis.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.25 : 0.65)));
         if (f.heldBy === o) o.letGo();
         if (braced) { // set for it: whoever ran in is the one who staggers

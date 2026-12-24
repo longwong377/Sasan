@@ -39,6 +39,7 @@ export interface Gifts {
   /** Mortal wounds he will walk away from. */ ward: number;
   /** Blows that would have ended it and, by luck and a good helmet, only floor him. */ luck: number;
   /** Arrows in his quiver. */ arrows: number;
+  /** Turns of fighting lent by a dream, by its name, and how strongly. They change what a move does, not only how hard it lands. */ way?: Partial<Record<string, number>>;
 }
 export const PLAIN: Gifts = { wind: 1, breath: 1, clot: 1, skin: 1, coat: 1, edge: 1, crush: 1, poise: 1, grip: 1, cast: 1, quick: 1, dread: 1, ward: 0, luck: 0, arrows: 24 };
 
@@ -82,7 +83,7 @@ export class Fighter {
     if (p.p.y < -9) for (const r of this.rig.main) { r.v.set(0, 0, 0); r.w.set(0, 0, 0); r.writeVel(); }
   }
   dropped = 0;
-  /** Taken out of the world. */ gone = false; /** Whoever last hurt him. */ lastBy = -1;
+  /** Taken out of the world. */ gone = false; /** Whoever last hurt him. */ lastBy = -1; /** His fall has been credited. */ counted = false;
   /** Steps out of the saddle, or is thrown from it. */
   unhorse: (thrown: boolean) => void = () => {};
   /** A levelled lance with a running horse behind it. */
@@ -109,6 +110,15 @@ export class Fighter {
   guarding = false;
   guardT = 0;
   gx = 0.3; gy = 0.2;
+  /** This blow answers a parry. */ answering = false; /** Zahhak's snakes have been fed: seconds of fury left. */ fedT = 0;
+  private gave(id: string) { this.emit({ type: 'boon', who: this.id, id }); }
+  way(k: string) { return this.gifts.way?.[k] ?? 0; }
+  /** Goes through a guard: thrown with the whole body, or a mace drawn right back by Kaveh's man. */ get breaks() { return this.heavy || (this.way('kaveh') > 0 && this.charge > 0.85 && !!this.weapon && !this.weapon.def.sharp); }
+  /** What his arm is worth just now. */ get rage() { return (this.answering ? 1 + 0.25 * this.way('fereydun') : 1) * (this.fedT > 0 ? 1.3 : 1); }
+  /** A blow that should have beaten his guard down, and does not: it costs breath instead. */ holds() { const n = this.way('babr'); if (!n || this.stamina < 0.3 - 0.06 * n) return false; this.stamina -= 0.16 - 0.03 * n; this.gave('babr'); return true; }
+  /** A guard put up in the last instant. */ fresh() { const n = this.way('mihr'); if (n) { this.stamina = Math.min(1, this.stamina + 0.12 + 0.08 * n); this.gave('mihr'); } }
+  /** A man has fallen to him. */
+  reap() { for (const k of ['rakhsh', 'simurgh', 'zahhak']) if (this.way(k)) this.gave(k); if (this.way('rakhsh')) this.stamina = Math.min(1, this.stamina + 0.35 + 0.15 * this.way('rakhsh')); if (this.way('simurgh')) for (const l of this.vit.leaks) l.rate *= this.way('simurgh') > 1 ? 0.1 : 0.4; if (this.way('zahhak')) this.fedT = 9; }
   riposteT = 0; /** How much quicker the answer to a parry comes; a perfect one pays best. */ sharpen = 0.62;
   comboFrom = 0;
 
@@ -341,8 +351,8 @@ export class Fighter {
     this.thrust = thrust && !!this.weapon?.def.canThrust;
     this.setDir(i.dirX, i.dirY);
     const flows = this.flowT > 0 && !this.thrust && i.dirX * this.flowX < -0.1;
-    this.windupScale = (this.riposteT > 0 ? this.sharpen : flows ? 0.76 : 1) * (i.quick ?? 1); this.heavy = !!i.heavy; this.flowT = 0;
-    this.riposteT = 0; this.charge = 0;
+    this.windupScale = (this.riposteT > 0 ? this.sharpen : flows ? 0.76 - 0.07 * this.way('sohrab') : 1) * (i.quick ?? 1); this.heavy = !!i.heavy; this.flowT = 0;
+    this.answering = this.riposteT > 0; this.riposteT = 0; this.charge = 0;
     this.setPhase('windup'); this.swingId++; if (this.weapon?.def.couch) this.struck.clear();
   }
   private setDir(x: number, y: number) {
@@ -368,7 +378,7 @@ export class Fighter {
     this.remember(dt); const i = this.pinned > 0 ? Object.assign(HELD, { yaw: this.heading, pitch: 0 }) : this.mount ? Object.assign(SEAT, this.intent, { kick: false, shove: false, grab: false, dodge: false, jump: false, crouch: false, finish: false, run: false, pickup: !this.weapon && this.spare.length > 0 }) : this.intent;
     if (this.bind(dt)) Object.assign(i, { moveX: i.moveX * 0.15, moveZ: i.moveZ * 0.15, attack: false, thrust: false, guard: false, crouch: true, run: false, kick: false, shove: false, grab: false, hurl: false });
     this.time += dt; this.phaseT += dt * (this.fin?.slow && this.fin.step === 0 ? 0.42 : 1);
-    this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt); this.firm = Math.max(0, this.firm - dt); this.wide = Math.max(0, this.wide - dt); this.flowT = Math.max(0, this.flowT - dt); this.eased += dt; this.ran = i.run && i.moveZ > 0.5 && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.4 ? this.ran + dt : 0;
+    this.fedT = Math.max(0, this.fedT - dt); this.riposteT = Math.max(0, this.riposteT - dt); this.graceT = Math.max(0, this.graceT - dt); this.firm = Math.max(0, this.firm - dt); this.wide = Math.max(0, this.wide - dt); this.flowT = Math.max(0, this.flowT - dt); this.eased += dt; this.ran = i.run && i.moveZ > 0.5 && Math.hypot(this.rig.parts.pelvis.v.x, this.rig.parts.pelvis.v.z) > 2.4 ? this.ran + dt : 0;
     this.burn(dt); if (this.tossing >= 0) { this.tossing += dt; if (this.tossing > 0.5) this.tossing = -1; } else if (i.pot && this.pots > 0 && this.able && !this.mount?.dead && ['ready', 'recover'].includes(this.phase) && this.canHold(-this.side)) { this.pots--; this.tossing = 0; }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.jumpCd = Math.max(0, this.jumpCd - dt); this.landT = Math.max(0, this.landT - dt);
     this.breath += dt * (1.6 + 5 * (1 - this.stamina));

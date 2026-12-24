@@ -55,6 +55,6 @@ describe('the long game', () => {
     for (const t of [...TALES, ...THREADS]) for (const p of t.picks) for (const d of [p.get, p.bad]) { if (d?.boon) expect(BOONS.some((b) => b.id === d.boon)).toBe(true); if (d?.weapon) expect(WEAPONS[d.weapon]).toBeTruthy(); if (d?.friend) expect(ALLIES.some((a) => a.id === d.friend)).toBe(true); if (d?.work) expect(WORKS[d.work]).toBeTruthy(); if (d?.fight) expect(SCENES.some((q) => q.id === d.fight)).toBe(true); if (d?.foe) expect(FOES[d.foe]).toBeTruthy(); for (const m of Object.keys(d?.men ?? {})) expect(KINDS[m]).toBeTruthy(); }
     expect(heroKit(FIRST_HARNESS).pieces.map((p) => p.id)).toContain('quilted'); for (const p of heroKit(Object.keys(ARMOUR)).pieces) expect(p.id).toBeTruthy();
   });
-  it('Arash puts a javelin in the hand and the rest at the belt', () => { const s = newSaga(3, 'burzen', 0, undefined, 'mace'); s.hero.boons.arash = 1; expect(arms(s)).toEqual({ weapon: 'spear', spare: ['mace'] }); hold(s, 'nothing'); expect(s.hero.weapon).toBe('mace'); expect(Object.values(gifts(s)).every((v) => v! >= 0)).toBe(true); });
+  it('Arash puts a javelin in the hand and the rest at the belt', () => { const s = newSaga(3, 'burzen', 0, undefined, 'mace'); s.hero.boons.arash = 1; expect(arms(s)).toEqual({ weapon: 'spear', spare: ['mace'] }); hold(s, 'nothing'); expect(s.hero.weapon).toBe('mace'); expect(Object.values(gifts(s)).every((v) => typeof v !== 'number' || v >= 0)).toBe(true); });
 });
 void onward;

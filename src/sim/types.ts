@@ -105,4 +105,6 @@ export type SimEvent =
   | { type: 'pickup'; who: number }
   | { type: 'fall'; who: number; dead: boolean }
   | { type: 'yield'; who: number }
+  /** A dream's gift did its work. */
+  | { type: 'boon'; who: number; id: string }
   | { type: 'death'; who: number; cause: string };
