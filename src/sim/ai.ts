@@ -71,7 +71,7 @@ const ATTACKS: [number, number][] = [[-1, 0], [1, 0], [0, -1], [-0.75, -0.65], [
 function seek(me: Fighter, i: Intent, loose: Weapon[]): boolean {
   let best: Weapon | null = null, bd = 99;
   for (const w of loose) {
-    if (w.holder >= 0) continue;
+    if (w.holder >= 0 || w.def.shield) continue;
     const d = Math.hypot(w.com.x - me.pos.x, w.com.z - me.pos.z);
     if (d < bd) { bd = d; best = w; }
   }
@@ -88,7 +88,7 @@ export class Swordsman implements Mind {
   private readonly delay: number;
   private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number } | null = null;
   private planT = 0;
-  private fond = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
+  private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
   private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
   constructor(readonly skill: Skill, private rng: Rng) {
@@ -125,7 +125,7 @@ export class Swordsman implements Mind {
     }
 
     // Where is he weakest? Looked at again whenever his armour changes.
-    const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0;
+    const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0; this.boards = foe.shield ? foe.side : 0;
     // Several against one take turns: the rest spread out and wait.
     const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), busy = mates.some((o) => o.phase === 'windup' || o.phase === 'release');
     // One comes forward while the others circle out of reach; every few seconds the front man changes.
@@ -191,7 +191,7 @@ export class Swordsman implements Mind {
       if (this.rng() < 0.55) this.circle = -this.circle;
       this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0);
     }
-    const target = this.plan ? reach - 0.1 : waits ? reach + 1.05 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
+    const target = this.plan ? reach - 0.06 : waits ? reach + 1.05 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
     i.moveZ = Math.max(-1, Math.min(1, err * 3.2));
     i.moveX = this.plan ? this.circle * 0.25 : this.circle * 0.75;
@@ -203,10 +203,10 @@ export class Swordsman implements Mind {
     }
     i.run = d > 4;
 
-    if (!this.plan && this.kickCd <= 0 && d < 1.12 && me.stamina > 0.2) {
+    if (!this.plan && this.kickCd <= 0 && d < 1.34 && me.stamina > 0.2) {
       this.kickCd = 1.6;
       if (this.rng() < s.grab * (see.guard ? 1.5 : 0.6)) { i.grab = true; return i; }
-      if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8)) { if (d < 1) i.shove = true; else i.kick = true; return i; }
+      if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8) * (foe.shield ? 1.4 : 1)) { if (d < 1.2) i.shove = true; else i.kick = true; return i; }
     }
 
     // --- carry out the attack
@@ -245,7 +245,7 @@ export class Swordsman implements Mind {
     let best = ATTACKS[0], score = -9;
     for (const a of ATTACKS) {
       const cover = see.guard ? a[0] * see.gx + -a[1] * see.gy : 0;
-      const v = -cover * (0.4 + this.skill.punish) + this.rng() * 1.3;
+      const v = -cover * (0.4 + this.skill.punish) + this.rng() * 1.3 - (this.boards && a[0] * this.boards < -0.4 ? 0.9 * this.skill.punish : 0);
       if (v > score) { score = v; best = a; }
     }
     // Pick a mark: mostly the weakest for good fighters, anything for bad ones. A point is chosen when it pays better.

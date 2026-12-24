@@ -6,7 +6,7 @@ import type { Weapon } from '../sim/rig';
 import { geometry, pack, shape } from './assets';
 import { weaponMaterial } from './materials';
 
-const FILES: Record<string, string> = { 'sasanian-sword': 'sword', spathion: 'spathion', mace: 'mace', oxmace: 'oxmace', axe: 'axe', spear: 'spear', dagger: 'dagger' };
+const FILES: Record<string, string> = { 'sasanian-sword': 'sword', spathion: 'spathion', mace: 'mace', oxmace: 'oxmace', axe: 'axe', spear: 'spear', dagger: 'dagger', shield: 'shield', scutum: 'scutum' };
 const geos = new Map<string, THREE.BufferGeometry>();
 export async function loadArms(ids: Iterable<string>) {
   await Promise.all([...new Set(ids)].filter((id) => !geos.has(id)).map(async (id) => { const p = await pack('w_' + FILES[id]); geos.set(id, geometry(shape(p, p.meta.mesh))); }));

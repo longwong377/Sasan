@@ -21,15 +21,16 @@ export function describe(e: SimEvent, me: number, name: Names): Line | null {
     const held = [...e.met].reverse().find((m) => !m.through && !['cloth', 'leather'].includes(m.word)), torn = e.met.filter((m) => m.through && !['cloth', 'leather'].includes(m.word)).map((m) => m.word);
     // In practice nobody is hurt, so say what the blow would have done.
     const text = e.safe && e.severity === 'fatal' ? `${by} ${verb} to the ${part} would have killed` : e.safe && e.severity === 'ruined' ? `${by} ${verb} would have ruined ${whose} ${part}`
-      : e.notes.length && e.severity !== 'graze' ? `${by} ${verb} ${list(e.notes.slice(0, 2))}`
+      : e.notes.length && e.severity !== 'graze' ? `${by} ${verb} ${mine ? list(e.notes.slice(0, 2)) : list(e.notes.slice(0, 2)).replace(/\bhis\b/g, 'your').replace(/\bhim\b/g, 'you')}`
       : e.severity === 'graze' ? (held ? `${cap(whose)} ${held.word} stopped the ${verb}` : `${by} ${verb} only grazed ${whose} ${part}`)
       : e.severity === 'ruined' ? `${by} ${verb} ruined ${whose} ${part}` : e.severity === 'fatal' ? `${by} ${verb} to the ${part} was fatal` : `${by} ${verb} ${did[e.severity]} ${whose} ${part}`;
-    const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`); bits.push(`${e.energy.toFixed(0)} J at ${e.speed.toFixed(0)} m/s`);
+    const bits: string[] = []; if (torn.length) bits.push(`through the ${list([...new Set(torn)])}`);
     if (e.kind === 'cut' && e.edgeAngle > 0.45) bits.push(`edge turned ${Math.round(e.edgeAngle * 57.3)}\u00b0`); if (e.kind === 'flat') bits.push('edge not aligned');
     if (e.bodyTurn > 1.2) bits.push('body turned into it'); else if (e.bodyTurn < -1.2) bits.push('body turned against it');
-    return { text, detail: `${cap(bits.join(', '))}. ${mine ? 'He was: ' : 'You: '}${e.why}.`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
+    return { text, detail: `${bits.length ? cap(bits.join(', ')) + '. ' : ''}${mine ? 'He was' : 'You were'} ${e.why}.`, tone: mine === (e.severity !== 'graze' || !held) ? 'good' : 'bad' };
   }
   if (e.type === 'sever') { if (e.who !== me && e.by !== me) return null; return { text: e.who === me ? `You lost your ${e.name}` : `You took ${name(e.who)}'s ${e.name}`, detail: '', tone: e.who === me ? 'bad' : 'good' }; }
+  if (e.type === 'split') return e.who === me ? { text: 'Your shield is in pieces', detail: 'Parry with the blade now.', tone: 'bad' } : { text: `${cap(name(e.who))}'s shield is in pieces`, detail: 'Nothing covers that side.', tone: 'good' };
   if (e.type === 'strip') return e.who === me ? { text: 'Your helmet is gone', detail: 'Guard your head.', tone: 'bad' } : { text: `${cap(name(e.who))} lost his helmet`, detail: 'His head is bare.', tone: 'good' };
   if (e.type === 'grab') return e.on ? { text: e.who === me ? `You have hold of ${name(e.foe)}` : e.foe === me ? `${cap(name(e.who))} has hold of you` : '', detail: e.who === me ? 'E throws him, left button strikes with the hilt.' : 'Kick or shove to break free.', tone: e.who === me ? 'good' : 'bad' } : null;
   if (e.type === 'kick') return e.landed && (e.who === me) ? { text: `You ${e.shove ? 'shoved' : 'kicked'} him off balance`, detail: 'His guard is open.', tone: 'good' } : null;
@@ -37,12 +38,13 @@ export function describe(e: SimEvent, me: number, name: Names): Line | null {
   return null;
 }
 export function describeClash(e: Extract<SimEvent, { type: 'clash' }>, me: number, name: Names): Line | null {
-  if (e.a !== me && e.b !== me) return null; const mine = e.defender === me, foe = name(e.a === me ? e.b : e.a), who = mine ? 'You' : cap(foe), d = `${e.energy.toFixed(0)} J at ${e.speed.toFixed(0)} m/s.`;
+  if (e.a !== me && e.b !== me) return null; const mine = e.defender === me, foe = name(e.a === me ? e.b : e.a), who = mine ? 'You' : cap(foe);
   switch (e.result) {
-    case 'perfect': return { text: `${who} parried at the last moment`, detail: `${d} ${mine ? 'Strike now.' : 'You are open.'}`, tone: mine ? 'good' : 'bad' };
-    case 'parry': return { text: `${who} parried`, detail: `${d} ${mine ? 'Riposte while it lasts.' : 'Expect a riposte.'}`, tone: mine ? 'good' : 'plain' };
-    case 'weak': return { text: `${mine ? 'Your' : `${cap(foe)}'s`} guard was beaten down`, detail: `${d} The blow was too heavy for a tired arm.`, tone: mine ? 'bad' : 'good' };
-    case 'counter': return { text: 'Both blows met', detail: `${d} The heavier one carried on.`, tone: 'plain' };
+    case 'perfect': return { text: `${who} parried at the last moment`, detail: mine ? 'Strike now.' : 'You are open.', tone: mine ? 'good' : 'bad' };
+    case 'shield': return { text: `${mine ? 'Your' : `${cap(foe)}'s`} shield took it`, detail: mine ? 'Answer over the rim.' : 'Go low, go round, or break the boards.', tone: mine ? 'good' : 'plain' };
+    case 'parry': return { text: `${who} parried`, detail: mine ? 'Riposte while it lasts.' : 'Expect a riposte.', tone: mine ? 'good' : 'plain' };
+    case 'weak': return { text: `${mine ? 'Your' : `${cap(foe)}'s`} guard was beaten down`, detail: 'The blow was too heavy for a tired arm.', tone: mine ? 'bad' : 'good' };
+    case 'counter': return { text: 'Both blows met', detail: 'The heavier one carried on.', tone: 'plain' };
     case 'bind': return { text: 'Blades locked', detail: 'Kick, shove or pull away.', tone: 'plain' };
     default: return null;
   }

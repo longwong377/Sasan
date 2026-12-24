@@ -43,6 +43,7 @@ interface Foot { pos: Vector3; from: Vector3; to: Vector3; t: number; dur: numbe
 export class Fighter {
   readonly rig: Rig;
   weapon: Weapon | null = null;
+  shield: Weapon | null = null;
   /** +1 fights with the right hand, -1 with the left. */
   side = 1;
   intent: Intent;
@@ -173,6 +174,11 @@ export class Fighter {
     w.attach(this.id, this.rig.group, fore);
     this.weapon = w;
   }
+  /** Strap a shield to the off hand. */
+  bear(w: Weapon) {
+    w.free(); const fore = this.rig.parts[this.side > 0 ? 'foreArmL' : 'foreArmR']; w.place(handOf(fore), yawQuat(this.heading), fore.v); w.attach(this.id, this.rig.group, fore); this.shield = w;
+  }
+  shed() { if (this.shield) { this.shield.release(); this.shield = null; } }
   drop() {
     if (!this.weapon) return;
     this.weapon.release(); this.weapon = null;
@@ -217,7 +223,7 @@ export class Fighter {
     this.cause = cause; this.letGo();
     this.setPhase('dead'); this.air = 0;
     if (standing && up) this.fade = 0.55;
-    else { this.drop(); this.rig.setLimp(true); if (up) this.buckle(); this.emit({ type: 'fall', who: this.id, dead: true }); }
+    else { this.drop(); this.shed(); this.rig.setLimp(true); if (up) this.buckle(); this.emit({ type: 'fall', who: this.id, dead: true }); }
     this.emit({ type: 'death', who: this.id, cause });
   }
   /** Mortally hurt: down, and out of the fight, but not yet dead. */
@@ -229,7 +235,7 @@ export class Fighter {
   }
   collapse(cause: string) {
     if (!this.alive || this.dying || this.warded(cause)) return;
-    const up = this.phase !== 'down'; this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.air = 0;
+    const up = this.phase !== 'down'; this.dying = true; this.cause = cause; this.letGo(); this.drop(); this.shed(); this.air = 0;
     this.setPhase('down'); this.downT = 0; this.rig.setLimp(true); if (up) this.buckle();
     this.emit({ type: 'fall', who: this.id, dead: false }); this.emit({ type: 'collapse', who: this.id, cause });
   }
@@ -239,7 +245,7 @@ export class Fighter {
   }
   giveUp() {
     if (!this.able) return;
-    this.letGo(); this.drop(); this.yielded = true; this.setPhase('yield');
+    this.letGo(); this.drop(); this.shed(); this.yielded = true; this.setPhase('yield');
     this.emit({ type: 'yield', who: this.id });
   }
 
@@ -372,7 +378,7 @@ export class Fighter {
         if (this.phaseT > 0.38 && !this.weapon) {
           const near = this.nearest(loose), w = this.spare.length && this.canHold() ? this.forge(this.spare.shift()!) : near;
           if (w) {
-            if (!this.canHold()) this.side = -this.side;
+            if (!this.canHold()) { this.shed(); this.side = -this.side; }
             this.arm(w); this.emit({ type: 'pickup', who: this.id });
           } else this.setPhase('ready');
         }
@@ -401,7 +407,7 @@ export class Fighter {
     let best: Weapon | null = null, bd = 1.5;
     for (const w of loose) {
       const d = Math.hypot(w.com.x - this.pos.x, w.com.z - this.pos.z);
-      if (w.holder < 0 && w.flying <= 0 && d < bd) { bd = d; best = w; }
+      if (w.holder < 0 && w.flying <= 0 && !w.def.shield && d < bd) { bd = d; best = w; }
     }
     return best;
   }
@@ -411,7 +417,7 @@ export class Fighter {
       if (this.fade > 0) {
         // Nothing is left to hold the body up but habit.
         this.fade -= dt; this.support = Math.max(0.02, Math.min(1, this.fade / 0.4));
-        if (this.fade <= 0) { this.support = 0; this.drop(); this.rig.setLimp(true); this.buckle(); this.emit({ type: 'fall', who: this.id, dead: true }); }
+        if (this.fade <= 0) { this.support = 0; this.drop(); this.shed(); this.rig.setLimp(true); this.buckle(); this.emit({ type: 'fall', who: this.id, dead: true }); }
       } else this.support = 0;
       return;
     }
@@ -466,14 +472,15 @@ export class Fighter {
       sp *= [1, 0.3, 0.16][this.lameLegs] * (1 - 0.35 * Math.min(1, Math.max(this.legDamage(true), this.legDamage(false)))) * (0.75 + 0.25 * smooth(0, 0.3, this.stamina));
       const l = Math.hypot(i.moveX, i.moveZ);
       if (l > 0.05) wish.set(i.moveX * 0.88, 0, -i.moveZ).multiplyScalar(sp / Math.max(1, l));
-      if (this.phase === 'release' && this.phaseT < 0.24 && i.moveZ >= 0 && !this.lameLegs) wish.z -= i.moveZ > 0.3 ? 1.2 : 0.6;
+      if (this.phase === 'release' && this.phaseT < 0.24 && i.moveZ >= 0 && !this.lameLegs) wish.z -= i.moveZ > 0.3 ? 1.5 : 0.6;
+      if ((this.phase === 'grab' || this.phase === 'shove' || this.phase === 'kick') && this.phaseT < 0.2 && !this.lameLegs) wish.z -= 2.4; // step in to reach him
       wish.applyQuaternion(this.frameQ);
       // Nobody strolls chest to chest with an armed man: steps toward him fade out inside sword's length.
       // Running, or a shove, still closes the last of it.
       const o = this.foe;
-      if (o && o.able && !(i.run && this.phase === 'ready') && this.phase !== 'shove' && this.phase !== 'grab' && !this.holding && !this.heldBy) {
+      if (o && o.able && !(i.run && this.phase === 'ready') && this.phase !== 'shove' && this.phase !== 'grab' && this.phase !== 'kick' && !this.holding && !this.heldBy) {
         const dx = o.pos.x - pel.p.x, dz = o.pos.z - pel.p.z, d = Math.hypot(dx, dz) || 1, toward = (wish.x * dx + wish.z * dz) / d;
-        if (toward > 0) { const cut = toward * (1 - smooth(0.92, 1.2, d)) / d; wish.x -= dx * cut; wish.z -= dz * cut; }
+        if (toward > 0) { const cut = toward * (1 - smooth(1.14, 1.42, d)) / d; wish.x -= dx * cut; wish.z -= dz * cut; }
       }
       if (this.tackle) wish.set(0, 0, -4.4 * (1 - smooth(0.2, 0.5, this.phaseT))).applyQuaternion(this.frameQ);
       if (this.dodgeT > 0) { this.dodgeT -= dt; wish.copy(this.dodgeDir).multiplyScalar(4.6 - 0.5 * this.load); }
@@ -852,10 +859,10 @@ export class Fighter {
 
     // Off arm: balance, shoving, clutching, begging.
     const o = -this.side, oUp = parts[o > 0 ? 'upperArmR' : 'upperArmL'], oFore = parts[o > 0 ? 'foreArmR' : 'foreArmL'];
-    const oh = h1.set(o * 0.25, 1.12, -0.22);
+    const oh = h1.set(o * 0.19, 1.06, -0.3);
     if (this.phase === 'windup') oh.set(o * 0.2, 1.3, -0.36);
-    else if (this.phase === 'release') oh.set(o * 0.38, 1.1, 0.02);
-    else if (this.guarding) oh.set(o * 0.15, 0.95, 0.2); // free hand kept back, out of the blade's way
+    else if (this.phase === 'release') oh.set(o * 0.3, 1.0, -0.06);
+    else if (this.guarding) oh.set(o * 0.25, 1.0, -0.12); // free hand kept low, out of the blade's way
     else if (this.phase === 'shove') { const k = smooth(0.1, 0.2, this.phaseT) * (1 - smooth(0.3, 0.5, this.phaseT)); oh.set(o * (0.2 - 0.1 * k), 1.28, -0.2 - 0.38 * k); }
     else if (this.phase === 'kick') oh.set(o * 0.45, 1.25, -0.1);
     else if (this.phase === 'yield') oh.set(o * 0.3, 1.5, -0.4);
@@ -867,6 +874,7 @@ export class Fighter {
     else if (this.armDamage() > 0.5) oh.set(this.side * 0.1, 1.1, -0.2);
     else if (this.wounds.chest > 0.35 || this.wounds.pelvis > 0.35) oh.set(o * 0.05, 1.08, -0.16);
     if (this.air > 0) oh.set(o * 0.42, 1.35, -0.1);
+    if (this.shield) { this.carry(o, oh, dt, tone); return; }
     this.toWorld(oh);
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
     const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p);
@@ -874,6 +882,35 @@ export class Fighter {
     const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1);
     if (oUp.chunk === 0) drive(oUp, qa, 20, 0.4, 600 * ot * dt, 0);
     if (oFore.chunk === 0) drive(oFore, qb, 20, 0.4, 700 * ot * dt, 0);
+  }
+
+  /** The shield arm: covers the side at rest, and goes where the guard is put. */
+  private carry(o: number, at: Vector3, dt: number, tone: number) {
+    const s = this.shield!, parts = this.rig.parts, chest = parts.chest, n = h2.set(o * 0.3, 0.06, -1), ph = this.phase, tired = 1 - smooth(0.05, 0.45, this.stamina);
+    if (this.guarding) {
+      at.set(o * 0.05 + this.gx * 0.24, 1.2 + this.gy * 0.27 - 0.05 * tired, -0.44); n.set(this.gx * 0.35, this.gy * 0.3 + 0.04, -1);
+      // Shift the boards a little to where his weapon is really coming through.
+      const w = (this.threat ?? this.foe)?.weapon, who = this.threat ?? this.foe; if (w && who && (who.phase === 'release' || who.phase === 'windup')) {
+        const inv = qe2.copy(this.frameQ).conjugate(), p = m1.copy(w.v).multiplyScalar(0.05).add(w.p).sub(this.origin).applyQuaternion(inv), u = m2.set(0, 1, 0).applyQuaternion(w.q).applyQuaternion(inv);
+        const k = clamp(u.z > 0.15 ? (-0.44 - p.z) / u.z : w.def.length * 0.6, 0.15, w.def.length); p.addScaledVector(u, k); m3.set(p.x - at.x, p.y - at.y, 0); const l = m3.length(); if (l < 0.75) { if (l > 0.2) m3.setLength(0.2); at.add(m3); this.cover = 1 - smooth(0.2, 0.6, l); }
+      }
+    } else if (ph === 'release') { at.set(o * 0.3, 1.12, -0.16); n.set(o * 0.9, 0.05, -0.8); }
+    else if (ph === 'windup') { at.set(o * 0.12, 1.24, -0.4); n.set(o * 0.15, 0.08, -1); }
+    else if (ph === 'shove') { const k = smooth(0.06, 0.18, this.phaseT) * (1 - smooth(0.3, 0.5, this.phaseT)); at.set(o * (0.18 - 0.1 * k), 1.25, -0.28 - 0.32 * k); n.set(0, 0.05, -1); }
+    else if (ph === 'stunned') { at.set(o * 0.3, 0.98, -0.18); n.set(o * 0.8, 0.3, -0.7); }
+    else if (ph === 'ready' || ph === 'recover') at.set(o * 0.17, 1.17 - 0.08 * tired, -0.36);
+    if (this.air > 0) at.set(o * 0.32, 1.3, -0.2);
+    this.toWorld(at); n.normalize().applyQuaternion(this.frameQ);
+    const sh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p), reach = (DIM.upperArm + DIM.foreArm) * 0.95; tmp1.copy(at).sub(sh); if (tmp1.length() > reach) at.copy(sh).add(tmp1.setLength(reach));
+    const str = this.strength * tone * (1 - 0.6 * Math.min(1, this.armDamage(o))); s.readVel();
+    const y = tmp1.set(0, 1, 0).addScaledVector(n, -n.y).normalize(), x = tmp2.crossVectors(y, tmp3.copy(n).negate()).normalize(); basis(x, y, qa); rotErr(s.q, qa, tmp3);
+    const wantW = tmp3.multiplyScalar(15); if (wantW.length() > 16) wantW.setLength(16); wantW.addScaledVector(Y, this.yawRate);
+    const wantV = tmp4.copy(at).sub(s.p).multiplyScalar(17); if (wantV.length() > 5) wantV.setLength(5); wantV.x += parts.pelvis.v.x; wantV.z += parts.pelvis.v.z;
+    tmp5.copy(s.com).sub(s.p); tmp6.crossVectors(wantW, tmp5).add(wantV).sub(s.v); const force = tmp6.multiplyScalar((s.mass * 0.45) / dt), most = (this.guarding ? 520 : 340) * str; force.y += s.mass * 9.81; if (force.length() > most) force.setLength(most);
+    const torque = s.inertiaMul(tmp5.copy(wantW).sub(s.w), tmp1).multiplyScalar(0.45 / dt), tm = (this.guarding ? 34 : 20) * str; if (torque.length() > tm) torque.setLength(tm);
+    s.v.addScaledVector(force, dt / s.mass); s.invInertiaMul(torque, tmp5); s.w.addScaledVector(tmp5, dt); s.writeVel(); chest.v.addScaledVector(force, (-0.5 * dt) / chest.mass);
+    twoBone(sh, tmp1.copy(s.p).lerp(at, 0.35), DIM.upperArm, DIM.foreArm, tmp2.set(o * 0.8, -0.9, 0.2).applyQuaternion(this.frameQ), false, qa, qb); const oUp = parts[o > 0 ? 'upperArmR' : 'upperArmL'], oFore = parts[o > 0 ? 'foreArmR' : 'foreArmL'], ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1);
+    if (oUp.chunk === 0) drive(oUp, qa, 26, 0.45, 800 * ot * dt, 0); if (oFore.chunk === 0) drive(oFore, qb, 26, 0.45, 900 * ot * dt, 0);
   }
 
   read() { for (const r of this.rig.list) r.read(); }

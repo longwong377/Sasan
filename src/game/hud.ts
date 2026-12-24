@@ -12,7 +12,7 @@ export function row(l: Line) { const li = document.createElement('li'); li.class
 export class Hud {
   tell = true; ledger: Line[] = []; private shown = ''; private ax = 0; private ay = 0; private callT = 0; private at = new THREE.Vector3(); private said = ''; private last = '';
   say(l: Line | null) {
-    if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 3) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 7000);
+    if (!l || !l.text) return; this.ledger.push(l); const ol = $('log'); for (const o of ol.children) o.classList.add('old'); const li = row(l); ol.append(li); while (ol.children.length > 2) ol.firstChild!.remove(); setTimeout(() => li.classList.add('gone'), 4200);
   }
   call(t: string, ms: number) { const c = $('call'); c.textContent = t; c.classList.add('on'); clearTimeout(this.callT); this.callT = window.setTimeout(() => c.classList.remove('on'), ms); }
   clear() { this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
@@ -25,7 +25,7 @@ export class Hud {
     if (over) { $('breath').classList.remove('on'); this.prompt(''); return; }
     const st = me.stamina, br = $('breath'); br.classList.toggle('on', st < 0.75); br.classList.toggle('low', st < 0.3); (br.firstElementChild as HTMLElement).style.transform = `scaleX(${st.toFixed(3)})`;
     this.reticle(me, foe, input, cam, dt);
-    const near = w.weapons.some((k) => k.holder < 0 && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
+    const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
     this.prompt(me.fin || !me.able ? '' : me.prey ? `E|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? 'F|kick free' : me.holding ? 'E|throw him down' : !me.weapon ? (near ? 'Hold E|take up the weapon' : 'G|seize him bare-handed') : '');
   }
   private reticle(me: Fighter, foe: Fighter | null, input: Input, cam: THREE.Camera, dt: number) {

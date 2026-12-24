@@ -9,7 +9,7 @@ export type Zone = 'blade' | 'tip' | 'head' | 'haft' | 'guard' | 'pommel';
 
 export interface Piece {
   zone: Zone;
-  kind: 'box' | 'cylinder' | 'sphere';
+  kind: 'box' | 'cylinder' | 'sphere' | 'disc';
   /** Half extents (box), or [radius, halfHeight, radius] for a cylinder/sphere. Collision size. */
   half: [number, number, number];
   y: number;
@@ -35,6 +35,8 @@ export interface WeaponDef {
   single?: boolean;
   /** How readily its owner thrusts rather than swings, 0..1. */
   thrusty?: number;
+  /** Held in the off hand, face toward local -Z. `boards`: joules it takes before it comes apart. */
+  shield?: { r: number; boards: number };
 }
 
 export const SASANIAN_SWORD: WeaponDef = {
@@ -108,7 +110,14 @@ export const DAGGER: WeaponDef = {
   ],
 };
 
-export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER].map((w) => [w.id, w]));
+const shield = (id: string, name: string, r: number, mass: number, boards: number): WeaponDef => ({
+  id, name, length: r, sharp: false, canThrust: false, edge: [0, 0], shield: { r, boards },
+  pieces: [{ zone: 'guard', kind: 'disc', half: [r, 0.009, r], y: 0, z: -0.05, mass: mass * 0.8 }, { zone: 'guard', kind: 'sphere', half: [0.062, 0.062, 0.062], y: 0, z: -0.058, mass: mass * 0.2 }],
+});
+/** Small, light and quick; and the big Roman boards. */
+export const PERSIAN_SHIELD = shield('shield', 'Shield', 0.29, 2.6, 620), ROMAN_SHIELD = shield('scutum', 'Round shield', 0.4, 4.6, 900);
+
+export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([PERSIAN_SHIELD, ROMAN_SHIELD, SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER].map((w) => [w.id, w]));
 
 export interface WeaponStats {
   mass: number;

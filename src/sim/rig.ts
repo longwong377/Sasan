@@ -385,14 +385,17 @@ export class Weapon extends Rigid {
   /** Buried in someone: the constraint holding it there. */
   private stuck: JoltNS.Constraint | null = null; stuckIn: Rigid | null = null;
   private grip: JoltNS.Constraint | null = null;
+  /** What a shield can still take, in joules. */
+  boards: number; get broken() { return !!this.def.shield && this.boards <= 0; }
   constructor(private ctx: PhysCtx, readonly def: WeaponDef, readonly looseGroup: number, p: Vector3, q: Quaternion) {
     const cs = new J.StaticCompoundShapeSettings();
     const id = new J.Quat(0, 0, 0, 1);
-    for (const pc of def.pieces) cs.AddShapeShapeSettings(new J.Vec3(pc.x ?? 0, pc.y, pc.z ?? 0), id, pieceShape(pc), 0);
+    const flat = new J.Quat(Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+    for (const pc of def.pieces) cs.AddShapeShapeSettings(new J.Vec3(pc.x ?? 0, pc.y, pc.z ?? 0), pc.kind === 'disc' ? flat : id, pieceShape(pc), 0);
     const st = weaponStats(def), res = cs.Create(); if (res.HasError()) throw new Error(res.GetError().c_str());
     super(makeBody(ctx, res.Get(), p, q, Layer.DEBRIS, st.mass, looseGroup, WEAPON_SUBGROUP, 0.35, 0.18), st.mass);
     this.body.SetUseManifoldReduction(true);
-    this.stats = st;
+    this.stats = st; this.boards = def.shield?.boards ?? 0;
   }
   attach(holder: number, group: number, fore: Rigid) {
     this.free(); this.holder = holder; this.flying = 0;
@@ -444,7 +447,7 @@ function pieceShape(p: Piece): JoltNS.ShapeSettings {
   const [a, b, c] = p.half;
   let s: JoltNS.ConvexShapeSettings, vol: number;
   if (p.kind === 'box') { s = new J.BoxShapeSettings(new J.Vec3(a, b, c), 0.004); vol = 8 * a * b * c; }
-  else if (p.kind === 'cylinder') { s = new J.CylinderShapeSettings(b, a, 0.005); vol = Math.PI * a * a * 2 * b; }
+  else if (p.kind === 'cylinder' || p.kind === 'disc') { s = new J.CylinderShapeSettings(b, a, 0.005); vol = Math.PI * a * a * 2 * b; }
   else { s = new J.SphereShapeSettings(a); vol = (4 / 3) * Math.PI * a ** 3; }
   s.mDensity = p.mass / vol;
   return s;

@@ -45,7 +45,7 @@ export class Dummy implements Mind {
 
     if (this.drill === 'guard') { i.guard = true; [i.guardX, i.guardY] = GUARD_LINES[this.line].guard; }
     if (attacking) {
-      const inReach = d < 0.52 + me.weapon.def.length + 0.12 && Math.abs(wrap(i.yaw - me.heading)) < 0.3;
+      const inReach = d < 0.52 + me.weapon.def.length + 0.3 && Math.abs(wrap(i.yaw - me.heading)) < 0.3;
       // Only swings at someone in reach who has recovered. Step back and it waits.
       if (me.phase === 'ready') {
         if (inReach && foe.phase !== 'stunned') this.wait -= 1 / 240; else this.wait = Math.max(this.wait, 0.5);
@@ -56,14 +56,14 @@ export class Dummy implements Mind {
         }
       } else if (me.phase === 'windup' && me.phaseT < me.windupTime * 0.9) { i.attack = !this.now.thrust; i.thrust = this.now.thrust; }
       [i.dirX, i.dirY] = this.now.dir;
-      if (me.phase === 'windup' || me.phase === 'release') return i;
+      if (me.phase === 'windup' || me.phase === 'release') { if (d > 1.32) i.moveZ = 0.5; return i; }
     }
     // Drift back to its spot, but never by walking into the player.
     const hx = this.home.x - me.pos.x, hz = this.home.z - me.pos.z;
     if (Math.hypot(hx, hz) > 0.12) {
       const s = Math.sin(me.heading), c = Math.cos(me.heading), k = 2.2;
       i.moveX = Math.max(-0.8, Math.min(0.8, (hx * c - hz * s) * k));
-      i.moveZ = Math.max(-0.8, Math.min(d < 1.45 ? 0 : 0.8, (-hx * s - hz * c) * k));
+      i.moveZ = Math.max(-0.8, Math.min(d < 1.55 ? 0 : 0.8, (-hx * s - hz * c) * k));
     }
     return i;
   }

@@ -207,7 +207,7 @@ export class Figure {
   get head() { return this.pieces.get(0)!; }
 
   sync(alpha: number, dt: number) {
-    const w = this.f.weapon; if (w) this.lerp(w, alpha, this.wx);
+    const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b ? 1 : 0.35;
     for (const p of this.pieces.values()) {
       let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
       p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt);
@@ -217,11 +217,11 @@ export class Figure {
   private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }
   private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>; private here = {} as Record<PartName, boolean>;
   private seen: Provider = (n) => (this.here[n] ? this.xf[n] : null);
-  private wx: Xf = { p: new V(), q: new Q() };
+  private wx: Xf = { p: new V(), q: new Q() }; private bx: Xf = { p: new V(), q: new Q() };
   /** The weapon hand: thumb side toward the blade, knuckles in line with the edge. */
   private hold = (right: boolean, fore: Xf, out: THREE.Quaternion) => {
-    if (!this.f.weapon || (this.f.side > 0) !== right) return false;
-    const y = t3.set(1, 0, 0).applyQuaternion(this.wx.q), z = a3.set(0, -1, 0).applyQuaternion(this.wx.q); // hand z = away from the blade
+    const main = (this.f.side > 0) === right, x = main ? this.wx : this.bx; if (main ? !this.f.weapon : !this.f.shield) return false;
+    const y = main ? t3.set(1, 0, 0) : t3.set(0, 0, 1), z = a3.set(0, -1, 0).applyQuaternion(x.q); y.applyQuaternion(x.q); // hand z = away from the blade
     if (y.dot(t2.set(0, 1, 0).applyQuaternion(fore.q)) < 0) y.negate();
     out.setFromRotationMatrix(mm.makeBasis(a2.crossVectors(y, z), y, z)); return true;
   };

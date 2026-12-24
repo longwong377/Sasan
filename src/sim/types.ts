@@ -70,9 +70,10 @@ export type SimEvent =
   | { type: 'jump'; who: number } | { type: 'land'; who: number; hard: number }
   | { type: 'finish'; who: number; foe: number; kind: FinishKind }
   | {
-      type: 'clash'; a: number; b: number; defender: number; speed: number; energy: number; pos: Vec; heavy: boolean;
-      result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch';
+      type: 'clash'; a: number; b: number; defender: number; speed: number; energy: number; pos: Vec; heavy: boolean; /** A shield took it. */ wood?: boolean;
+      result: 'parry' | 'perfect' | 'weak' | 'glance' | 'bind' | 'counter' | 'touch' | 'shield';
     }
+  | { type: 'split'; who: number; pos: Vec }
   | { type: 'kick'; who: number; landed: boolean; shove: boolean }
   | { type: 'feint'; who: number }
   | { type: 'step'; who: number; pos: Vec }

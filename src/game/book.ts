@@ -36,7 +36,7 @@ export class Book {
   /** What he is, has, and suffers. */
   private self(r: Run) {
     const h = r.hero, a = arms(r), dl = el('dl'), add = (k: string, v: string) => dl.append(el('dt', '', k), el('dd', '', v));
-    add('In hand', cap(WEAPON_NAMES[a.weapon]) + (h.heirloom ? `, ${h.heirloom}’s` : '')); if (a.spare.length) add('At the belt', a.spare.map((w) => cap(WEAPON_NAMES[w])).join(', '));
+    add('In hand', cap(WEAPON_NAMES[a.weapon]) + (h.heirloom ? `, ${h.heirloom}’s` : '')); if (h.shield) add('Shield', cap(WEAPON_NAMES[h.shield])); if (a.spare.length) add('At the belt', a.spare.map((w) => cap(WEAPON_NAMES[w])).join(', '));
     const worn = h.harness.filter((p) => ARMOUR_NAMES[p]).map((p) => ARMOUR_NAMES[p][0].toLowerCase()); add('Armour', cap(['helmet', worn.includes('mail coat') ? '' : 'padded coat', ...worn].filter(Boolean).join(', ')));
     const hurts = (Object.entries(h.hurt) as [PartName, number][]).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([p, w]) => `${PART_WORDS[p]} ${wound(w)}`); if (h.blood < 0.9) hurts.push(h.blood < 0.7 ? 'weak from lost blood' : 'a little pale'); add('Wounds', hurts.length ? cap(hurts.join(', ')) : 'None');
     if (r.sworn) add('Beside you', `${r.sworn.name}, whose life you spared. He will stand with you once, against more than one man.`);

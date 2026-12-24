@@ -97,6 +97,9 @@ def tone(name, p, n, ao, B=None):
     if name in ('gold', 'plume', 'bronze', 'silver'):
         base = {'gold': GOLD, 'plume': GOLD, 'bronze': BRONZE * 1.15, 'silver': SILVER}[name]; f = (lambda q: feather(np.arctan2(q[:, 0], q[:, 2]) * .0140, q[:, 1], .0062, .0066) * .62) if name == 'plume' else None; h = bump(p, n, f, .00035) if f else bump(p, n, lambda q: .00006 * fbm(q, 240, 2, 7)); hv = np.clip(f(p) / .0007, 0, 1) if f else o; c = C(base) * (1 + .10 * g)[:, None] * (.42 + .58 * hv)[:, None]; return mix(c, C(dirt), dark * .85), np.clip(1 - dark * .5, 0, 1), np.clip(.27 + .08 * fine + .28 * dark + .1 * (1 - hv), .14, 1), h
     if name == 'iron': k = fbm(p, 95, 3, 21); c = C(IRON * .92) * (1 + .16 * k)[:, None]; c = mix(c, C((.13, .06, .03)), step(.25, .7, fbm(p, 70, 4, 22)) * .45); hi = np.clip(1.15 - ao, 0, .3); return mix(c, C(dirt), dark * .8), np.clip(1 - dark * .4, 0, 1), np.clip(.42 + .12 * k + .25 * dark - hi, .2, 1), bump(p, n, lambda q: .00035 * fbm(q, 85, 2, 5) + .00006 * fbm(q, 420, 2, 6))
+    if name == 'boards':                                    # painted hide over wood; the paint is worn through at the edge
+        c, wear = B.design(p); f = fbm(p * [1, .25, 1], 160, 3, 40); w = np.clip(step(.35, .8, fbm(p, 34, 4, 41) + .25 * f + wear), 0, 1); base = C((.115, .062, .030)) * (1.2 + .5 * f)[:, None]; c = mix(c * (1 + .14 * g)[:, None], base, w * .85); cut = np.exp(-(ridge(p * [1, .5, 1], 21, 2, 44) / .035) ** 2) * .5
+        return mix(c, C(dirt), np.clip(dark * .45 + .25 * cut, 0, 1)), o * 0, np.clip(.62 + .15 * w + .1 * g, 0, 1), bump(p, n, lambda q: .00022 * fbm(q * [1, .25, 1], 160, 3, 40) + .00012 * fbm(q, 700, 1, 42))
     if name == 'garnet': return C(GARNET) * (1 + .25 * g)[:, None], o * 0, o * .06, n
     if name == 'eye': return C((.02, .012, .01)), o * 0, o * .1, n
     if name == 'wood': r = ridge(p * [1, .07, 1], 330, 3, 31); a = fbm(p * [1, .12, 1], 90, 3, 32); c = C(WOOD) * (1.25 + .55 * a + .35 * r)[:, None]; return mix(c, C(dirt), dark * .6), o * 0, np.clip(.52 - .10 * r + .15 * dark, .3, 1), bump(p, n, lambda q: .00010 * ridge(q * [1, .07, 1], 330, 2, 31))
@@ -176,6 +179,31 @@ def spear():
     """A short heavy javelin: stab with it, or throw it."""
     def fn(x, y, z): r = np.sqrt(x * x + z * z + 1e-12); s = np.maximum(r - np.interp(np.clip(y, .60, .72), [.60, .72], [.0150, .0078]), np.maximum(.598 - y, y - .73)); return {'iron': s, 'bronze': np.minimum(np.sqrt((r - .0148) ** 2 + (y - .604) ** 2), np.sqrt((r - .0128) ** 2 + (y - .640) ** 2)) - .0028}
     w = lambda y: .0040 + .0165 * np.maximum(np.sin(np.clip((y - .705) / .175, 0, 1) ** .62 * np.pi), 0) ** .9; forge('spear', [Tube(-.62, -.10, lambda y: .0115 + 0 * y, 'wood', 5), Tube(-.10, .11, lambda y: .0127 + 0 * y, 'hide', 5, 10, 1.6), Tube(.11, .61, lambda y: .0115 + 0 * y, 'wood', 5), butt(-.625, .0130), Blade(.708, .886, lambda y: np.where(y > .884, 1e-5, w(y)), lerp([.70, .88], [.0062, .0022]), 14, (0, 0, 0), 1.5), Clump((-.019, .019), (.594, .735), (-.019, .019), .0011, 260, fn, 1.4)], 1024, 256)
+RED, CREAM, BLUE, OCHRE, INK = (np.array(c, float) for c in ((.33, .028, .020), (.62, .52, .36), (.030, .075, .16), (.46, .23, .045), (.022, .017, .016)))
+def persian_face(R):
+    def f(p):
+        r = np.hypot(p[:, 0], p[:, 1]) / R; a = np.arctan2(p[:, 0], p[:, 1]); c = np.repeat(RED[None], len(p), 0); put = lambda c, m, k: mix(c, np.repeat(k[None], len(p), 0), np.clip(m, 0, 1))
+        band = step(.70, .715, r) * step(.905, .89, r); c = put(c, band, BLUE); t = (a / (2 * np.pi) * 28) % 1 - .5; d = np.hypot(t * 2 * np.pi * .802 / 28, r - .802); c = put(c, step(.074, .066, d), CREAM); c = put(c, step(.030, .024, d), RED)
+        c = put(c, step(.010, .005, np.abs(r - .705)) + step(.010, .005, np.abs(r - .90)), OCHRE); q = np.abs(np.cos(a * 4)); leaf = step(.62, .60, r / (.36 + .64 * q ** .55)) ; c = put(c, leaf * step(.20, .22, r), CREAM); inner = step(.52, .50, r / (.30 + .70 * q ** .8)); c = put(c, inner * step(.20, .22, r), OCHRE); vein = step(.10, .05, np.abs(np.sin(a * 4)) * r) * step(.24, .27, r) * step(.50, .47, r); c = put(c, vein * .9, RED)
+        return c, step(.90, 1.0, r) * .3 - .12
+    return f
+def roman_face(R):
+    def f(p):
+        r = np.hypot(p[:, 0], p[:, 1]) / R; a = np.arctan2(p[:, 0], p[:, 1]); c = np.repeat(CREAM[None], len(p), 0); put = lambda c, m, k: mix(c, np.repeat(k[None], len(p), 0), np.clip(m, 0, 1))
+        c = put(c, step(.80, .815, r), RED); c = put(c, step(.012, .006, np.abs(r - .80)), INK); ray = ((a / (2 * np.pi) * 8 + .5) % 1 - .5) * 2; w = .55 * np.clip((r - .22) / .56, 0, 1); c = put(c, step(.02, .0, np.abs(ray) - w * (1 - np.clip((r - .22) / .56, 0, 1)) * 2.0) * step(.24, .26, r) * step(.79, .77, r), BLUE); c = put(c, step(.33, .315, r), RED); c = put(c, step(.012, .006, np.abs(r - .325)), INK)
+        return c, step(.90, 1.0, r) * .3 - .10
+    return f
+def board(name, R, dome, face, boss=.066):
+    """A round shield: painted hide over boards, metal rim and boss, a bar to hold behind it. The face looks along -z."""
+    def fn(x, y, z):
+        r = np.sqrt(x * x + y * y + 1e-12); mid = -.052 + dome * (r / R) ** 2; plate = np.maximum(np.abs(z - mid) - .0050, r - R); a = np.arctan2(x, y); rim = np.sqrt((r - R) ** 2 + (z - mid) ** 2) - .0078; k = R * .955
+        n = 18; t = (np.floor(a / (2 * np.pi) * n) + .5) / n * 2 * np.pi; rivet = np.sqrt((x - np.sin(t) * k) ** 2 + (y - np.cos(t) * k) ** 2 + ((z - mid + .006) * 1.4) ** 2) - .0058
+        dome_ = np.maximum(np.abs(np.sqrt(x * x + y * y + (z + .036) ** 2 * 1.5) - boss * .92) - .0030, z + .048); fl = np.maximum(np.abs(z + .0585 - dome * (r / R) ** 2) - .0022, r - boss * 1.38); fl = np.maximum(fl, boss * .8 - r); tip = np.sqrt(x * x + y * y + ((z + .1065) / 1.3) ** 2) - .0105
+        bar = np.maximum(np.sqrt((x / 1.0) ** 2 + (z * 1.25) ** 2) - .0125 - .002 * np.cos(y * 60), np.abs(y) - .058); foot = np.minimum(slab(x, np.abs(y) - .064, z + .018, .016, .012, .030, .004), slab(x, np.abs(y) - .10, z + .040, .020, .040, .004, .002))
+        return {'boards': plate, 'iron': np.minimum(rim, np.minimum(rivet, fl)), 'gold': np.minimum(dome_, tip), 'hide': bar, 'wood': foot}
+    c = Clump((-R - .012, R + .012), (-R - .012, R + .012), (-.125, .020), .0024, 2600, fn, 1.0, label=lambda v, f: np.where(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])[:, 2] < 0, 0, 1)); c.design = face(R); forge(name, [c], 1024, 1024)
+def shield(): board('shield', .29, .030, persian_face)
+def scutum(): board('scutum', .40, .045, roman_face, .078)
 if __name__ == '__main__':
     t = time.time()
-    for n in sys.argv[1:] or ['sword', 'spathion', 'mace', 'oxmace', 'axe', 'spear', 'dagger']: globals()[n](); print(f'{time.time() - t:.1f}s', flush=True)
+    for n in sys.argv[1:] or ['sword', 'spathion', 'mace', 'oxmace', 'axe', 'spear', 'dagger', 'shield', 'scutum']: globals()[n](); print(f'{time.time() - t:.1f}s', flush=True)

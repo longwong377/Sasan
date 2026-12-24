@@ -18,7 +18,7 @@ import type { Sound } from './audio';
 import { gore, type View } from './view';
 import { cap, describe, describeClash } from './words';
 
-export interface Man { name: string; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
+export interface Man { name: string; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; might?: number; team?: number; x?: number; z?: number; yaw?: number }
 export interface Plan { mode: 'demo' | 'drill' | 'fight'; place: PlaceId; men: Man[]; gap?: number; opening?: string; /** Time slows by this much when a foe strikes at you. */ sight?: number }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
 export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean }
@@ -31,7 +31,7 @@ export class Match {
 
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
-    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw })), plan.gap ?? 4.4);
+    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, x: m.x, z: m.z, yaw: m.yaw })), plan.gap ?? 4.4);
     await Promise.all([t.view.enter(plan.place), t.view.prepare(kits, [...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => m.spare ?? [])])]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (i === 0 && plan.mode !== 'demo' ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }
@@ -64,13 +64,14 @@ export class Match {
     switch (e.type) {
       case 'clash': {
         if (e.result === 'bind') { line(describeClash(e, 0, this.name)); break; }
-        const p = Math.min(1, e.energy / 30 + e.speed / 60); sound.clash(e.pos, p, e.heavy, e.result === 'glance'); line(describeClash(e, 0, this.name)); if (e.a === 0 || e.b === 0) { eye.jolt(p * 0.35); if (e.result === 'perfect') this.slow(0.25, 0.07); } break;
+        const p = Math.min(1, e.energy / 30 + e.speed / 60); sound.clash(e.pos, p, e.heavy, e.result === 'glance', e.wood); line(describeClash(e, 0, this.name)); if (e.a === 0 || e.b === 0) { eye.jolt(p * 0.35); if (e.result === 'perfect') this.slow(0.25, 0.07); } break;
       }
       case 'hit': {
         if (e.victim === 0 && e.attacker > 0) this.killer = e.attacker;
         const pw = POWER[e.severity], mine = e.victim === 0 || e.attacker === 0, metal = e.met.some((m) => !['cloth', 'leather'].includes(m.word)); if (metal) sound.armour(e.pos, Math.min(1, e.energy / 160), e.met.some((m) => m.word === 'helmet')); if (!metal || (e.gash?.depth ?? 0) > 0.004 || e.kind === 'blunt') sound.flesh(e.pos, pw, e.kind === 'blunt' || e.kind === 'flat');
         if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (mine) eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); if (mine && e.severity === 'deep') this.slow(0.3, 0.05); if (mine && (e.severity === 'ruined' || e.severity === 'fatal')) this.slow(0.2, 0.16); break;
       }
+      case 'split': sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.6); break;
       case 'sever': sound.chop(w.fighters[e.who].pos); line(describe(e, 0, this.name)); if (e.who === 0 || e.by === 0) this.slow(0.16, 0.3); break;
       case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;
       case 'ward': { const f = w.fighters[e.who]; sound.blaze(f.pos); eye.jolt(1); this.slow(0.2, 0.5); if (!this.demo) { hud.call(e.who ? 'He will not die' : 'The fire does not burn you', 2200); hud.say({ tone: e.who ? 'bad' : 'good', text: e.who ? `${cap(this.name(e.who))} stands up again` : 'Siyavash’s fire', detail: `That should have been the end: ${e.cause}` }); } break; }

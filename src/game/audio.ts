@@ -40,8 +40,10 @@ export class Sound {
     const c = this.ctx!, t = c.currentTime + wait, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
     a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(a).connect(to); o.start(t); o.stop(t + len + 0.02);
   }
-  clash(p: P, power: number, heavy: boolean, glance: boolean) {
-    if (!this.ctx) return; const n = this.chain(p, 0.12 + 0.5 * Math.min(1, power)), base = (heavy ? 470 : 860) * rnd(0.85, 1.2);
+  /** Iron into painted boards. */
+  private boards(p: P, power: number, heavy: boolean) { const n = this.chain(p, 0.3 + 0.7 * Math.min(1, power)), f = (heavy ? 118 : 165) * rnd(0.88, 1.15); [1, 1.59, 2.14, 2.92].forEach((m, i) => this.tone(n, f * m, f * m * 0.8, 0.9 / (1 + i * 0.8), 0.13 / (1 + i * 0.35), i ? 'triangle' : 'sine')); this.burst(n, 'lowpass', 900, 0.8, 1, 0.07); this.burst(n, 'bandpass', 2100, 2, 0.4, 0.03); if (power > 0.6) this.crack(n); }
+  clash(p: P, power: number, heavy: boolean, glance: boolean, wood = false) {
+    if (!this.ctx) return; if (wood) { this.boards(p, power, heavy); return; } const n = this.chain(p, 0.12 + 0.5 * Math.min(1, power)), base = (heavy ? 470 : 860) * rnd(0.85, 1.2);
     // Struck bars ring at uneven multiples, which is what makes steel sound like steel.
     [1, 2.76, 5.4, 8.93, 1.52, 4.1].forEach((m, i) => this.tone(n, base * m, base * m * 0.997, 0.34 / (1 + i * 0.7), (glance ? 0.6 : 0.26) + rnd(0, 0.5) / (1 + i)));
     this.burst(n, 'highpass', 2600, 0.5, 0.75, 0.035); if (glance) this.burst(n, 'bandpass', 5200, 2.5, 0.5, 0.24, 0.01, 2600); else this.burst(n, 'bandpass', 1100, 1, 0.5, 0.05); if (heavy) this.tone(n, 130, 60, 0.6, 0.12);

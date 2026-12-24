@@ -32,13 +32,13 @@ export const BOONS: Boon[] = [
 export const boon = (id: string) => BOONS.find((b) => b.id === id)!;
 
 // ------------------------------------------------------------------ who is on the road
-export interface Foe { title: string; kit: string; weapon: string; spare?: string[]; bot: BotName; might?: number; gifts?: Partial<Gifts>; names: string[]; about: string }
+export interface Foe { title: string; kit: string; weapon: string; spare?: string[]; shield?: string; bot: BotName; might?: number; gifts?: Partial<Gifts>; names: string[]; about: string }
 export const FOES: Record<string, Foe> = {
   levy: { title: 'levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.92, names: ['Mahdad', 'Zadoy', 'Windad', 'Kardag', 'Burzoy'], about: 'Pressed into the king’s war and never paid. No armour, slow to read you.' },
   bully: { title: 'collector', kit: 'bully', weapon: 'axe', bot: 'novice', might: 1.06, names: ['Rashnen', 'Gurdag', 'Pusak'], about: 'Works for a moneylender. Strong, careless, and fond of the axe.' },
-  daylamite: { title: 'Daylamite', kit: 'daylamite', weapon: 'spear', spare: ['axe'], bot: 'soldier', might: 0.97, names: ['Shirzil', 'Gurgen', 'Harosindan', 'Lashkarwarz'], about: 'Hillman from the Caspian. Throws his javelin, then comes in with the axe.' },
+  daylamite: { title: 'Daylamite', kit: 'daylamite', weapon: 'spear', spare: ['axe'], shield: 'shield', bot: 'soldier', might: 0.97, names: ['Shirzil', 'Gurgen', 'Harosindan', 'Lashkarwarz'], about: 'Hillman from the Caspian. Throws his javelin, then comes in with the axe behind a painted shield.' },
   hephthalite: { title: 'Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman', names: ['Khingal', 'Mehama', 'Gatfar', 'Tirek'], about: 'A White Hun who sells his sword. Long scale coat, quick feet.' },
-  roman: { title: 'Roman', kit: 'boukellarios', weapon: 'spathion', bot: 'swordsman', names: ['Theodoros', 'Leontios', 'Sergios', 'Valentinos'], about: 'The war is over and he has not gone home. Parries, then answers.' },
+  roman: { title: 'Roman', kit: 'boukellarios', weapon: 'spathion', shield: 'scutum', bot: 'swordsman', names: ['Theodoros', 'Leontios', 'Sergios', 'Valentinos'], about: 'The war is over and he has not gone home. Keeps behind his round shield, then answers.' },
   karin: { title: 'savar of Karin', kit: 'karin', weapon: 'mace', spare: ['sasanian-sword'], bot: 'swordsman', might: 1.05, names: ['Zarmihr', 'Sukhra', 'Wistahm'], about: 'A horseman of a great house, on foot for once. Full harness, iron mace.' },
   mihran: { title: 'of the House of Mihran', kit: 'mihran', weapon: 'sasanian-sword', spare: ['dagger'], bot: 'master', might: 1.04, names: ['Siyavakhsh'], about: 'Grandson of the great Bahram Chobin. Feints, slips blows, finds the gaps.' },
   guard: { title: 'gyan-avspar', kit: 'guard', weapon: 'mace', bot: 'swordsman', might: 1.05, names: ['The first mask', 'The second mask', 'The third mask'], about: 'One of those who sold their lives to the king. Masked and gilded.' },
@@ -73,7 +73,7 @@ export const ROAD: Stop[] = [
 // ------------------------------------------------------------------ the family
 export interface Hero {
   name: string; kin: string;
-  harness: string[]; weapon: string; spare: string[];
+  harness: string[]; weapon: string; spare: string[]; shield?: string | null;
   /** Levels of each gift. */
   boons: Record<string, number>;
   hurt: Hurt; blood: number;
@@ -81,7 +81,7 @@ export interface Hero {
   heirloom: string | null;
 }
 export interface Gone { name: string; kin: string; stop: number; how: string; by: string; alive: boolean }
-export interface Spoil { id: string; title: string; text: string; kind: 'weapon' | 'armour' | 'rest'; what?: string }
+export interface Spoil { id: string; title: string; text: string; kind: 'weapon' | 'armour' | 'rest' | 'shield'; what?: string }
 export interface Run {
   v: 1; seed: number; /** How many times the house has reached the throne before. */ cycle: number; stop: number; hero: Hero; gone: Gone[]; heirs: number;
   /** Whoever took a weapon of the house, and with it whose. */
@@ -103,7 +103,7 @@ export const ARMOUR_NAMES: Record<string, [string, string]> = {
   vambraces: ['Splint vambraces', 'Iron bands to the wrist. Most men lose a hand first.'], greaves: ['Splint greaves', 'Iron bands from knee to ankle.'], aventail: ['Mail aventail', 'A curtain of rings around the neck.'],
 };
 const ALSO: Record<string, string[]> = { longcoat: ['cuirass', 'greaves'], neckmail: ['aventail'] };
-export const WEAPON_NAMES: Record<string, string> = { 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger' };
+export const WEAPON_NAMES: Record<string, string> = { shield: 'small shield', scutum: 'round shield', 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger' };
 
 const rngOf = (r: Run, salt: number): Rng => makeRng(r.seed * 7919 + r.stop * 131 + r.gone.length * 17 + salt);
 const pickFrom = <T>(a: readonly T[], g: Rng) => a[Math.floor(g() * a.length)];
@@ -162,6 +162,7 @@ export function won(r: Run, m: Meeting, foes: Opponent[], rep: Report) {
   for (const p of shuffle([...pool], g).slice(0, 2)) out.push({ id: 'a:' + p, kind: 'armour', what: p, title: ARMOUR_NAMES[p][0], text: ARMOUR_NAMES[p][1] });
   const w = shuffle([...new Set(foes.flatMap((f) => [f.weapon, ...(f.spare ?? [])]))].filter((q) => q !== h.weapon && !h.spare.includes(q) && q !== 'dagger'), g)[0];
   if (w) out.push({ id: 'w:' + w, kind: 'weapon', what: w, title: `His ${WEAPON_NAMES[w]}`, text: h.heirloom ? `You would hang up ${h.heirloom}’s weapon.` : `In place of your ${WEAPON_NAMES[h.weapon]}, which goes to the belt.` });
+  const sh = foes.map((f) => f.shield).find((q) => q && q !== h.shield); if (sh) out.push({ id: 's:' + sh, kind: 'shield', what: sh, title: `His ${WEAPON_NAMES[sh]}`, text: 'Covers your weapon-free side while you strike. Heavy blows and axes split it.' });
   const sore = Object.keys(h.hurt).length > 0 || h.blood < 0.95;
   out.push({ id: 'r', kind: 'rest', title: sore ? 'Stay and heal' : 'Stay a while', text: sore ? 'Leave the dead what they have. Your wounds close and your blood comes back.' : 'You take nothing. Someone will speak well of it.' });
   r.spoils = out; r.stage = 'spoils';
@@ -170,6 +171,7 @@ export function take(r: Run, id: string) {
   const s = r.spoils.find((q) => q.id === id), h = r.hero; if (!s) return;
   if (s.kind === 'armour') h.harness.push(s.what!);
   else if (s.kind === 'weapon') { const was = h.weapon; h.weapon = s.what!; h.heirloom = null; h.spare = [was, ...h.spare.filter((q) => q !== s.what && q !== was)].slice(0, 2); }
+  else if (s.kind === 'shield') h.shield = s.what!;
   if (s.kind === 'rest') mend(h, 0.08, 1); else mend(h, 0.5, 0.45);
   const g = rngOf(r, 90 + r.draw++), open = BOONS.filter((b) => (h.boons[b.id] ?? 0) < b.max && !(b.dark && r.stop < 1));
   // Gifts already held come up a little more often, so a man can grow in one direction.

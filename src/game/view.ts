@@ -35,6 +35,7 @@ class Trail {
 }
 
 const BREATH = new THREE.Color(0.62, 0.68, 0.78);
+const CHIP = new THREE.Color(0.34, 0.2, 0.1);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; figures: Figure[] = [];
@@ -120,6 +121,8 @@ export class View {
     for (let k = 0; k < 2 + n / 22; k++) this.motes.emit(at, { x: d.x * speed * 0.35 + rnd(0.35), y: d.y * speed * 0.3 + rnd(0.3) + 0.15, z: d.z * speed * 0.35 + rnd(0.35) }, this.place.look.mist, 0.09 + Math.random() * 0.1, 0.55, 0.35 + Math.random() * 0.3, 0.34, 4, -0.6);
   }
   dust(at: { x: number; y: number; z: number }, n: number, power = 1) { const l = this.place.look; for (let k = 0; k < n; k++) this.motes.emit({ x: at.x + rnd(0.12), y: at.y + 0.03, z: at.z + rnd(0.12) }, { x: rnd(0.7) * power, y: 0.12 + Math.random() * 0.4 * power, z: rnd(0.7) * power }, l.dust, 0.12, 0.42 * power, 0.7 + Math.random() * 0.7, l.dusty * Math.min(1, 0.5 + power * 0.5), 2.6, 0); }
+  /** Splinters of painted wood. */
+  private chips(at: { x: number; y: number; z: number }, n: number) { for (let k = 0; k < n; k++) this.motes.emit(at, { x: rnd(3), y: 0.6 + Math.random() * 2.4, z: rnd(3) }, CHIP, 0.018 + Math.random() * 0.02, 0.012, 0.5 + Math.random() * 0.5, 0.95, 0.8, -9); }
   private smear(who: number, k: number) { for (const [w, { arm }] of this.arms) if (w.holder === who || (w.thrower === who && w.flying > 0)) arm.smear(k); }
 
   on(e: SimEvent) {
@@ -143,7 +146,8 @@ export class View {
         const f = w.fighters[e.who].pos; for (let k = 0; k < 5; k++) this.sparks.burst({ x: f.x, y: 0.4 + k * 0.35, z: f.z }, 24, 5);
         if (this.fire) { this.fire.t = 1.5; this.fire.who = e.who; } break;
       }
-      case 'clash': if (e.result !== 'bind') this.sparks.burst(e.pos, Math.round(3 + 20 * Math.min(1, e.energy / 30 + e.speed / 60)), 2 + 2.6 * Math.min(1, e.energy / 40)); break;
+      case 'clash': if (e.wood) { this.dust(e.pos, 3, 0.4); this.chips(e.pos, 3 + Math.round(5 * Math.min(1, e.energy / 90))); } else if (e.result !== 'bind') this.sparks.burst(e.pos, Math.round(3 + 20 * Math.min(1, e.energy / 30 + e.speed / 60)), 2 + 2.6 * Math.min(1, e.energy / 40)); break;
+      case 'split': { this.chips(e.pos, 34); for (const [k, { arm }] of this.arms) if (k.broken) arm.mesh.visible = false; break; }
       case 'step': {
         const b = this.ground.at(e.pos.x, e.pos.z), was = this.feet.get(e.who) ?? 0, now = b > 0.35 ? 1 : was * 0.72, who = w.fighters[e.who]; this.feet.set(e.who, now);
         const y = who.heading, fx = -Math.sin(y), fz = -Math.cos(y); for (const s of [-0.055, 0.02, 0.085]) { this.ground.stamp(e.pos.x + fx * s, e.pos.z + fz * s, s < 0 ? 0.036 : 0.044, 0.75, 1, 0, 0, 0, 0.6); if (now > 0.16 && gore.on && b < 0.35) this.ground.stamp(e.pos.x + fx * s, e.pos.z + fz * s, 0.036, 0.5 * now); }

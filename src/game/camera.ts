@@ -9,7 +9,7 @@ export class Eye {
   readonly at = new V(0, 3, 6); readonly look = new V(0, 1.2, 0); private yaw = 0; private shake = 0; private want = new V(); private to = new V(); private rt = new V(); private fw = new V();
   /** Seen through the eyes of the man himself. */
   inside = false; private cine: { a: Fighter; b: Fighter; t: number; dur: number; side: number } | null = null; private bob = new V(); private rq = new THREE.Quaternion();
-  reach = 8.5;
+  reach = 8.5; private near = 0;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
   jolt(k: number) { this.shake = Math.max(this.shake, k); }
   reset(yaw = 0) { this.yaw = yaw; this.cine = null; this.shake = 0; }
@@ -36,9 +36,11 @@ export class Eye {
       // Eyes sit in the skull; most of its shaking is taken out, as the real eye does.
       this.bob.set(0, 0.012, -0.108).applyQuaternion(h.q).add(h.p); const look = this.rq.setFromEuler(E.set(input.pitch, this.yaw, 0)); this.to.set(0, 0, -1).applyQuaternion(look); this.at.lerp(this.bob, 1 - Math.exp(-26 * dt)); this.look.copy(this.at).add(this.to); this.finish(t, dt, 78); return;
     }
-    const duck = (a.pos.y - 0.91) * 0.7; this.want.copy(a.pos).addScaledVector(fw, -2.35).addScaledVector(rt, 0.92 + a.leanX * 0.2); this.want.y = 1.86 + duck - input.pitch * 0.9;
-    // Look at the enemy when facing him, so he sits near the middle and we stand to the left.
-    const d = input.lockOn && b ? Math.min(3.4, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 2.6; this.to.copy(a.pos).addScaledVector(fw, d).addScaledVector(rt, 0.14); this.to.y = 1.12 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 52);
+    // Step out to the side as the two men close, so neither hides the other: we on the left, he on the right.
+    const duck = (a.pos.y - 0.91) * 0.7, d = input.lockOn && b ? Math.min(4.2, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 4.2;
+    this.near += ((input.lockOn && b?.alive ? 1 - Math.min(1, Math.max(0, (d - 1.5) / 2.4)) : 0) - this.near) * (1 - Math.exp(-3.2 * dt)); const k = this.near * this.near * (3 - 2 * this.near), side = 0.3 + 0.42 * k, R = 2.6 + 0.02 * k;
+    this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2); this.want.y = 1.84 + 0.06 * k + duck - input.pitch * 0.9;
+    const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, 0.16 + 0.12 * k); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50);
   }
   private place(p: THREE.Vector3, look: THREE.Vector3, k: number, dt: number, t: number, fov: number) {
     const lim = this.reach; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); const e = 1 - Math.exp(-k * dt); this.at.lerp(p, e); this.look.lerp(look, e); this.finish(t, dt, fov);
