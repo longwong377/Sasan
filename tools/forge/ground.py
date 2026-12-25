@@ -37,10 +37,22 @@ def rock(n=2048):
     run = st(.2, 1.7, cloud(n, 114, 10, 260, 1.4, 0, .10)) * st(-1, 1, cloud(n, 115, 3, 12)); c = c * (1 - .48 * run)[..., None]; spots = cloud(n, 116, 40, 420, 1.3) + .9 * cloud(n, 117, 4, 16) ; li = st(1.55, 1.95, spots) * st(.45, .8, ao); c = mix(c, flat(n, (.40, .405, .315)) * (1 + .16 * fine)[..., None], li * .65); li2 = st(1.7, 2.0, cloud(n, 118, 50, 420, 1.3) + .8 * cloud(n, 119, 4, 16)) * st(.5, .8, ao); c = mix(c, flat(n, (.40, .245, .070)), li2 * .6)
     save('rock', h, mm, crisp(c, h, mm, .25) * (ao ** .9 * .60 + .40)[..., None], ao)
 
+def tracks(h, mm, seed, walks, deep=30):
+    """Boots go through: heel and sole sunk with steep walls, the snow pushed up round the rim and kicked forward at the toe. Everything wraps round the tile."""
+    n = len(h); r = np.random.default_rng(seed); px = n / mm; R = int(260 * px); g = np.mgrid[-R:R, -R:R].astype(np.float32) / px; low = np.zeros_like(h); up = np.zeros_like(h)
+    for x, y, way, steps in walks:
+        for k in range(steps):
+            a = way + r.normal(0, .10); x += np.cos(way) * r.uniform(620, 760); y += np.sin(way) * r.uniform(620, 760); way += r.normal(0, .10); side = 1 if k % 2 else -1; cx, cy = x - np.sin(way) * side * 95, y + np.cos(way) * side * 95; u = g[1] * np.cos(a) + g[0] * np.sin(a); v = -g[1] * np.sin(a) + g[0] * np.cos(a); wob = 6 * np.sin(u * .035 + k) + 5 * np.sin(v * .06 + 2 * k)
+            sole = np.hypot((u - 48) / 1.75, v + 4 * side) - 46; heel = np.hypot((u + 88) / 1.12, v) - 36; d = np.minimum(np.minimum(sole, heel), np.maximum(np.abs(v) - 30, np.abs(u + 20) - 80)) + wob * .8; dd = deep * r.uniform(.6, 1.15); hole = dd * st(7, -9, d) * (1 - .22 * st(-60, 110, u)); rim = dd * .34 * np.exp(-((d - 16) / 15) ** 2) * (1 + .9 * st(60, 170, u))
+            iy, ix = (np.arange(-R, R) + int(cy * px)) % n, (np.arange(-R, R) + int(cx * px)) % n; q = np.ix_(iy, ix); low[q] = np.maximum(low[q], hole); up[q] = np.maximum(up[q], rim)
+    return low, up * (low < 2)
 def snow(n=2048):
-    """Old snow: wind has carved it, sun has crusted it, straw and grit show where it lies thin."""
-    mm = 4000; a = cloud(n, 81, 3, 30, 2.2); w = cloud(n, 82, 4, 60, 2.8, -24, .45); ax = np.mgrid[0:n, 0:n][1]; s = warp(w, 14 * a, 6 * a); sas = np.maximum(s, -.4) ** 1; h = a * 26 + sas * 4.2 - 3 * st(.0, 1.2, np.roll(sas, 9, 1) - sas) + cloud(n, 83, 40, 500, 1.7) * 1.5 + cloud(n, 84, 400, None, .4) * .7; H, I, k, P = stones(h, mm, 85, [(5200, 3, 9), (700, 9, 26)], st(.9, 2., -a), (.4, .7), (.1, .5), (1, 1.5)); lump = (I >= 0).astype(np.float32); ao = shade(H, mm)
-    c = mix(flat(n, (.60, .665, .775)), flat(n, (.865, .885, .915)), st(-1.4, 1.2, s + .4 * a)) * (1 + .018 * cloud(n, 86, 200))[..., None]; c = c * (ao ** .7 * .30 + .70)[..., None]; S, J, W, k = blades(H, mm, 87, 2600, (15, 90), (1.6, 3.), st(1., 2.2, -a + .5 * cloud(n, 88, 4, 40)), None, (2, 9)); on = (J >= 0).astype(np.float32); c = mix(c, flat(n, (.30, .235, .135)), on * .8); save('snow', S, mm, c, None)
+    """Old snow: long drifts with one steep side, a crust the sun has made and the frost has cracked, the boots of everybody who came to the fire."""
+    mm = 4000; a = cloud(n, 81, 1, 7, 2.6); y, x = np.mgrid[0:n, 0:n] / n; bend = .055 * cloud(n, 82, 2, 9, 2.6) + .010 * cloud(n, 79, 8, 40, 2.2); f = ((x + 3 * y) * 2 + bend * 6) % 1; f2 = ((2 * x + 7 * y) * 1 + bend * 9 + .3) % 1; carve = lambda f: st(0, .78, f) * st(1, .84, f); here = st(-.7, .9, cloud(n, 78, 2, 10, 2.2)); W = carve(f) * here * 26 + carve(f2) * 9 * (1 - here * .5)
+    low, up = tracks(a, mm, 80, [(300, 900, .35, 6), (3300, 2500, 3.5, 6), (1500, 3300, -1.2, 6), (2600, 200, 1.9, 5), (900, 2100, 2.7, 4)]); d, e, i, k = cells(n, 17, 17, 77, .95, .35); slab = st(.1, 1.1, cloud(n, 76, 3, 14, 2.)) * st(4, 0, low); crust = G(slab * 6 * st(-.1, .1, cloud(n, 75, 7, 40, 2.)), 2.2)
+    crumb = cloud(n, 83, 60, 700, 1.5); h = G(a * 24 + W, 3) + crust + up * (1 + .28 * crumb) + low * -1 * (1 - .05 * crumb) + crumb * .75 + cloud(n, 84, 420, None, .4) * .35; H, I, k2, P = stones(h, mm, 85, [(4200, 3, 9), (420, 9, 24)], np.clip(st(.4, 2.2, up / 5) + .06, 0, 1), (.4, .7), (.1, .5), (1, 1.5)); ao = shade(H, mm)
+    c = mix(flat(n, (.70, .755, .84)), flat(n, (.875, .890, .915)), np.clip(st(-1.6, 1.4, a) * .5 + W / 60 + .22, 0, 1)); c = mix(c, flat(n, (.58, .655, .775)), st(4, 26, low) * .75) * (1 + .014 * crumb + .012 * cloud(n, 86, 200))[..., None]; c = c * (ao ** .8 * .42 + .58)[..., None]
+    grit = st(1., 2.4, cloud(n, 88, 4, 40) + .8 * st(4, 20, low)); S, J, w, k = blades(H, mm, 87, 1500, (12, 80), (1.4, 2.8), grit, None, (1, 6)); on = (J >= 0).astype(np.float32); c = mix(c, flat(n, (.30, .235, .135)), on * .75); save('snow', S, mm, c, None)
 
 ALL = ['earth', 'steppe', 'rock', 'snow']
 if __name__ == '__main__':
