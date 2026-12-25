@@ -129,7 +129,7 @@ export class Motes {
     const g = new THREE.PlaneGeometry(1, 1); this.info = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.info.setUsage(THREE.DynamicDrawUsage); g.setAttribute('info', this.info);
     const seed = new Float32Array(n); for (let k = 0; k < n; k++) seed[k] = Math.random() * 40; g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 1));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), I: any = varying(attribute('info', 'vec4'), 'v_info'), S: any = varying(attribute('seed', 'float'), 'v_seed'), q: any = uv().sub(0.5).mul(2);
-    const n1: any = mx_noise_float(vec3(q.mul(1.4), S)), n2: any = mx_noise_float(vec3(q.mul(3.4), S.add(7))); m.colorNode = I.rgb; m.opacityNode = smoothstep(1, 0.1, q.length().add(n1.mul(0.45))).mul(smoothstep(1, 0.72, q.length())).mul(n2.mul(0.5).add(0.75)).mul(I.a).mul(smoothstep(0.5, 1.7, (positionView as any).length()));
+    const n1: any = mx_noise_float(vec3(q.mul(1.4), S)), n2: any = mx_noise_float(vec3(q.mul(3.4), S.add(7))); m.colorNode = I.rgb; m.opacityNode = smoothstep(1, 0.1, q.length().add(n1.mul(0.45))).mul(smoothstep(1, 0.72, q.length())).mul(n2.mul(0.5).add(0.75)).mul(I.a).mul(smoothstep(1.4, 3.6, (positionView as any).length()));
     this.mesh = new THREE.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     for (let k = 0; k < n; k++) { this.s.push({ p: new V(), v: new V(), size: 0, grow: 0, life: 0, full: 1, a: 0, drag: 1, rise: 0, spin: 0 }); this.mesh.setMatrixAt(k, M.makeScale(0, 0, 0)); }
   }

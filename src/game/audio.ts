@@ -115,6 +115,9 @@ export class Sound {
   trumpet(p: P, k: number) { if (this.ctx && this.may(901, 0.6)) this.play('trumpet', p, 1.0 * k, { rate: 0.8 + 0.2 * k }); }
   /** Tons of flesh or timber hitting the ground. */
   crash(p: P) { this.play('crash', p, 1.3); }
+  /** The weather: how hard it rains, and thunder some seconds after its flash. */
+  rain(k: number) { if (this.ctx) this.bed('rain', k * 0.42); }
+  thunder(near: number, wait: number) { if (!this.ctx) return; const t = this.takes.get('thunder'); if (!t?.length) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = t[near > 0.6 ? 0 : 1 + Math.floor(Math.random() * (t.length - 1))] ?? t[0]; s.playbackRate.value = 0.85 + Math.random() * 0.25; g.gain.value = 0.35 + 0.75 * near; s.connect(g).connect(this.sfx); s.start(c.currentTime + wait); }
   /** Something heavy coming down out of the sky. */
   whistle(p: P, t: number) { this.thud({ ...p, y: 1 }, 0.2); this.play('falling', p, 0.7, { rate: Math.max(0.5, Math.min(2.5, 2 / Math.max(0.4, t))), vary: 0 }); }
   /** A horse's scream: a high broken note that falls and shakes. */
@@ -134,5 +137,5 @@ export class Sound {
     if (blood < 0.75 && t > this.beatAt) { const g = c.createGain(); g.gain.value = 0.75 * (0.85 - blood); g.connect(this.sfx); this.tone(g, 62, 38, 1, 0.13); this.tone(g, 54, 34, 0.7, 0.13, 'sine', 0.17); this.beatAt = t + 0.5 + 0.35 * blood; }
   }
   private nextKite = 0; /** Somewhere far up. */ private high: () => P = () => ({ x: rnd(-11, 11), y: 9, z: rnd(-11, 11) });
-  hush() { if (!this.ctx) return; this.field(0, 0); const n = this.ctx.currentTime; for (const w of this.whoosh) w.g.gain.setTargetAtTime(0, n, 0.03); }
+  hush() { if (!this.ctx) return; this.field(0, 0); this.rain(0); const n = this.ctx.currentTime; for (const w of this.whoosh) w.g.gain.setTargetAtTime(0, n, 0.03); }
 }

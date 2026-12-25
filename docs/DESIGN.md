@@ -46,6 +46,16 @@ Crouch, jump, lean, run, dodge, kick, shove, grab, throw a man, throw a weapon, 
 
 Lit in advance with real bounced light, so an ordinary laptop can show them: the family yard, a fire temple in snow, the vault of Ctesiphon, a garden, a great house, a mountain pass, a burning town, a river bridge, open plain, a valley, a river shore at night, a mill.
 
+### Weather and light
+
+Weather is part of the place, not a filter over it. One wind blows through everything: a gust bends the grass, lifts the sand and drives the rain at the same moment (`src/game/weather.ts`).
+
+- Skies: clear, dusk, night, river mist, dust, storm. A day whose sky the story gives keeps it; the others are dealt one that suits the place, by the house's own luck (`skyOf` in `src/game/campaign.ts`).
+- A storm comes on during the fight. First wind and cloud shadow, then rain, wet ground and standing water, then lightning, with its thunder after it.
+- Land is kept near one colour and the light low. Strong colour belongs to what men made: red cloth, lapis, gilt, blood, fire.
+- Battlefields show that others were here first: arrows in the ground, broken gear, the dead of the first charge, smoke on the skyline (`src/game/dressing.ts`).
+- Mist, reflections, contact shadows, glow and lightning can each be turned off. The quality levels decide otherwise.
+
 ## The campaign
 
 A house, not a hero. Sixty years, four parts: the revolt of Bahram Chobin (591), the long war with Rome (to 627), four years of six rulers (628 to 632), and the end (633 to 651). Each part is a map with a road through it. You choose the stops: duels, small fights, battles, meetings, markets, nights at home. When you fall, an heir takes your name on, and the man who killed you is still out there with your weapon.

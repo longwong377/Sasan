@@ -18,12 +18,24 @@ export class Eye {
   /** A blow is felt in the picture the way it was going. */
   push(d: { x: number; z: number }, k: number) { k *= this.steady; const l = Math.hypot(d.x, d.z) || 1; this.kickV.x += (d.x / l) * k * 2.1; this.kickV.z += (d.z / l) * k * 2.1; this.kickV.y -= k * 0.5; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.tiltV += ((d.x * c - d.z * s) / l) * k * 0.55; }
   onJolt = (_: number) => {}; jolt(k: number) { this.shake = Math.max(this.shake, k * this.steady); this.onJolt(k); }
-  reset(yaw = 0) { this.yaw = yaw; this.g0 = null; this.cine = null; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
+  reset(yaw = 0) { this.yaw = yaw; this.g0 = null; this.cine = this.come = null; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
   /** Step round to the side to watch a killing move. */
   /** Back to the player's own shoulder. */
   drop() { this.cine = null; }
   watch(a: Fighter, b: Fighter, dur: number) { const s = this.rt.subVectors(this.at, a.pos), d = this.fw.subVectors(b.pos, a.pos); this.cine = { a, b, t: 0, dur, side: s.x * -d.z + s.z * d.x > 0 ? 1 : -1 }; }
   get watching() { return !!this.cine; }
+  /** The first seconds in a place: down out of the air, over the ground that matters, to the hero's shoulder. */
+  private come: { t: number; dur: number; at: THREE.Vector3; look: THREE.Vector3 } | null = null; get arriving() { return !!this.come; } landed() { this.come = null; }
+  arrive(w: World, open: boolean, dur: number) {
+    const a = w.fighters[0], b = a.foe, yaw = b ? Math.atan2(-(b.pos.x - a.pos.x), -(b.pos.z - a.pos.z)) : a.heading, fw = { x: -Math.sin(yaw), z: -Math.cos(yaw) }, back = open ? 15 : 5.2, off = open ? 7 : 2.6, [lx, lz] = this.reach, c = (v: number, l: number) => Math.max(-l, Math.min(l, v));
+    this.come = { t: 0, dur, at: new V(c(a.pos.x - fw.x * back - fw.z * off, lx), open ? 7.5 : 3.9, c(a.pos.z - fw.z * back + fw.x * off, lz)), look: new V(a.pos.x + fw.x * (open ? 34 : 9), open ? 5.2 : 2.4, a.pos.z + fw.z * (open ? 34 : 9)) };
+  }
+  /** Laid over the player's own view once that has been worked out, so that the one runs into the other. */
+  descend(dt: number) {
+    const q = this.come; if (!q) return; q.t += dt; const u = Math.min(1, q.t / q.dur), k = u * u * u * (u * (6 * u - 15) + 10), c = this.cam; if (u >= 1) { this.come = null; return; }
+    const at = this.want.lerpVectors(q.at, this.at, k), look = this.to.lerpVectors(q.look, this.look, k); at.y += Math.sin(Math.PI * k) * 0.35; this.gather2(at); c.position.copy(at); c.lookAt(look); const f = 42 + (c.fov - 42) * k; if (Math.abs(f - c.fov) > 0.01) { const keep = c.fov; c.fov = f; c.updateProjectionMatrix(); c.fov = keep; }
+  }
+  private gather2(p: THREE.Vector3) { if (p.y < 3) this.clear(p); }
 
   menu(w: World, t: number, dt: number) {
     const [a, b] = w.fighters, mid = this.to.copy(a.pos).add(b.pos).multiplyScalar(0.5), g = t * 0.1 + 0.6, r = 4.2; this.want.set(mid.x + Math.sin(g) * r, 1.5, mid.z + Math.cos(g) * r); mid.y = 0.95;

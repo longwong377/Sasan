@@ -3,13 +3,17 @@
 // has moved since the last picture. Everything after that is worked out from those sheets:
 //   shade   soft darkening where surfaces meet, and the short shadow where a thing touches another   (half size)
 //   mirror  what wet and polished surfaces reflect of the scene itself                               (half size)
-//   light   the three put together
+//   air     mist and dust between the eye and the scene, lit by the sun where no cloud stands before it  (half size)
+//   light   all of them put together, with the shadows of the clouds
 //   steady  many slightly shifted pictures become one clean one, at the screen's own size
 //   glow, shafts, and last: motion blur, film response, grade, grain.
 import * as THREE from 'three/webgpu';
-import {
+import { atan, floor, fract, time,
   Fn, If, Loop, Break, abs, acos, agxToneMapping, clamp, cos, cross, dot, exp, float, int, length, luminance, max, metalness, min, mix, modelViewMatrix, mrt, normalView, normalize, positionLocal, positionPrevious, pow, property, reference, reflect, roughness, screenCoordinate, sign, sin, smoothstep, sqrt, sRGBTransferOETF, step, texture as tex, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
+
+import { above } from './air';
+import { soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
 
 /** Moves the grain of every dithered thing from picture to picture, so that `steady` melts it into smoothness. */
 export const tick: any = uniform(0);
@@ -51,7 +55,7 @@ const SHEETS = mrt({
 
 for (const n of ['data', 'velocity']) (SHEETS as any).setBlendMode(n, new (THREE as any).BlendMode((THREE as any).MaterialBlending));
 
-export interface Finishes { /** Corners and contact. */ shade: boolean; mirror: boolean; glow: boolean; shafts: boolean; /** 0..1 */ blur: number; /** Share of the screen's size the scene is drawn at. */ scale: number }
+export interface Finishes { /** Corners and contact. */ shade: boolean; mirror: boolean; /** Mist that has depth and drifts. */ air: boolean; glow: boolean; shafts: boolean; /** 0..1 */ blur: number; /** Share of the screen's size the scene is drawn at. */ scale: number }
 export interface Grade { /** Middle of the contrast curve, its strength, colourfulness. */ contrast: number; rich: number; /** Colour of the dark and of the light parts. */ low: THREE.Vector3; high: THREE.Vector3; bloom: number; exposure: number }
 const quad = new THREE.QuadMesh(new THREE.NodeMaterial());
 const half = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -61,9 +65,10 @@ const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /
 const M4 = THREE.Matrix4;
 
 export class Finish {
-  o: Finishes = { shade: true, mirror: true, glow: true, shafts: true, blur: 0.5, scale: 1 };
+  o: Finishes = { shade: true, mirror: true, air: true, glow: true, shafts: true, blur: 0.5, scale: 1 };
+  /** The four nearest fires, where they stand and how strong. */ readonly fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())); /** Less where the scene has lamps of its own. */ readonly fireK: any = uniform(1);
   readonly fade: any = uniform(0); /** Towards the sun or the nearest lamp: a direction when w is 0, a place when it is 1. */ readonly key = new THREE.Vector4(0, 1, 0, 0); /** Colour of the light that hangs in the air. */ readonly beam: any = uniform(new THREE.Vector3());
-  private g!: THREE.RenderTarget; private s = sheet('shade'); private r = sheet('mirror'); private l = sheet('light'); private h = [sheet('steady a'), sheet('steady b')]; private tiles = sheet('tiles'); private rays = sheet('rays'); private down = Array.from({ length: 5 }, (_, i) => sheet('down' + i)); private up = Array.from({ length: 4 }, (_, i) => sheet('up' + i));
+  private g!: THREE.RenderTarget; private s = sheet('shade'); private r = sheet('mirror'); private l = sheet('light'); private a = sheet('air'); private world: any = uniform(new M4()); private eyeAt: any = uniform(new THREE.Vector3()); private lampAt: any = uniform(new THREE.Vector4()); private h = [sheet('steady a'), sheet('steady b')]; private tiles = sheet('tiles'); private rays = sheet('rays'); private down = Array.from({ length: 5 }, (_, i) => sheet('down' + i)); private up = Array.from({ length: 4 }, (_, i) => sheet('up' + i));
   private w = 1; private hh = 1; private iw = 1; private ih = 1; private k = 0; private fresh = true; private frame = 0; private made = false;
   // What the passes need to know of the lens.
   private size: any = uniform(new THREE.Vector2()); private out: any = uniform(new THREE.Vector2()); private jit: any = uniform(new THREE.Vector2()); private P: any = uniform(new THREE.Vector4()); private range: any = uniform(new THREE.Vector2()); private keyV: any = uniform(new THREE.Vector4()); private back: any = uniform(new M4()); private reset: any = uniform(1); private shutter: any = uniform(0); private sunAt: any = uniform(new THREE.Vector3());
@@ -81,7 +86,7 @@ export class Finish {
   private seen(p: any): any { const c = vec2(this.P.x.mul(p.x).add(this.P.z.mul(p.z)), this.P.y.mul(p.y).add(this.P.w.mul(p.z))).div(p.z.negate()); return vec2(c.x.mul(0.5).add(0.5), c.y.mul(-0.5).add(0.5)); }
 
   private build() {
-    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
+    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.air = tex(this.a.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
     const M = this.M, S = (t: any, u: any): any => t.sample(u).level(0), depth = (u: any): any => S(T.dep, u).r;
 
     // --- shade: ground-truth style occlusion in two slices, and a short march towards the light
@@ -127,24 +132,37 @@ export class Finish {
     });
 
     // --- light: shade and reflections laid over the scene, evened out only across one surface; a thing too thin to have a sample of its own stays as it is
-    M.light = paint('light', () => {
-      const u: any = uv(), c: any = S(T.col, u).rgb.toVar(), d = depth(u).toVar(), q: any = S(T.data, u).toVar();
-      If(d.lessThan(0.99999), () => {
-        const z = this.z(d).toVar(), sum: any = vec2(0.0001).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size);
-        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const s: any = S(T.s, u.add(vec2(x, y).mul(px))), w = (exp(abs(s.z.sub(z)).mul(-22).div(z.negate().mul(0.35).add(1))) as any).mul(x && y ? 0.7 : 1); sum.addAssign(s.xy.mul(w)); W.addAssign(w); }
-        const s: any = sum.div(W).toVar(), ao: any = pow(s.x, 1.35); c.mulAssign(mix(ao, 1, q.w.mul(0.86)).mul(mix(1, s.y, q.w)));
+    const light = (shade: boolean, mirror: boolean, veil: boolean) => paint('light', () => {
+      const u: any = uv(), c: any = S(T.col, u).rgb.toVar(), d = depth(u).toVar(), q: any = S(T.data, u).toVar(), z = this.z(d).toVar(), p = this.at(u, z).toVar(), here = d.lessThan(0.99999), px = vec2(2).div(this.size);
+      If(here, () => {
+        const sun: any = underCloud(this.world.mul(vec4(p, 1)).xyz).toVar(); // clouds cross the land, and take only the sun's own light
+        // Fires warm whatever stands near them, by what can be told of its colour from here.
+        const Pw: any = this.world.mul(vec4(p, 1)).xyz.toVar(), Nw: any = this.world.mul(vec4(unwrap(q.xy), 0)).xyz.toVar(), warm = () => { const e: any = float(0).toVar(); for (const f of this.fires) { const d: any = f.xyz.sub(Pw).toVar(), r: any = dot(d, d).add(0.12).toVar(); e.addAssign(f.w.div(r).mul((dot(Nw, d) as any).div(sqrt(r)).mul(0.8).add(0.2).max(0)).mul(smoothstep(110, 30, r))); } const top: any = max(max(c.r, c.g), c.b).add(0.02); c.addAssign(c.div(top).mul(0.42).add(0.05).mul(vec3(1, 0.47, 0.15)).mul(e).mul(this.fireK)); };
+        if (!shade) { c.mulAssign(mix(1, sun, q.w)); warm(); return; }
+        const sum: any = vec2(0.0001).toVar(), W: any = float(0.0001).toVar(), R: any = vec4(0).toVar();
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const o = vec2(x, y).mul(px), s: any = S(T.s, u.add(o)), w = (exp(abs(s.z.sub(z)).mul(-22).div(z.negate().mul(0.35).add(1))) as any).mul(x && y ? 0.7 : 1).toVar(); sum.addAssign(s.xy.mul(w)); W.addAssign(w); if (mirror) { const r: any = S(T.r, u.add(o.mul(q.z.mul(4).add(0.35)))).toVar(); R.addAssign(vec4(r.rgb.mul(r.a), r.a).mul(w)); } }
+        const s: any = sum.div(W).toVar(), ao: any = pow(s.x, 1.35); c.mulAssign(mix(ao, 1, q.w.mul(0.86)).mul(mix(1, s.y.mul(sun), q.w)));
+        warm();
+        if (mirror) { const nv = clamp((dot(unwrap(q.xy), normalize(p.negate())) as any), 0, 1), m: any = S(T.vel, u).z, pool: any = smoothstep(0.20, 0.07, q.z).mul(m.oneMinus()).mul(smoothstep(0.75, 0.92, Nw.y)).mul(soaked).toVar(), F = mix(mix(float(0.035).add(pow(nv.oneMinus(), 5).mul(0.965)), float(0.55), m), float(0.05).add(pow(nv.oneMinus(), 2.6).mul(0.9)), pool), k = R.a.div(W).mul(F).mul(smoothstep(0.46, 0.08, q.z).mul(0.5).add(0.5)); const Rw: any = reflect(normalize(Pw.sub(this.eyeAt)), Nw); c.assign(mix(c, above(Rw).min(vec3(4)), pool.mul(F).mul(R.a.div(W).oneMinus().max(0)).mul(0.8))); c.assign(mix(c, R.rgb.div(R.a.max(0.0001)), clamp(k, 0, 0.95))); }
       });
+      c.mulAssign(vec3(1.6, 2.0, 2.7).mul(flash).add(1)); c.addAssign(vec3(0.05, 0.065, 0.09).mul(flash));
+      if (veil) { const sum: any = vec3(0, 0, 0.0001).toVar(), W: any = float(0.0001).toVar(), far = min(z.negate(), 90); for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const a: any = S(T.air, u.add(vec2(x, y).mul(px))), w = exp(abs(a.w.sub(far)).mul(-3).div(far.mul(0.25).add(1))) as any; sum.addAssign(a.xyz.mul(w)); W.addAssign(w); } const a: any = sum.div(W); c.assign(c.mul(a.z).add(mist.sun.mul(a.x)).add(mist.sky.mul(a.y).mul(flash.mul(2).add(1)))); }
+      // and light the mist that hangs round them
+      const D: any = this.world.mul(vec4(this.at(u, float(-1)), 0)).xyz.toVar(), dl: any = length(D).toVar(), len: any = min(z.negate(), 90).mul(dl).toVar(), way_: any = D.div(dl).toVar(), halo: any = float(0).toVar(); for (const f of this.fires) { const q2: any = f.xyz.sub(this.eyeAt).toVar(), b: any = dot(q2, way_).toVar(), h: any = sqrt(max(dot(q2, q2).sub(b.mul(b)), 0.03)).toVar(); halo.addAssign(atan(len.sub(b), h).add(atan(b, h)).div(h).mul(f.w)); }
+      c.addAssign(vec3(1, 0.50, 0.17).mul(halo).mul(mist.thick.mul(0.16).add(0.0008)).min(vec3(3)));
       return vec4(c.min(vec3(60)), 1);
     });
-    M.lightMirror = paint('light', () => {
-      const u: any = uv(), c: any = S(T.col, u).rgb.toVar(), d = depth(u).toVar(), q: any = S(T.data, u).toVar();
-      If(d.lessThan(0.99999), () => {
-        const z = this.z(d).toVar(), sum: any = vec2(0.0001).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size), R: any = vec4(0).toVar();
-        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const o = u.add(vec2(x, y).mul(px)), s: any = S(T.s, o), w = (exp(abs(s.z.sub(z)).mul(-22).div(z.negate().mul(0.35).add(1))) as any).mul(x && y ? 0.7 : 1).toVar(), r: any = S(T.r, u.add(vec2(x, y).mul(px).mul(q.z.mul(4).add(0.35)))).toVar(); sum.addAssign(s.xy.mul(w)); W.addAssign(w); R.addAssign(vec4(r.rgb.mul(r.a), r.a).mul(w)); }
-        const s: any = sum.div(W).toVar(), ao: any = pow(s.x, 1.35); c.mulAssign(mix(ao, 1, q.w.mul(0.86)).mul(mix(1, s.y, q.w)));
-        const p = this.at(u, z), nv = clamp((dot(unwrap(q.xy), normalize(p.negate())) as any), 0, 1), m: any = S(T.vel, u).z, F = mix(float(0.035).add(pow(nv.oneMinus(), 5).mul(0.965)), float(0.55), m), k = R.a.div(W).mul(F).mul(smoothstep(0.46, 0.08, q.z).mul(0.5).add(0.5)); c.assign(mix(c, R.rgb.div(R.a.max(0.0001)), clamp(k, 0, 0.95)));
-      });
-      return vec4(c.min(vec3(60)), 1);
+    for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) if (a || !b) M[`light${a}${b}${c}`] = light(!!a, !!b, !!c);
+
+    // --- air: a walk from the eye to whatever stands there, gathering the light that hangs in the mist on the way
+    M.air = paint('air', () => {
+      const u: any = uv(), z = this.z(depth(u)), v: any = this.at(u, float(-1)).toVar(), l: any = length(v).toVar(), far: any = min(z.negate(), 90).toVar(), reach = far.mul(l), dir: any = this.world.mul(vec4(v.div(l), 0)).xyz.toVar(), eye: any = this.eyeAt, ig = grain().toVar(), T_: any = float(1).toVar(), a: any = float(0).toVar(), b: any = float(0).toVar(), mu: any = dot(dir, toSun), n = 10;
+      const phase = float(0.36).div(pow(float(1.41).sub(mu.mul(1.28)).max(0.02), 1.5)).add(0.25).toVar();
+      for (let k = 0; k < n; k++) {
+        const s = ig.add(k).div(n), t: any = reach.mul(pow(s, 1.7)).toVar(), dt = reach.mul(pow(s, 0.7)).mul(1.7 / n), P: any = eye.add(dir.mul(t)).toVar(), rho = hanging(P).mul(smoothstep(0.6, 3.5, t)), g: any = exp(rho.mul(dt).negate()).toVar(), got = T_.mul(g.oneMinus()).toVar(), q = P.sub(this.lampAt.xyz);
+        a.addAssign(got.mul(mix(underCloud(P).mul(phase), float(9).div(dot(q, q).add(2.5) as any), this.lampAt.w))); b.addAssign(got); T_.mulAssign(g);
+      }
+      return vec4(a, b, T_, far);
     });
 
     // --- steady: this picture's few samples and all the ones before it
@@ -191,6 +209,16 @@ export class Finish {
         });
       }
       if (glow) c.assign(mix(c, S(T.u[0], u).rgb, this.glowK)); if (rays) c.addAssign(this.beam.mul(S(T.rays, u).r));
+      If((gusty as any).greaterThan(0.5), () => { const v: any = this.at(u, float(-1)).toVar(), d: any = normalize(this.world.mul(vec4(v, 0)).xyz).toVar(), far: any = this.z(depth(u)).negate(); c.assign(mix(c, mist.sky.mul(1.9).add(mist.sun.mul(0.5)).mul(grim.mul(0.5).add(0.6)), grit(atan(d.x, d.z).div(6.283185), d.y.div(length(d.xz).max(0.05))).mul(smoothstep(1.2, 5, far)).mul(0.55))); });
+      // Rain goes on last: the steadying before this takes anything so thin and fast for a mistake.
+      If((raining as any).greaterThan(0.01), () => {
+        const v: any = this.at(u, float(-1)).toVar(), l: any = length(v).toVar(), far: any = this.z(depth(u)).negate().mul(l).toVar(), dir: any = this.world.mul(vec4(v.div(l), 0)).xyz.toVar(), U: any = falling().negate().toVar(), X: any = normalize(cross(U, vec3(0, 0, 1))).toVar(), Z: any = cross(X, U).toVar(), x: any = dot(dir, X), y: any = dot(dir, U), z: any = dot(dir, Z), flat_: any = length(vec2(x, z)).max(0.05).toVar(), turn: any = atan(x, z).div(6.283185).add(0.5).toVar(), rise: any = y.div(flat_).toVar(), sum: any = float(0).toVar();
+        for (const [D, wide, bright] of [[1.5, 0.13, 0.50], [2.9, 0.12, 0.62], [5.2, 0.13, 0.60], [9, 0.16, 0.5]]) {
+          const n = Math.round((6.283185 * D) / wide), a: any = turn.mul(n).toVar(), col: any = floor(a).toVar(), h: any = fract((col.add(D * 7.1) as any).mul(12.9898).sin().mul(43758.547)).toVar(), pace = h.mul(0.3).add(0.85), t: any = rise.mul(D).add(dot(this.eyeAt, U)).add((time as any).mul(9.5).mul(pace)).div(1.25).add(h.mul(31)).toVar(), row: any = floor(t).toVar(), k: any = fract((row.mul(78.233).add(col.mul(3.7)) as any).sin().mul(24634.63)).toVar(), at = k.mul(0.8).add(0.1), off = abs(fract(a).sub(at)).mul(wide), one: any = float(2 * D).div(this.P.y.mul(this.out.y)), w: any = max(one.mul(0.75), 0.0011).toVar(), e = fract(t), len = float(0.36);
+          sum.addAssign(smoothstep(w.mul(1.5), w.mul(0.3), off).mul(smoothstep(0, 0.1, e)).mul(smoothstep(len, len.mul(0.5), e)).mul(step(fract(k.mul(17.3)), raining.mul(0.85))).mul(min(float(0.0021).div(w), 1).mul(0.7).add(0.3)).mul(smoothstep(float(D), float(D * 1.12), far)).mul(bright));
+        }
+        const back = pow((dot(dir, toSun) as any).max(0), 6); c.assign(mix(c, mist.sky.mul(2.6).add(mist.sun.mul(back.mul(3).add(0.25))).add(vec3(0.012, 0.014, 0.017)), min(sum, 1).mul(0.62).mul(smoothstep(0.96, 0.6, abs(y)))));
+      });
       const film: any = (sRGBTransferOETF(clamp((agxToneMapping as any)(c, this.exposure), vec3(0), vec3(1)) as any) as any).toVar(), grey: any = luminance(film).toVar();
       // Print: colour that AgX takes out is given back, darks and lights lean apart, and the corners fall off.
       const r1: any = mix(vec3(grey), film, this.rich.sub(this.fade)).toVar(), curve = r1.mul(r1.mul(r1.mul(-1.05).add(1.6)).add(0.45)).max(0), body: any = mix(r1, curve, this.contrast), tone = mix(this.lowT, this.highT, smoothstep(0.08, 0.75, grey)), d = (u.sub(0.5) as any).length();
@@ -209,7 +237,7 @@ export class Finish {
   /** The next picture has nothing to do with the last one. */
   cut() { this.fresh = true; }
   private fit() {
-    const k = this.o.scale, iw = Math.max(16, Math.round(this.w * k)), ih = Math.max(16, Math.round(this.hh * k)), key = [this.w, this.hh, iw, ih].join(); if (key === this.known) return; const same = this.known.startsWith(`${this.w},${this.hh},`); this.known = key; this.iw = iw; this.ih = ih; this.g.setSize(iw, ih); this.l.setSize(iw, ih); this.s.setSize(iw >> 1, ih >> 1); this.r.setSize(iw >> 1, ih >> 1); this.tiles.setSize(Math.max(1, Math.round(iw / 24)), Math.max(1, Math.round(ih / 24))); this.rays.setSize(iw >> 2, ih >> 2); this.size.value.set(iw, ih); this.out.value.set(this.w, this.hh);
+    const k = this.o.scale, iw = Math.max(16, Math.round(this.w * k)), ih = Math.max(16, Math.round(this.hh * k)), key = [this.w, this.hh, iw, ih].join(); if (key === this.known) return; const same = this.known.startsWith(`${this.w},${this.hh},`); this.known = key; this.iw = iw; this.ih = ih; this.g.setSize(iw, ih); this.l.setSize(iw, ih); this.s.setSize(iw >> 1, ih >> 1); this.r.setSize(iw >> 1, ih >> 1); this.a.setSize(iw >> 1, ih >> 1); this.tiles.setSize(Math.max(1, Math.round(iw / 24)), Math.max(1, Math.round(ih / 24))); this.rays.setSize(iw >> 2, ih >> 2); this.size.value.set(iw, ih); this.out.value.set(this.w, this.hh);
     if (!same) { for (const h of this.h) h.setSize(this.w, this.hh); let a = this.w, b = this.hh; this.down.forEach((d, i) => { if (i) this.T['dpx' + i].value.set(1 / a, 1 / b); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); d.setSize(a, b); }); a = this.w; b = this.hh; this.up.forEach((d, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); d.setSize(a, b); this.T['upx' + i].value.set(1 / Math.max(1, a >> 1), 1 / Math.max(1, b >> 1)); }); this.fresh = true; }
   }
   /** Runs `f` with the scene's sheets as the page to draw on, so that shaders are prepared for them. */
@@ -223,19 +251,19 @@ export class Finish {
     const dir = t1.setFromMatrixColumn(c.matrixWorld, 2).negate(), eye = t2.setFromMatrixPosition(c.matrixWorld); if (this.made && (eye.distanceTo(this.lastEye) > 1.6 || dir.dot(this.lastDir) < 0.86)) this.fresh = true; this.lastEye.copy(eye); this.lastDir.copy(dir);
     this.flat.copy(c.projectionMatrix); const P = this.flat.elements, n = Math.max(8, Math.round(8 / (o.scale * o.scale))), i = (this.frame % n) + 1, jx = halton(i, 2) - 0.5, jy = halton(i, 3) - 0.5, inv = t4.copy(c.projectionMatrixInverse);
     motion.setProjectionMatrix(this.flat); c.projectionMatrix.premultiply(t5.makeTranslation((2 * jx) / this.iw, (-2 * jy) / this.ih, 0)); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); const J = c.projectionMatrix.elements; this.jit.value.set(jx, jy); this.P.value.set(J[0], J[5], J[8], J[9]); this.P0.value.set(P[8], P[9]); this.range.value.set(c.near, c.far);
-    const vp = t3.multiplyMatrices(this.flat, c.matrixWorldInverse); if (!this.made) this.lastVP.copy(vp); this.back.value.multiplyMatrices(this.lastVP, c.matrixWorld); this.lastVP.copy(vp); this.reset.value = this.fresh || !this.made ? 1 : 0; if (this.fresh || !this.made) this.shutter.value = 0; else this.shutter.value = (o.blur * (1 / 60)) / Math.min(0.05, Math.max(0.004, dt || 1 / 60));
+    const vp = t3.multiplyMatrices(this.flat, c.matrixWorldInverse); if (!this.made) this.lastVP.copy(vp); this.back.value.multiplyMatrices(this.lastVP, c.matrixWorld); this.lastVP.copy(vp); this.world.value.copy(c.matrixWorld); this.eyeAt.value.setFromMatrixPosition(c.matrixWorld); this.lampAt.value.copy(this.key); this.reset.value = this.fresh || !this.made ? 1 : 0; if (this.fresh || !this.made) this.shutter.value = 0; else this.shutter.value = (o.blur * (1 / 60)) / Math.min(0.05, Math.max(0.004, dt || 1 / 60));
     if (this.key.w) this.keyV.value.set(this.key.x, this.key.y, this.key.z, 1).applyMatrix4(c.matrixWorldInverse).setW(1); else { t1.set(this.key.x, this.key.y, this.key.z).transformDirection(c.matrixWorldInverse); this.keyV.value.set(t1.x, t1.y, t1.z, 0); }
     let rays = o.shafts && !this.key.w; if (rays) { const z = -t1.z; if (z < 0.05) rays = false; else { const x = (P[0] * t1.x) / z, y = (P[5] * t1.y) / z, edge = Math.max(Math.abs(x), Math.abs(y)), k = Math.min(1, Math.max(0, (1.9 - edge) / 0.9)); if (k <= 0) rays = false; this.sunAt.value.set(x * 0.5 + 0.5, 0.5 - y * 0.5, k); } }
     this.begin();
     try {
       r.setRenderTarget(this.g); r.setMRT(SHEETS); r.render(this.scene, c); r.setMRT(null);
-      const lightOn = o.shade; if (lightOn) this.pass(M.shade, this.s); if (o.mirror && lightOn) this.pass(M.mirror, this.r); if (lightOn) this.pass(o.mirror ? M.lightMirror : M.light, this.l); T.l.value = lightOn ? this.l.texture : this.g.textures[0];
+      if (o.shade) this.pass(M.shade, this.s); const mir = o.mirror && o.shade, veil = o.air && mist.thick.value > 0.0005; if (mir) this.pass(M.mirror, this.r); if (veil) this.pass(M.air, this.a); this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 1 : 0}`], this.l);
       this.k ^= 1; T.old.value = this.h[this.k ^ 1].texture; T.now.value = this.h[this.k].texture; this.pass(M.steady, this.h[this.k]);
       if (o.glow) { this.down.forEach((d, i) => this.pass(M['down' + i], d)); for (let i = this.up.length - 1; i >= 0; i--) this.pass(M['up' + i], this.up[i]); }
       const blur = o.blur > 0.01 && this.shutter.value > 0; if (blur) this.pass(M.tiles, this.tiles); if (rays) this.pass(M.rays, this.rays);
       this.pass(M[`last${o.glow ? 1 : 0}${blur ? 1 : 0}${rays ? 1 : 0}`], null);
     } finally { r.setMRT(null); r.setRenderTarget(null); this.end(); c.projectionMatrix.copy(this.flat); c.projectionMatrixInverse.copy(inv); this.made = true; this.fresh = false; }
   }
-  dispose() { for (const t of [this.g, this.s, this.r, this.l, ...this.h, this.tiles, this.rays, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.M)) m.dispose(); }
+  dispose() { for (const t of [this.g, this.s, this.r, this.a, this.l, ...this.h, this.tiles, this.rays, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.M)) m.dispose(); }
 }
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new M4(), t4 = new M4(), t5 = new M4();

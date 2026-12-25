@@ -24,8 +24,8 @@ export const behind: any = look;
 
 export function breathe(p: Place) {
   const a = p.air, L = p.look, f = a?.fog ?? L.fog, c = p.sun.color, k = p.sun.intensity, day = k > 1.5;
-  skyTex.value = p.sky; flat.value.set(f[0]); near.value = f[1] * 1.2; thick.value = 1.15 / (f[1] + f[2]) * (a ? 1.35 : 1); fall.value = a?.fog && a.sky === null ? 40 : 22; open.value = a?.sky === null ? 0 : a && !p.own ? 0.45 : 0.72; shut.value = a?.sky === null ? 0 : 1; const t = p.own ? [1, 1, 1] : (a?.sky ?? [1, 1, 1]); tint.value.set(t[0], t[1], t[2]);
+  skyTex.value = p.sky; flat.value.set(f[0]); near.value = f[1] * 1.2; thick.value = 1.15 / (f[1] + f[2]) * (a ? 1.35 : 1); fall.value = a?.fog && a.sky === null ? 40 : 22; open.value = a?.sky === null ? 0 : a && !p.own ? 0.45 : 0.72; shut.value = a?.sky === null ? 0 : 1; const t = p.own ? [1, 1, 1] : (a?.sky ?? L.veil ?? [1, 1, 1]); tint.value.set(t[0], t[1], t[2]);
   sun.value.copy(p.sun.position).sub(p.sun.target.position).normalize(); const g = a?.sky === null ? 0.05 : 0.10; glare.value.set(c.r * k * g, c.g * k * g, c.b * k * g);
   // A quarter of a degree across, and far too bright to look at. At night the same face is the moon's, and the sky already holds it.
-  const b = a?.sky === null ? 0 : day ? 30 : a && !p.own ? 2.4 : 0; disc.value.set(c.r * b, c.g * b, c.b * b); size.value = Math.cos((day ? 0.36 : 0.42) * Math.PI / 180);
+  const grit = a?.sky === null && !a.snow; if (grit) glare.value.multiplyScalar(3.4); const b = grit ? 1.1 : a?.sky === null ? 0 : day ? 30 : a && !p.own ? 2.4 : 0; disc.value.set(c.r * b, c.g * b, c.b * b); size.value = Math.cos((day ? 0.36 : 0.42) * Math.PI / 180);
 }

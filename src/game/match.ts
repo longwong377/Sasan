@@ -31,7 +31,7 @@ const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
 const tongueOf = (k: string): Tongue => (/roman|skout|legion|emperor|akrit|exc/i.test(k) ? 'roman' : /arab|amir|mubariz|bedu|camel/i.test(k) ? 'arab' : 'persian');
 export class Match {
-  over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; /** Time runs at this share while somebody is being shown the ropes. */ ease = 1; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
+  over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; /** Time runs at this share while somebody is being shown the ropes. */ ease = 1; /** Nobody strikes yet: the place is being shown. */ hold = false; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
   simMs = 0; steps = 0; onEnd: (o: Outcome) => void = () => {};
   /** The mind behind one of them. */ mind(i: number) { const m = this.minds[i]; return m instanceof Swordsman ? m : null; }
   private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) {}
@@ -68,17 +68,17 @@ export class Match {
 
   frame(dt: number) {
     const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
-    this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease * (this.demo ? 1 : this.t.speed?.() ?? 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
+    this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease * (this.hold && this.battle ? 0.45 : 1) * (this.demo ? 1 : this.t.speed?.() ?? 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
     if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
       if (this.battle && this.beat++ % 4 === 0) this.field(1 / 60); this.battle?.think();
-      this.minds.forEach((m, i) => { const f = w.fighters[i]; if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.here) : this.battle ? this.battle.stray(f) : idleIntent(f.heading); if (m && !i && this.battle && !f.mount && w.steed(f)) f.intent.ride = true; });
+      this.minds.forEach((m, i) => { const f = w.fighters[i]; if (this.hold && !f.mount) { f.intent = idleIntent(f.heading); return; } if (m) f.intent = f.foe ? m.think(f, f.foe, w.weapons, w.here) : this.battle ? this.battle.stray(f) : idleIntent(f.heading); if (m && !i && this.battle && !f.mount && w.steed(f)) f.intent.ride = true; });
       this.measure?.before(); w.step(); this.acc -= DT; n++;
       if (n === 1 && !this.demo) { input.consume(); const i = this.me.intent; i.feint = i.kick = i.shove = i.dodge = i.jump = i.grab = i.hurl = i.finish = i.swap = i.ride = i.pot = false; }
       const events = w.drain(); this.measure?.after(events); for (const e of events) { this.watch?.see(e, w.time); this.hear(e); this.heard?.(e); }
     }
     if (this.falling.size) this.landings(dt * speed); if (this.battle?.lapsed && !this.over && (this.nag -= dt) < 0) { this.nag = 7; this.t.hud.call('There is no line any more', 3200, 'Hold it yourself, or the day is lost'); this.t.sound.horn(false); }
-    this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.part = this.battle ? (((this.beat - 1) % 4) + this.acc / DT) / 4 : 1; view.sync(this.acc / DT, dt * speed);
+    this.simMs += (performance.now() - t0 - this.simMs) * 0.05; this.steps = n; if (this.over) this.over += dt; view.part = this.battle ? (((this.beat - 1) % 4) + this.acc / DT) / 4 : 1; view.sync(this.acc / DT, dt * speed); this.t.sound.rain(view.weather.raining);
   }
   private nag = 1; private falling = new Map<number, { t: number; v: number }>();
   /** A body makes its noise when it gets to the ground, and as hard as it got there. */

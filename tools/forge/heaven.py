@@ -29,6 +29,7 @@ def _dens(x, y, z, q, fine):
     # q: base, top, cover, size of the clouds, seed, stretch
     h = (y - q[0]) / (q[1] - q[0])
     if h <= 0 or h >= 1: return 0.
+    w = _f(x * 1.1, y * 1.7, z * 1.1, int(q[4]) + 40, 3); x += (w - .5) * .75; z += (_f(x * 1.1 + 9., y * 1.7, z * 1.1, int(q[4]) + 60, 3) - .5) * .75     # no cloud stands up straight
     c = _f(x / q[3], 0., z / (q[3] * q[5]), int(q[4]), 3); c = _ss(1 - q[2] - .10, 1 - q[2] + .22, c)
     if c <= .01: return 0.
     body = c * _ss(0., .10, h) * (1 - _ss(.25 + .3 * c, .45 + .6 * c, h)); b = _billow(x / .55, y / .42, z / .55, int(q[4]) + 90, 6 if fine else 3); return max(0., body - .10 - b * 1.05) * 1.5

@@ -92,11 +92,13 @@ class Casts {
 interface Show { clip: string; row: number; from: number; fade: number; hoof: number }
 export class Crowd {
   readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private casts: Casts; /** The sun of the place, and how far its real shadows reach. */ sun: { at: THREE.Vector3; power: number; box: number } | null = null; private shows = new Map<Soldier, Show>(); private cloths: THREE.Color[]; detail = 26;
-  private dead = new Map<Soldier, { x: number; z: number }>();
+  private fallen: { id: string; who: object; x: number; z: number; yaw: number; c: Clip; hue: number }[] = []; private dead = new Map<Soldier, { x: number; z: number }>();
   constructor(readonly b: Battle) {
     const kinds = new Map<string, number>(); for (const s of b.men) kinds.set(s.k.id, (kinds.get(s.k.id) ?? 0) + 1);
     if (b.beasts.length) kinds.set('bowman', (kinds.get('bowman') ?? 0) + b.beasts.length * 3);
-    for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length, true, true); }
+    // Some fell before you came: lancers and footmen lie where the first lines met.
+    { let s = b.men.length * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, ks = [...kinds.keys()]; for (let i = 0; i < 22; i++) { const id = ks[i % ks.length], w = KINDS[id].way, names = [...clips.keys()].filter((k) => k.startsWith(w + ':die')), c = clips.get(names[Math.floor(r() * names.length)]); if (!c) continue; const a = r() * 6.283, d = 9 + r() * 30; this.fallen.push({ id, who: {}, x: Math.cos(a) * d, z: Math.sin(a) * d, yaw: r() * 6.283, c, hue: r() }); kinds.set(id, kinds.get(id)! + 1); } }
+    for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length + 22, true, true); }
     this.casts = new Casts(b.men.length + 1); this.group.add(this.casts.mesh); if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
   }
   sync(alpha: number, dt: number, eye: THREE.Vector3, cam?: THREE.PerspectiveCamera) {
@@ -115,6 +117,7 @@ export class Crowd {
       if (!s.riderless) { if (v.fade < 1) r.put(s, x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(s, x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
       if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(s, x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
     }
+    for (const o of this.fallen) { if (unseen(o.x, o.z)) continue; const e = o.c.row + o.c.n - 1, h = this.cloths[Math.floor(o.hue * 6)], far = (o.x - eye.x) ** 2 + (o.z - eye.z) ** 2 > near2; this.ranks.get(o.id)![far ? 1 : 0].put(o.who, o.x, 0, o.z, o.yaw, e, e, 0, 0.8, h.r * 0.8, h.g * 0.78, h.b * 0.75, 1); if (this.horses && o.c.horse >= 0) { const k = COAT[Math.floor(o.hue * 5)], g = o.c.horse + o.c.n - 1; this.horses.put(o.who, o.x, 0, o.z, o.yaw, g, g, 0, 0.6, k.r, k.g, k.b, 1); } }
     // The crews of the elephants ride along.
     for (const e of this.b.beasts) CREW.forEach((c, k) => {
       if (!e.crew[k] || e.dead) return; const B = e.bones[0], p = tmp.copy(c).applyQuaternion(B.q).add(B.p), far = (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 > near2, r = this.ranks.get('bowman')![far ? 1 : 0], h = this.cloths[(e.id * 3 + k) % this.cloths.length]; let clip: Clip, t = 0;

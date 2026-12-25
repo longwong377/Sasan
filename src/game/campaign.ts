@@ -7,7 +7,7 @@ import type { Man, Outcome, Plan } from './match';
 import { FOES } from './people';
 import type { Gifts } from '../sim/fighter';
 import * as G from './saga';
-import { word } from './scenes';
+import { word, type Scene } from './scenes';
 import type { Opponent, Report, Saga } from './saga';
 import { WEAPONS } from '../sim/weapons';
 
@@ -18,6 +18,15 @@ function kitOut(s: Saga, ride: boolean) {
   return { weapon: 'lance', spare: all.filter((w) => w !== 'lance').slice(0, 2), shield: undefined };
 }
 /** Everybody in the scene the story has come to, where they stand and what they carry. */
+/** The weather a day may have where the story does not say. No two houses ride out under the same sky. */
+const DAYS_LIKE: Partial<Record<Scene['place'], (Scene['sky'])[]>> = {
+  valley: [undefined, 'storm', 'mist', 'dusk', 'storm'], plain: [undefined, 'storm', 'dusk', 'dust', 'mist'], desert: [undefined, 'dust', 'dusk'], dara: ['storm', 'dusk'], bridge: [undefined, 'storm', 'dusk', 'mist'], passage: [undefined, 'storm', 'dusk', 'mist'], shore: ['mist', 'storm', undefined, 'dusk'], garden: [undefined, 'storm', 'dusk'], yard: [undefined, 'dusk', 'storm'],
+};
+/** Where the words on the page already promise something else. */
+const SAID: Record<string, Scene['sky']> = { ferryman: 'night', sappers: undefined, bowman: undefined, chains: undefined, boar: 'storm', runaways: undefined };
+export function skyOf(q: Scene, s: Saga): Scene['sky'] {
+  if (q.sky) return q.sky; if (q.id in SAID) return SAID[q.id]; const l = DAYS_LIKE[q.place]; if (!l) return undefined; let h = 7; for (const c of q.id + s.house + s.seed) h = (h * 33 + c.charCodeAt(0)) >>> 0; return l[(h >>> 7) % l.length];
+}
 export function planFor(s: Saga, ride: boolean): Plan {
   const q = G.sceneOf(s), h = s.hero, w = G.warOf(s), foes = G.opponents(s), mates = G.company(s), up = q.ride || ride, horse = h.horse ?? { coat: 0, bard: false }, many = foes.length > 1 || mates.length > 0;
   const men: Man[] = [{ name: 'you', kit: '', dress: family(h.name, s.house, h.harness, s.livery), ...kitOut(s, up), gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
@@ -29,7 +38,7 @@ export function planFor(s: Saga, ride: boolean): Plan {
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
   const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
-  return { mode: 'fight', place: q.place, sky: q.sky, away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
+  return { mode: 'fight', place: q.place, sky: skyOf(q, s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, pots: s.pots, linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
 export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
