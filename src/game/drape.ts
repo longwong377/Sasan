@@ -64,6 +64,7 @@ export class Net {
   }
   /** Let time pass: `go` is how fast the wearer moves, `care` how exactly to work (1 far away, 4 close). */
   private owed = 0; private odd = false;
+  /** Which way is up for the man in a coat. */ readonly up = new THREE.Vector3(0, 1, 0);
   run(dt: number, go: THREE.Vector3, care: number) {
     /* Far away the cloth is worked out every other picture, and between them only carried along with what holds it. */
     if (care < 2) { this.odd = !this.odd; if (this.odd && dt > 0) { this.owed = dt; const p = this.p, P = this.pin, W = this.pinWas, H = this.held; let x = 0, y = 0, z = 0, n = 0; for (let i = 0; i < this.N; i++) if (H[i]) { x += P[i * 3] - W[i * 3]; y += P[i * 3 + 1] - W[i * 3 + 1]; z += P[i * 3 + 2] - W[i * 3 + 2]; n++; } if (n) { x /= n; y /= n; z /= n; } for (let i = 0; i < this.N; i++) { const k = i * 3; if (H[i]) { p[k] = P[k]; p[k + 1] = P[k + 1]; p[k + 2] = P[k + 2]; } else { p[k] += x; p[k + 1] += y; p[k + 2] += z; } } W.set(P); return; } }
@@ -89,7 +90,7 @@ export class Net {
         }
       }
       // Bodies, tethers, ground. What lies on something is carried along by it.
-      const R = rods.at, Q = rods.was, floor = this.floor, O = this.out, B = this.under; let bx0 = 0, by0 = 0, bz0 = 0; if (B) { for (let i = 0; i < B.n; i++) { bx0 += B.p[i * 3]; by0 += B.p[i * 3 + 1]; bz0 += B.p[i * 3 + 2]; } bx0 /= B.n; by0 /= B.n; bz0 /= B.n; }
+      const lid = this.inside > 0 && this.up.y > 0.55, R = rods.at, Q = rods.was, floor = this.floor, O = this.out, B = this.under; let bx0 = 0, by0 = 0, bz0 = 0; if (B) { for (let i = 0; i < B.n; i++) { bx0 += B.p[i * 3]; by0 += B.p[i * 3 + 1]; bz0 += B.p[i * 3 + 2]; } bx0 /= B.n; by0 /= B.n; bz0 /= B.n; }
       for (let x = 0; x < N; x++) {
         if (held[x]) continue; const o = x * 3, L = this.lead[x]; if (L >= 0) { const l = L * 3, dx = p[o] - p[l], dy = p[o + 1] - p[l + 1], dz = p[o + 2] - p[l + 2], d2 = dx * dx + dy * dy + dz * dz, T = this.top[x] * 1.015; if (d2 > T * T) { const g = T / Math.sqrt(d2); p[o] = p[l] + dx * g; p[o + 1] = p[l + 1] + dy * g; p[o + 2] = p[l + 2] + dz * g; } }
         for (let r = 0; r < rods.n; r++) {
@@ -106,6 +107,8 @@ export class Net {
           const bp = B.p, bn = B.n, F = B.out, qd = (bn >> 2) * 3, dx = p[o] - bx0, dz = p[o + 2] - bz0, dy = p[o + 1] - by0, f = dx * F[0] + dy * F[1] + dz * F[2], g = dx * F[qd] + dy * F[qd + 1] + dz * F[qd + 2], c = Math.round((Math.atan2(g, f) / 6.283185307 + 1) * bn) % bn;
           for (let j = 1; j < B.m; j++) { const u = ((j - 1) * bn + c) * 3, w = (j * bn + c) * 3; if (p[o + 1] < bp[w + 1] - (j === B.m - 1 ? 0.05 : 0) || p[o + 1] > bp[u + 1] + 0.10) continue; const h = bp[u + 1] - bp[w + 1], t2 = h > 1e-4 ? Math.min(1, Math.max(0, (bp[u + 1] - p[o + 1]) / h)) : 0, k = c * 3, deep = (p[o] - (bp[u] + (bp[w] - bp[u]) * t2)) * F[k] + (p[o + 2] - (bp[u + 2] + (bp[w + 2] - bp[u + 2]) * t2)) * F[k + 2] - this.over; if (deep < 0 && deep > -0.30) { p[o] -= F[k] * deep; p[o + 2] -= F[k + 2] * deep; q[o] -= F[k] * deep * 0.8; q[o + 2] -= F[k + 2] * deep * 0.8; } break; }
         }
+        /* a coat on a man who is up never rises past his belt: a knee lifts it level at most, and it falls from there */
+        if (lid) { const k = (x % this.n) * 3, u = this.up, up = (p[o] - p[k]) * u.x + (p[o + 1] - p[k + 1]) * u.y + (p[o + 2] - p[k + 2]) * u.z + 0.02 * Math.floor(x / this.n); if (up > 0) { p[o] -= u.x * up; p[o + 1] -= u.y * up; p[o + 2] -= u.z * up; q[o] -= u.x * up; q[o + 1] -= u.y * up; q[o + 2] -= u.z * up; } }
         if (p[o + 1] < floor) { p[o + 1] = floor; q[o] += (p[o] - q[o]) * 0.6; q[o + 2] += (p[o + 2] - q[o + 2]) * 0.6; q[o + 1] = floor; }
       }
       const i1 = 1 / h; for (let x = 0; x < N; x++) { const o = x * 3; let vx = (p[o] - q[o]) * i1, vy = (p[o + 1] - q[o + 1]) * i1, vz = (p[o + 2] - q[o + 2]) * i1; const s2 = vx * vx + vy * vy + vz * vz; if (s2 > 400) { const g = 20 / Math.sqrt(s2); vx *= g; vy *= g; vz *= g; } v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; }
