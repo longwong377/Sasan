@@ -26,6 +26,7 @@ async function file(name: string, end: string): Promise<Blob> {
   let b = bundles.get(g); if (!b) { b = get(`${BASE}${g}.json`).then(async (r) => { const t = atob((await r.text()).slice(1, -1)), raw = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) raw[i] = t.charCodeAt(i); const data = raw.buffer, n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); b.catch(() => bundles.delete(g)); }
   const { at, data } = await b, q = at[name + end]; if (!q) throw new Error(`Could not find ${name}`); return new Blob([new Uint8Array(data, q[0], q[1])], { type: end === '.webp' ? 'image/webp' : 'application/json' });
 }
+/** A file of text, with no place in the loading bar. */ export const textOf = (name: string) => file(name, '.json').then((b) => b.text());
 const packs = new Map<string, Promise<Pack>>(), textures = new Map<string, THREE.Texture>(), waits = new Set<Promise<unknown>>();
 /** Pictures are kept at this share of their size: less memory for smaller machines. */ let share = 1; export const setShare = (k: number) => { share = k; };
 export function pack(name: string): Promise<Pack> {

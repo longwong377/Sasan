@@ -231,11 +231,13 @@ export const BANK: Record<string, [number, Recipe]> = {
   neigh: [6, (r) => neigh(r)], snort: [3, (r) => snort(r)], trumpet: [4, (r) => trumpet(r)], creak: [3, (r) => creak(r)], blaze: [3, (r) => blaze(r)], crash: [3, (r) => crash(r)], falling: [2, (r) => falling(r)], splash: [3, (r) => splash(r)],
   persian: [6, (r, k) => voice(r, SHOUTS.persian[k], 112 + k * 5, [1.5, 2.0, 1.9, 1.7], 0.75)], roman: [4, (r, k) => voice(r, SHOUTS.roman[k], 108 + k * 7, [1.5, 1.9, 1.8, 1.4], 0.75)], arab: [4, (r, k) => voice(r, SHOUTS.arab[k], 114 + k * 6, [1.6, 2.1, 1.8, 1.6], 0.75)],
   ...Object.fromEntries((['earth', 'grass', 'snow', 'stone', 'wood', 'mud', 'sand'] as Ground[]).map((g) => ['step_' + g, [8, (r: Rng) => footfall(r, g)] as [number, Recipe]])), ...Object.fromEntries((['earth', 'stone', 'wood'] as Ground[]).map((g) => ['hoof_' + g, [4, (r: Rng) => hoof(r, g)] as [number, Recipe]])),
-  kettle: [5, (r) => drum(r, 54, 0.9, 3.2)], dum: [5, (r) => drum(r, 84, 0.42, 1.8, 10)], tek: [6, (r) => drum(r, 310, 0.08, 0.5, 26)], karnay: [2, (r, k) => karnay(r, k ? 1.1 : 2.6)],
+  karnay: [2, (r, k) => karnay(r, k ? 1.1 : 2.6)],
   wind: [1, (r) => gale(r)], fire: [1, (r) => hearth(r)], river: [1, (r) => river(r)], night: [1, (r) => creatures(r, 'night')], birds: [1, (r) => creatures(r, 'birds')], kite: [4, (r) => creatures(r, 'kite', span(r, 1.3, 2.4))], host: [1, (r) => host(r)], tramp: [1, (r) => tramp(r)],
 };
+/** The band's drums. Only tools/score.ts wants them. */
+export const DRUMS: typeof BANK = { kettle: [5, (r) => drum(r, 54, 0.9, 3.2)], dum: [5, (r) => drum(r, 84, 0.42, 1.8, 10)], tek: [6, (r) => drum(r, 310, 0.08, 0.5, 26)] };
 /** Every launch of the game makes its bank afresh. Tools leave this alone, so that what they measure can be measured again. */
 let luck = 7; export const reroll = () => { luck = 1 + Math.floor(Math.random() * 99991); };
 /** Works one sound out, stopping for breath where a recipe is long. */
-export function* making(name: string, k: number): Generator<void, Take> { let h = luck; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 100003; let o = BANK[name][1](makeRng(h * 17 + k * 101 + 3), k); if (!(o instanceof Float32Array) && !Array.isArray(o)) o = yield* o; return Array.isArray(o) ? { l: o[0], r: o[1] } : { l: o }; }
+export function* making(name: string, k: number): Generator<void, Take> { let h = luck; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 100003; let o = (BANK[name] ?? DRUMS[name])[1](makeRng(h * 17 + k * 101 + 3), k); if (!(o instanceof Float32Array) && !Array.isArray(o)) o = yield* o; return Array.isArray(o) ? { l: o[0], r: o[1] } : { l: o }; }
 export function make(name: string, k: number): Take { const g = making(name, k); for (;;) { const s = g.next(); if (s.done) return s.value; } }

@@ -117,7 +117,7 @@ The painted pages follow the **much later** illustrated Books of Kings. That is 
 
 ## Music
 
-No written Sasanian music survives that we know of. Modes, rhythms and instruments are **guesses**.
+No written Sasanian music survives that we know of. Modes, rhythms and instruments are **guesses**. The score is written out in `tools/score.ts` and played by instruments built in code (`src/game/phrase.ts`, `src/game/foundry.ts`); `tools/score.py` adds the hall. No recording of anyone else's playing is used.
 
 ## Fighting and wounds
 
