@@ -161,7 +161,7 @@ export class Skeleton {
       f.p.copy(root).addScaledVector(d, K); f.v.addScaledVector(t3.copy(f.p).sub(was), 0.10 / Math.max(h, 1e-3)); f.v.addScaledVector(d, -f.v.dot(d));
     }
     // Cloth between two flaps spans them: no flap lags far behind its neighbours.
-    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(D[(i + 1) % 8].dot(o), D[(i + 7) % 8].dot(o)) * 0.6, mine = D[i].dot(o); this.lean[i] = Math.max(0, lead - mine); }
+    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(D[(i + 1) % 8].dot(o), D[(i + 7) % 8].dot(o)) * 0.72, mine = D[i].dot(o); this.lean[i] = Math.max(0, lead - mine); }
     for (let i = 0; i < 8; i++) {
       const f = this.skirt[i], d = D[i]; if (this.lean[i] > 0) d.addScaledVector(this.outs[i], this.lean[i]).normalize(); f.p.copy(R[i]).addScaledVector(d, K);
       // Lower piece hangs from the knuckle; cloth resists folding right back on itself.
@@ -169,7 +169,7 @@ export class Skeleton {
       const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i], t4.set(0, -1, 0).applyQuaternion(P.q), 0.5); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
       f.p2.copy(f.p).addScaledVector(e, H); f.v2.addScaledVector(t3.copy(f.p2).sub(was), 0.10 / Math.max(h, 1e-3)); f.v2.addScaledVector(e, -f.v2.dot(e));
     }
-    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.6 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
+    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.75 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
     for (let i = 0; i < 8; i++) {
       const e = E[i]; if (this.lean[i] > 0) e.addScaledVector(this.outs[i], this.lean[i]).normalize();
       q1.setFromUnitVectors(N[i], D[i]).multiply(P.q); this.put('skirt' + i, R[i], q1); q1.setFromUnitVectors(N[i], e).multiply(P.q); this.put('skirt' + (i + 8), this.skirt[i].p, q1);

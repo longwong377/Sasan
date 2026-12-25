@@ -6,8 +6,8 @@ from shell import *
 T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 swing = lambda top, bot: (lambda p: R.skirt(p, top, bot))
 SOFT = {  # name: (maker, triangles for half, texture size, weights, repeating surface)
-    'trousers': (Wd.trousers, 1300, 768, None), 'tunic': (Wd.tunic, 2100, 1024, swing(.98, .78)), 'smock': (Wd.smock, 2300, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 2500, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 900, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 700, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
-    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 1900, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 1500, 768, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 1700, 768, swing(.98, .78))}
+    'trousers': (Wd.trousers, 1300, 768, None), 'tunic': (Wd.tunic, 3000, 1024, swing(.98, .78)), 'smock': (Wd.smock, 3100, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 2500, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 1600, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 1100, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
+    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 2800, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 2400, 768, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 2600, 768, swing(.98, .78))}
 def soft(name, B):
     fn, tris, size, w = SOFT[name]; F, clip = fn(B)
     if name in ('mail', 'cuirass', 'shoulders', 'vambraces', 'longcoat', 'quilted', 'greaves', 'boots'):

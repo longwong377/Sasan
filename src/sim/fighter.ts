@@ -886,7 +886,7 @@ export class Fighter {
       if (this.air > 0) {
         // Knees come up, the feet trail.
         const k = smooth(0, 0.12, this.air) * (1 - 0.55 * smooth(0.1, -1.6, pel.v.y));
-        ankle.set(s * 0.14, 0.40 + 0.18 * k, s === this.side ? -0.12 - 0.08 * k : 0.20).sub(tmp4.set(0, DIM.pelvisY, 0)).applyQuaternion(this.frameQ).add(pel.p); footPitch = -0.5; strong = 0.8;
+        const lead = s === this.side, fall = smooth(-0.4, -2.2, pel.v.y); /* one knee drives up in front, the other leg is left behind; coming down, both reach for the ground */ ankle.set(s * (lead ? 0.10 : 0.15), lead ? 0.26 + 0.36 * k - 0.16 * fall : 0.12 + 0.14 * k - 0.04 * fall, lead ? -0.10 - 0.20 * k : 0.16 + 0.34 * k - 0.16 * fall).sub(tmp4.set(0, DIM.pelvisY, 0)).applyQuaternion(this.frameQ).add(pel.p); footPitch = lead ? 0.10 - 0.3 * fall : -1.05 + 0.6 * fall; strong = 1.1;
       }
       if (this.phase === 'kick' && s === -this.side) {
         const t = this.phaseT, c = smooth(0, 0.18, t) * (1 - smooth(0.42, 0.62, t)), x = smooth(0.17, 0.28, t);
@@ -897,7 +897,7 @@ export class Fighter {
       if (kneel && lame) { footPitch = -1.2; ankle.y += 0.075; }
       const bend = tmp5.set(s * 0.25, 0.15, -1).applyQuaternion(this.frameQ);
       twoBone(hip, ankle, DIM.thigh, DIM.shin, bend, true, qa, qb);
-      const t = (lame ? 0.6 : 1) * tone * strong; f.sole.p.copy(ankle); f.sole.knee.copy(bend); f.sole.on = !lame && kneel < 0.3 && tone > 0.55 && this.air <= 0 && this.phase !== 'down' && this.phase !== 'stunned' && this.pinned <= 0 && this.rise < 0;
+      const t = (lame ? 0.6 : 1) * tone * strong; f.sole.p.copy(ankle); f.sole.knee.copy(bend); f.sole.on = !lame && kneel < 0.3 && tone > (this.phase === 'stunned' ? 0.3 : 0.55) && this.phase !== 'down' && this.pinned <= 0 && this.rise < 0;
       drive(parts[names[0]], qa, 45, 0.7, 1500 * t * dt, 0);
       if (this.rig.has(names[1])) drive(parts[names[1]], qb, 48, 0.7, 1700 * t * dt, 0);
       yawQuat(f.yaw, qc); qd.setFromAxisAngle(X, footPitch); qc.multiply(qd); f.sole.q.copy(qc);

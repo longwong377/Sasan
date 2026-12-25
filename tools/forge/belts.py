@@ -31,7 +31,7 @@ def scabbard():
         for yc in (-.115, -.345):
             gold = np.minimum(gold, g(yc + .030, yc - .030, .0013)); lobe = np.maximum(np.minimum(np.hypot(x - .0290, y - yc - .008) - .0185, np.hypot((x - .0270) * 1.2, (y - yc + .018)) - .0130), np.abs(z) - .0032); hole = np.hypot(x - .0350, y - yc - .008) - .0060; gold = np.minimum(gold, smax(lobe, -hole, .001))
         P = [(k * .0062, yy, f * .0125) for yy in (-.0405, -.0010) for k in range(-3, 4) for f in (-1, 1)]; gold = np.minimum(gold, pearls(x, y, z, P, .0017)); gem = np.minimum(orb(x, y, np.abs(z), (0, -.0205, .0122), (.0070, .0070, .0032)), np.minimum(orb(x, y, np.abs(z), (0, -.115, .0118), (.0055, .0055, .0028)), orb(x, y, np.abs(z), (0, -.345, .0110), (.0055, .0055, .0028)))); return {'hide': body, 'gold': gold, 'garnet': gem}
-    c = Clump((-.034, .056), (-.822, .012), (-.018, .018), .0017, 1300, fn, 1.0); up = np.array([.06, .87, -.49]); up /= np.linalg.norm(up); out = np.array([-1., 0, 0]); out -= up * (out @ up); out /= np.linalg.norm(out); X = np.cross(up, out); Rm = np.stack([X, up, out], 1); forge('scabbard', [c], 1024, 256, file='g_scabbard', pose=(Rm, np.array([-.222, 1.005, -.055])), bone='skirt6')
+    c = Clump((-.034, .056), (-.822, .012), (-.018, .018), .0017, 1300, fn, 1.0); up = np.array([.07, .76, -.65]); up /= np.linalg.norm(up); out = np.array([-1., 0, 0]); out -= up * (out @ up); out /= np.linalg.norm(out); X = np.cross(up, out); Rm = np.stack([X, up, out], 1); forge('scabbard', [c], 1024, 256, file='g_scabbard', pose=(Rm, np.array([-.222, 1.005, -.055])), bone='skirt6')
 if __name__ == '__main__':
     t = time.time()
     for n in sys.argv[1:]: (scabbard() if n == 'scabbard' else belt(n)); print(n, f'{time.time() - t:.1f}s', flush=True)

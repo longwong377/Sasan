@@ -21,7 +21,7 @@ export class Arm {
   readonly mesh: THREE.Mesh; private readonly blood: any = uniform(0); readonly def: WeaponDef;
   constructor(readonly id: string, readonly board = '', tint = 0xffffff) {
     this.def = WEAPONS[id]; const m = weaponMaterial('w_' + FILES[id], this.def.length, this.blood, tint, this.def.bow ? this.bend : null, boardFile(id, board)); m.envMapIntensity = 1.2;
-    this.mesh = new THREE.Mesh(geos.get(id)!, m); this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh = new THREE.Mesh(geos.get(id)!, m); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.userData.held = true;
     if (this.def.bow) { this.mesh.frustumCulled = false; const g = new THREE.CylinderGeometry(0.0016, 0.0016, 1, 5).translate(0, 0.5, 0), s = new THREE.MeshStandardMaterial({ color: 0xcbbf9e, roughness: 0.8 }); for (let k = 0; k < 2; k++) { const c = new THREE.Mesh(g, s); this.cord.push(c); this.mesh.add(c); } this.nocked = arrowMesh(); this.mesh.add(this.nocked); }
   }
   private readonly bend: any = uniform(0); private cord: THREE.Mesh[] = []; private nocked: THREE.Mesh | null = null; private snap = 0;

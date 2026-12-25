@@ -33,10 +33,10 @@ const PLACE: Partial<Record<PlaceId, Partial<Mood>>> = {
 };
 const SKY: Record<Sky, Partial<Mood>> = {
   dusk: { clouds: 0.5, mist: 0.022, contrast: 1.36, rich: 0.98, low: [0.86, 0.96, 1.15], high: [1.05, 1.0, 0.93] },
-  night: { clouds: 0.55, mist: 0.022, hue: [1.1, 1.02, 0.86], sand: 0, contrast: 1.35, rich: 0.98, low: [0.92, 0.99, 1.08], high: [1.05, 1.0, 0.94], birds: 0 },
+  night: { clouds: 0.55, mist: 0.010, hue: [1.1, 1.02, 0.86], sand: 0, contrast: 1.35, rich: 0.98, low: [0.92, 0.99, 1.08], high: [1.05, 1.0, 0.94], birds: 0 },
   fog: { clouds: 0, mist: 0.05, lie: 6, wind: 1.5, sand: 0, birds: 0.4, rich: 0.92, pyres: 0 }, dust: { clouds: 0, mist: 0.075, lie: 6, wind: 13, rich: 1.0, low: [0.94, 0.96, 1.02], high: [1.04, 1.0, 0.92], sand: 1, litter: 0.7, leaf: [0.24, 0.16, 0.07], birds: 0, contrast: 1.45, pyres: 0 },
   storm: { clouds: 0.88, cover: 0.62, mist: 0.024, wind: 10, sand: 0.2, rain: 1, storm: 1, litter: 0.7, contrast: 1.45, rich: 1.12, low: [0.86, 0.97, 1.14], high: [1.08, 1.0, 0.88], birds: 0.5 },
-  mist: { clouds: 0, mist: 0.075, lie: 2.3, hue: [0.94, 1.02, 1.10], wind: 1.2, sand: 0, birds: 0.5, pyres: 0, contrast: 1.38, rich: 1.05, low: [0.92, 0.99, 1.10], high: [1.08, 1.01, 0.92] },
+  mist: { clouds: 0.3, mist: 0.034, lie: 1.5, hue: [0.94, 1.02, 1.10], wind: 1.2, sand: 0, birds: 0.5, pyres: 0, contrast: 1.45, rich: 1.14, low: [0.92, 0.99, 1.10], high: [1.08, 1.01, 0.92] },
 };
 
 /** A small cloth of noise that repeats without a seam: broad cloud, finer cloud, fine grain. Reading it is far cheaper than working noise out. */
@@ -71,12 +71,12 @@ export const grit = (turn: any, rise: any): any => { const w = (k: number, v: nu
 export const lean = (xz: any): any => gust(xz).mul(breeze.mul(0.085)).add(breeze.mul(0.012)); export const windward = way; /** Grass hides most of what has trodden on it. */ export const soft: any = uniform(0);
 
 /** The light that stands behind a man draws him out of the dark: the four nearest fires, and the sun or the lamp of the place. */
-export const fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())); export const key: any = uniform(new THREE.Vector4(0, 1, 0, 0)), keyHue: any = uniform(new THREE.Vector3()), rimK: any = uniform(1);
+export const fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())); export const key: any = uniform(new THREE.Vector4(0, 1, 0, 0)), keyHue: any = uniform(new THREE.Vector3()), rimK: any = uniform(1), /** Soft light from beside the eye on men only, for places whose sun or moon stands behind them. */ fill: any = uniform(new THREE.Vector3());
 const edge = (lit: any): any => {
   const V: any = (cameraPosition as any).sub(positionWorld).normalize().toVar(), Nw: any = (normalWorld as any).normalize().toVar(), f = pow((dot(Nw, V) as any).max(0).oneMinus(), 2.3).toVar(), sum: any = vec3(0).toVar();
   const from = (d: any, hue: any) => { const L: any = d.normalize().toVar(); sum.addAssign(hue.mul((dot(Nw, L) as any).add(0.15).max(0)).mul((smoothstep(0.35, -0.55, dot(L, V)) as any).mul(f).add(0.07))); };
   from(mix(key.xyz, key.xyz.sub(positionWorld), key.w), keyHue); for (const q of fires) { const d: any = q.xyz.sub(positionWorld).toVar(); from(d, vec3(1, 0.40, 0.10).mul(q.w.mul(5).div((dot(d, d) as any).add(14)).min(1.1))); }
-  return sum.mul(lit.mul(1.6).add(0.16)).mul(rimK);
+  const face: any = (dot(Nw, V) as any).max(0); return sum.mul(lit.mul(1.6).add(0.16)).mul(rimK).add(fill.mul(lit.add(0.012)).mul(face.mul(0.75).add(0.25)));
 };
 
 // Every surface knows the rain, and everyone who walks is dusty to the knee.
@@ -84,7 +84,7 @@ const proto = THREE.MeshStandardNodeMaterial.prototype as any, plain = proto.set
 proto.setupVariants = function (this: any, b: any) {
   plain.call(this, b); if (this.userData.dry) return; const P: any = positionWorld, up: any = (normalWorld as any).y, k = soaked.mul(smoothstep(-0.7, 0.45, up)).toVar();
   const D: any = diffuseContribution, R: any = roughness; if (b.object?.isSkinnedMesh) { const B: any = positionGeometry, n = N(vec2(B.x.add(B.z.mul(0.8)), B.y.add(B.z.mul(0.6))).mul(1.9)).g.mul(0.55).add(N(vec2(B.z.sub(B.x.mul(0.5)), B.y).mul(3.3)).b.mul(0.45)), g = smoothstep(0.95, 0.02, P.y.sub(n.sub(0.5).mul(0.9))).mul(0.62).add(smoothstep(0.55, 0.85, n).mul(0.13)).mul(metalness.mul(0.35).oneMinus()); D.assign(mix(D, dirt.mul(mix(0.75, 1.15, n)), g)); R.assign(mix(R, max(R, 0.72), g)); /* steel that has been handled, rained on and rubbed with sand */ const u = N(vec2(B.x.mul(1.3).add(B.z), B.y.mul(1.7)).mul(4.1)).g, tarn = smoothstep(0.50, 0.92, n.mul(0.5).add(u.mul(0.5))).mul(metalness); D.mulAssign(tarn.mul(0.34).oneMinus()); R.addAssign(tarn.mul(0.20).add(u.sub(0.5).mul(metalness).mul(0.10))); }
-  if (b.object?.isSkinnedMesh && !this.emissiveNode) this.emissiveNode = edge(D);
+  if ((b.object?.isSkinnedMesh || b.object?.userData?.held) && !this.emissiveNode) this.emissiveNode = edge(D);
   D.mulAssign(k.mul(metalness.oneMinus()).mul(0.42).oneMinus()); R.assign(mix(R, max(R.mul(0.42), 0.07), k.mul(0.85)));
 };
 

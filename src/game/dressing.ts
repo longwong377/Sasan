@@ -1,6 +1,6 @@
 // What makes a place look used: stones and bones underfoot, and on a battlefield the gear of the men who were here first.
 import * as THREE from 'three/webgpu';
-import { float, instancedBufferAttribute, max, mix, mx_noise_float, normalGeometry, positionGeometry, smoothstep, step, texture as tex, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
+import { abs, float, instancedBufferAttribute, max, mix, mx_noise_float, normalGeometry, normalWorld, positionGeometry, positionWorld, smoothstep, step, texture as tex, time, transformNormalToView, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { Arm, loadArms } from './arms';
 import { geometry, pack, shape, texture } from './assets';
 import { hardMaterial } from './materials';
@@ -38,3 +38,20 @@ export async function aftermath(seed: number, wide: number, deep: number, ours: 
 }
 const D = new THREE.Vector3();
 export function strike(g: THREE.Group) { g.traverse((o) => { if (o instanceof THREE.InstancedMesh) { (o.material as THREE.Material).dispose(); o.dispose(); } }); g.removeFromParent(); }
+
+/** What a burning street drops into the road: heaps of brick under the broken walls, roof beams burnt through and still glowing, and embers between them. */
+export function wreckage(fires: [number, number, number, number][]): THREE.Group {
+  const G = new THREE.Group(), M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), k = new THREE.Vector3(); let s = 4711; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const brick: THREE.Matrix4[] = [], beam: THREE.Matrix4[] = [], coal: number[] = [];
+  for (const [x, , z, big] of fires) {
+    if (big !== 1.5) continue; const e2 = Math.sign(x), wall = x - e2 * 1.9;
+    for (let h = 0; h < 2; h++) { const cz = z + (h ? 2.1 : -2.4) + (r() - 0.5), cx = wall - e2 * (0.35 + 0.3 * r()), R = 0.9 + 0.7 * r(); for (let i = 0; i < 64; i++) { const a = r() * 6.283, d = Math.pow(r(), 0.75) * R * (i > 52 ? 2.3 : 1), t = Math.max(0, 1 - d / R); p.set(cx + Math.cos(a) * d * 0.8, 0.02 + t * R * 0.52 * r(), cz + Math.sin(a) * d * 1.25); if (Math.abs(p.x) > Math.abs(wall) - 0.08) p.x = e2 * (Math.abs(wall) - 0.08); const u = 0.5 + 0.6 * r(); k.set(0.30 * (r() < 0.45 ? 0.5 : 1), 0.085, 0.30 * u); brick.push(M.compose(p, q.setFromEuler(e.set((r() - 0.5) * 1.5 * (0.3 + t), r() * 6.283, (r() - 0.5) * 1.5 * (0.3 + t))), k).clone()); } }
+    for (let i = 0; i < 4; i++) { const L = 1.5 + 1.7 * r(), lean = i < 2 ? 0.45 + 0.5 * r() : 0.04 + 0.07 * r(); p.set(wall - e2 * (Math.cos(lean) * L * 0.5 + 0.05 + (i > 1 ? r() * 0.9 : 0)), Math.sin(lean) * L * 0.5 + 0.09, z + (r() - 0.5) * 5.2); q.setFromEuler(e.set((r() - 0.5) * 0.4, (r() - 0.5) * 1.1, e2 * lean)); beam.push(M.compose(p, q, k.set(L, 0.15 + 0.05 * r(), 0.15 + 0.05 * r())).clone()); for (let c = 0; c < 9; c++) coal.push(p.x + (r() - 0.5) * L, p.z + (r() - 0.5) * 0.9, 0.012 + 0.030 * r() * r(), r()); }
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1), lay = (m: THREE.Material, l: THREE.Matrix4[]) => { const I = new THREE.InstancedMesh(box, m, l.length); l.forEach((t, i) => I.setMatrixAt(i, t)); I.castShadow = I.receiveShadow = true; I.frustumCulled = false; I.matrixAutoUpdate = false; G.add(I); };
+  const W: any = positionWorld, grit: any = mx_noise_float(W.mul(17)).mul(0.5).add(0.5), a = new THREE.MeshStandardNodeMaterial(); a.colorNode = mix(vec3(0.235, 0.150, 0.095), vec3(0.055, 0.043, 0.036), smoothstep(0.35, 0.75, mx_noise_float(W.mul(2.1)).mul(0.5).add(0.5).add(grit.mul(0.25)))).mul(grit.mul(0.5).add(0.7)) as any; a.roughnessNode = float(0.95); lay(a, brick);
+  // Burnt wood splits into small squares, and the splits are where it is still alight.
+  const f: any = W.mul(vec3(4.5, 7, 6)), crack = smoothstep(0.055, 0.0, abs(mx_noise_float(f))).max(smoothstep(0.04, 0.0, abs(mx_noise_float(f.mul(2.3).add(5)))).mul(0.6)), hot = crack.mul(smoothstep(0.05, 0.5, mx_noise_float(vec3(W.x.mul(1.7), W.z.mul(1.7), (time as any).mul(0.22))))), b = new THREE.MeshStandardNodeMaterial(); b.colorNode = vec3(0.022, 0.019, 0.018).add(vec3(0.05).mul(grit.mul(grit)).mul(smoothstep(0.3, 0.9, normalWorld.y))) as any; b.roughnessNode = float(0.8); b.emissiveNode = vec3(1, 0.17, 0.022).mul(hot).mul(2.0) as any; lay(b, beam);
+  const g = new THREE.InstancedBufferGeometry(), o = new THREE.OctahedronGeometry(1, 0); g.setAttribute('position', o.attributes.position); g.setAttribute('normal', o.attributes.normal); g.instanceCount = coal.length / 4; const C: any = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(coal), 4), 'vec4'), c = new THREE.MeshBasicNodeMaterial(); c.positionNode = vec3(C.x, C.z.mul(0.5), C.y).add((positionGeometry as any).mul(C.z)); c.colorNode = mix(vec3(0.03, 0.02, 0.018), vec3(1, 0.20, 0.03).mul(2.6), varying(smoothstep(0.25, 0.9, ((time as any).mul(C.w.mul(1.3).add(0.5)).add(C.w.mul(40)) as any).sin().mul(0.35).add(C.w)), 'v_coal')) as any; const I = new THREE.Mesh(g, c); I.frustumCulled = false; G.add(I);
+  return G;
+}

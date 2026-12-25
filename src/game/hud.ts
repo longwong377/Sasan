@@ -46,6 +46,7 @@ export class Hud {
   private tags = Array.from({ length: 5 }, () => { const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'); d.className = 'tag'; d.hidden = true; i.append(document.createElement('u')); d.append(b, i); $('hud').append(d); return { d, b, u: i.firstChild as HTMLElement, who: -1, left: -1 }; });
   private crowd(w: World, cam: THREE.Camera, off: boolean) {
     const me = w.fighters[0], L: { f: Fighter; d: number }[] = []; if (!off && this.words > 0) for (const f of w.here) { if (f.team === me.team || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z); if (d < (f.mount ? 11 : 6.5)) L.push({ f, d }); }
+    $('hisname').hidden = L.length > 1;
     let n = 0; if (L.length > 1) for (const { f, d } of L.sort((a, b) => a.d - b.d)) {
       const t = this.tags[n]; if (!t) break; const h = f.rig.parts.head.p, v = this.at.set(h.x, h.y + 0.30, h.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.94 || v.y > 0.92 || v.y < -0.9) continue; n++;
       if (t.who !== f.id) { t.who = f.id; t.b.textContent = cap(this.name(f.id)); } const left = Math.round(Math.max(0, f.stands > 0 ? 0.12 + 0.88 * f.stands : 0.08) * 40); if (left !== t.left) { t.left = left; t.u.style.transform = `scaleX(${left / 40})`; }
@@ -86,6 +87,7 @@ export class Hud {
   clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); this.orders(null, () => ''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; for (const t of this.tags) { t.d.hidden = true; t.who = -1; } this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
+  private fresh = 0;
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
     const me = w.fighters[0], foe = me.foe, scene = over || !!me.fin || (me.pinned > 0 && !!me.slayer?.fin); $('aim').toggleAttribute('hidden', scene); if ($('hud').classList.toggle('scene', scene) && me.fin?.foe.alive) $('call').classList.remove('on');
     // How much is left in you: the edges close in as blood and breath go.
@@ -95,7 +97,7 @@ export class Hud {
     this.peril(w, cam, over); if (over) { $('goal').hidden = true; this.prompt(''); return; }
     $('arrow').style.opacity = (0.35 + 0.65 * Math.min(1, me.stamina / 0.45)).toFixed(2);
     this.reticle(me, foe, input, cam, dt);
-    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) q.textContent = t;
+    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; $('mine').classList.toggle('calm', me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && !foe);
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
     const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.pinned > 0 && me.slayer?.fin?.slow && me.slayer.fin.step === 0 ? `${K('KeyE')}|tap! tap! throw him off` : me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? `${K('KeyF')}|kick, again and again, to break free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
   }
@@ -111,7 +113,7 @@ export class Hud {
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
     if (this.tell) {
-      const from = (f: Fighter) => (f.thrust ? 'M0 -12L12 0L0 12L-12 0Z' : arcPath(f.dir.x, -f.dir.y, 46, 0.5)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      const from = (f: Fighter) => (f.thrust ? 'M-37 -37L-23 -23M37 -37L23 -23M-37 37L-23 23M37 37L23 23' : arcPath(f.dir.x, -f.dir.y, 60, 0.42)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
       if (foe && busy(foe)) warn = from(foe);
       // Someone else about to strike: which way to turn the blade. Where he is, the points on the rim say.
       const o = me.threat; if (o && o !== foe && busy(o)) { if (!warn) warn = from(o); }

@@ -71,8 +71,8 @@ def dense(p):
 def skirt(p, top=.985, bottom=.80, stiff=0.0):
     """Weights for hanging cloth: follows the hips at the top and swings on eight bones below."""
     W_ = dense(np.stack([p[:, 0], np.maximum(p[:, 1], .985), p[:, 2]], 1)); h = step(top, bottom, p[:, 1]) * (1 - stiff); W_ *= (1 - h)[:, None]
-    a = (np.arctan2(p[:, 0], -p[:, 2] + .01) / (np.pi / 4)) % 8; i = np.floor(a).astype(int) % 8; f = a - np.floor(a); r = np.arange(len(p)); b = ID['skirt0']
-    k = step(KNUCKLE + .055, KNUCKLE - .055, p[:, 1])
+    a = (np.arctan2(p[:, 0], -p[:, 2] + .01) / (np.pi / 4)) % 8; i = np.floor(a).astype(int) % 8; f = a - np.floor(a); f = f * f * (3 - 2 * f); r = np.arange(len(p)); b = ID['skirt0']
+    k = step(KNUCKLE + .11, KNUCKLE - .11, p[:, 1])
     for q, g in ((i, 1 - f), ((i + 1) % 8, f)): W_[r, b + q] += h * g * (1 - k); W_[r, b + 8 + q] += h * g * k
     return W_
 KNUCKLE = .70

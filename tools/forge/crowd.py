@@ -34,7 +34,7 @@ def look(name, p, o, tint):
     else:
         C = lin(pic(name + '_c', p['uv'], 8)) * hexa(tint); mm = pic(name + '_m', p['uv'], 8); me, ro = (mm[:, 0], mm[:, 1]) if mm is not None else (np.zeros(len(ao)), np.full(len(ao), .6))
     if name == 'man':  # brows, lashes and what grows on chin and skull
-        hm = pic('man_h', p['uv'], 2); grown = np.maximum.reduce([hm[:, 0] * .95, hm[:, 1] * (.95 if 'beard' in WORN else .3), hm[:, 2] * (.95 if 'hair' in WORN else .4)]); C = C * (1 - grown)[:, None] + hexa(0x1c120b) * grown[:, None]
+        hm = pic('man_h', p['uv'], 2); grown = np.maximum.reduce([hm[:, 0] * .95, hm[:, 1] * (.95 if 'beard' in WORN else .3), hm[:, 2] * (.95 if 'hair' in WORN else .4)]); C = C * (1 - grown)[:, None] + hexa(0x35251a) * grown[:, None]
     return C * (.45 + .55 * ao)[:, None], me, ro
 def shed(p, over):
     """Drop what the outer layers hide."""
