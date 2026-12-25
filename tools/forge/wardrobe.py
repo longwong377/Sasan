@@ -85,7 +85,7 @@ def shoulders(B):
 def aventail(B):
     """Mail curtain: hangs from the helmet rim, over the face below the eyes, onto the shoulders."""
     h = np.minimum(B.head, B.trunk + .012); r = np.sqrt((B.x / 1.0) ** 2 + ((B.z - .004) / 1.10) ** 2); t = np.clip((1.655 - B.y) / .22, 0, 1); hang = (r - (.097 + .022 * t + .056 * t ** 2.6)); w = ripple(B, 41, 8); a = np.arctan2(B.x, -B.z)
-    d = smin(h - .016, hang.astype(np.float32) - .0045 * t * np.cos(a * 9 + 2 * w), .03); d = np.maximum(d, B.y - 1.72)
+    d = smin(h - .016, hang.astype(np.float32) - .0095 * t ** .8 * (np.cos(a * 8 + 2.4 * w) + .35 * np.cos(a * 17 + 5 * w)), .03); d = np.maximum(d, B.y - 1.72)
     def clip(v):
         x, y, z = v.T; a = np.arctan2(np.abs(x), -z); top = 1.690 - .046 * step(1.05, .72, a) ; hem = 1.425 + .035 * np.cos(a * 2) * 0 - .018 * np.abs(np.sin(a * 7)); return np.maximum(y - top, hem - y)
     return Field(B, d.astype(np.float32)), clip
@@ -98,11 +98,11 @@ def boots(B):
     """Soft riding boots to below the knee, on a proper last: one smooth foot, a thin sole, a low heel."""
     y = B.l[1]; q = [B.x - FT.joint[0], B.y, B.z]; z = q[2]; a = np.arctan2(B.l[0], -B.l[2])
     # outline of the sole: heel, waist, ball, a slightly turned-in point
-    t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.004, .017, .031, .0425, .0415, .0325, .0335, .025, .004]); mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); top = np.interp(t, [0, .10, .30, .45, .62, .80, 1], [.020, .028, .043, .062, .102, .125, .09])
+    t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.011, .0255, .0365, .0435, .0415, .0345, .0350, .0275, .006]); mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); top = np.interp(t, [0, .10, .30, .45, .62, .80, 1], [.027, .040, .052, .067, .104, .128, .095])
     u = (q[0] - mid) / half; w = np.maximum(q[1] - .012, 0) / top; r = np.sqrt(np.abs(u) ** 2.4 + w ** 2.2 + 1e-6) - 1; over = np.maximum(-.208 - z, z - .078); foot = np.maximum(r * np.minimum(half, .032) * .9, over).astype(np.float32)
     from scipy.ndimage import gaussian_filter as G; foot = G(foot, 1.6, mode='nearest')
-    crease = .0022 * np.sin(z * 150 + 2 * np.sin(q[0] * 60)) * st_(-.115, -.09, z) * st_(-.03, -.06, z) * st_(.02, .05, q[1])
-    leg = B.legsoft - .0060 - .0055 * st_(.62, .52, y) - folds(y, a, 51, 30, 1.0) * .0060 * st_(.62, .74, y) * (1 - st_(.80, .86, y)); d = smin(leg, foot + crease, .028); d = np.maximum(d, .004 - B.y)
+    crease = .0034 * np.sin(z * 175 + 2 * np.sin(q[0] * 60)) * st_(-.135, -.115, z) * st_(-.045, -.07, z) * st_(.02, .05, q[1])
+    leg = B.legsoft - .0060 - .0075 * st_(.10, .15, B.y) * st_(.31, .22, B.y) - .0042 * np.sin(B.y * 118 + 1.6 * np.sin(a) + .8) * st_(.105, .135, B.y) * st_(.25, .20, B.y) - .0055 * st_(.62, .52, y) - folds(y, a, 51, 30, 1.0) * .0060 * st_(.62, .74, y) * (1 - st_(.80, .86, y)); d = smin(leg, foot + crease, .028); d = np.maximum(d, .004 - B.y)
     edge = np.maximum(np.abs(u) * half - half, 0); sole = np.maximum(np.maximum((np.abs(u) - 1) * half - .0045, over - .004), np.abs(B.y - .007) - .007); heel = np.maximum(np.maximum((np.abs(u) - 1) * half - .002, .018 - z), np.maximum(z - .078, np.abs(B.y - .006) - .012)); d = np.minimum(np.minimum(d, sole), heel)
     return Field(B, d.astype(np.float32)), lambda v: v[:, 1] - .415 - .25 * (v[:, 2] < 0) * np.abs(v[:, 2])
 def greaves(B):

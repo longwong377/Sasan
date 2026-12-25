@@ -12,7 +12,7 @@ import { boneParts, capFor, divide, type Plane } from './cut';
 import { loadFlesh } from './flesh';
 import { Face, mould, pose, reveal, type Nature } from './faces';
 import type { Kit } from './kits';
-import { HEM, HIP, Net, STUFFS, Sheet, clasps, cloakCut, hemRest, ribbonCut, sling, tie, type Stuff } from './drape';
+import { HEM, HIP, Net, STUFFS, Sheet, bow, clasps, cloakCut, hemRest, ribbonCut, sling, tie, type Stuff } from './drape';
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
 const FINGERS = ['index', 'middle', 'ring', 'little'] as const;
@@ -197,7 +197,7 @@ interface Piece { id: number; body: Skeleton; group: THREE.Group; layers: { id: 
 /** Blood finding its way down the body. */
 interface Trickle { part: PartName; piece: number; p: THREE.Vector3; left: number; r: number; pace: number }
 
-let pins: THREE.BufferGeometry | null = null;
+let pins: THREE.BufferGeometry | null = null, tied: THREE.BufferGeometry | null = null;
 const cloakSheet = (cut: ReturnType<typeof cloakCut>, m: THREE.Material, at: { chest: THREE.Vector3; head: THREE.Vector3 }) => new Sheet(cut, m, at);
 /** The heaviest thing he wears below the belt decides how it all swings. */
 const stuffOf = (k: Kit): Stuff => { const has = (id: string) => k.pieces.some((p) => p.id === id), t = k.pieces.find((p) => p.id === 'longcoat')?.look?.tile; return t && t !== 'linen' ? STUFFS.plates : has('mail') ? STUFFS.mail : has('quilted') ? STUFFS.quilt : STUFFS.linen; };
@@ -232,7 +232,7 @@ export class Figure {
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' || n.looks.whiskers === 'royal' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
     const at = { chest: bind.at.chest, head: bind.at.head }, hang = (id: string, cut: Parameters<typeof cloakSheet>[0], look: ShellLook) => { const m = this.mats.get(id) ?? shellMaterial('g_' + id, this.stain, look, seen.length + 1); this.mats.set(id, m); const s = cloakSheet(cut, m, at); this.sheets.push(s); this.group.add(s.mesh); };
-    if (kit.cloak) { hang('cloak', cloakCut(), kit.cloak); const m = new THREE.MeshStandardNodeMaterial({ color: 0xc79a4a, metalness: 1, roughness: 0.36 }); this.mats.set('clasp', m); this.brooch = new THREE.Mesh((pins ??= clasps()), m); this.brooch.matrixAutoUpdate = false; this.brooch.frustumCulled = false; this.brooch.castShadow = this.brooch.receiveShadow = true; this.group.add(this.brooch); } this.pad = has('cuirass') || has('longcoat') ? 0.030 : has('mail') || has('quilted') ? 0.016 : 0.004; if (kit.ribbons) for (const c of ribbonCut()) hang('ribbon', c, kit.ribbons);
+    if (kit.cloak) { hang('cloak', cloakCut(), kit.cloak); const m = new THREE.MeshStandardNodeMaterial({ color: 0xc79a4a, metalness: 1, roughness: 0.36 }); this.mats.set('clasp', m); this.brooch = new THREE.Mesh((pins ??= clasps()), m); this.brooch.matrixAutoUpdate = false; this.brooch.frustumCulled = false; this.brooch.castShadow = this.brooch.receiveShadow = true; this.group.add(this.brooch); } this.pad = has('cuirass') || has('longcoat') ? 0.030 : has('mail') || has('quilted') ? 0.016 : 0.004; if (kit.ribbons) { for (const c of ribbonCut()) hang('ribbon', c, kit.ribbons); const m = new THREE.MeshStandardNodeMaterial({ color: kit.ribbons.tint ?? 0xffffff, roughness: 0.62 }); m.color.multiplyScalar(0.72); this.mats.set('knotted', m); this.knot = new THREE.Mesh((tied ??= bow()), m); this.knot.matrixAutoUpdate = false; this.knot.frustumCulled = false; this.knot.castShadow = this.knot.receiveShadow = true; this.group.add(this.knot); }
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05, this.veil);
     this.sort();
   }
@@ -267,9 +267,9 @@ export class Figure {
   care = 3; private hx: Xf = { p: new V(), q: new Q() };
   /** Cloaks and streamers: they lie on shoulders, arms, back, coat and horse. */
   private get slung() { return this.worn.includes('scabbard'); }
-  private brooch: THREE.Mesh | null = null; private pad = 0; private sheets: Sheet[] = []; private wake = new V(); private gone = new V();
+  private brooch: THREE.Mesh | null = null; private knot: THREE.Mesh | null = null; private pad = 0; private sheets: Sheet[] = []; private wake = new V(); private gone = new V();
   private stream(dt: number) {
-    if (!this.sheets.length) return; const X = this.xf; if (this.brooch) { const c = X.chest; this.brooch.matrix.compose(c.p, c.q, ONE).multiply(mm.makeTranslation(-bind.at.chest.x, -bind.at.chest.y, -bind.at.chest.z)); this.brooch.matrixWorldNeedsUpdate = true; } const C = X.chest, P = X.pelvis, go = this.wake.copy(C.p).sub(this.gone).multiplyScalar(dt > 0 ? 0.5 / dt : 0); if (go.lengthSq() > 90) go.set(0, 0, 0); this.gone.copy(C.p);
+    if (!this.sheets.length) return; const X = this.xf; if (this.knot) { const h = X.head; this.knot.matrix.compose(h.p, h.q, ONE).multiply(mm.makeTranslation(-bind.at.head.x, -bind.at.head.y, -bind.at.head.z)); this.knot.matrixWorldNeedsUpdate = true; } if (this.brooch) { const c = X.chest; this.brooch.matrix.compose(c.p, c.q, ONE).multiply(mm.makeTranslation(-bind.at.chest.x, -bind.at.chest.y, -bind.at.chest.z)); this.brooch.matrixWorldNeedsUpdate = true; } const C = X.chest, P = X.pelvis, go = this.wake.copy(C.p).sub(this.gone).multiplyScalar(dt > 0 ? 0.5 / dt : 0); if (go.lengthSq() > 90) go.set(0, 0, 0); this.gone.copy(C.p);
     for (const s of this.sheets) {
       const top = s.cut.on(0) === 'head', w = this.pad + (top ? 0.034 : 0), R = s.net.rods, bar = (o: Xf, y0: number, x: number, y: number, z: number, r: number) => { t1.set(-x, y - y0, z).applyQuaternion(o.q).add(o.p); t2.set(x, y - y0, z).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r, r); }, limb = (o: Xf, l: number, r0: number, r1: number) => { t1.set(0, l / 2, 0).applyQuaternion(o.q).add(o.p); t2.set(0, -l / 2, 0).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r0, r1); };
       R.begin(); bar(C, DIM.chestY, 0.128, 1.388, 0.012, 0.097 + w); bar(C, DIM.chestY, 0.070, 1.30, 0.006, 0.144 + w); bar(C, DIM.chestY, 0.064, 1.20, 0.004, 0.142 + w); bar(P, DIM.pelvisY, 0.060, 1.08, 0.0, 0.140 + w); bar(P, DIM.pelvisY, 0.066, 0.97, 0.010, 0.172);

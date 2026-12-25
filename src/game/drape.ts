@@ -164,12 +164,21 @@ export function cloakCut(long = 0.88): Cut {
 export function ribbonCut(long = 0.52): Cut[] {
   return [-1, 1].map((s) => { const n = 3, m = 13, rest = new Float64Array(n * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const t = j / (m - 1), k = (j * n + i) * 3, w = 0.020 + 0.062 * Math.min(1, t * 1.5); rest[k] = s * (0.022 + 0.09 * t) + (i / (n - 1) - 0.5) * w; rest[k + 1] = 1.655 - long * t; rest[k + 2] = 0.140 + 0.05 * Math.min(1, t * 4) + 0.03 * t; } return { n, m, rest, held: (_, j) => j < 1, on: () => 'head', stuff: { weight: 0.11, body: 0.10, calm: 0.7, shear: 0.6 }, thick: 0.0012, fine: 4 } as Cut; });
 }
+/** The knot the ribbons are tied in, with its two short loops, against the back of the helmet. */
+export function bow() {
+  const parts: THREE.BufferGeometry[] = [], y = 1.662, z = 0.142, S = (x: number, yy: number, zz: number, a: number, b: number, c: number, turn: number) => { const g = new THREE.SphereGeometry(1, 18, 12), p = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const r = 1 + 0.10 * Math.sin(Math.atan2(p.getY(i), p.getZ(i)) * 7 + x * 90); p.setXYZ(i, p.getX(i), p.getY(i) * r, p.getZ(i) * r); } g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, yy, zz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, turn)), new THREE.Vector3(a, b, c))); g.computeVertexNormals(); parts.push(g); };
+  S(0, y, z + 0.006, 0.015, 0.017, 0.014, 0); for (const s of [-1, 1]) { S(s * 0.036, y + 0.007, z, 0.029, 0.0165, 0.011, s * 0.32); S(s * 0.019, y - 0.016, z + 0.002, 0.012, 0.017, 0.008, s * 0.45); }
+  return joined(parts);
+}
 /** Two round brooches and the cord between them, in the modelling pose. */
 export function clasps() {
   const parts: THREE.BufferGeometry[] = [], cut = cloakCut().rest, n = 19, ends = [0, n - 1].map((i) => new THREE.Vector3(cut[i * 3], cut[i * 3 + 1] - 0.012, cut[i * 3 + 2] - 0.010));
   const dome = new THREE.LatheGeometry([[0, 0.0085], [0.006, 0.0080], [0.009, 0.0060], [0.010, 0.0050], [0.013, 0.0072], [0.017, 0.0066], [0.019, 0.0035], [0.0225, 0.0050], [0.0245, 0.0030], [0.0245, 0], [0, 0]].map(([r, h]) => new THREE.Vector2(r, h)), 28), bead = new THREE.SphereGeometry(0.0021, 8, 6);
   for (const p of ends) { const M = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(p.x * 2.2, 0.12, -1).normalize()), new THREE.Vector3(1, 1, 1)); parts.push(dome.clone().applyMatrix4(M)); for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; parts.push(bead.clone().applyMatrix4(new THREE.Matrix4().makeTranslation(Math.sin(a) * 0.0208, 0.0050, Math.cos(a) * 0.0208).premultiply(M))); } }
   const [a, b] = ends, mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= 0.022; mid.z -= 0.030; parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, a.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, -0.006, -0.010)), mid, b.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, -0.006, -0.010)), b]), 28, 0.0034, 8, false));
+  return joined(parts);
+}
+function joined(parts: THREE.BufferGeometry[]) {
   const g = new THREE.BufferGeometry(), pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = []; for (const q of parts) { const o = pos.length / 3; pos.push(...q.attributes.position.array); nrm.push(...q.attributes.normal.array); uv.push(...q.attributes.uv.array); idx.push(...Array.from(q.index!.array, (v) => v + o)); q.dispose(); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }

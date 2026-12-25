@@ -29,7 +29,7 @@ def settled(name, B):
     np.save(p, F.d); return F, clip
 def sole(B):
     """A turned leather sole that stands out under the boot, and a low heel of two lifts."""
-    x, z = B.x - Wd.FT.joint[0], B.z; t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.004, .017, .031, .0425, .0415, .0325, .0335, .025, .004]) + .0055; mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); u = np.abs(x - mid) - half; e = np.maximum(-.212 - z, z - .083)
+    x, z = B.x - Wd.FT.joint[0], B.z; t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.011, .0255, .0365, .0435, .0415, .0345, .0350, .0275, .006]) + .0055; mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); u = np.abs(x - mid) - half; e = np.maximum(-.212 - z, z - .083)
     return np.minimum(np.maximum(np.maximum(u, e), np.abs(B.y - .009) - .0075), np.maximum(np.maximum(u + .003, np.maximum(.020 - z, e)), np.abs(B.y - .004) - .012))
 def cobbled(p):
     """What a shoemaker adds to a boot, as height: a strap over the instep and one under the knee, a stitched welt above the sole, a seam up the side. The same lines are coloured in materials.ts."""

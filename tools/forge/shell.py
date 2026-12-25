@@ -53,9 +53,14 @@ def snap_mid(v, f, tol):
     """Pull the open middle edge of a half piece exactly onto the mirror plane."""
     b = np.unique(boundary(f)); b = b[v[b, 0] < tol]; v = v.copy(); v[b, 0] = 0; a = v[f]; ok = (np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) > 1e-10) & ~(a[:, :, 0] == 0).all(1); return v, f[ok]
 
+def pieces(uv, label):
+    """One label can have come out as several islands, each at its own scale: number the islands themselves."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc
+    k = np.concatenate([np.repeat(label, 3)[:, None], np.round(uv.reshape(-1, 2) * 1e6)], 1); _, c = np.unique(k, axis=0, return_inverse=True); c = c.reshape(-1, 3); n = c.max() + 1; _, l = cc(coo_matrix((np.ones(len(c) * 2), (c[:, [0, 1]].ravel(), c[:, [1, 2]].ravel())), shape=(n, n)), directed=False); return l[c[:, 0]]
+
 def upright(v, f, uv, label):
     """Turn every texture island so that 'up' in the picture is up on the body, and scale to metres."""
-    out = uv.copy()
+    out = uv.copy(); label = pieces(uv, label)
     for l in np.unique(label):
         i = np.nonzero(label == l)[0]; a, b, c = v[f[i]].transpose(1, 0, 2); d1, d2 = uv[i, 1] - uv[i, 0], uv[i, 2] - uv[i, 0]; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(np.abs(det) < 1e-14, 1e-14, det); y1, y2 = (b - a)[:, 1], (c - a)[:, 1]
         # direction in the picture along which height rises
