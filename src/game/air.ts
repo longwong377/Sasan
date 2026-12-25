@@ -1,7 +1,7 @@
 // What lies between the eye and a far thing. One air for every surface: thin haze that thickens with
 // distance, lies heaviest near the ground, and takes the colour of the sky behind it, brighter towards the sun.
 import * as THREE from 'three/webgpu';
-import { abs, cameraPosition, dot, equirectUV, exp, float, fog, max, mix, normalize, normalWorldGeometry, positionWorld, pow, smoothstep, texture as tex, uniform, vec3 } from 'three/tsl';
+import { abs, cameraPosition, dot, equirectUV, exp, float, fog, max, mix, normalize, normalWorldGeometry, positionWorld, pow, smoothstep, texture as tex, time, uniform, vec3 } from 'three/tsl';
 import type { Place } from './place';
 
 const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); blank.needsUpdate = true;
@@ -10,7 +10,10 @@ const skyTex: any = tex(blank);
 const toward: any = positionWorld.sub(cameraPosition), far: any = toward.length(), dir: any = toward.div(far.max(0.001));
 // How much air: the haze thins with height, so the way up to a hilltop holds less of it than the way along the plain.
 const rise: any = toward.y.div(fall), lie: any = mix(float(1).sub(exp(rise.negate())).div(mix(rise, float(1), abs(rise).lessThan(0.001) as any)), float(1), abs(rise).lessThan(0.001) as any).mul(exp(max(cameraPosition.y, 0).div(fall).negate()));
-const amount: any = float(1).sub(exp(thick.mul(far).mul(far).div(far.add(near)).mul(lie).negate())).min(0.985);
+/* Haze is not poured evenly: it gathers in banks and leaves clear lanes between them, and the whole slowly drifts. Low waves of unequal length, laid over each other, never quite repeat. */
+const gx: any = positionWorld.x.add((time as any).mul(1.1)), gz: any = positionWorld.z.add((time as any).mul(0.5)), wave = (x: number, z: number, o: number): any => gx.mul(x).add(gz.mul(z)).add(o).sin();
+const banks: any = wave(0.031, 0.012, 0).add(wave(-0.014, 0.037, 1.9)).add(wave(0.052, -0.041, 4.1).mul(0.6)).add(wave(0.011, 0.017, 2.7)).mul(0.28).add(1), uneven: any = mix(float(1), banks.max(0.25), smoothstep(15, 70, far));
+const amount: any = float(1).sub(exp(thick.mul(uneven).mul(far).mul(far).div(far.add(near)).mul(lie).negate())).min(0.985);
 const level: any = normalize(vec3(dir.x, max(dir.y, 0.035), dir.z)), beyond: any = skyTex.sample(equirectUV(level)).level(5).rgb.mul(tint), mu: any = dot(dir, sun);
 /** Rain takes the gold out of the air: 0 dry, 1 pouring. */
 export const gloom: any = uniform(0);

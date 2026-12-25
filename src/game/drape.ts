@@ -6,7 +6,7 @@ import { draught } from './weather';
 
 type Bones = THREE.Bone[];
 /** How a cloth behaves. */
-export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number; /** How far it stands off the limbs under it: its own thickness and what is worn below. */ off?: number }
+export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** How much wider the lower rows may open, as pleats and slits let a coat do: 0.7 is seven tenths. */ pleat?: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number; /** How far it stands off the limbs under it: its own thickness and what is worn below. */ off?: number }
 
 /** Rounded rods that cloth cannot pass: two ends and their radii. The same rods must be given in the same order every time. */
 export class Rods {
@@ -20,7 +20,7 @@ export class Rods {
 export class Net {
   readonly N: number; readonly p: Float64Array; readonly v: Float64Array; private q: Float64Array; private nrm: Float64Array;
   /** Where points that are held must be, now and a moment ago. */ readonly pin: Float64Array; private pinWas: Float64Array; readonly held: Uint8Array;
-  private a: Int32Array; private b: Int32Array; private len: Float64Array; private k: Float64Array; private top: Float64Array; readonly lead: Int32Array;
+  /** How much longer each thread may grow almost for nothing: pleats open before cloth pulls. */ private ease: Float64Array; private a: Int32Array; private b: Int32Array; private len: Float64Array; private k: Float64Array; private top: Float64Array; readonly lead: Int32Array;
   readonly rods = new Rods(); /** The first so many rods are limbs inside this garment: whatever they do, each column stays on its own outer side of them. */ inside = 0; readonly out: Float64Array; /** Cloth that lies under this one: a ring round the hips, which it may not sink into. */ under: Net | null = null; /** How far off it to stay. */ over = 0.02; fresh = true; /** The ground, or below everything. */ floor = 0.014;
   private F0: Float64Array;
   constructor(readonly n: number, readonly m: number, readonly ring: boolean, readonly rest: Float64Array, held: (i: number, j: number) => boolean, readonly stuff: Stuff) {
@@ -30,6 +30,7 @@ export class Net {
     const far = (x: number, y: number) => Math.hypot(rest[x * 3] - rest[y * 3], rest[x * 3 + 1] - rest[y * 3 + 1], rest[x * 3 + 2] - rest[y * 3 + 2]), tie = (x: number, y: number, k: number) => { if (this.held[x] && this.held[y]) return; A.push(x); B.push(y); K.push(k); L.push(far(x, y)); };
     const w = ring ? n : n - 1, slant = stuff.shear ?? 0.25; for (let j = 0; j < m; j++) { for (let i = 0; i < n; i++) if (j) tie(at(i, j - 1), at(i, j), 1); for (let i = 0; i < w; i++) tie(at(i, j), at(i + 1, j), 0.85); if (j) for (let i = 0; i < w; i++) { tie(at(i, j - 1), at(i + 1, j), slant); tie(at(i + 1, j - 1), at(i, j), slant); } }
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { if (j > 1) tie(at(i, j - 2), at(i, j), stuff.body); if (ring || i < n - 2) tie(at(i, j), at(i + 2, j), stuff.body); }
+    { const open = (x: number) => { const t = Math.min(1, Math.max(0, (Math.floor(x / n) - 0.5) / (m * 0.6))); return t * t * (3 - 2 * t); }; this.ease = Float64Array.from(A, (x, c) => (ring && stuff.pleat && /* never downwards */ x % n !== B[c] % n ? stuff.pleat * (open(x) + open(B[c])) / 2 : 0)); }
     this.a = Int32Array.from(A); this.b = Int32Array.from(B); this.k = Float64Array.from(K); this.len = Float64Array.from(L);
     // No point can be further from where its column is held than the cloth between is long.
     for (let i = 0; i < n; i++) { let h = -1, d = 0; for (let j = 0; j < m; j++) { const x = at(i, j); if (j) d += far(x, at(i, j - 1)); if (this.held[x]) { h = x; d = 0; } this.lead[x] = h; this.top[x] = d; } }
@@ -62,8 +63,12 @@ export class Net {
     this.lay(M); const R = this.rods, end = R.at.slice(0, R.n * 8), K = 26, L = 18; for (let k = 0; k < K; k++) { for (let i = 0; i < end.length; i++) { const f = (n: number) => start[i] + (end[i] - start[i]) * Math.min(1, n / L); R.was[i] = f(k); R.at[i] = f(k + 1); } this.run(0.022, go, 3); } R.at.set(end); R.was.set(end);
   }
   /** Let time pass: `go` is how fast the wearer moves, `care` how exactly to work (1 far away, 4 close). */
+  private owed = 0; private odd = false;
   run(dt: number, go: THREE.Vector3, care: number) {
-    const { N, p, v, q, a, b, len, k, held, pin, pinWas, rods, stuff } = this, sub = Math.max(1, Math.min(care > 2 ? 4 : care > 1 ? 2 : 1, Math.ceil(dt / (care > 2 ? 0.0085 : 0.017)))), h = Math.min(dt, 0.034) / sub, turns = care > 2 ? 5 : 3;
+    /* Far away the cloth is worked out every other picture, and between them only carried along with what holds it. */
+    if (care < 2) { this.odd = !this.odd; if (this.odd && dt > 0) { this.owed = dt; const p = this.p, P = this.pin, W = this.pinWas, H = this.held; let x = 0, y = 0, z = 0, n = 0; for (let i = 0; i < this.N; i++) if (H[i]) { x += P[i * 3] - W[i * 3]; y += P[i * 3 + 1] - W[i * 3 + 1]; z += P[i * 3 + 2] - W[i * 3 + 2]; n++; } if (n) { x /= n; y /= n; z /= n; } for (let i = 0; i < this.N; i++) { const k = i * 3; if (H[i]) { p[k] = P[k]; p[k + 1] = P[k + 1]; p[k + 2] = P[k + 2]; } else { p[k] += x; p[k + 1] += y; p[k + 2] += z; } } W.set(P); return; } }
+    if (this.owed) { dt += this.owed; this.owed = 0; }
+    const { N, p, v, q, a, b, len, ease, k, held, pin, pinWas, rods, stuff } = this, sub = Math.max(1, Math.min(care > 2 ? 4 : care > 1 ? 2 : 1, Math.ceil(dt / (care > 2 ? 0.0085 : 0.017)))), h = Math.min(dt, 0.034) / sub, turns = care > 2 ? 5 : care > 1 ? 3 : 2;
     if (h <= 0) return; const nr = this.nrm, calm = Math.exp(-stuff.calm * h), F = this.F1.length ? this.F1 : this.F0; for (let x = 0; x < N; x++) { nr[x * 3] = F[x * 9 + 3]; nr[x * 3 + 1] = F[x * 9 + 4]; nr[x * 3 + 2] = F[x * 9 + 5]; }
     // Wind, here and now. A patch takes it across its face, more as the square of its speed.
     const W = draught(p[0], p[2], gale), drag = 0.6 / stuff.weight;
@@ -79,7 +84,7 @@ export class Net {
       }
       for (let r = 0; r < turns; r++) {
         for (let c = 0; c < a.length; c++) {
-          const i = a[c], j = b[c], I = i * 3, J = j * 3, dx = p[J] - p[I], dy = p[J + 1] - p[I + 1], dz = p[J + 2] - p[I + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, wi = held[i] ? 0 : 1, wj = held[j] ? 0 : 1, g = ((d - len[c]) / d) * k[c] / (wi + wj);
+          const i = a[c], j = b[c], I = i * 3, J = j * 3, dx = p[J] - p[I], dy = p[J + 1] - p[I + 1], dz = p[J + 2] - p[I + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, wi = held[i] ? 0 : 1, wj = held[j] ? 0 : 1, l0 = len[c], e = ease[c], g = (e && d > l0 ? (d > l0 * (1 + e) ? (d - l0 * (1 + e)) / d * k[c] + 0.05 * (l0 * e) / d : 0.05 * (d - l0) / d) : ((d - l0) / d) * k[c]) / (wi + wj);
           if (wi) { p[I] += dx * g; p[I + 1] += dy * g; p[I + 2] += dz * g; } if (wj) { p[J] -= dx * g; p[J + 1] -= dy * g; p[J + 2] -= dz * g; }
         }
       }
@@ -119,7 +124,7 @@ export function hemRest() {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const y = top + ((low - top) * j) / (m - 1), t = (1.05 - y) / 0.55, a = (i / n) * Math.PI * 2, k = (j * n + i) * 3; o[k] = Math.sin(a) * (0.150 + 0.074 * t); o[k + 1] = y; o[k + 2] = -Math.cos(a) * (0.122 + 0.080 * t) + 0.008; }
   return o;
 }
-export const STUFFS = { linen: { weight: 0.45, body: 0.12, calm: 1.6, off: 0.004 }, quilt: { weight: 1.8, body: 0.62, calm: 2.8, shear: 0.5, off: 0.022 }, mail: { weight: 7, body: 0.18, calm: 2.2, off: 0.014 }, plates: { weight: 9, body: 0.5, calm: 3.0, shear: 0.4, off: 0.022 } } satisfies Record<string, Stuff>;
+export const STUFFS = { linen: { weight: 0.45, body: 0.12, calm: 1.6, off: 0.004, pleat: 0.8 }, quilt: { weight: 1.8, body: 0.62, calm: 2.8, shear: 0.5, off: 0.022, pleat: 0.7 }, mail: { weight: 7, body: 0.18, calm: 2.2, off: 0.014, pleat: 0.7 }, plates: { weight: 9, body: 0.5, calm: 3.0, shear: 0.4, off: 0.022, pleat: 0.7 } } satisfies Record<string, Stuff>;
 /** Ties a garment made for the sixteen flaps to the net instead. `flap` says which bones those were, `first` where the net's bones start. */
 /** A scabbard is wood: all of it goes with the same four threads at the left hip. */
 export const HIP = [20, 22].flatMap((c) => [1, 3].map((r) => r * HEM.n + c));

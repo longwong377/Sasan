@@ -46,7 +46,7 @@ const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: st
 export const shapeOf = (id: string) => shapes.get(id)!;
 /** How far each layer draws in under another, so nothing pokes through. Baggy trousers go deep into boots but stay clear of the skin elsewhere. */
 const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, smock: 0.007, mail: 0.005, quilted: 0.006 };
-const tuck = (id: string, over: string) => (id === 'trousers' ? (over === 'greaves' ? 0.036 : TIGHT.includes(over) ? 0.022 : 0.021) : TUCK[id] ?? 0);
+const tuck = (id: string, over: string) => (id === 'man' && over === 'boots' ? 0.024 : id === 'trousers' ? (over === 'greaves' ? 0.036 : TIGHT.includes(over) ? 0.022 : 0.021) : TUCK[id] ?? 0);
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
   const key = `${id}<${over.join()}`; let g = geos.get(key); if (g) return g;
@@ -259,7 +259,7 @@ export class Figure {
       const top = s.cut.on(0) === 'head', w = this.pad + (top ? 0.034 : 0), R = s.net.rods, bar = (o: Xf, y0: number, x: number, y: number, z: number, r: number) => { t1.set(-x, y - y0, z).applyQuaternion(o.q).add(o.p); t2.set(x, y - y0, z).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r, r); }, limb = (o: Xf, l: number, r0: number, r1: number) => { t1.set(0, l / 2, 0).applyQuaternion(o.q).add(o.p); t2.set(0, -l / 2, 0).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r0, r1); };
       R.begin(); bar(C, DIM.chestY, 0.125, 1.392, 0.012, 0.094 + w); bar(C, DIM.chestY, 0.070, 1.30, 0.006, 0.144 + w); bar(C, DIM.chestY, 0.064, 1.20, 0.004, 0.142 + w); bar(P, DIM.pelvisY, 0.060, 1.08, 0.0, 0.140 + w); bar(P, DIM.pelvisY, 0.060, 0.96, 0.0, 0.160);
       if (top) { bar(X.head, DIM.headY, 0.002, 1.68, 0.004, 0.124); bar(X.head, DIM.headY, 0.002, 1.60, 0.006, 0.142); bar(X.head, DIM.headY, 0.004, 1.53, 0.010, 0.158); bar(C, DIM.chestY, 0.030, 1.46, 0.016, 0.168); }
-      else { limb(X.upperArmR, DIM.upperArm, 0.082, 0.064); limb(X.upperArmL, DIM.upperArm, 0.082, 0.064); limb(X.foreArmR, DIM.foreArm, 0.060, 0.050); limb(X.foreArmL, DIM.foreArm, 0.060, 0.050); limb(X.thighR, DIM.thigh, 0.130, 0.120); limb(X.thighL, DIM.thigh, 0.130, 0.120); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
+      else { const plate = this.worn.includes('shoulders') ? 0.026 : 0; limb(X.upperArmR, DIM.upperArm, 0.082 + plate, 0.064 + plate); limb(X.upperArmL, DIM.upperArm, 0.082 + plate, 0.064 + plate); limb(X.foreArmR, DIM.foreArm, 0.060, 0.050); limb(X.foreArmL, DIM.foreArm, 0.060, 0.050); limb(X.thighR, DIM.thigh, 0.130, 0.120); limb(X.thighL, DIM.thigh, 0.130, 0.120); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
       if (this.slung && !top) { const b = this.head.body.bones; t1.set(0, 0, 0); t2.set(0, 0, 0); for (const k of HIP) { const m = b[sewn + k].matrixWorld, o = bind.at['net' + k]; t1.add(t3.set(-0.235, 0.90, 0.03).sub(o).applyMatrix4(m)); t2.add(t3.set(-0.279, 0.382, 0.478).sub(o).applyMatrix4(m)); } R.add(t1.multiplyScalar(0.25), t2.multiplyScalar(0.25), 0.030, 0.026); }
       if (this.f.mount) { t1.set(0, 0.02, -0.55).applyQuaternion(this.hx.q).add(this.hx.p); t2.set(0, 0.02, 0.62).applyQuaternion(this.hx.q).add(this.hx.p); R.add(t1, t2, 0.36, 0.36); } R.end();
       s.net.under = top || X.pelvis.p.y < 0.62 ? null : this.head.body.hem; s.net.over = 0.014 + (this.head.body.hem.stuff.off ?? 0) * 1.6; s.run(X[s.cut.on(0)], dt, go, this.care);

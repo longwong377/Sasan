@@ -81,10 +81,12 @@ export class Place {
   /** This weather has a sky of its own here. */ own = false; air: Air | null = null; private dim: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
   /** The White Palace stands behind the plain only when the plain is that of Ctesiphon. */
   capital(on: boolean) { if (this.id === 'plain') for (const m of this.group.children) if (m.name === 'white' || m.name === 'brick') m.visible = on; }
+  private hue = new THREE.Color(); /** Under rain clouds what is left of the sun has no gold in it: `k` 0 dry, 1 pouring. */
+  dull(k: number) { const h = this.hue, l = h.r * 0.3 + h.g * 0.59 + h.b * 0.11, u = 1 - 0.85 * k, w = 0.85 * k * l; this.sun.color.setRGB(h.r * u + w * 0.82, h.g * u + w * 0.98, h.b * u + w * 1.20); }
   weather(k?: Sky) {
     this.own = !!k && HOURS.has(`${this.id}_${k}`); this.sky = texture(`sky_${this.id}${this.own ? '_' + k : ''}`, true); this.sky.mapping = THREE.EquirectangularReflectionMapping;
     const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; { const d = a?.dim ?? [1, 1, 1], c = L.cast ?? [1, 1, 1]; this.dim.value.set(d[0] * c[0], d[1] * c[1], d[2] * c[2]); }
-    this.sun.color.copy(c.sun); if (a) this.sun.color.set(a.sun); this.strength = this.sun.intensity = c.power * (a?.share ?? 1); this.back = a && a.sky === null ? this.fog.color : null; if (a?.snow && !this.flakes) { this.snowfall(1000); this.flakes = this.group.children.at(-1) as THREE.Mesh; } if (this.flakes) this.flakes.visible = !!a?.snow;
+    this.sun.color.copy(c.sun); if (a) this.sun.color.set(a.sun); this.hue.copy(this.sun.color); this.strength = this.sun.intensity = c.power * (a?.share ?? 1); this.back = a && a.sky === null ? this.fog.color : null; if (a?.snow && !this.flakes) { this.snowfall(1000); this.flakes = this.group.children.at(-1) as THREE.Mesh; } if (this.flakes) this.flakes.visible = !!a?.snow;
   }
   /** The sun at its full strength in this weather; clouds may take some of it. */ strength = 1; /** Colour of the open air here. */ get breath() { return this.fog.color; }
   private burning: [number, number, number, number][] = []; private order: { f: [number, number, number, number]; d: number }[] = [];

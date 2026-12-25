@@ -81,7 +81,7 @@ export const fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4()))
 const edge = (lit: any): any => {
   const V: any = (cameraPosition as any).sub(positionWorld).normalize().toVar(), Nw: any = (normalWorld as any).normalize().toVar(), f = pow((dot(Nw, V) as any).max(0).oneMinus(), 2.3).toVar(), sum: any = vec3(0).toVar();
   const from = (d: any, hue: any) => { const L: any = d.normalize().toVar(); sum.addAssign(hue.mul((dot(Nw, L) as any).add(0.15).max(0)).mul((smoothstep(0.35, -0.55, dot(L, V)) as any).mul(f).add(0.07))); };
-  from(mix(key.xyz, key.xyz.sub(positionWorld), key.w), keyHue); for (const q of fires) { const d: any = q.xyz.sub(positionWorld).toVar(); from(d, vec3(1, 0.40, 0.10).mul(q.w.mul(5).div((dot(d, d) as any).add(14)).min(1.1))); }
+  from(mix(key.xyz, key.xyz.sub(positionWorld), key.w), keyHue.mul(mix(vec3(1), vec3(0.22, 0.27, 0.34), gloom.mul(key.w.oneMinus())))); for (const q of fires) { const d: any = q.xyz.sub(positionWorld).toVar(); from(d, vec3(1, 0.40, 0.10).mul(q.w.mul(5).div((dot(d, d) as any).add(14)).min(1.1))); }
   const face: any = (dot(Nw, V) as any).max(0); return sum.mul(lit.mul(1.6).add(0.16)).mul(rimK).add(fill.mul(lit.add(0.012)).mul(face.mul(0.75).add(0.25)));
 };
 
@@ -91,7 +91,7 @@ proto.setupVariants = function (this: any, b: any) {
   plain.call(this, b); if (this.userData.dry) return; const P: any = positionWorld, up: any = (normalWorld as any).y, k = soaked.mul(smoothstep(-0.7, 0.45, up)).toVar();
   const D: any = diffuseContribution, R: any = roughness; if (b.object?.isSkinnedMesh) { const B: any = positionGeometry, n = N(vec2(B.x.add(B.z.mul(0.8)), B.y.add(B.z.mul(0.6))).mul(1.9)).g.mul(0.55).add(N(vec2(B.z.sub(B.x.mul(0.5)), B.y).mul(3.3)).b.mul(0.45)), g = smoothstep(0.62, 0.0, P.y.sub(n.sub(0.5).mul(0.34))).mul(0.46).add(smoothstep(0.55, 0.85, n).mul(0.09)).mul(metalness.mul(0.35).oneMinus()); D.assign(mix(D, dirt.mul(mix(0.75, 1.15, n)), g)); R.assign(mix(R, max(R, 0.72), g)); /* steel that has been handled, rained on and rubbed with sand */ const u = N(vec2(B.x.mul(1.3).add(B.z), B.y.mul(1.7)).mul(4.1)).g, tarn = smoothstep(0.50, 0.92, n.mul(0.5).add(u.mul(0.5))).mul(metalness); D.mulAssign(tarn.mul(0.34).oneMinus()); R.addAssign(tarn.mul(0.20).add(u.sub(0.5).mul(metalness).mul(0.10))); }
   if ((b.object?.isSkinnedMesh || b.object?.userData?.held) && !this.emissiveNode) this.emissiveNode = edge(D);
-  D.mulAssign(k.mul(metalness.oneMinus()).mul(0.42).oneMinus()); R.assign(mix(R, max(R.mul(this.userData.fur ? 0.74 : 0.42), 0.07), k.mul(0.85)));
+  D.mulAssign(k.mul(metalness.oneMinus()).mul(0.42).oneMinus()); /* wet stone shines, and steel; wet wool only darkens */ const worn_ = b.object?.isSkinnedMesh || b.object?.userData?.held; R.assign(mix(R, max(R.mul(this.userData.fur ? 0.74 : worn_ ? mix(float(0.86), float(0.55), metalness) : 0.42), 0.07), k.mul(0.85)));
 };
 
 /** Rain farther off than single drops can be told apart: curtains of it, streaked along their fall, sweeping across with the gusts. `turn` once round the horizon, `rise` the slope of the look. */
@@ -155,7 +155,7 @@ export class Weather {
   }
   private put(dt: number) {
     const m = this.now, B = blown.value as THREE.Vector2, W = way.value as THREE.Vector2; W.set(Math.cos(this.angle), Math.sin(this.angle)); B.addScaledVector(W, m.wind * dt); run.value += m.wind * dt; fell.value.x = (fell.value.x + W.x * m.wind * 0.62 * dt) % 22; fell.value.y = (fell.value.y - 9 * dt) % 12; fell.value.z = (fell.value.z + W.y * m.wind * 0.62 * dt) % 22;
-    const R = m.rain * this.blow; gloom.value = R; rain.value = m.rain * Math.max(0, (this.blow - 0.24) / 0.76); soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; soft.value = this.green ? 1 : 0; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.62 * R; this.leaf.value.set(...m.leaf);
+    const R = m.rain * this.blow; gloom.value = R; rain.value = m.rain * Math.max(0, (this.blow - 0.24) / 0.76); soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; soft.value = this.green ? 1 : 0; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.84 * R; this.leaf.value.set(...m.leaf);
     this.splash.visible = R > 0.02; this.drops.visible = this.bare && R > 0.02; this.litter.visible = m.litter > 0; (this.litter.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(150 * m.litter); this.pyres.visible = m.pyres > 0; (this.pyres.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(3 * m.pyres) * 26; this.birds.visible = m.birds > 0; (this.birds.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(16 * m.birds);
   }
   /** Colours the weather borrows from the place: its dust, the light in its air, and where its sun stands. */
@@ -163,7 +163,7 @@ export class Weather {
   /** A wall of dust, not a haze. */ private get blows() { return this.now.wind > 12 ? 1 : 0; }
   tone(o: { dust: THREE.Color; air: THREE.Color; sun: THREE.Vector3; ray: THREE.Color; power: number; lamp: boolean; snow: boolean }) {
     sun.value.copy(o.sun); const h = this.now.hue, d = o.dust; dirt.value.set(d.r * 0.62, d.g * 0.58, d.b * 0.54); if (o.snow) dirt.value.set(0.42, 0.45, 0.50); pale.value.set(d.r * 1.15, d.g * 1.12, d.b * 1.05); if (o.snow) pale.value.set(0.74, 0.79, 0.86); look.value.set(o.air.r, o.air.g, o.air.b);
-    const wet = 0.75 * this.now.rain * this.blow, grey = (o.air.r * 0.3 + o.air.g * 0.59 + o.air.b * 0.11) * 0.44, dry = 1 - wet; (mist.sky as any).value.set(o.air.r * h[0] * 0.55 * dry + grey * 0.80 * wet, o.air.g * h[1] * 0.55 * dry + grey * 0.93 * wet, o.air.b * h[2] * 0.58 * dry + grey * 1.06 * wet); const p = o.power * (o.lamp ? 0.034 : 0.16) * (1 - 0.6 * this.now.rain) * (this.now.mist > 0.07 ? 0.42 : 1); (mist.sun as any).value.set(o.ray.r * p, o.ray.g * p, o.ray.b * p);
+    const wet = 0.75 * this.now.rain * this.blow, grey = (o.air.r * 0.3 + o.air.g * 0.59 + o.air.b * 0.11) * 0.44, dry = 1 - wet; (mist.sky as any).value.set(o.air.r * h[0] * 0.55 * dry + grey * 0.80 * wet, o.air.g * h[1] * 0.55 * dry + grey * 0.93 * wet, o.air.b * h[2] * 0.58 * dry + grey * 1.06 * wet); const p = o.power * (o.lamp ? 0.034 : 0.16) * (1 - 0.85 * this.now.rain) * (this.now.mist > 0.07 ? 0.42 : 1); (mist.sun as any).value.set(o.ray.r * p, o.ray.g * p, o.ray.b * p);
   }
   update(dt: number, cam: THREE.Camera) {
     const e = cam.matrixWorld.elements; right.value.set(e[0], 0, e[2]).normalize(); if (dt <= 0) return; this.t += dt; const R = this.want.rain; if (R) { this.blow += ((this.t > this.rainAt ? 1 : 0.22) - this.blow) * Math.min(1, dt / 5); this.wet += ((this.t > this.rainAt + 1 ? R : 0.5 * R) - this.wet) * Math.min(1, dt / 7); }
