@@ -18,9 +18,9 @@ async function get(url: string): Promise<Response> {
   for (let k = 0; ; k++) { try { const r = await fetch(url); if (r.ok) return r; if (r.status === 404 || k > 2) throw new Error(`Could not load ${url} (${r.status})`); } catch (e) { if (k > 2 || /\(404\)/.test(String(e))) throw e; } await new Promise((n) => setTimeout(n, 400 * 3 ** k)); }
 }
 /** In the finished build the many small files travel in a few bundles, made by vite.config.ts: a count, an index, then the files end to end. */
-const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', t: 'stone', o: 'stone', crowd: 'ranks' } : {};
+const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', t: 'stone', t_steppe: 'land', t_earth: 'land', t_rock: 'land', t_snow: 'land', t_brick: 'walls', t_plaster: 'walls', t_flags: 'walls', t_rubble: 'walls', o: 'props', crowd: 'ranks' } : {};
 type Bundle = { at: Record<string, [number, number]>; data: ArrayBuffer }; const bundles = new Map<string, Promise<Bundle>>();
-const within = (name: string) => BUNDLED[name.split('_')[0]];
+const within = (name: string) => { const w = name.split('_'); return BUNDLED[`${w[0]}_${w[1]}`] ?? BUNDLED[w[0]]; };
 async function file(name: string, end: string): Promise<Blob> {
   const g = within(name); if (!g) { return (await get(`${BASE}${name}${end}`)).blob(); }
   let b = bundles.get(g); if (!b) { b = get(`${BASE}${g}.json`).then(async (r) => { const t = atob((await r.text()).slice(1, -1)), raw = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) raw[i] = t.charCodeAt(i); const data = raw.buffer, n = new DataView(data).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))), data }; }); bundles.set(g, b); b.catch(() => bundles.delete(g)); }
