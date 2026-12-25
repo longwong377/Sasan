@@ -178,6 +178,46 @@ def repaint(p, v, f):
             if D < 1e-16: continue
             y = (d11 * d20 - d01 * d21) / D; z = (d00 * d21 - d01 * d20) / D; l = np.clip([1 - y - z, y, z], 0, 1); l /= l.sum(); uv[k] = l @ p['uv'][t[h]]
             if tl is not None: tl[k] = l @ p['tile'][t[h]]
+    return unsmear(p, isl, V, F, near, uv, tl)
+def unsmear(p, isl, V, F, near, uv, tl):
+    """Where a piece goes round and meets itself, a triangle must take all three corners from its own side of the join, or the picture is drawn out across it."""
+    F = F.copy(); iron = p.get('id', '').startswith('helm'); of = isl[p['f'][:, 0]]; O = p['f']; e = np.linalg.norm(p['v'][O[:, 0]] - p['v'][O[:, 1]], axis=1); dens = np.median(np.linalg.norm(p['uv'][O[:, 0]] - p['uv'][O[:, 1]], axis=1)[e > 1e-6] / e[e > 1e-6])
+    def hit(T, t, x):
+        c, _, h, _ = T.find_nearest(Vector(x)); a, b, d = p['v'][t[h]]; e0, e1, e2 = b - a, d - a, np.array(c) - a; d00, d01, d11, d20, d21 = e0 @ e0, e0 @ e1, e1 @ e1, e2 @ e0, e2 @ e1; D = d00 * d11 - d01 * d01
+        if D < 1e-16: return np.array([1., 0, 0]), t[h]
+        y = (d11 * d20 - d01 * d21) / D; z = (d00 * d21 - d01 * d20) / D; l = np.clip([1 - y - z, y, z], 0, 1); return l / l.sum(), t[h]
+    new = [[], [], [], []]; n0 = len(V); fixed = 0; more = []; side = isl[near[F[:, 0]]]
+    trees = {}; tree = lambda t: BVHTree.FromPolygons(p['v'][t.ravel()].tolist(), np.arange(t.size).reshape(-1, 3).tolist())
+    for i in np.unique(isl): t = O[of == i]; trees[i] = (tree(t), t, p['uv'][t].mean(1), np.cross(p['v'][t[:, 1]] - p['v'][t[:, 0]], p['v'][t[:, 2]] - p['v'][t[:, 0]]))
+    def whose(x, n, i):
+        """On which island a small triangle lies: the nearest that faces the same way."""
+        best, d0 = i, (trees[i][0].find_nearest(Vector(x))[3] or 0) - .0004
+        for q, (T, t, _, fn) in trees.items():
+            _, _, h, d = T.find_nearest(Vector(x), .02)
+            if h is not None and d < d0 and fn[h] @ n > .5 * np.linalg.norm(fn[h]) * np.linalg.norm(n): best, d0 = q, d
+        return best
+    alone = np.array([trees[isl[near[k]]][0].find_nearest(Vector(V[k]))[3] or 0 for k in range(len(V))]); any_ = tree(O); alone = alone - np.array([any_.find_nearest(Vector(x))[3] or 0 for x in V]) > .0015
+    for i in np.unique(isl[near]):
+        fs = np.flatnonzero(side == i); P3, U3 = V[F[fs]], uv[F[fs]]; long = np.max([np.linalg.norm(U3[:, a] - U3[:, b], axis=1) - np.maximum(.03, 3.5 * dens * np.linalg.norm(P3[:, a] - P3[:, b], axis=1)) for a, b in ((0, 1), (1, 2), (2, 0))], axis=0); bad = fs[(long > 0) | (iron & alone[F[fs]].any(1))]
+        if not len(bad): continue
+        kds = {}
+        for k in bad:
+            todo = [(V[F[k]].copy(), 0)]; done = []; fixed += 1
+            while todo:
+                X, deep = todo.pop(); I = whose(X.mean(0), np.cross(X[1] - X[0], X[2] - X[0]), i) if iron else i; T, t, mid, _ = trees[I]; l, h = hit(T, t, X.mean(0)); u = l @ p['uv'][h]; r = max(.02, 2.5 * dens * np.linalg.norm(X - X.mean(0), axis=1).max()); t2 = t[np.linalg.norm(mid - u, axis=1) < r]
+                if not len(t2): t2 = h[None]
+                T2 = tree(t2); at_ = [hit(T2, t2, x) for x in X]; miss = max(np.linalg.norm(l @ p['v'][h] - x) for (l, h), x in zip(at_, X))
+                if iron and miss > .0025 and deep < 2 and len(F) > 900: a, b, c = X; d, e, g = (a + b) / 2, (b + c) / 2, (c + a) / 2; todo += [(np.array(q), deep + 1) for q in ((a, d, g), (d, b, e), (g, e, c), (d, e, g))]; continue
+                done.append((X, at_, I))
+            for m, (X, at_, I) in enumerate(done):
+                if I not in kds: q = np.flatnonzero(isl == I); kds[I] = (q, cKDTree(p['v'][q]))
+                tri = []; pts, kd = kds[I]
+                for x, (l, h) in zip(X, at_): new[0].append(x); new[1].append(pts[kd.query(x)[1]]); new[2].append(l @ p['uv'][h]); new[3].append(l @ p['tile'][h] if tl is not None else [0, 0]); tri.append(n0 + len(new[0]) - 1)
+                if m: more.append(tri)
+                else: F[k] = tri
+    if new[0]: V = np.concatenate([V, new[0]]); near = np.concatenate([near, np.array(new[1], near.dtype)]); uv = np.concatenate([uv, new[2]]); tl = np.concatenate([tl, new[3]]) if tl is not None else None
+    if more: F = np.concatenate([F, np.array(more)])
+    if fixed: print('   ', p.get('id', 'arms'), 'joins mended:', fixed, flush=True)
     return V, F, near, uv, tl
 def rich(k, bones, bind, close):
     """One mesh and a list of what it is made of; nothing is coloured here."""
