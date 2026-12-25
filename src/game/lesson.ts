@@ -9,16 +9,16 @@ import type { Fighter } from '../sim/fighter';
 interface Step { title: string; text: (i: Input) => string; need: number; drill?: Drill; line?: number; swing?: (r: SwingReport) => boolean; /** Said when a try was nearly right. */ hint?: (r: SwingReport) => string; heard?: (e: SimEvent, m: Match) => boolean; walk?: boolean }
 const hit = (r: SwingReport) => r.who === 0 && r.hits.length > 0, met = (r: SwingReport) => r.who === 1 && (r.clash === 'parry' || r.clash === 'perfect'), of = (i: Input, k: string) => { const t = i.label(k); return /mouse$/i.test(t) ? `the ${t.toLowerCase()} button` : i.pad.live || /mouse/i.test(t) ? `the ${t.toLowerCase()}` : t; }, cut = (i: Input) => `Hold ${of(i, 'cut')}, ${i.pad.live ? 'push the right stick' : 'move the mouse'}`, guard = (i: Input) => (i.pad.live ? `Hold ${of(i, 'guard')} and push the right stick` : `Hold ${of(i, 'guard')} and move the mouse`);
 const missed = (r: SwingReport) => (r.who === 0 && !r.hits.length ? (r.distance > 1.9 ? 'Too far away. Step in as you swing.' : 'It went past. Let go when he is in front of you.') : '');
-const late = (r: SwingReport) => (r.who !== 1 || met(r) ? '' : !r.guard ? 'Your guard was down.' : r.guard.up < 0.12 ? 'Too late. Raise it as soon as you see the red mark.' : r.thrust ? 'For the point, keep the guard in the middle.' : r.guard.off === null ? 'A guard held in the middle only stops thrusts. Move it to the side of the red arc.' : 'Wrong side. Go to the red arc.');
+const late = (r: SwingReport) => (r.who !== 1 || met(r) ? '' : !r.guard ? 'Your guard was down.' : r.guard.up < 0.12 ? 'Too late. Raise it as soon as you see the toothed mark.' : r.thrust ? 'For the point, keep the guard in the middle.' : r.guard.off === null ? 'A guard held in the middle only stops thrusts. Move it to the side of the toothed arc.' : 'Wrong side. Go to the toothed arc.');
 export const STEPS: Step[] = [
   { title: 'Stand up straight', text: (i) => (i.pad.live ? 'Walk round him with the left stick.' : `Walk round him with ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => i.label(k)).join(' ')}. The mouse turns you.`), need: 4, walk: true, drill: 'stand' },
   { title: 'A cut from your right', text: (i) => `${cut(i)} to the left, and let go. The blade goes the way you moved.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x < -0.4, hint: (r) => (r.who === 0 && r.hits.length && r.dir.x > 0.2 ? 'That one came from the other side.' : missed(r)) },
   { title: 'And one from your left', text: (i) => `${cut(i)} to the right, and let go. Hold it a moment and it hits harder; hold it too long and your arm tires.`, need: 2, drill: 'stand', swing: (r) => hit(r) && !r.thrust && r.dir.x > 0.4, hint: missed },
   { title: 'The point', text: (i) => (i.pad.live ? `Hold ${of(i, 'thrust')} and let go to thrust.` : `Hold ${of(i, 'cut')}, push the mouse up, let go. A thrust is the fastest way through mail.`), need: 2, drill: 'stand', swing: (r) => hit(r) && r.thrust, hint: missed },
-  { title: 'Guard your left', text: (i) => `He will cut at your left side. ${guard(i)} left, to the red arc.`, need: 2, drill: 'attack', line: 0, swing: met, hint: late },
+  { title: 'Guard your left', text: (i) => `He will cut at your left side. ${guard(i)} left, to the toothed arc.`, need: 2, drill: 'attack', line: 0, swing: met, hint: late },
   { title: 'Guard your right', text: () => 'The same, from the other side.', need: 2, drill: 'attack', line: 1, swing: met, hint: late },
   { title: 'Over your head', text: () => 'Now from above. The guard goes up.', need: 2, drill: 'attack', line: 2, swing: met, hint: late },
-  { title: 'A thrust', text: () => 'A red diamond means the point is coming. Keep the guard in the middle and still.', need: 2, drill: 'attack', line: 3, swing: met, hint: late },
+  { title: 'A thrust', text: () => 'Four red points closing in mean a thrust. Keep the guard in the middle and still.', need: 2, drill: 'attack', line: 3, swing: met, hint: late },
   { title: 'Answer him', text: () => 'He will come from anywhere. Stop him, then hit him at once, before he has his weapon back.', need: 2, drill: 'mixed', swing: (r) => r.who === 0 && r.hits.length > 0, hint: late },
   { title: 'Get out of the way', text: (i) => `Some blows are too heavy to stop. Hold ${i.pad.live ? 'the left stick' : i.label('KeyA')} to one side and tap ${i.label('ShiftLeft')}.`, need: 2, drill: 'attack', line: 2, heard: (e) => e.type === 'whiff' && e.who === 1 },
   { title: 'The boot', text: (i) => `A man behind a good guard still has knees. Step close and press ${i.label('KeyF')}.`, need: 2, drill: 'guard', line: 0, heard: (e) => e.type === 'kick' && e.who === 0 && e.landed },
@@ -37,7 +37,7 @@ export class Coach {
     if (this.over || this.at >= WAY.length) return; const now = this.m.world.time, mine = e.type === 'clash' && e.defender === 0 && (e.result === 'parry' || e.result === 'perfect' || e.result === 'shield');
     if (mine) { this.stopped = now; if (this.at === 1) this.step(); else if (this.at === 3) this.note = 'Now. Cut.'; }
     else if (e.type === 'hit' && e.attacker === 0) { if (this.at === 2 || (this.at === 3 && now - this.stopped < 2.6) || (this.at === 4 && e.kind === 'thrust')) this.step(); else if (this.at === 4) this.note = 'That was the edge. Push the mouse straight up while you hold.'; else if (this.at === 3) this.note = 'Stop his blow first. That is when he is open.'; }
-    else if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) this.note = e.kind === 'thrust' ? 'That was the point. For a red diamond, hold the guard still in the middle.' : 'That one got through. Raise the guard when the red arc appears, and push it to the same side.';
+    else if (e.type === 'hit' && e.victim === 0 && e.attacker > 0) this.note = e.kind === 'thrust' ? 'That was the point. When four red points close in, hold the guard still in the middle.' : 'That one got through. Raise the guard when the toothed arc appears, and push it to the same side.';
     else if (e.type === 'clash' && e.defender > 0 && this.at === 1) this.note = 'He saw that coming. Wait for him: a man who has just been stopped is open.';
   }
   close() { if (this.over) return; this.over = true; this.guarded(false); this.m.heard = null; this.m.ease = 1; this.box.hidden = true; this.box.classList.remove('coach'); }
@@ -54,7 +54,7 @@ export class Coach {
 }
 const WAY: { title: string; need: number; text: (i: Input) => string }[] = [
   { title: 'Walk', need: 1, text: (i) => (i.pad.live ? 'The left stick walks. You always face the man you are fighting.' : `${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((k) => i.label(k)).join(' ')} walk. You always face the man you are fighting.`) },
-  { title: 'Stop his blow', need: 2, text: (i) => `${guard(i)} to the red arc on his chest.` },
+  { title: 'Stop his blow', need: 2, text: (i) => `${guard(i)} to the toothed arc on his chest.` },
   { title: 'Cut him', need: 2, text: (i) => `${cut(i)}, and let go. The blade goes the way you moved.` },
   { title: 'Stop, then answer', need: 1, text: () => 'Stop his next blow and cut at once, before he has his weapon back.' },
   { title: 'The point', need: 1, text: (i) => (i.pad.live ? `Hold ${of(i, 'thrust')} and let go. A thrust goes through mail that a cut slides off.` : `Hold ${of(i, 'cut')}, push the mouse up, let go. A thrust goes through mail that a cut slides off.`) },
