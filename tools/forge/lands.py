@@ -1,10 +1,15 @@
 """Five more places, in metres: a battle plain, a burning town, a mountain pass, a great bridge and a walled garden."""
 import numpy as np
 from build import A, Build, Frame, arch, rect
-from noise import fbm
+from noise import fbm, ridge
 from places import archivolt, altar, band, boulder, brazier, chunk, cornice, curtain, cypress, door, ground, jar, ring, rug, shield, spear, turned, ruin
 
 def n2(X, Z, f, o, s): return fbm(np.stack([X, np.zeros_like(X), Z], -1).reshape(-1, 3), f, o, s).reshape(np.shape(X))
+def carve(X, Z, H, seed=1, tall=11., low=4.5):
+    """What rain does to a hill in ten thousand years: long spurs with gullies between them, and here and there a ledge of harder stone. Nothing changes where the land is low."""
+    k = np.clip((H - low) / 20., 0, 1); w = 16 * n2(X, Z, .011, 2, seed + 3); v = 16 * n2(X, Z, .011, 2, seed + 5); q = lambda f, o, s: ridge(np.stack([X + w, np.zeros_like(X), Z + v], -1).reshape(-1, 3), f, o, s).reshape(np.shape(X))
+    spur = q(.0125, 3, seed); Y = H + k * tall * (spur - .25) - k * 2.6 * np.clip(.35 - q(.041, 1, seed + 9), 0, 1.3); step = 7.; f = Y / step; t = f - np.floor(f); ledge = step * (np.floor(f) + np.clip((t - .45) / .55, 0, 1) ** 1.5); hard = np.clip(n2(X, Z, .018, 2, seed + 11) * 2.4 + .1, 0, 1) * .55 * k
+    return np.maximum(Y + (ledge - Y) * hard, np.minimum(H, low * .6))
 def palm(b, x, z, H=8., seed=1, y=0., lean=.035, far=False):
     """Date palm: ringed trunk with a slight bend, old boots under a crown of arching fronds."""
     g = np.random.default_rng(seed); t = np.linspace(0, 1, 15); a = g.uniform(0, 6.283); bend = lambda k: A(np.sin(a), 0, np.cos(a)) * lean * H * k ** 2
@@ -131,8 +136,8 @@ def footing(b, x0, z0, x1, z1, seed=1, H=.34, y=0., mat='mudwall', depth=.6):
 def valley():
     """High pasture in Azerbaijan in early summer: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""
     b = Build(); b.cards = []; g = np.random.default_rng(12)
-    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2))
-    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'pasture', 230., 60., 40, wave, 28)
+    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return carve(X, Z, 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2)), 4, 12., 8.)
+    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'pasture', 230., 60., 40, wave, 36)
     chahartaq(b, -78, -26, at(-78, -26) - .2, 1.15)
     for i, (x, z, r, h, m) in enumerate(((-8, 68, 4.4, 5.0, 'tentr'), (4, 72, 5.4, 6.0, 'tentr'), (16, 67, 3.6, 4.0, 'tent'), (-20, 70, 3.4, 3.8, 'tent'), (28, 73, 3.4, 4.0, 'tentr'), (-10, -70, 3.6, 3.8, 'tentb'), (2, -73, 4.6, 5.0, 'tentb'), (14, -69, 3.4, 3.6, 'tent'), (-24, -72, 3.4, 3.8, 'tent'), (27, -72, 3.2, 3.6, 'tentb'))): tent(b, x, z, r, h, m, i, .4 * i)
     for x in (-12, 0, 11): banner(b, x, 61., 6.2, 'silk', '-z', 1.3, 3.0); banner(b, x + 2, -61.5, 6.0, 'veil', '+z', 1.2, 2.4)
@@ -517,8 +522,8 @@ def house(b, g, x, y, z, w, l, h, turn, mat):
 def dara():
     """The frontier under the walls of Dara: grey hills, a fortress of dressed stone with a gate and great round towers, a ditch before it, stone-throwers hauling."""
     b = Build(); b.cards = []; g = np.random.default_rng(530)
-    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 58., 0.); r = n2(X, Z, .013, 3, 21); return 9. * (1 - np.exp(-(d / 55.) ** 1.6)) * (.25 + np.clip(.5 + r, 0, 2)) * (.35 + .65 * np.clip(np.abs(X) / 90, 0, 1)) + np.clip((np.abs(X) - 80) / 60, 0, 3) ** 1.3 * (8 + 16 * np.clip(.5 + r, 0, 2)) + .5 * np.clip(d / 20, 0, 1) * n2(X, Z, .06, 3, 6) - 3.2 * np.exp(-((Z + 112) / 5.) ** 2) + 1.4 * np.exp(-((Z + 103) / 4.) ** 2)
-    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'stony', 230., 60., 40, wave, 28)
+    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 58., 0.); r = n2(X, Z, .013, 3, 21); return carve(X, Z, 9. * (1 - np.exp(-(d / 55.) ** 1.6)) * (.25 + np.clip(.5 + r, 0, 2)) * (.35 + .65 * np.clip(np.abs(X) / 90, 0, 1)) + np.clip((np.abs(X) - 80) / 60, 0, 3) ** 1.3 * (8 + 16 * np.clip(.5 + r, 0, 2)) + .5 * np.clip(d / 20, 0, 1) * n2(X, Z, .06, 3, 6), 7) - 3.2 * np.exp(-((Z + 112) / 5.) ** 2) + 1.4 * np.exp(-((Z + 103) / 4.) ** 2)
+    at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'stony', 230., 60., 40, wave, 36)
     # the wall: rounded towers, a lower outer wall, the south gate with its two square bastions; roofs and the granary behind
     Z0 = -128.; H = 17.; f = Frame((0, 0, Z0), '+z'); X = np.arange(-126, 127, 21.)
     for i in range(len(X) - 1):
