@@ -137,22 +137,22 @@ def footing(b, x0, z0, x1, z1, seed=1, H=.34, y=0., mat='mudwall', depth=.6):
     """What is left of a field wall or a house: two or three courses, melted."""
     L = np.hypot(x1 - x0, z1 - z0); f = turned(A(x0, y, z0), float(np.arctan2(-(z1 - z0), x1 - x0))); ruin(b, f, 0, L, tuple(H * k for k in np.random.default_rng(seed).uniform(.45, 1.3, 5)), depth, mat, seed, .3, .3)
 
-def shiz(b, x, z, y, a=58., c=43., H=10.5):
+def shiz(b, x, z, y, a=58., c=43., H=7.2):
     """Adur Gushnasp, the king's own fire: an oval wall of dressed stone with round towers on a flat-topped hill, and inside it the great arch, the domed fire-house and its courts. Seen from the pastures below."""
     n = 34; t = np.linspace(0, 2 * np.pi, n + 1) + .046; P = np.stack([x + a * np.sin(t), z + c * np.cos(t)], 1); k = -1 if z > 0 else 1; y = np.vectorize(y)(P[:, 0], P[:, 1])
     for i in range(n):
         p, q = P[i], P[i + 1]; L = np.hypot(*(q - p)); d = (q - p) / L; o = np.array([d[1], -d[0]]); m = (p + q) / 2; o = o if o @ (m - (x, z)) > 0 else -o; gate = i in (0, n // 2)
         lo = min(y[i], y[i + 1]) - 3; hi = H * (1 - .16 * (np.sin(i * 2.7) > .75)); f = Frame((m[0], 0, m[1])); f.n = A(o[0], 0, o[1]); f.u = np.cross(f.v, f.n); b.plate('ashlar', f, rect(-L / 2 - .1, L / 2 + .1, lo, (y[i] + y[i + 1]) / 2 + hi), [arch(3.4, 3.4, 1.7, 14, base=0.) + [0, (y[i] + y[i + 1]) / 2]] if gate else [], depth=2.4, back=False, dens=.09); b.merlons('ashlar', f, -L / 2 + 2.3, L / 2 - 2.3, (y[i] + y[i + 1]) / 2 + hi - .1, w=1.3, h=1.4, gap=.7, d=.7, steps=3)
         r_ = 3.1 if gate or i in (1, n // 2 + 1) else 2.5; T = H + (2.4 if r_ > 3 else 1.2) - 2.6 * (np.sin(i * 5.1) > .86); b.lathe('ashlar', [(r_ * 1.08, -3.), (r_ * 1.02, 0), (r_ * .95, T), (r_ * 1.06, T + .3), (r_ * 1.06, T + 1.5), (r_ * .8, T + 1.5), (.0, T + 1.3)], (p[0], y[i], p[1]), 14, smooth=40., dens=.1)
-    Y = float(np.median(y)) + .4
+    Y = float(np.median(y)) + 3.6
     # the hall: one arch as high as the wall is long, with its arcades either side
     f = Frame((x - 13, Y, z + k * 12), '+z' if k > 0 else '-z'); big = arch(11., 8.6, 6.4, 26, 'parabola'); holes = [big] + [arch(2.1, 3.0, 1.05, 10, base=b0, x=s * u) for s in (-1, 1) for b0, u in ((1., 8.1), (1., 11.2), (7.6, 8.1), (7.6, 11.2), (13.2, 8.1), (13.2, 11.2))]
-    b.plate('patchy', f, np.array([(-13.4, 0), (-13.4, 18.4), (-6, 19.6), (5.2, 19.4), (8.8, 17.6), (13.4, 16.9), (13.4, 0)]), holes, depth=2.4, back=True, dens=.12); archivolt(b, f, big, 'rose', 1.1, .3); b.box('patchy', (x - 26, x), (Y, Y + 16.), sorted((z + k * 9.4, z - k * 12)), '-y', dens=.08)
+    b.plate('patchy', f, np.array([(-13.4, -5), (-13.4, 18.4), (-6, 19.6), (5.2, 19.4), (8.8, 17.6), (13.4, 16.9), (13.4, -5)]), holes, depth=2.4, back=True, dens=.12); archivolt(b, f, big, 'rose', 1.1, .3); b.box('patchy', (x - 26, x), (Y, Y + 16.), sorted((z + k * 9.4, z - k * 12)), '-y', dens=.08)
     # the fire-house: a square block and a dome of brick, plastered once
     R = 9.; X, Z = x + 17, z + k * 2; q = np.linspace(0, 1, 9) * np.pi / 2
-    for face, o in (('+z', (X, Y, Z + R)), ('-z', (X, Y, Z - R)), ('+x', (X + R, Y, Z)), ('-x', (X - R, Y, Z))): b.plate('patchy', Frame(o, face), rect(-R, R, -2, 12.5), [arch(6.4, 5.2, 3.6, 18, 'parabola')], depth=2.6, back=True, dens=.12)
+    for face, o in (('+z', (X, Y, Z + R)), ('-z', (X, Y, Z - R)), ('+x', (X + R, Y, Z)), ('-x', (X - R, Y, Z))): b.plate('patchy', Frame(o, face), rect(-R, R, -6, 12.5), [arch(6.4, 5.2, 3.6, 18, 'parabola')], depth=2.6, back=True, dens=.12)
     b.box('patchy', (X - R, X + R), (Y + 12.4, Y + 13.1), (Z - R, Z + R), dens=.1); b.lathe('patchy', [(R * .9, 0), (R * .9, 1.6)] + [(R * .88 * np.cos(v), 1.6 + R * 1.02 * np.sin(v)) for v in q], (X, Y + 13., Z), 30, smooth=50., dens=.1)
-    for dx, dz, w, l, h in ((-36, 4, 12, 16, 6.), (36, -6, 11, 18, 5.4), (2, -22, 34, 8, 6.4), (-20, -20, 14, 10, 7.4)): b.box('mudwall', (x + dx - w / 2, x + dx + w / 2), (Y - 1, Y + h), sorted((z + k * (dz - l / 2), z + k * (dz + l / 2))), dens=.08)
+    for dx, dz, w, l, h in ((-36, 4, 12, 16, 6.), (36, -6, 11, 18, 5.4), (2, -22, 34, 8, 6.4), (-20, -20, 14, 10, 7.4)): b.box('mudwall', (x + dx - w / 2, x + dx + w / 2), (Y - 6, Y + h), sorted((z + k * (dz - l / 2), z + k * (dz + l / 2))), dens=.08)
 SHIZ = (34., -150.); CONE = (-52., 158.)
 def valley():
     """High pasture in Azerbaijan in early summer: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""

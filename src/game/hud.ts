@@ -121,7 +121,8 @@ export class Hud {
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
     if (this.tell) {
-      const from = (f: Fighter) => (f.thrust ? points : toothed(f.dir.x, -f.dir.y, 92, 0.46)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      /* outside the whole man, so that it never lies over his face */ const wide = () => { if (!foe?.rig.has('head')) return 92; const h = foe.rig.parts.head.p, p = this.at.set(h.x, h.y + 0.24, h.z).project(cam); return Math.round(Math.min(168, Math.max(92, ((p.y - y) * innerHeight / 2) / ($('aim').clientWidth / 120) + 24)) / 4) * 4; };
+      const from = (f: Fighter) => { if (f.thrust) return points; const r = wide(); return toothed(f.dir.x, -f.dir.y, r, 0.46 * 92 / r); }, busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
       if (foe && busy(foe)) warn = from(foe);
       // Someone else about to strike: which way to turn the blade. Where he is, the points on the rim say.
       const o = me.threat; if (o && o !== foe && busy(o)) { if (!warn) warn = from(o); }
