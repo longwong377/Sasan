@@ -1,6 +1,7 @@
 // Standards: painted and woven cloth on tall poles, carried behind each body of men or planted where a lord keeps his
 // tent. The cloth is simulated like every other, so it says which way the wind blows and how hard.
 import * as THREE from 'three/webgpu';
+import { Matte } from './skinlight';
 import { abs, attribute, dot, float, fract, max, min, mix, normalWorld, positionWorld, smoothstep, step, texture as tex, uv, vec2, vec3, varying } from 'three/tsl';
 import type { Battle, Squad } from '../sim/battle';
 import { texture } from './assets';
@@ -30,7 +31,7 @@ function cutOf(L: Look): Cut {
 const mats = new Map<string, THREE.Material>();
 /** Woven wool or silk with a border, a device in the middle and tails cut into the free end; the sun shines through it. */
 function clothOf(d: Device) {
-  const had = mats.get(d); if (had) return had; const L = LOOKS[d], m = new THREE.MeshStandardNodeMaterial(), U: any = uv(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), hue = (c: number) => { const k = new THREE.Color(c); return vec3(k.r, k.g, k.b); };
+  const had = mats.get(d); if (had) return had; const L = LOOKS[d], m = new Matte(), U: any = uv(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), hue = (c: number) => { const k = new THREE.Color(c); return vec3(k.r, k.g, k.b); };
   const along: any = L.bar ? U.y : U.x, side: any = L.bar ? U.x : U.y, W = L.w, H = L.h, weave: any = tex(texture('t_linen_n', false, true), T.div(0.096)), fold: any = tex(texture('t_crease', false, true), T.div(0.9));
   const ex: any = min(U.x, U.x.oneMinus()).mul(W), ey: any = min(U.y, U.y.oneMinus()).mul(H), e: any = min(ex, ey); let c: any;
   if (L.art) c = tex(texture(L.art, true, false), vec2(U.x, U.y.mul(H / W).oneMinus().clamp(0.002, 0.998))).rgb;

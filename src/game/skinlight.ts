@@ -1,6 +1,6 @@
 // How light behaves in skin and in hair. In skin it soaks in, wanders, and comes out red a little way off, so shadows on a face end in a warm edge and thin parts glow with the sun behind them.
 import * as THREE from 'three/webgpu';
-import { float, normalView, normalViewGeometry, positionViewDirection, vec3 } from 'three/tsl';
+import { diffuseColor, float, metalness, mix, normalView, normalViewGeometry, positionViewDirection, specularColor, specularColorBlended, specularF90, vec3 } from 'three/tsl';
 
 class SkinLight extends (THREE as any).PhysicalLightingModel {
   constructor(private deep: any, private thin: any, ...rest: boolean[]) { super(...rest); }
@@ -25,6 +25,12 @@ class HairLight extends (THREE as any).PhysicalLightingModel {
     reflectedLight.directDiffuse.addAssign(lightColor.mul(this.m.bodyNode).mul(fall.mul(round.mul(0.55).add(0.45)).add(V.dot(L.negate()).clamp().pow(5).mul(0.55))).mul(1 / Math.PI));
     reflectedLight.directSpecular.addAssign(lightColor.mul(fall).mul(this.m.glossNode).mul(vec3(0.052, 0.050, 0.047).mul(lobe(-0.10, 60)).add(this.m.bodyNode.mul(1.5).add(0.006).mul(lobe(0.16, 12)))));
   }
+}
+/** Wool, leather, earth: most of what would shine is lost between the fibres and grains, so dark things stay dark in the sun. `sheen` is the share that is left; iron keeps all of it. */
+export class Matte extends THREE.MeshStandardNodeMaterial {
+  static get type() { return 'Matte'; }
+  sheen = 0.36;
+  setupSpecular() { const k: any = mix(float(this.sheen), float(1), metalness as any), f0: any = vec3(0.04).mul(k); (specularColor as any).assign(f0); (specularColorBlended as any).assign(mix(f0, (diffuseColor as any).rgb, metalness as any)); (specularF90 as any).assign(k); }
 }
 export class HairMaterial extends THREE.MeshPhysicalNodeMaterial {
   static get type() { return 'HairMaterial'; }

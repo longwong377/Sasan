@@ -98,7 +98,7 @@ def boots(B):
     """Soft riding boots to below the knee, on a proper last: one smooth foot, a thin sole, a low heel."""
     y = B.l[1]; q = [B.x - FT.joint[0], B.y, B.z]; z = q[2]; a = np.arctan2(B.l[0], -B.l[2])
     # outline of the sole: heel, waist, ball, a slightly turned-in point
-    t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.004, .017, .031, .0425, .0415, .0325, .0335, .025, .004]); mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); top = np.interp(t, [0, .10, .30, .45, .62, .80, 1], [.030, .040, .060, .078, .110, .125, .09])
+    t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.004, .017, .031, .0425, .0415, .0325, .0335, .025, .004]); mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); top = np.interp(t, [0, .10, .30, .45, .62, .80, 1], [.020, .028, .043, .062, .102, .125, .09])
     u = (q[0] - mid) / half; w = np.maximum(q[1] - .012, 0) / top; r = np.sqrt(np.abs(u) ** 2.4 + w ** 2.2 + 1e-6) - 1; over = np.maximum(-.208 - z, z - .078); foot = np.maximum(r * np.minimum(half, .032) * .9, over).astype(np.float32)
     from scipy.ndimage import gaussian_filter as G; foot = G(foot, 1.6, mode='nearest')
     crease = .0022 * np.sin(z * 150 + 2 * np.sin(q[0] * 60)) * st_(-.115, -.09, z) * st_(-.03, -.06, z) * st_(.02, .05, q[1])

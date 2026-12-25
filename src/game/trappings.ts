@@ -1,5 +1,6 @@
 // What hangs on a horse and is not tied down: wool tassels on cords at the breast and the haunch, and the fringed edge of the saddle cloth.
 import * as THREE from 'three/webgpu';
+import { Matte } from './skinlight';
 import { abs, float, If, Discard, Fn, mix, mx_noise_float, positionGeometry, smoothstep, uv, vec3 } from 'three/tsl';
 import { AT } from '../sim/horse';
 import { Sheet, type Cut } from './drape';
@@ -19,12 +20,12 @@ function tassel() {
   wool = new THREE.LatheGeometry([...L, ...ball, [0.019, -1.02], [0.026, -1.12], [0.031, -1.26], [0.012, -1.24], [0, -1.2]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 12); return wool;
 }
 function woolly() {
-  const m = new THREE.MeshStandardNodeMaterial(), P: any = positionGeometry, a: any = P.x.atan(P.z), y: any = P.y, thread: any = mx_noise_float(vec3(a.mul(9), y.mul(7), 3)).mul(0.5).add(0.5), cap: any = smoothstep(-0.635, -0.645, y).mul(smoothstep(-0.735, -0.725, y)), band: any = smoothstep(0.35, 0.65, y.mul(26).sin().mul(0.5).add(0.5)).mul(smoothstep(-0.73, -0.75, y)).mul(smoothstep(-1.03, -1.0, y));
+  const m = new Matte(), P: any = positionGeometry, a: any = P.x.atan(P.z), y: any = P.y, thread: any = mx_noise_float(vec3(a.mul(9), y.mul(7), 3)).mul(0.5).add(0.5), cap: any = smoothstep(-0.635, -0.645, y).mul(smoothstep(-0.735, -0.725, y)), band: any = smoothstep(0.35, 0.65, y.mul(26).sin().mul(0.5).add(0.5)).mul(smoothstep(-0.73, -0.75, y)).mul(smoothstep(-1.03, -1.0, y));
   m.colorNode = mix(mix(vec3(0.30, 0.020, 0.014), vec3(0.62, 0.50, 0.33), band).mul(thread.mul(0.9).add(0.45)), vec3(0.86, 0.60, 0.24), cap) as any; m.metalnessNode = cap; m.roughnessNode = mix(float(0.95), float(0.32), cap) as any; m.side = THREE.DoubleSide; m.userData.fur = true; clearView(m, 0.9, 1.5); return m;
 }
 /** Red wool, a blue border sewn with cream squares, and a knotted fringe of loose threads. */
 function edging() {
-  const m = new THREE.MeshStandardNodeMaterial(), U: any = uv(), wide = 0.76, tall = 0.30, x: any = U.x.mul(wide), y: any = U.y.mul(tall), end: any = float(tall).sub(y), fringe = 0.075, k: any = x.mul(Math.PI * 2 / 0.0085), side: any = x.min(float(wide).sub(x));
+  const m = new Matte(), U: any = uv(), wide = 0.76, tall = 0.30, x: any = U.x.mul(wide), y: any = U.y.mul(tall), end: any = float(tall).sub(y), fringe = 0.075, k: any = x.mul(Math.PI * 2 / 0.0085), side: any = x.min(float(wide).sub(x));
   const bd: any = smoothstep(0.052, 0.050, end.sub(fringe).min(side)), sq: any = smoothstep(0.013, 0.011, abs(end.sub(fringe).min(side).sub(0.026))).mul(smoothstep(0.1, 0.2, x.add(y).mul(120).sin())), loose: any = smoothstep(fringe + 0.001, fringe - 0.001, end), knot: any = smoothstep(0.009, 0.006, abs(end.sub(fringe - 0.008))), weave: any = x.mul(2400).sin().mul(y.mul(2400).sin()).mul(0.12).add(1), worn: any = mx_noise_float(vec3(x.mul(14), y.mul(14), 1)).mul(0.22).add(0.95);
   const red = vec3(0.27, 0.020, 0.013), cream = vec3(0.60, 0.50, 0.34), blue = vec3(0.022, 0.050, 0.115);
   m.colorNode = Fn(() => { /* the ends hang apart, and no two are of one length */ If(loose.greaterThan(0.5).and(knot.lessThan(0.4)).and(k.sin().lessThan(-0.15).or(end.lessThan(mx_noise_float(vec3(x.mul(260), 0, 5)).mul(0.012).add(0.010)))), () => { Discard(); }); return mix(mix(mix(red, blue, bd), cream, bd.mul(sq)), mix(cream, red, smoothstep(0.2, 0.3, x.mul(48).sin())), loose).mul(weave).mul(worn); })() as any;

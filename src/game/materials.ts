@@ -9,7 +9,7 @@ import {
 import { texture } from './assets';
 import { tick } from './finish';
 import type { Looks, Mien } from './faces';
-import { HairMaterial, SkinMaterial } from './skinlight';
+import { HairMaterial, SkinMaterial, Matte } from './skinlight';
 /** The hero as the eye sees him (x, y, z in front of the lens), and how much room to leave before him. Nothing melts while w is 0. */
 export const hero: any = uniform(new THREE.Vector4());
 /** 1 where a surface may stay, near 0 where it stands between the eye and the hero. */
@@ -141,7 +141,7 @@ export function hairMaterial(stain: Stain, L: Looks) {
 export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number; /** Colour of the bands sewn along the opening, cuffs, hem and upper arms of a coat. */ trim?: number; /** The second colour of a great pearl-ringed medallion on the back of a cloak, and of the figured band above its hem. */ badge?: number; /** How much road he carries on him, 0 to 1. */ dirt?: number }
 const SPAN: Record<string, number> = { mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 96, leather: 90, quilt: 160, hair: 60 };
 export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: number) {
-  const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
+  const m = new Matte(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
   const tc: any = tex(texture(`t_${o.tile}_c`, true, true), q), tn: any = tex(texture(`t_${o.tile}_n`, false, true), q), pn: any = tex(texture(piece + '_n'));
   const iron = ['mail', 'lamellar', 'scale', 'bands'].includes(o.tile), tm: any = iron ? tex(texture(`t_${o.tile}_m`, false, true), q) : null;
   const cr: any = iron ? tex(texture('t_steel', false, true), vec2(T.x, T.y.negate()).div(0.21)) : tex(texture('t_crease', false, true), vec2(T.x, T.y.negate()).div(o.tile === 'leather' ? 0.38 : 0.56));

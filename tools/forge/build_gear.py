@@ -7,7 +7,7 @@ T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=
 swing = lambda top, bot: (lambda p: R.skirt(p, top, bot))
 SOFT = {  # name: (maker, triangles for half, texture size, weights, repeating surface)
     'trousers': (Wd.trousers, 2200, 768, None), 'tunic': (Wd.tunic, 4200, 1024, swing(.98, .78)), 'smock': (Wd.smock, 4800, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 3800, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 1600, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 1100, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
-    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 2800, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 3800, 1024, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 3600, 768, swing(.98, .78))}
+    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 1500, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 2800, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 3800, 1024, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 3600, 768, swing(.98, .78))}
 _here = os.path.dirname(os.path.abspath(__file__)); _key = hashlib.sha1(b''.join(open(f'{_here}/{f}.py', 'rb').read() for f in ('sew', 'wardrobe', 'man', 'shell'))).hexdigest()[:10]; KEEP = os.environ.get('SEWN', '/tmp/sasan_sewn')
 PLEAT = {'smock': 1., 'tunic': .9, 'hem': .9, 'quilted': .30, 'mail': .28}   # how deep the belt gathers each into pleats
 def pleats(B, d, k):

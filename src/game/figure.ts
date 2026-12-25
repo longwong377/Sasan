@@ -53,7 +53,9 @@ const tuck = (id: string, over: string) => (id === 'man' && over === 'boots' ? 0
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
   const key = `${id}<${over.join()}`; let g = geos.get(key); if (g) return g;
-  const s = shapes.get(id)!; g = geometry(s); geos.set(key, g); if (!TUCK[id] || !over.length || !s.joints) return g;
+  const s = shapes.get(id)!; g = geometry(s); geos.set(key, g);
+  /* the trousers are bloused over the top of the boot, so the boot draws in under them */ if (id === 'boots' && s.nrm) { const pos = s.pos.slice(); for (let i = 0; i < pos.length; i += 3) { const k = smooth(0.335, 0.385, pos[i + 1]) * 0.017; for (let c = 0; c < 3; c++) pos[i + c] -= s.nrm[i + c] * k; } g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return g; }
+  if (!TUCK[id] || !over.length || !s.joints) return g;
   const n = s.pos.length / 3, hid = new Float32Array(n), p = new V(), d = new V(), into = {} as Record<PartName, THREE.Matrix4>;
   for (const part of PART_NAMES) into[part] = ANATOMY.toRegion[part].clone().multiply(ANATOMY.toBind[part].clone().invert());
   for (let i = 0; i < n; i++) {
