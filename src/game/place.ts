@@ -1,7 +1,7 @@
 // Where the fights happen: light, air, ground and buildings.
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, dot, float, instancedBufferAttribute, lights, max, mix, mx_noise_float, normalWorld, pmremTexture, positionGeometry, positionView, positionWorld, pow, reflectVector, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3, vec4,
+  abs, attribute, cameraPosition, dot, float, instancedBufferAttribute, lights, max, mix, mx_noise_float, normalWorld, pmremTexture, positionGeometry, positionLocal, positionView, positionWorld, pow, reflectVector, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { above, behind, breathe, haze } from './air';
 import { furnish, Stones, wreckage, type KitMeta } from './dressing';
@@ -171,8 +171,11 @@ export class Place {
     const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return (this.maquisMap = t);
   }
   private leaves(g: THREE.BufferGeometry) {
-    const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'), L: any = uv(), blur: any = max((L.dFdx().mul(vec2(1024, 512)) as any).length(), (L.dFdy().mul(vec2(1024, 512)) as any).length()).max(1).log2(), alpha = t.a.mul(blur.mul(0.34).add(1)); /* far off the small pictures of the leaves are thin, so they are made up for */ m.colorNode = vec4(mix(mix(t.rgb.mul(vec3(0.54, 0.62, 0.40)), vec3(0.185, 0.150, 0.072).mul(t.g.mul(2.6).add(0.25)), step(c.b, c.r.mul(0.4)).mul(step(c.r.mul(0.6), c.g))), t.rgb.mul(mix(vec3(1, 1, 1), vec3(0.72, 0.05, 0.07), c.b.div(c.r.max(0.01)))), step(c.g, c.r.mul(0.4))).mul(c.r.mul(c.r)), alpha); m.alphaTest = 0.45; m.roughnessNode = float(1); m.side = THREE.DoubleSide; m.envMapIntensity = 0.75; m.normalNode = (viewTurn as any).mul(varying(attribute('normal', 'vec3'), 'v_leafn')).normalize(); m.alphaToCoverage = true;
-    (m as any).lightsNode = lights([this.sun] as any); const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false; this.group.add(mesh);
+    const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'), N0: any = varying(attribute('normal', 'vec3'), 'v_leafn'), broad = step(0.5, (uv() as any).x), dry: any = step(c.b, c.r.mul(0.4)).mul(step(c.r.mul(0.6), c.g)), flower: any = step(c.g, c.r.mul(0.4));
+    const green: any = t.rgb.mul(mix(vec3(0.54, 0.62, 0.40), vec3(0.86, 0.88, 0.62), broad)), k: any = mix(green, vec3(0.185, 0.150, 0.072).mul(t.g.mul(2.6).add(0.25)), dry); /* a sheet seen from its edge is a splinter, so it fades before that */ const P: any = positionView, side: any = (P.dFdx() as any).cross(P.dFdy()).normalize().dot(P.normalize()).abs();
+    m.colorNode = vec4(mix(k, t.rgb.mul(mix(vec3(1, 1, 1), vec3(0.72, 0.05, 0.07), c.b.div(c.r.max(0.01)))), flower).mul(c.r.mul(c.r)), t.a.mul(smoothstep(0.02, 0.26, side))); m.alphaTest = 0.42; m.roughnessNode = float(0.86); m.side = THREE.DoubleSide; m.envMapIntensity = 0.75; m.normalNode = (viewTurn as any).mul(N0).normalize(); m.alphaToCoverage = true;
+    /* the sun shines through leaves; the wind goes through them, more in the crown than near the ground */ const glow: any = uniform(new THREE.Color(0, 0, 0)), L: any = positionLocal, far: any = lean(L.xz), T: any = time; m.emissiveNode = (m.colorNode as any).rgb.mul(vec3(1.25, 1.35, 0.55)).mul(glow).mul(max(N0.normalize().dot(toSun).negate(), 0).mul(0.75).add(0.10)).mul(mix(0.45, 1, broad)); m.positionNode = L.add(vec3(windward.x, 0, windward.y).mul(far.mul(smoothstep(0.6, 7, L.y)).mul(T.mul(2.3).add(L.x.mul(1.7)).add(L.z.mul(1.3)).add(L.y).sin().mul(0.55).add(T.mul(5.7).add(L.x.mul(7.1)).sub(L.z.mul(6.3)).sin().mul(0.25)).add(0.6)).mul(0.9)));
+    (m as any).lightsNode = lights([this.sun] as any); const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false; mesh.onBeforeRender = () => { glow.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI); }; this.group.add(mesh);
   }
   /** Fire: overlapping sheets that always face the eye, torn upward by rising noise, with sparks above. */
   /** A ring of fire to stand in, hidden until it is wanted. */

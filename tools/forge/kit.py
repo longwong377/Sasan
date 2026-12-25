@@ -6,10 +6,10 @@ from scipy.spatial import ConvexHull
 from build import A, Build, finish, unit
 from noise import fbm
 
-LAYER = dict(timber=.6, planks=1.2, bark=.42, clay=.8, wicker=.36, mat=.48, cloth=.42, rope=.06, straw=.52, daub=.7, stone=.9, iron=.4, hide=.45, stripes=1.1, char=.36, earth=.8, wetness=.6, beaten=.4, blade=.3)      # name: metres to a picture
+LAYER = dict(timber=.6, planks=1.2, bark=.95, clay=.8, wicker=.36, mat=.48, cloth=.42, rope=.06, straw=.85, daub=.7, stone=.9, iron=.4, hide=.45, stripes=1.1, char=.36, earth=.8, wetness=.6, beaten=.4, blade=.3)      # name: metres to a picture
 NAMES = list(LAYER); LAY = dict(path=1.9, ruts=2.1, churn=2.1, mud=1.8, litter=1.5, gravel=1.5, crumbs=1.5, ash=1.5, weeds=1.1, leaves=1.3, crust=1.5, slabs=2.0, ripple=1.9, pave=1.9); LNAMES = list(LAY)
 THIN = {'blade'}                                                          # seen from both sides; so is anything whose tint ends in '|t'
-MODELS = {}
+MODELS = {}; FAR = False                                               # FAR: the plainer make of a thing that is never seen near
 def model(f): MODELS[f.__name__] = f; return f
 R_ = lambda s: np.random.default_rng(abs(int(s)))
 def tint(m, *c): return m + '|' + ','.join(f'{v:.3f}' for v in c)
@@ -21,16 +21,20 @@ def frame(d):
 def bar(b, m, p, q, w, h=None, ch=.22, seg=1, wob=0., roll=0., seed=1, taper=1., cap=True):
     """Squared timber from p to q, its edges knocked off and its ends too."""
     h = h or w; p, q = A(*p), A(*q); L = np.linalg.norm(q - p); d, s, u = frame(q - p); s, u = s * np.cos(roll) + u * np.sin(roll), u * np.cos(roll) - s * np.sin(roll); c = ch * min(w, h); a, e = w / 2, h / 2
-    O = A((a - c, -e), (a, -e + c), (a, e - c), (a - c, e), (-a + c, e), (-a, e - c), (-a, -e + c), (-a + c, -e)); T = np.concatenate([[0, min(c * .7, L * .2)], np.linspace(0, L, seg + 1)[1:-1], [L - min(c * .7, L * .2), L]]); g = R_(seed); W = g.normal(0, 1, (len(T), 2)) * wob; W[:2] = W[1]; W[-2:] = W[-1]
+    O = A((a, -e), (a, e), (-a, e), (-a, -e)) if FAR else A((a - c, -e), (a, -e + c), (a, e - c), (a - c, e), (-a + c, e), (-a, e - c), (-a, -e + c), (-a + c, -e)); T = np.linspace(0, L, max(1, seg // 2) + 1) if FAR else np.concatenate([[0, min(c * .7, L * .2)], np.linspace(0, L, seg + 1)[1:-1], [L - min(c * .7, L * .2), L]]); g = R_(seed); W = g.normal(0, 1, (len(T), 2)) * wob; W[:2] = W[1]; W[-2:] = W[-1]
     P = []
-    for i, t in enumerate(T): k = (1 - c / min(w, h) * 1.3 if cap and i in (0, len(T) - 1) else 1.) * (1 + (taper - 1) * t / L); o = O * k + W[i]; P.append(p + d * t + o[:, :1] * s + o[:, 1:] * u)
+    for i, t in enumerate(T): k = (1 - c / min(w, h) * 1.3 if cap and not FAR and i in (0, len(T) - 1) else 1.) * (1 + (taper - 1) * t / L); o = O * k + W[i]; P.append(p + d * t + o[:, :1] * s + o[:, 1:] * u)
     P = np.array(P); C = np.concatenate([P, P[:, :1]], 1); U = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.concatenate([O, O[:1]]), axis=0), axis=1))]) + g.uniform(0, .5); V = T + g.uniform(0, .5); b.sheet(m, C, np.stack(np.broadcast_arrays(U[None], V[:, None]), -1), flip=True, smooth=50.)
     if cap:
-        for k, f in ((0, 1), (len(T) - 1, 0)): F = np.array([(0, i, i + 1) for i in range(1, 7)]); F = F[:, ::-1] if f else F; b.add(m, P[k], F, (O * .55 + .1)[F], smooth=20.)
+        for k, f in ((0, 1), (len(T) - 1, 0)): F = np.array([(0, i, i + 1) for i in range(1, len(O) - 1)]); F = F[:, ::-1] if f else F; b.add(m, P[k], F, (O * .55 + .1)[F], smooth=20.)
 def plank(b, m, p, q, w, t=.03, **k): bar(b, m, p, q, w, t, **{'ch': .18, **k})
 def pole(b, m, P, r, n=7, cap=True, once=False, seed=1, close=False):
     """A round thing along a line: poles, ropes, branches, rims. once: the picture goes round exactly once."""
-    P = np.asarray(P, float); K = len(P); r = np.broadcast_to(np.asarray(r, float), (K,)); D = np.gradient(P, axis=0) if not close else np.roll(P, -1, 0) - np.roll(P, 1, 0); d, s, u = frame(D[0]); t = np.linspace(0, 2 * np.pi, n + 1); G_ = []
+    P = np.asarray(P, float); K = len(P); r = np.broadcast_to(np.asarray(r, float), (K,))
+    if FAR:
+        n = max(3, n // 2 + 1)
+        if K > 5: i = np.unique(np.concatenate([np.arange(0, K, 2), [K - 1]])); P, r, K = P[i], r[i], len(i)
+    D = np.gradient(P, axis=0) if not close else np.roll(P, -1, 0) - np.roll(P, 1, 0); d, s, u = frame(D[0]); t = np.linspace(0, 2 * np.pi, n + 1); G_ = []
     for i in range(K): d = D[i] / np.linalg.norm(D[i]); s = s - d * (s @ d); s /= np.linalg.norm(s); u = np.cross(s, d); G_.append(P[i] + r[i] * (np.cos(t)[:, None] * s + np.sin(t)[:, None] * u))
     if close: G_.append(G_[0]); P = np.concatenate([P, P[:1]]); r = np.append(r, r[0])
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); span = LAYER[m.split('|')[0]]; U = t / 6.28318 * (span if once else max(6.283 * r.max(), .02)); g = R_(seed); b.sheet(m, G_, np.stack(np.broadcast_arrays(U[None] + g.uniform(0, .4), L[:, None] + g.uniform(0, .4)), -1), flip=True, smooth=80.)
@@ -38,10 +42,12 @@ def pole(b, m, P, r, n=7, cap=True, once=False, seed=1, close=False):
         for k, f in ((0, 1), (-1, 0)): Q = G_[k][:-1]; F = np.array([(0, i, i + 1) for i in range(1, n - 1)]); F = F[:, ::-1] if f else F; b.add(m, Q, F, (np.stack([np.cos(t[:-1]), np.sin(t[:-1])], 1) * r[k] + .1)[F], smooth=20.)
 def rope(b, P, r=.011, m='rope', n=5, **k): pole(b, m, P, r, n, once=True, **{'cap': False, **k})
 def sag(p, q, drop, n=8): t = np.linspace(0, 1, n)[:, None]; return A(*p) * (1 - t) + A(*q) * t - A(0, 1, 0) * drop * 4 * t * (1 - t)
-def lashing(b, c, axis, r, turns=3, thick=.012): d, s, u = frame(A(*axis)); t = np.linspace(0, turns * 6.283, turns * 7 + 1); rope(b, A(*c) + r * (np.cos(t)[:, None] * s + np.sin(t)[:, None] * u) + d * ((t / t[-1] - .5) * turns * thick * 1.7)[:, None], thick * .6, n=4)
+def lashing(b, c, axis, r, turns=3, thick=.012):
+    if FAR: return
+    d, s, u = frame(A(*axis)); t = np.linspace(0, turns * 6.283, turns * 7 + 1); rope(b, A(*c) + r * (np.cos(t)[:, None] * s + np.sin(t)[:, None] * u) + d * ((t / t[-1] - .5) * turns * thick * 1.7)[:, None], thick * .6, n=4)
 def spun(b, m, prof, n=16, c=(0, 0, 0), wob=0., seed=1, a0=0., a1=6.28318, smooth=55., bend=None, scale_u=None):
     """Turned on a wheel by somebody in a hurry."""
-    p = np.asarray(prof, float); t = np.linspace(a0, a1, n + 1); g = R_(seed); ph = g.uniform(0, 6.28, 3); w = 1 + wob * (np.sin(t + ph[0]) + .5 * np.sin(2 * t + ph[1])) if wob else np.ones_like(t); P = np.stack([np.stack([r * w * np.sin(t), np.full_like(t, y), r * w * np.cos(t)], 1) for r, y in p]) + A(*c); P = P if bend is None else bend(P, t, p); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); span = LAYER[m.split('|')[0]]; k = max(1, round(6.283 * p[:, 0].max() / span)) * span / 6.28318
+    n = max(6, n // 2) if FAR else n; p = np.asarray(prof, float); t = np.linspace(a0, a1, n + 1); g = R_(seed); ph = g.uniform(0, 6.28, 3); w = 1 + wob * (np.sin(t + ph[0]) + .5 * np.sin(2 * t + ph[1])) if wob else np.ones_like(t); P = np.stack([np.stack([r * w * np.sin(t), np.full_like(t, y), r * w * np.cos(t)], 1) for r, y in p]) + A(*c); P = P if bend is None else bend(P, t, p); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); span = LAYER[m.split('|')[0]]; k = max(1, round(6.283 * p[:, 0].max() / span)) * span / 6.28318
     b.sheet(m, P, np.stack(np.broadcast_arrays(t[None] * k, L[:, None]), -1), smooth=smooth)
 def hull(b, m, P, smooth=28.):
     """The smallest solid round some points: stones, bricks, blocks."""
@@ -54,11 +60,11 @@ def block(b, m, c, size, turn=0., ch=.012, jit=0., seed=1, tip=(0., 0.), smooth=
     for i in (-1, 1):
         for j in (-1, 1):
             for k in (-1, 1):
-                q = A(i, j, k) * h * (1 + g.uniform(-jit, jit, 3)); e = min(ch * g.uniform(.7, 1.8), h.min() * .8); P += [q - A(i, j, k) * e * w for w in (A(0, 1, 1), A(1, 0, 1), A(1, 1, 0))]
+                q = A(i, j, k) * h * (1 + g.uniform(-jit, jit, 3)); e = min(ch * g.uniform(.7, 1.8), h.min() * .8); P += [q - A(i, j, k) * e * w for w in ((A(0, 0, 0),) if FAR else (A(0, 1, 1), A(1, 0, 1), A(1, 1, 0)))]
     P = np.array(P); P[:, 1] += h[1]; hull(b, m, P @ rot(turn, *tip).T + A(*c), smooth)
 def rot(a, p=0., q=0.): c, s = np.cos(a), np.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]) @ np.array([[1, 0, 0], [0, np.cos(p), -np.sin(p)], [0, np.sin(p), np.cos(p)]]) @ np.array([[np.cos(q), -np.sin(q), 0], [np.sin(q), np.cos(q), 0], [0, 0, 1]])
 def rock(b, m, c, r, seed, flat=.7, n=20, sink=.25, smooth=26.):
-    g = R_(seed); d = unit(g.normal(0, 1, (n, 3))) * g.uniform(.82, 1.08, (n, 1)); d = d * A(g.uniform(.8, 1.25), flat, g.uniform(.8, 1.15)) * r; lo = d[:, 1].min(); d[:, 1] = np.maximum(d[:, 1], lo + r * flat * sink); hull(b, m, d @ rot(g.uniform(0, 6.28)).T + A(*c) - A(0, lo + r * flat * sink + .01, 0), smooth)
+    n = max(8, n // 2) if FAR else n; g = R_(seed); d = unit(g.normal(0, 1, (n, 3))) * g.uniform(.82, 1.08, (n, 1)); d = d * A(g.uniform(.8, 1.25), flat, g.uniform(.8, 1.15)) * r; lo = d[:, 1].min(); d[:, 1] = np.maximum(d[:, 1], lo + r * flat * sink); hull(b, m, d @ rot(g.uniform(0, 6.28)).T + A(*c) - A(0, lo + r * flat * sink + .01, 0), smooth)
 def put(b, i0, R=np.eye(3), t=(0, 0, 0), k=1.):
     for i in range(i0, len(b.parts)): m, V, F, uv, s, d = b.parts[i]; b.parts[i] = (m, V @ np.asarray(R).T * k + A(*t), F, uv, s, d)
 def sheet2(b, m, P, uv=None, smooth=70.):
@@ -145,7 +151,7 @@ def cushion(b, m, c, w, h, d, turn=0., seed=1):
 def ruck(U, V, seed, k=1.): return .010 + k * (.030 * np.exp(-((U * 3 + V * 1.1 - 1.6) / .30) ** 2) + .022 * np.exp(-((U * 2.6 - V * 1.7 + 1.7) / .26) ** 2)) + .004 * np.sin(U * 7 + seed) * np.sin(V * 9)
 def rugflat(b, m, w, l, seed=1, curl=True, fringe=True, k=1.):
     """Lying as rugs do: a ruck or two, one corner turned back."""
-    u, v = np.linspace(-1, 1, 25), np.linspace(-1, 1, 33); U, V = np.meshgrid(u, v); X, Z = U * w / 2, V * l / 2; Y = ruck(U, V, seed, k)
+    u, v = np.unique(np.concatenate([np.linspace(-1, 1, 13), np.linspace(.55, 1, 5)])), np.unique(np.concatenate([np.linspace(-1, 1, 19), np.linspace(.6, 1, 5)])); U, V = np.meshgrid(u, v); X, Z = U * w / 2, V * l / 2; Y = ruck(U, V, seed, k)
     if curl:                                                             # the corner rolls over a slanting line
         d = (U + V - 1.60) / 1.414 * min(w, l) / 2; r = .045; o = np.clip(d, 0, None); th = np.minimum(o / r, np.pi); back = np.maximum(o - np.pi * r, 0); al = r * np.sin(th) - back; up = r * (1 - np.cos(th)); e = np.array([1, 1]) / 1.414; X = X - e[0] * (o - al); Z = Z - e[1] * (o - al); Y = Y + up
     P = np.stack([X, Y, Z], -1); uv = np.stack([U * w / 2, V * l / 2], -1); sheet2(b, m, P, uv); 
@@ -379,7 +385,7 @@ def strawheap():
     for k, h in ((1.30, -.03), (1.16, .05), (1.0, .17), (.84, .40), (.66, .62), (.46, .80), (.24, .90), (.001, .93)): q = np.stack([k * np.sin(a), np.full(31, h), k * np.cos(a)], 1); w = fbm(q, 1.6, 4, 3); q[:, 0] *= 1 + .45 * w; q[:, 2] *= 1 + .45 * w; q[:, 1] += (.30 * fbm(q, 2.6, 4, 5)) * min(1, h * 4 + .1); q[-1] = q[0]; P.append(q)
     b.sheet(tint('straw', 1.05, 1., .92), P, smooth=70., flip=False); blades_(b, 170, 1.05, .30, .010, 114, 1.6, (1.5, 1.2, .7), (1.8, 1.5, .95), (0, .02, 0))
     g = R_(115)
-    for i in range(130): t, r = g.uniform(0, 6.283), g.uniform(.05, .95); q = A(r * np.sin(t), .92 - .86 * r ** 1.5, r * np.cos(t)); e = unit(A(g.normal(), g.normal(0, .35) + .12, g.normal())); L = g.uniform(.10, .26); s_ = unit(np.cross(e, A(0, 1, 0))) * .0045; b.add(f'blade|{round(g.uniform(1.3, 1.9), 1)},{round(g.uniform(1.1, 1.5), 1)},.8', [q - e * L * .3 - s_, q - e * L * .3 + s_, q + e * L + s_, q + e * L - s_], [(0, 1, 2), (0, 2, 3)], np.array([(0, 0), (.01, 0), (.01, L), (0, L)])[np.array([(0, 1, 2), (0, 2, 3)])], smooth=60.)
+    for i in range(190): t, r = g.uniform(0, 6.283), g.uniform(.05, 1.02); q = A(r * np.sin(t), .93 - .86 * r ** 1.5, r * np.cos(t)); e = unit(A(g.normal() + np.sin(t) * .7, g.normal(0, .35) + .10, g.normal() + np.cos(t) * .7)); L = g.uniform(.16, .42); s_ = unit(np.cross(e, A(0, 1, 0))) * .009; b.add(f'blade|{round(g.uniform(1.3, 1.9), 1)},{round(g.uniform(1.1, 1.5), 1)},.8', [q - e * L * .3 - s_, q - e * L * .3 + s_, q + e * L + s_, q + e * L - s_], [(0, 1, 2), (0, 2, 3)], np.array([(0, 0), (.01, 0), (.01, L), (0, L)])[np.array([(0, 1, 2), (0, 2, 3)])], smooth=60.)
     return b
 @model
 def loom():
@@ -465,6 +471,43 @@ def torch():
     """An iron basket on a pole, for the watch."""
     b = Build(); pole(b, 'bark', [(0, -.1, 0), (.01, 1.0, 0), (0, 2.0, 0)], [.042, .036, .032], 7); [pole(b, 'iron', [(.03 * np.sin(a), 1.95, .03 * np.cos(a)), (.12 * np.sin(a), 2.08, .12 * np.cos(a)), (.15 * np.sin(a), 2.34, .15 * np.cos(a))], .007, 4) for a in np.arange(6) * 1.047]; t = np.linspace(0, 6.283, 13)[:-1]; [pole(b, 'iron', np.stack([r * np.sin(t), t * 0 + y, r * np.cos(t)], 1), .008, 4, close=True) for r, y in ((.12, 2.08), (.15, 2.32))]; [pole(b, 'char', [(-.10 * np.sin(a), 2.12, -.10 * np.cos(a)), (.10 * np.sin(a), 2.33, .10 * np.cos(a))], .025, 5) for a in (.4, 1.6, 2.7)]; return b
 
+# ---------------------------------------------------------------- the rich man's house
+GILT, SILVER = tint('beaten', .78, .50, .19), tint('beaten', .72, .70, .66)
+def ewer(b, at, k=1., m=None): i = len(b.parts); m = m or SILVER; spun(b, m, [(.001, 0), (.05, 0), (.045, .02), (.022, .045), (.03, .06), (.075, .11), (.085, .16), (.065, .215), (.028, .26), (.024, .31), (.036, .335), (.03, .335), (.001, .30)], 12); pole(b, m, [(0, .30, -.02), (0, .33, -.08), (0, .27, -.115), (0, .18, -.10), (0, .14, -.07)], .007, 5); pole(b, m, [(0, .32, .02), (0, .345, .06), (0, .335, .085)], [.016, .011, .008], 5); put(b, i, k=k, t=at)
+def dish(b, at, r=.16, m=None): spun(b, m or SILVER, [(.001, .012), (r * .45, .0), (r * .5, .012), (r * .85, .022), (r, .040), (r * .98, .044), (r * .80, .030), (.001, .020)], 16, c=at)
+@model
+def table():
+    """A low table on lion feet, laid: a tall ewer, a dish of pomegranates, cups, bread."""
+    b = Build(); g = R_(301); W, D = 1.25, .70; [plank(b, tint('timber', .62, .42, .34), (-W / 2, .37, -D / 2 + D * (i + .5) / 3), (W / 2, .37, -D / 2 + D * (i + .5) / 3), D / 3 * .99, .035, seed=i) for i in range(3)]; bar(b, GILT, (-W / 2, .345, D / 2 + .005), (W / 2, .345, D / 2 + .005), .012, .05); bar(b, GILT, (-W / 2, .345, -D / 2 - .005), (W / 2, .345, -D / 2 - .005), .012, .05)
+    [pole(b, tint('timber', .62, .42, .34), [(x * .97, .35, z * .95), (x * 1.0, .24, z), (x * .93, .12, z * .92), (x * 1.0, .03, z * 1.02), (x * 1.05, .0, z * 1.08)], [.045, .036, .024, .030, .036], 8) for x in (-W / 2 + .1, W / 2 - .1) for z in (-D / 2 + .09, D / 2 - .09)]
+    y = .39; ewer(b, (-.42, y, -.12), 1.05); dish(b, (.02, y, .02), .20, GILT); [spun(b, tint('daub', 1.15, .32, .20), [(.001, -.042), (.030, -.030), (.042, .0), (.030, .030), (.008, .042), (.012, .054), (.001, .046)], 8, c=(.02 + .09 * np.sin(q) * (i > 0), y + .064 + .05 * (i == 0), .02 + .09 * np.cos(q) * (i > 0))) for i, q in enumerate(np.arange(6) * 1.257)]; [spun(b, SILVER, [(.001, 0), (.022, 0), (.026, .02), (.040, .045), (.044, .06), (.040, .06), (.001, .03)], 10, c=(x, y, z)) for x, z in ((-.18, .20), (.32, .18), (.40, -.10))]; [spun(b, tint('daub', 1.3, 1.0, .66), [(.001, 0), (.10, .0), (.115, .012), (.10, .026), (.001, .030)], 12, c=(.38 - .02 * i, y + .026 * i, -.20 + .02 * i), wob=.05, seed=i) for i in range(2)]; return b
+@model
+def lampstand():
+    """Tall bronze stand with a shallow lamp, three feet like a beast's."""
+    b = Build(); m = tint('beaten', .56, .36, .15); spun(b, m, [(.03, .16), (.055, .19), (.03, .23), (.02, .30), (.028, .52), (.045, .54), (.028, .56), (.018, .64), (.024, 1.02), (.045, 1.05), (.022, 1.08), (.03, 1.18), (.10, 1.24), (.17, 1.27), (.175, 1.29), (.10, 1.27), (.001, 1.26)], 12); [pole(b, m, [(.02 * np.sin(a), .18, .02 * np.cos(a)), (.10 * np.sin(a), .17, .10 * np.cos(a)), (.17 * np.sin(a), .07, .17 * np.cos(a)), (.20 * np.sin(a), .0, .20 * np.cos(a)), (.25 * np.sin(a), .006, .25 * np.cos(a))], [.022, .022, .016, .020, .012], 6) for a in np.arange(3) * 2.094]; [pole(b, m, [(.06 * np.sin(a), 1.285, .06 * np.cos(a)), (.17 * np.sin(a), 1.30, .17 * np.cos(a)), (.205 * np.sin(a), 1.315, .205 * np.cos(a))], [.03, .022, .012], 6) for a in np.arange(4) * 1.571]; return b
+@model
+def gifts():
+    """Tribute nobody has put away: plate, ewers, a strongbox with its lid up, a fallen heap of coin."""
+    b = Build(); g = R_(303); chest_ = MODELS['chest']().parts; b.parts += [p for p in chest_ if p[1][:, 1].min() < .60]; y = .02; W, D = 1.05, .56; i = len(b.parts); [plank(b, shade_('timber', .85), (-W / 2 - .03, .0, D * (k_ + .5) / 4), (W / 2 + .03, .0, D * (k_ + .5) / 4), D / 4 * 1.03, .04, seed=20 + k_) for k_ in range(4)]; put(b, i, rot(0, -1.95, 0), (0, .60, -D / 2 - .015)); spun(b, GILT, [(.001, .10), (.18, .07), (.30, .03), (.40, -.04)], 14, c=(-.05, .56, 0), wob=.12)
+    [dish(b, (x, .60 + .03 * k_, z), .17, (SILVER, GILT)[k_ % 2]) for k_, (x, z) in enumerate(((.18, .02), (.22, -.03), (.15, .05)))]; ewer(b, (-.30, .60, -.02), 1.1, GILT); ewer(b, (.75, 0, .30), 1.3); i = len(b.parts); dish(b, (0, 0, 0), .26); put(b, i, rot(-.3, 1.25, 0), (.32, .25, .50)); ewer(b, (.98, 0, .02), .95, GILT)
+    for k_ in range(28): a = g.uniform(0, 6.283); r = abs(g.normal(0, .20)); x, z = -.35 + r * np.sin(a), .62 + r * np.cos(a) * .7; h = max(0, .10 - r * .34); t = np.arange(7) * .898; c = A(x, h + .004, z); n = unit(A(g.normal(0, .5), 1, g.normal(0, .5))) if h > 0 else A(0, 1, 0); e = unit(np.cross(n, A(1, 0, .1))); f_ = np.cross(n, e); b.add((GILT, SILVER)[k_ % 5 == 0], c + .017 * (np.cos(t)[:, None] * e + np.sin(t)[:, None] * f_), [(0, q + 1, q) if (np.cross(e, f_) @ n) < 0 else (0, q, q + 1) for q in range(1, 6)], np.zeros((5, 3, 2)) + .1 * np.array([(0, 0), (.1, 0), (0, .1)]), smooth=20.)
+    spun(b, GILT, [(.16, .0), (.12, .035), (.05, .075), (.001, .085)], 12, c=(-.35, .0, .62), wob=.15); return b
+@model
+def cushions():
+    """Bolsters and flat cushions thrown down round a felt."""
+    b = Build(); [cushion(b, tint(m, *c), (x, y, z), w, h, d, t) for m, c, x, y, z, w, h, d, t in (('stripes', (1, 1, 1), -.55, 0, -.35, .95, .30, .36, .1), ('cloth', (.60, .14, .10), .50, 0, -.40, .85, .28, .36, -.15), ('cloth', (.20, .24, .44), .05, .0, .20, .62, .16, .58, .4), ('cloth', (.86, .60, .22), .72, 0, .12, .55, .15, .52, -.3), ('stripes', (.7, .8, 1.1), -.62, .0, .25, .58, .16, .55, .2))]; return b
+@model
+def harp():
+    """The upright harp carved at Taq-e Bostan, stood against a cushion."""
+    b = Build(); m = tint('timber', .55, .34, .24); pole(b, m, [(0, .10, .30), (0, .30, .36), (0, .60, .36), (0, .90, .26), (0, 1.12, .10), (0, 1.22, -.06)], [.035, .055, .065, .060, .045, .02], 9); bar(b, m, (0, .16, .34), (0, .12, -.42), .04); pole(b, GILT, [(0, 1.22, -.06), (0, 1.28, -.10), (0, 1.27, -.15)], [.022, .026, .012], 6); [pole(b, tint('blade', 1.6, 1.5, 1.2), [(0, .15 + 0, -.38 + .055 * i), (0, 1.12 - .052 * i - .002 * i * i, .06 + .022 * i)], .0025, 3, cap=False) for i in range(12)]; put(b, 0, rot(0, -.10, .12), (0, .02, 0)); return b
+@model
+def planter():
+    """A great jar with a rose in it."""
+    b = Build(); g = R_(307); spun(b, tint('clay', .95, .9, .85), [(.001, 0), (.17, 0), (.18, .03), (.26, .18), (.31, .36), (.30, .46), (.27, .50), (.30, .54), (.31, .57), (.27, .565), (.25, .52), (.001, .50)], 18); pole(b, 'bark', [(0, .48, 0), (.02, .7, .01), (0, .95, 0)], [.022, .016, .010], 6, False)
+    for i in range(10): a = i * 2.4; q = A(np.sin(a), 0, np.cos(a)); pole(b, 'bark', [(0, .68 + .02 * i, 0), q * .16 + A(0, .86 + .02 * i, 0), q * .30 + A(0, .95 + .015 * i, 0)], [.009, .007, .004], 4, False)
+    for i in range(150): d = unit(g.normal(0, 1, 3)); c = A(0, 1.02, 0) + d * A(.38, .34, .38) * g.uniform(.65, 1.05); n = unit(d + g.normal(0, .5, 3) + A(0, .4, 0)); e = unit(np.cross(n, g.normal(0, 1, 3))); f_ = np.cross(n, e); w_ = g.uniform(.035, .06); red = i % 7 == 0; b.add('blade|1.5,.18,.16' if red else 'blade|.34,.48,.18' if i % 3 else 'blade|.46,.60,.24', [c - e * w_, c - e * w_ * .1 + f_ * w_ * .62, c + e * w_ * 1.1, c - e * w_ * .1 - f_ * w_ * .62], [(0, 1, 2), (0, 2, 3)], np.array([(0, 0), (.02, .02), (.05, 0), (.02, -.02)])[np.array([(0, 1, 2), (0, 2, 3)])] + .1, smooth=20.)
+    return b
+
 # ---------------------------------------------------------------- growing
 @model
 def tuft(): b = Build(); blades_(b, 22, .10, .30, .010, 201, .7, (.42, .55, .20), (.62, .66, .30)); return b
@@ -485,6 +528,14 @@ def roots():
     for i in range(8): a = i * .785 + g.normal(0, .16); L = g.uniform(.6, 1.15); t = np.linspace(0, 1, 6); sw = g.normal(0, .35); P = [A(np.sin(a + sw * k), 0, np.cos(a + sw * k)) * (.10 + L * k) + A(0, .24 * (1 - k) ** 2.2 - .035 * k + .012 * np.sin(k * 9 + i), 0) for k in t]; pole(b, 'bark', P, [.085, .072, .058, .044, .03, .012], 7, False, seed=i)
     return b
 
+def plain_(n):
+    def f():
+        global FAR
+        FAR = True
+        try: return MODELS[n]()
+        finally: FAR = False
+    return f
+for n_ in ('cart', 'cart_wreck', 'well', 'sacks', 'sack', 'shields', 'logs', 'ladder', 'jar', 'jar2', 'beams', 'campfire', 'armsrack', 'balls', 'gabion', 'heap_stone', 'heap_stone2', 'rocks', 'rocks2', 'chest', 'saddles', 'wheel', 'stakes', 'bones', 'basket', 'coil', 'mantlet', 'drums', 'cairn'): MODELS[n_ + '~'] = plain_(n_)
 def pack():
     """Writes every model to one file."""
     import mesh as M

@@ -20,7 +20,7 @@ MATS = {
     'mudwall': dict(c='t_plaster', span=3.2, rough=.96, tint=(.78, .59, .41), over='t_brick', overspan=1.92, bare=.16), 'ashlar': dict(c='t_flags', span=3.6, rough=.92, tint=(.95, .86, .72)), 'cliff': dict(c='t_rock', span=9., rough=.96, tint=(1.05, .98, .88)), 'marble2': dict(c='t_marble', span=4.8, rough=.35), 'char': dict(flat=(.018, .015, .013), rough=.95), 'frond': dict(flat=(.095, .125, .035), rough=.75, thin=1),
     'tent': dict(flat=(.52, .45, .33), rough=.95, thin=1), 'tentr': dict(flat=(.30, .040, .028), rough=.9, thin=1), 'tentb': dict(flat=(.050, .085, .17), rough=.9, thin=1), 'tent2': dict(flat=(.30, .045, .03), rough=.9, thin=1), 'tentr2': dict(flat=(.58, .40, .13), rough=.8, thin=1), 'tentb2': dict(flat=(.55, .49, .36), rough=.9, thin=1), 'water': dict(flat=(.055, .058, .040), rough=.08, gloss=1, water=1),
     'tile': dict(c='o_tegula', span=2.2, rough=.9), 'lead': dict(flat=(.27, .30, .32), rough=.6), 'scrub': dict(c='t_steppe', span=4., rough=.96, tint=(.60, .68, .42)), 'window': dict(flat=(.05, .03, .01), rough=1., glow=(1., .50, .16)), 'cone': dict(flat=(.035, .055, .022), rough=.95),
-    'spoil': dict(c='t_earth', span=3., rough=.96, tint=(.80, .72, .62)), 'mound': dict(c='t_earth', span=2.6, rough=.96, tint=(.80, .72, .60)), 'deadfrond': dict(flat=(.17, .115, .055), rough=.9, thin=1), 'dressed': dict(c='o_ashlar', span=3.6, rough=.92), 'path2': dict(c='t_earth', span=3., rough=.95, tint=(1.05, .98, .86)),
+    'stony2': dict(c='t_steppe', span=4., rough=.97, tint=(.88, .86, .79)), 'sand2': dict(c='t_steppe', span=4., rough=.97, tint=(1.24, 1.09, .85)), 'carpetback': dict(c='t_carpet', size=[21, 15], rough=.96, weave=1), 'selvage': dict(flat=(.12, .035, .028), rough=.95), 'spoil': dict(c='t_earth', span=3., rough=.96, tint=(.80, .72, .62)), 'mound': dict(c='t_earth', span=2.6, rough=.96, tint=(.80, .72, .60)), 'deadfrond': dict(flat=(.17, .115, .055), rough=.9, thin=1), 'dressed': dict(c='o_ashlar', span=3.6, rough=.92), 'newer': dict(c='o_ashlar', span=2.5, rough=.92, tint=(1.10, 1.06, .98)),
     'gold': dict(flat=(.83, .56, .20), rough=.28, metal=1.), 'bronze': dict(flat=(.40, .235, .095), rough=.42, metal=1.), 'iron': dict(flat=(.16, .15, .14), rough=.55, metal=.9), 'clay': dict(flat=(.40, .22, .125), rough=.9), 'shaft': dict(flat=(.21, .125, .065), rough=.75), 'bark': dict(flat=(.13, .09, .06), rough=.95), 'ember': dict(flat=(.06, .02, .01), rough=1., glow=(1., .25, .04)), 'dark': dict(flat=(.01, .008, .007), rough=1.),
 }
 # Small things a long way off share one patch of open daylight instead of each having a place in the light picture.
@@ -33,8 +33,29 @@ def mean(m):
     from PIL import Image
     a = np.asarray(Image.open(f"{M.OUT}/{d['c']}{'' if 'size' in d else '_c'}.webp").convert('RGB').resize((64, 64))) / 255.; return (a ** 2.2).mean((0, 1)) * np.array(d.get('tint', (1, 1, 1)))
 
-def layout(P, D, I, margin):
+def shelves(P, D, I, margin):
+    """The quick way, for walls broken brick by brick: every patch that faces one way becomes a rectangle, and the rectangles stand on shelves, tallest first."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); lab = np.abs(n).argmax(1); lab = lab * 2 + (n[np.arange(len(n)), lab] < 0); key = I * 6 + lab[:, None]; _, q = np.unique(key, return_inverse=True); q = q.reshape(-1, 3); m = q.max() + 1; C = connected_components(coo_matrix((np.ones(len(q) * 2), (np.r_[q[:, 0], q[:, 1]], np.r_[q[:, 1], q[:, 2]])), (m, m)), False)[1][q[:, 0]]; C = np.unique(C, return_inverse=True)[1]; k = C.max() + 1
+    N = np.zeros((k, 3)); np.add.at(N, C, n); bad = np.linalg.norm(N, axis=1) < 1e-12; N[bad] = (0, 1, 0); N = B.unit(N); up = np.where(np.abs(N[:, 1:2]) < .9, B.A(0, 1., 0), B.A(0, 0, 1.)); b = B.unit(up - N * (up * N).sum(1)[:, None]); t = np.cross(b, N); den = np.zeros(k); np.maximum.at(den, C, D); uv = np.stack([(P * t[C][:, None]).sum(-1), (P * b[C][:, None]).sum(-1)], -1) * np.sqrt(den)[C][:, None, None]
+    def box(w): lo, hi = np.full((k, 2), 1e9), np.full((k, 2), -1e9); [(np.minimum.at(lo, C, w[:, i]), np.maximum.at(hi, C, w[:, i])) for i in range(3)]; return lo, hi - lo
+    best, turn = None, np.zeros(k)
+    for a in np.arange(0, 90, 7.5): r = np.radians(a); w = np.stack([uv[..., 0] * np.cos(r) - uv[..., 1] * np.sin(r), uv[..., 0] * np.sin(r) + uv[..., 1] * np.cos(r)], -1); d = box(w)[1].prod(1) * (1 if a == 0 else 1.05); best = d if best is None else best; j = d < best; turn[j] = r; best = np.minimum(best, d)
+    c, s_ = np.cos(turn)[C][:, None], np.sin(turn)[C][:, None]; uv = np.stack([uv[..., 0] * c - uv[..., 1] * s_, uv[..., 0] * s_ + uv[..., 1] * c], -1); lo, d = box(uv); uv = uv - lo[C][:, None]; lie = d[:, 1] > d[:, 0]; uv = np.where(lie[C][:, None, None], np.stack([d[C, 1][:, None] - uv[..., 1], uv[..., 0]], -1), uv); d = np.where(lie[:, None], d[:, ::-1], d); o = np.argsort(-d[:, 1])
+    def fit(s):
+        at = np.zeros((k, 2)); x = y = row = 0.
+        for i in o:
+            w, h = d[i] * s + margin
+            if x + w > 1: x = 0.; y += row; row = 0.
+            if w > 1 or y + h > 1: return None
+            row = max(row, h); at[i] = x, y; x += w
+        return at
+    lo_, hi_ = 0., 1. / np.sqrt(max(d.prod(1).sum(), 1e-9))
+    for _ in range(18): mid = (lo_ + hi_) / 2; lo_, hi_ = (mid, hi_) if fit(mid) is not None else (lo_, mid)
+    print('patches', k, flush=True); return uv * lo_ + (fit(lo_) + margin / 2)[C][:, None]
+def layout(P, D, I, margin, crumbs=False):
     """Flat layout for the light picture, bigger where it matters."""
+    if crumbs: return shelves(P, D, I, margin)
     n = I.max() + 1; V = np.zeros((n, 3)); V[I.ravel()] = P.reshape(-1, 3); o = M._obj(V, I); me = o.data; me.uv_layers.new(name='lm'); M._select(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=np.radians(50), island_margin=.0, area_weight=0., correct_aspect=False, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
     uv = np.empty(len(I) * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2) * np.sqrt(D)[:, None, None] * 1.; me.uv_layers[0].data.foreach_set('uv', uv.ravel()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin=margin, margin_method='FRACTION'); bpy.ops.object.mode_set(mode='OBJECT'); uv = np.empty(len(I) * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', uv); bpy.data.objects.remove(o); return uv.reshape(-1, 3, 2).astype(float)
 
@@ -100,10 +121,11 @@ DAYLIT = ('yard', 'plain', 'passage', 'bridge', 'garden', 'valley', 'shore', 'da
 def shine(id, mats, Mt, P, N, uv, size, b, spp, L):
         soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id not in DAYLIT else np.zeros_like(soft); say('fires'); np.savez(f'{RAW}/bake_{id}_{size}.npz', soft=soft, sun=sun, burn=burn); return soft, sun, burn
 
+CRUMBS = ('town', 'mill')                                              # walls broken brick by brick: thousands of little faces, which must be packed the quick way
 def go(id, size=1024, spp=32):
     if id == 'temple': MATS['ground'] = dict(c='t_snow', span=4., rough=.8, floor=1)
-    b = getattr(places if hasattr(places, id) else lands, id)(); b.cards = getattr(b, 'cards', []); dr = W.dress(id, b); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m in ('frond', 'deadfrond') or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
-    say('laid out'); from mathutils.bvhtree import BVHTree; fl = np.isin(Mt, [i for i, m in enumerate(mats) if MATS[m].get('floor') or m in ('flags', 'rock', 'steppe2', 'scrub', 'cliff')]) & (N[:, :, 1].mean(1) > .3); fi = np.nonzero(fl)[0]; tree = BVHTree.FromPolygons(P[fl].reshape(-1, 3).tolist(), np.arange(fl.sum() * 3).reshape(-1, 3).tolist())
+    b = getattr(places if hasattr(places, id) else lands, id)(); b.cards = getattr(b, 'cards', []); dr = W.dress(id, b); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m in ('frond', 'deadfrond') or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size, id in CRUMBS) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
+    say('laid out'); from mathutils.bvhtree import BVHTree; fl = np.isin(Mt, [i for i, m in enumerate(mats) if MATS[m].get('floor') or m in ('flags', 'rock', 'steppe2', 'scrub', 'cliff', 'mound', 'spoil', 'stony2', 'sand2')]) & (N[:, :, 1].mean(1) > .3); fi = np.nonzero(fl)[0]; tree = BVHTree.FromPolygons(P[fl].reshape(-1, 3).tolist(), np.arange(fl.sum() * 3).reshape(-1, 3).tolist())
     def hit(x, z): q = tree.ray_cast((x, 90., z), (0, -1, 0)); return q[0][1] if q[0] is not None else 0.
     things = W.place(dr, hit) if dr else None; marks = W.floor(dr, hit) if dr else None; say('dressed with', len(dr.set) if dr else 0, 'things', len(things[2]) if things else 0, 'triangles,', len(marks[5]) if marks else 0, 'on the ground'); L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ()), things); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
     # corner data -> shared vertices, per surface
@@ -112,7 +134,7 @@ def go(id, size=1024, spp=32):
         s = Mt == i; row = np.concatenate([P[s].reshape(-1, 3), N[s].reshape(-1, 3), U[s].reshape(-1, 2), uv[s].reshape(-1, 2)], 1); _, at, inv = np.unique(np.round(row, 5), axis=0, return_index=True, return_inverse=True); q = M.Mesh.__new__(M.Mesh); r = row[at]; q.v, q.n, q.uv, q.f = r[:, :3], r[:, 3:6], r[:, 6:8], inv.reshape(-1, 3); q.tangents(); tile = q.uv; q.uv = r[:, 8:10]; lo, hi = tile.min(0), tile.max(0)
         pk.meta['mats'][m] = dict({k: v for k, v in MATS[m].items()}, mesh=pk.mesh(q, tile=pk.array(M.q16(tile, lo, hi)), tlo=lo.round(5).tolist(), thi=hi.round(5).tolist())); whole.append(q)
     if getattr(b, 'cards', None):
-        c = [np.concatenate([(x[k] if k < 3 or x[k].ndim == 2 else np.repeat(x[k][:, None], 3, 1)) for x in b.cards]) for k in range(4)]; q = M.Mesh.__new__(M.Mesh); q.v, q.n, q.uv = c[0], B.unit(c[1]), c[2]; q.f = np.arange(len(q.v)).reshape(-1, 3); q.t = np.tile(B.A(1, 0, 0), (len(q.v), 1)); q.w = np.ones(len(q.v)); pk.meta['leaf'] = pk.mesh(q, col=pk.array(np.round((c[3] if c[3].ndim == 2 else np.repeat(c[3][:, None], 3, 1)) * 255).astype('u1')))
+        c = [np.concatenate([(x[k] if k < 3 or x[k].ndim == 2 else np.repeat(x[k][:, None], 3, 1)) for x in b.cards]) for k in range(4)]; q = M.Mesh.__new__(M.Mesh); q.v, q.n, q.uv = c[0], B.unit(c[1]), c[2]; q.f = np.arange(len(q.v)).reshape(-1, 3); q.t = np.tile(B.A(1, 0, 0), (len(q.v), 1)); q.w = np.ones(len(q.v)); pk.meta['leaf'] = pk.mesh(q, col=pk.array(np.round((c[3] if c[3].ndim == 2 else np.repeat(c[3][:, None], 3, 1)).clip(0, 1) * 255).astype('u1')))
     # light
     raw = f'{RAW}/bake_{id}_{size}.npz'
     if '--again' in sys.argv and os.path.exists(raw): z = np.load(raw); soft, sun, burn = z['soft'], z['sun'], z['burn']; say('light from last time')
