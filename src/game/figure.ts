@@ -157,12 +157,15 @@ export class Skeleton {
   private hang(x: Partial<Record<PartName, Xf>>, dt: number) {
     const P = x.pelvis!, N = this.hem, M = mm.compose(P.p, P.q, ONE).multiply(m2.makeTranslation(0, -DIM.pelvisY, 0)), e = M.elements, r = N.rest, go = this.pace.copy(P.p).sub(this.last).multiplyScalar(dt > 0 ? 0.6 / dt : 0); if (go.lengthSq() > 90) { go.set(0, 0, 0); if (this.last.distanceToSquared(P.p) > 0.5) N.fresh = true; } this.last.copy(P.p);
     for (let i = 0; i < HEM.n * 3; i += 3) for (let c = 0; c < 3; c++) N.pin[i + c] = e[c] * r[i] + e[4 + c] * r[i + 1] + e[8 + c] * r[i + 2] + e[12 + c];
-    const R = N.rods, O = N.out; R.begin(); let limbs = 0; for (const n of LEGS) { const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; t1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); t2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p); R.add(t1, t2, up ? 0.108 : 0.092, up ? 0.092 : 0.076); limbs++; }
+    const R = N.rods, O = N.out, off = N.stuff.off ?? 0; R.begin(); let limbs = 0; for (const n of LEGS) { const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; t1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); t2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p); R.add(t1, t2, (up ? 0.106 : 0.090) + off, (up ? 0.090 : 0.074) + off); limbs++; }
     N.inside = limbs; for (let i = 0; i < HEM.n; i++) { const a = (i / HEM.n) * Math.PI * 2; t1.set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(P.q); O[i * 3] = t1.x; O[i * 3 + 1] = t1.y; O[i * 3 + 2] = t1.z; }
     t1.set(-0.055, 0.93 - DIM.pelvisY, 0.004).applyQuaternion(P.q).add(P.p); t2.set(0.055, 0.93 - DIM.pelvisY, 0.004).applyQuaternion(P.q).add(P.p); R.add(t1, t2, 0.112, 0.112);
     if (x.chest && P.p.y < 0.6) R.add(P.p, x.chest.p, 0.13, 0.15);
     if (this.steed) for (const [y, w, l] of BARREL) { t1.set(0, y, -l).applyQuaternion(this.steed.q).add(this.steed.p); t2.set(0, y, l).applyQuaternion(this.steed.q).add(this.steed.p); R.add(t1, t2, w, w); }
-    R.end(); if (N.fresh) { N.lay(M); R.was.set(R.at); for (let k = 0; k < 24; k++) N.run(0.025, ZERO, 3); } else N.run(dt, go, this.care);
+    R.end(); if (N.fresh) {
+      const from = R.at.slice(0, R.n * 8); let k = 0; for (const n of LEGS) { if (!x[n]) continue; const s = n.endsWith('R') ? 1 : -1, a = n[0] === 't' ? DIM.hipY : DIM.hipY - DIM.thigh, b = n[0] === 't' ? DIM.hipY - DIM.thigh : 0.08; from.set(t1.set(s * DIM.hipX, a, 0).applyMatrix4(M).toArray(), k * 8); from.set(t2.set(s * DIM.hipX, b, 0).applyMatrix4(M).toArray(), k * 8 + 3); k++; }
+      N.settle(M, from, ZERO);
+    } else N.run(dt, go, this.care);
     N.give(this.bones, sewn); this.flaps(P);
   }
   /** The crowd is dressed for sixteen simple flaps: they follow the net. */
@@ -256,10 +259,10 @@ export class Figure {
       const top = s.cut.on(0) === 'head', w = this.pad + (top ? 0.034 : 0), R = s.net.rods, bar = (o: Xf, y0: number, x: number, y: number, z: number, r: number) => { t1.set(-x, y - y0, z).applyQuaternion(o.q).add(o.p); t2.set(x, y - y0, z).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r, r); }, limb = (o: Xf, l: number, r0: number, r1: number) => { t1.set(0, l / 2, 0).applyQuaternion(o.q).add(o.p); t2.set(0, -l / 2, 0).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r0, r1); };
       R.begin(); bar(C, DIM.chestY, 0.125, 1.392, 0.012, 0.094 + w); bar(C, DIM.chestY, 0.070, 1.30, 0.006, 0.144 + w); bar(C, DIM.chestY, 0.064, 1.20, 0.004, 0.142 + w); bar(P, DIM.pelvisY, 0.060, 1.08, 0.0, 0.140 + w); bar(P, DIM.pelvisY, 0.060, 0.96, 0.0, 0.160);
       if (top) { bar(X.head, DIM.headY, 0.002, 1.68, 0.004, 0.124); bar(X.head, DIM.headY, 0.002, 1.60, 0.006, 0.142); bar(X.head, DIM.headY, 0.004, 1.53, 0.010, 0.158); bar(C, DIM.chestY, 0.030, 1.46, 0.016, 0.168); }
-      else { limb(X.upperArmR, DIM.upperArm, 0.082, 0.064); limb(X.upperArmL, DIM.upperArm, 0.082, 0.064); limb(X.foreArmR, DIM.foreArm, 0.060, 0.050); limb(X.foreArmL, DIM.foreArm, 0.060, 0.050); limb(X.thighR, DIM.thigh, 0.150, 0.150); limb(X.thighL, DIM.thigh, 0.150, 0.150); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
+      else { limb(X.upperArmR, DIM.upperArm, 0.082, 0.064); limb(X.upperArmL, DIM.upperArm, 0.082, 0.064); limb(X.foreArmR, DIM.foreArm, 0.060, 0.050); limb(X.foreArmL, DIM.foreArm, 0.060, 0.050); limb(X.thighR, DIM.thigh, 0.130, 0.120); limb(X.thighL, DIM.thigh, 0.130, 0.120); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
       if (this.slung && !top) { const b = this.head.body.bones; t1.set(0, 0, 0); t2.set(0, 0, 0); for (const k of HIP) { const m = b[sewn + k].matrixWorld, o = bind.at['net' + k]; t1.add(t3.set(-0.235, 0.90, 0.03).sub(o).applyMatrix4(m)); t2.add(t3.set(-0.279, 0.382, 0.478).sub(o).applyMatrix4(m)); } R.add(t1.multiplyScalar(0.25), t2.multiplyScalar(0.25), 0.030, 0.026); }
       if (this.f.mount) { t1.set(0, 0.02, -0.55).applyQuaternion(this.hx.q).add(this.hx.p); t2.set(0, 0.02, 0.62).applyQuaternion(this.hx.q).add(this.hx.p); R.add(t1, t2, 0.36, 0.36); } R.end();
-      s.run(X[s.cut.on(0)], dt, go, this.care);
+      s.net.under = top || X.pelvis.p.y < 0.62 ? null : this.head.body.hem; s.net.over = 0.014 + (this.head.body.hem.stuff.off ?? 0) * 1.6; s.run(X[s.cut.on(0)], dt, go, this.care);
     }
   }
   private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }

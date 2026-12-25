@@ -13,7 +13,7 @@ import { atan, floor, fract, time,
 } from 'three/tsl';
 
 import { above } from './air';
-import { fires, soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
+import { curtains, fires, soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
 
 /** Moves the grain of every dithered thing from picture to picture, so that `steady` melts it into smoothness. */
 export const tick: any = uniform(0);
@@ -220,11 +220,11 @@ export class Finish {
       // Rain goes on last: the steadying before this takes anything so thin and fast for a mistake.
       If((raining as any).greaterThan(0.01), () => {
         const v: any = this.at(u, float(-1)).toVar(), l: any = length(v).toVar(), far: any = this.z(depth(u)).negate().mul(l).toVar(), dir: any = this.world.mul(vec4(v.div(l), 0)).xyz.toVar(), U: any = falling().negate().toVar(), X: any = normalize(cross(U, vec3(0, 0, 1))).toVar(), Z: any = cross(X, U).toVar(), x: any = dot(dir, X), y: any = dot(dir, U), z: any = dot(dir, Z), flat_: any = length(vec2(x, z)).max(0.05).toVar(), turn: any = atan(x, z).div(6.283185).add(0.5).toVar(), rise: any = y.div(flat_).toVar(), sum: any = float(0).toVar();
-        for (const [D, wide, bright] of [[1.5, 0.13, 0.50], [2.9, 0.12, 0.62], [5.2, 0.13, 0.60], [9, 0.16, 0.5]]) {
-          const n = Math.round((6.283185 * D) / wide), a: any = turn.mul(n).toVar(), col: any = floor(a).toVar(), h: any = fract((col.add(D * 7.1) as any).mul(12.9898).sin().mul(43758.547)).toVar(), pace = h.mul(0.3).add(0.85), t: any = rise.mul(D).add(dot(this.eyeAt, U)).add((time as any).mul(9.5).mul(pace)).div(1.25).add(h.mul(31)).toVar(), row: any = floor(t).toVar(), k: any = fract((row.mul(78.233).add(col.mul(3.7)) as any).sin().mul(24634.63)).toVar(), at = k.mul(0.8).add(0.1), off = abs(fract(a).sub(at)).mul(wide), one: any = float(2 * D).div(this.P.y.mul(this.out.y)), w: any = max(one.mul(0.75), 0.0011).toVar(), e = fract(t), len = float(0.36);
+        for (const [D, wide, bright] of [[1.5, 0.105, 0.26], [2.7, 0.085, 0.42], [4.6, 0.085, 0.50], [7.8, 0.095, 0.50], [13, 0.13, 0.44]]) {
+          const n = Math.round((6.283185 * D) / wide), a: any = turn.mul(n).toVar(), col: any = floor(a).toVar(), h: any = fract((col.add(D * 7.1) as any).mul(12.9898).sin().mul(43758.547)).toVar(), pace = h.mul(0.3).add(0.85), t: any = rise.mul(D).add(dot(this.eyeAt, U)).add((time as any).mul(9.5).mul(pace)).div(1.25).add(h.mul(31)).toVar(), row: any = floor(t).toVar(), k: any = fract((row.mul(78.233).add(col.mul(3.7)) as any).sin().mul(24634.63)).toVar(), at = k.mul(0.8).add(0.1), off = abs(fract(a).sub(at)).mul(wide), one: any = float(2 * D).div(this.P.y.mul(this.out.y)), w: any = max(one.mul(0.62), 0.0009).toVar(), e = fract(t), len = float(0.30);
           sum.addAssign(smoothstep(w.mul(1.5), w.mul(0.3), off).mul(smoothstep(0, 0.1, e)).mul(smoothstep(len, len.mul(0.5), e)).mul(step(fract(k.mul(17.3)), raining.mul(0.85))).mul(min(float(0.0021).div(w), 1).mul(0.7).add(0.3)).mul(smoothstep(float(D), float(D * 1.12), far)).mul(bright));
         }
-        const back = pow((dot(dir, toSun) as any).max(0), 6); c.assign(mix(c, mist.sky.mul(2.6).add(mist.sun.mul(back.mul(3).add(0.25)).mul(this.lampAt.w.mul(-0.8).add(1))).add(vec3(0.012, 0.014, 0.017)), min(sum, 1).mul(0.62).mul(smoothstep(0.96, 0.6, abs(y)))));
+        const back = pow((dot(dir, toSun) as any).max(0), 6); c.assign(mix(c, mist.sky.mul(2.6).add(mist.sun.mul(back.mul(3).add(0.25)).mul(this.lampAt.w.mul(-0.8).add(1))).add(vec3(0.012, 0.014, 0.017)), max(min(sum, 1).mul(0.60), curtains(turn, rise).mul(smoothstep(7, 46, far)).mul(raining).mul(0.40)).mul(smoothstep(0.96, 0.6, abs(y)))));
       });
       const film: any = (sRGBTransferOETF(clamp((agxToneMapping as any)(c, this.exposure), vec3(0), vec3(1)) as any) as any).toVar(), grey: any = luminance(film).toVar();
       // Print: colour that AgX takes out is given back, darks and lights lean apart, and the corners fall off.

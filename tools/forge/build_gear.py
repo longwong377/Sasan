@@ -1,22 +1,32 @@
 """Builds every wearable piece. Usage: build_gear.py part [part ...] ; each writes its own files."""
-import sys, time
+import sys, time, os, hashlib
 import numpy as np
-import mesh as M, rigging as R, wardrobe as Wd, hard as Hd, shell as Sh
+import mesh as M, rigging as R, wardrobe as Wd, hard as Hd, shell as Sh, sew
 from shell import *
 T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 swing = lambda top, bot: (lambda p: R.skirt(p, top, bot))
 SOFT = {  # name: (maker, triangles for half, texture size, weights, repeating surface)
-    'trousers': (Wd.trousers, 1300, 768, None), 'tunic': (Wd.tunic, 3000, 1024, swing(.98, .78)), 'smock': (Wd.smock, 3100, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 2500, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 1600, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 1100, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
-    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 2800, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 2400, 768, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 2600, 768, swing(.98, .78))}
+    'trousers': (Wd.trousers, 2200, 768, None), 'tunic': (Wd.tunic, 4200, 1024, swing(.98, .78)), 'smock': (Wd.smock, 4800, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 3800, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 1600, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 1100, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
+    'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 2800, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 3800, 1024, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 3600, 768, swing(.98, .78))}
+_here = os.path.dirname(os.path.abspath(__file__)); _key = hashlib.sha1(b''.join(open(f'{_here}/{f}.py', 'rb').read() for f in ('sew', 'wardrobe', 'man', 'shell'))).hexdigest()[:10]; KEEP = os.environ.get('SEWN', '/tmp/sasan_sewn')
+def shell_of(name, B):
+    """A garment as a field, folds and all. What has been left to settle once is kept."""
+    F, clip = SOFT[name][0](B)
+    if name not in sew.CUT: return F, clip
+    p = f'{KEEP}/{name}_{_key}.npy'; os.makedirs(KEEP, exist_ok=True)
+    if os.path.exists(p): return Field(B, np.load(p)), clip
+    was, Wd.HAND = Wd.HAND, 0.; F, clip = SOFT[name][0](B); Wd.HAND = was; F = sew.fit(F, clip, B, name)
+    if name == 'trousers': F = Field(B, np.maximum(Wd.under(F.d, np.maximum(shell_of('boots', B)[0].d, .20 - B.y), .0055, .008), B.y - 1.06).astype(np.float32))   # tucked into the boots
+    np.save(p, F.d); return F, clip
 def soft(name, B):
-    fn, tris, size, w = SOFT[name]; F, clip = fn(B)
+    fn, tris, size, w = SOFT[name]; F, clip = shell_of(name, B)
     if name in ('mail', 'cuirass', 'shoulders', 'vambraces', 'longcoat', 'quilted', 'greaves', 'boots'):
-        t = Wd.tunic(B)[0].d if name != 'boots' and name != 'greaves' else None; d = F.d
+        t = shell_of('tunic', B)[0].d if name != 'boots' and name != 'greaves' else None; d = F.d
         if name in ('mail', 'longcoat', 'quilted', 'vambraces'): d = Wd.under(d, t, .006)
-        if name == 'cuirass': d = Wd.under(d, Wd.mail(B)[0].d, .007)
-        if name == 'shoulders': d = Wd.under(d, Wd.mail(B)[0].d, .009)
+        if name == 'cuirass': d = Wd.under(d, shell_of('mail', B)[0].d, .007)
+        if name == 'shoulders': d = Wd.under(d, shell_of('mail', B)[0].d, .009)
         F = Field(B, d.astype(np.float32))
-    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=Wd.creases(name) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted', 'mail') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
+    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=(lambda f: lambda p: f(p) * .4)(Wd.creases(name)) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted', 'mail') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
 def solid(name, m): p = M.Pack(); p.meta['mesh'] = p.mesh(m, m.j, m.k); p.save('g_' + name); say(name, len(m.f))
 def hardpiece(name):
     if name in ('hair', 'beard', 'turban'): import hair; return solid(name, hair.make(name))

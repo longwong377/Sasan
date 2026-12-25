@@ -2,6 +2,8 @@
 import numpy as np
 from shell import *
 from noise import ridge
+# How much of the folding is drawn by hand: none of it for clothes that are left to settle on the body (see sew.py).
+HAND = 1.0
 
 def ang(B): return np.arctan2(B.x, -B.z + .01)
 def ripple(B, seed, f): p = np.stack(np.broadcast_arrays(B.x, B.y, B.z), -1).reshape(-1, 3); return fbm(p, f, 2, seed).reshape(np.broadcast(B.x, B.y, B.z).shape).astype(np.float32)
@@ -11,7 +13,7 @@ def cone(B, top, bot, rt, rb, folds=0, k=9, seed=3, pw=1.0, c=.01):
     pl = lambda q: 1 - 2 * np.abs(np.sin(q / 2)) ** .8     # broad rounded backs with narrow valleys between
     # Cloth gathers where it is sewn in: deep at the sides and behind, almost flat in front. No two folds are alike in width or depth.
     g = a + .20 * np.sin(a * 2.3 + seed) + .11 * np.sin(a * 5.1 + 2 * seed) + .09 * w * t; deep = .34 + .66 * np.exp(-((a - 1.75) / .55) ** 2) + .50 * np.exp(-((a - 3.0) / .35) ** 2); each = .62 + .38 * np.sin(a * 3.7 + seed * 1.7) + .25 * w
-    f = 1 + folds * deep * each * t ** .8 * (pl(g * k + 1.4 * w + .8 * t) * .70 + pl(g * (k * 1.7) + 1.9 + 2 * w) * .22 * t) + .010 * w * t; r = np.sqrt((B.x / rx) ** 2 + ((B.z - c) / rz) ** 2); return ((r - f) * np.minimum(rx, rz)).astype(np.float32)
+    f = 1 + (.45 + .55 * HAND) * folds * deep * each * t ** .8 * (pl(g * k + 1.4 * w + .8 * t) * .70 + pl(g * (k * 1.7) + 1.9 + 2 * w) * .22 * t) + .010 * w * t; r = np.sqrt((B.x / rx) ** 2 + ((B.z - c) / rz) ** 2); return ((r - f) * np.minimum(rx, rz)).astype(np.float32)
 
 def over(B, sk, gap=.012):
     """Let a skirt fall over the hips and thighs instead of cutting through them."""
@@ -22,7 +24,7 @@ def over(B, sk, gap=.012):
 def folds(y, a, seed, freq=24, slant=1.2):
     """Irregular folds that wrap around a limb: y along it, a around it."""
     y, a = np.broadcast_arrays(y, a); s = np.sin(a + seed); p = lambda f, k: np.stack([(y * f + slant * s).ravel(), np.cos(a).ravel() * k, np.sin(a).ravel() * k], 1)
-    n = ridge(p(freq, 1.1), 1, 1, seed) * .65 + noise(p(freq * 2.1, 1.7), 1, seed + 5) * .35; return n.reshape(y.shape).astype(np.float32)
+    n = ridge(p(freq, 1.1), 1, 1, seed) * .65 + noise(p(freq * 2.1, 1.7), 1, seed + 5) * .35; return n.reshape(y.shape).astype(np.float32) * HAND
 wrist = lambda v, end: np.where(v[:, 0] > .30, -((v - S) @ UA.R)[:, 1] - end, -9)
 collar = lambda v, y0, tilt=.35: v[:, 1] - y0 - tilt * (v[:, 2] - .02) - 3 * np.maximum(np.hypot(v[:, 0], v[:, 2] - .02) - .098, 0)
 low = lambda v, y0, dip=0: np.where(v[:, 0] > .33, -9, y0 - dip * np.exp(-((np.arctan2(v[:, 0], -v[:, 2]) - 1.65) / .42) ** 2) + .005 * np.sin(np.arctan2(v[:, 0], -v[:, 2]) * 5 + 1) - v[:, 1])

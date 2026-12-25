@@ -6,7 +6,7 @@ import { draught } from './weather';
 
 type Bones = THREE.Bone[];
 /** How a cloth behaves. */
-export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number }
+export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number; /** How far it stands off the limbs under it: its own thickness and what is worn below. */ off?: number }
 
 /** Rounded rods that cloth cannot pass: two ends and their radii. The same rods must be given in the same order every time. */
 export class Rods {
@@ -21,7 +21,7 @@ export class Net {
   readonly N: number; readonly p: Float64Array; readonly v: Float64Array; private q: Float64Array; private nrm: Float64Array;
   /** Where points that are held must be, now and a moment ago. */ readonly pin: Float64Array; private pinWas: Float64Array; readonly held: Uint8Array;
   private a: Int32Array; private b: Int32Array; private len: Float64Array; private k: Float64Array; private top: Float64Array; readonly lead: Int32Array;
-  readonly rods = new Rods(); /** The first so many rods are limbs inside this garment: whatever they do, each column stays on its own outer side of them. */ inside = 0; readonly out: Float64Array; fresh = true; /** The ground, or below everything. */ floor = 0.014;
+  readonly rods = new Rods(); /** The first so many rods are limbs inside this garment: whatever they do, each column stays on its own outer side of them. */ inside = 0; readonly out: Float64Array; /** Cloth that lies under this one: a ring round the hips, which it may not sink into. */ under: Net | null = null; /** How far off it to stay. */ over = 0.02; fresh = true; /** The ground, or below everything. */ floor = 0.014;
   private F0: Float64Array;
   constructor(readonly n: number, readonly m: number, readonly ring: boolean, readonly rest: Float64Array, held: (i: number, j: number) => boolean, readonly stuff: Stuff) {
     const N = (this.N = n * m), at = (i: number, j: number) => j * n + (ring ? (i + n) % n : i), A: number[] = [], B: number[] = [], K: number[] = [], L: number[] = [];
@@ -57,6 +57,10 @@ export class Net {
   }
   /** Put it, at rest, where this matrix carries it. */
   lay(M: THREE.Matrix4) { const e = M.elements, r = this.rest, p = this.p; for (let x = 0; x < this.N; x++) { const k = x * 3, a = r[k], b = r[k + 1], c = r[k + 2]; p[k] = e[0] * a + e[4] * b + e[8] * c + e[12]; p[k + 1] = e[1] * a + e[5] * b + e[9] * c + e[13]; p[k + 2] = e[2] * a + e[6] * b + e[10] * c + e[14]; } this.v.fill(0); this.pinWas.set(this.pin); this.fresh = false; }
+  /** First sight of him: the cloth is hung on a man who stands straight, who then moves into the pose he is in. */
+  settle(M: THREE.Matrix4, start: Float64Array, go: THREE.Vector3) {
+    this.lay(M); const R = this.rods, end = R.at.slice(0, R.n * 8), K = 26, L = 18; for (let k = 0; k < K; k++) { for (let i = 0; i < end.length; i++) { const f = (n: number) => start[i] + (end[i] - start[i]) * Math.min(1, n / L); R.was[i] = f(k); R.at[i] = f(k + 1); } this.run(0.022, go, 3); } R.at.set(end); R.was.set(end);
+  }
   /** Let time pass: `go` is how fast the wearer moves, `care` how exactly to work (1 far away, 4 close). */
   run(dt: number, go: THREE.Vector3, care: number) {
     const { N, p, v, q, a, b, len, k, held, pin, pinWas, rods, stuff } = this, sub = Math.max(1, Math.min(care > 2 ? 4 : 2, Math.ceil(dt / (care > 2 ? 0.0085 : 0.017)))), h = Math.min(dt, 0.034) / sub, turns = care > 2 ? 5 : 3;
@@ -80,7 +84,7 @@ export class Net {
         }
       }
       // Bodies, tethers, ground. What lies on something is carried along by it.
-      const R = rods.at, Q = rods.was, floor = this.floor, O = this.out;
+      const R = rods.at, Q = rods.was, floor = this.floor, O = this.out, B = this.under; let bx0 = 0, by0 = 0, bz0 = 0; if (B) { for (let i = 0; i < B.n; i++) { bx0 += B.p[i * 3]; by0 += B.p[i * 3 + 1]; bz0 += B.p[i * 3 + 2]; } bx0 /= B.n; by0 /= B.n; bz0 /= B.n; }
       for (let x = 0; x < N; x++) {
         if (held[x]) continue; const o = x * 3, L = this.lead[x]; if (L >= 0) { const l = L * 3, dx = p[o] - p[l], dy = p[o + 1] - p[l + 1], dz = p[o + 2] - p[l + 2], d2 = dx * dx + dy * dy + dz * dz, T = this.top[x] * 1.015; if (d2 > T * T) { const g = T / Math.sqrt(d2); p[o] = p[l] + dx * g; p[o + 1] = p[l + 1] + dy * g; p[o + 2] = p[l + 2] + dz * g; } }
         for (let r = 0; r < rods.n; r++) {
@@ -88,10 +92,14 @@ export class Net {
           let w = (cx * bx + cy * by + cz * bz) / (bx * bx + by * by + bz * bz || 1); const past = w < -0.02 || w > 1.02; w = w < 0 ? 0 : w > 1 ? 1 : w; const dx = cx - bx * w, dy = cy - by * w, dz = cz - bz * w, rad = R[e + 6] + (R[e + 7] - R[e + 6]) * w, d2 = dx * dx + dy * dy + dz * dz; let done = false;
           if (r < this.inside && !past) {
             const c = (x % this.n) * 3, l2 = bx * bx + by * by + bz * bz || 1, al = (O[c] * bx + O[c + 1] * by + O[c + 2] * bz) / l2; let ux = O[c] - bx * al, uy = O[c + 1] - by * al, uz = O[c + 2] - bz * al; const ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-            if (ul > 0.35) { ux /= ul; uy /= ul; uz /= ul; const f = dx * ux + dy * uy + dz * uz, sx = dx - ux * f, sy = dy - uy * f, sz = dz - uz * f, l = sx * sx + sy * sy + sz * sz; if (l >= rad * rad || f < -0.30) continue; const g = Math.sqrt(rad * rad - l) - f; if (g <= 0) continue; p[o] += ux * g; p[o + 1] += uy * g; p[o + 2] += uz * g; done = true; }
+            if (ul > 0.35) { ux /= ul; uy /= ul; uz /= ul; const f = dx * ux + dy * uy + dz * uz, sx = dx - ux * f, sy = dy - uy * f, sz = dz - uz * f, l = sx * sx + sy * sy + sz * sz; if (l >= rad * rad || f < (r < 2 ? -0.46 : -0.24)) continue; const g = Math.sqrt(rad * rad - l) - f; if (g <= 0) continue; p[o] += ux * g; p[o + 1] += uy * g; p[o + 2] += uz * g; done = true; }
           }
           if (!done) { if (d2 >= rad * rad) continue; const d = Math.sqrt(d2) || 1e-5, g = (rad - d) / d; p[o] += dx * g; p[o + 1] += dy * g; p[o + 2] += dz * g; }
           const mx = ((R[e] - Q[e]) * (1 - w) + (R[e + 3] - Q[e + 3]) * w) / sub, my = ((R[e + 1] - Q[e + 1]) * (1 - w) + (R[e + 4] - Q[e + 4]) * w) / sub, mz = ((R[e + 2] - Q[e + 2]) * (1 - w) + (R[e + 5] - Q[e + 5]) * w) / sub, rub = 0.28; q[o] += (p[o] - mx - q[o]) * rub; q[o + 1] += (p[o + 1] - my - q[o + 1]) * rub; q[o + 2] += (p[o + 2] - mz - q[o + 2]) * rub;
+        }
+        if (B && p[o + 1] < B.p[1] + 0.10) { // which thread of the skirt beneath is this in front of, and how far down it
+          const bp = B.p, bn = B.n, F = B.out, qd = (bn >> 2) * 3, dx = p[o] - bx0, dz = p[o + 2] - bz0, dy = p[o + 1] - by0, f = dx * F[0] + dy * F[1] + dz * F[2], g = dx * F[qd] + dy * F[qd + 1] + dz * F[qd + 2], c = Math.round((Math.atan2(g, f) / 6.283185307 + 1) * bn) % bn;
+          for (let j = 1; j < B.m; j++) { const u = ((j - 1) * bn + c) * 3, w = (j * bn + c) * 3; if (p[o + 1] < bp[w + 1] - (j === B.m - 1 ? 0.05 : 0) || p[o + 1] > bp[u + 1] + 0.10) continue; const h = bp[u + 1] - bp[w + 1], t2 = h > 1e-4 ? Math.min(1, Math.max(0, (bp[u + 1] - p[o + 1]) / h)) : 0, k = c * 3, deep = (p[o] - (bp[u] + (bp[w] - bp[u]) * t2)) * F[k] + (p[o + 2] - (bp[u + 2] + (bp[w + 2] - bp[u + 2]) * t2)) * F[k + 2] - this.over; if (deep < 0 && deep > -0.30) { p[o] -= F[k] * deep; p[o + 2] -= F[k + 2] * deep; q[o] -= F[k] * deep * 0.8; q[o + 2] -= F[k + 2] * deep * 0.8; } break; }
         }
         if (p[o + 1] < floor) { p[o + 1] = floor; q[o] += (p[o] - q[o]) * 0.6; q[o + 2] += (p[o + 2] - q[o + 2]) * 0.6; q[o + 1] = floor; }
       }
@@ -111,7 +119,7 @@ export function hemRest() {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const y = top + ((low - top) * j) / (m - 1), t = (1.05 - y) / 0.55, a = (i / n) * Math.PI * 2, k = (j * n + i) * 3; o[k] = Math.sin(a) * (0.150 + 0.074 * t); o[k + 1] = y; o[k + 2] = -Math.cos(a) * (0.122 + 0.080 * t) + 0.008; }
   return o;
 }
-export const STUFFS = { linen: { weight: 0.45, body: 0.10, calm: 1.6 }, quilt: { weight: 1.6, body: 0.30, calm: 2.6 }, mail: { weight: 7, body: 0.16, calm: 2.2 }, plates: { weight: 9, body: 0.34, calm: 3.0 } } satisfies Record<string, Stuff>;
+export const STUFFS = { linen: { weight: 0.45, body: 0.12, calm: 1.6, off: 0.004 }, quilt: { weight: 1.8, body: 0.62, calm: 2.8, shear: 0.5, off: 0.022 }, mail: { weight: 7, body: 0.18, calm: 2.2, off: 0.014 }, plates: { weight: 9, body: 0.5, calm: 3.0, shear: 0.4, off: 0.022 } } satisfies Record<string, Stuff>;
 /** Ties a garment made for the sixteen flaps to the net instead. `flap` says which bones those were, `first` where the net's bones start. */
 /** A scabbard is wood: all of it goes with the same four threads at the left hip. */
 export const HIP = [20, 22].flatMap((c) => [1, 3].map((r) => r * HEM.n + c));
@@ -129,7 +137,7 @@ export function tie(pos: Float32Array, joints: Uint16Array, weights: Float32Arra
 }
 
 // ---- cloaks and streamers ----
-interface Cut { n: number; m: number; rest: Float64Array; held: (i: number, j: number) => boolean; /** Which bone each held point rides on. */ on: (i: number) => 'chest' | 'head'; stuff: Stuff; thick: number; fine: number }
+export interface Cut { n: number; m: number; rest: Float64Array; held: (i: number, j: number) => boolean; /** Which bone each held point rides on. */ on: (i: number) => 'chest' | 'head'; stuff: Stuff; thick: number; fine: number }
 /** A riding cloak, clasped on the breast and hanging down the back: a half circle of wool, wide at the hem. */
 export function cloakCut(long = 0.88): Cut {
   const n = 19, m = 13, rest = new Float64Array(n * m * 3), P = new THREE.Vector3(), Q = new THREE.Vector3();
