@@ -413,7 +413,7 @@ export class World {
     def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; let weak = att.breaks || force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; const held = weak && def.holds(); if (held) weak = false; def.shake(held ? 0.06 : att.breaks ? 0.5 : weak ? 0.2 : 0.03); if (fresh && !weak) def.fresh();
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
     if (weak) { def.stun((att.breaks ? 0.55 : 0.22) / def.grit); att.recover(0.4); } else { def.riposteT = fresh ? 0.8 : 0.45; def.sharpen = fresh ? 0.48 : 0.66; if (fresh) att.wide = 0.62; att.recover(fresh ? 0.85 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; }
-    s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }
+    s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5) * (energy > 60 ? 1.35 : 1); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }
   }
 
   private clash(t: Touch, a: Fighter, b: Fighter) {

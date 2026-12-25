@@ -128,7 +128,7 @@ const shield = (id: string, name: string, r: number, mass: number, boards: numbe
   pieces: [{ zone: 'guard', kind: 'disc', half: [r, 0.009, r], y: 0, z: -0.05, mass: mass * 0.8 }, { zone: 'guard', kind: 'sphere', half: [0.062, 0.062, 0.062], y: 0, z: -0.058, mass: mass * 0.2 }],
 });
 /** Small, light and quick; and the big Roman boards. */
-export const PERSIAN_SHIELD = shield('shield', 'Shield', 0.29, 2.6, 360), ROMAN_SHIELD = shield('scutum', 'Round shield', 0.38, 4.6, 340);
+export const PERSIAN_SHIELD = shield('shield', 'Shield', 0.29, 2.6, 270), ROMAN_SHIELD = shield('scutum', 'Round shield', 0.38, 4.6, 300);
 
 export const WEAPONS: Record<string, WeaponDef> = Object.fromEntries([PERSIAN_SHIELD, ROMAN_SHIELD, SASANIAN_SWORD, SPATHION, MACE, OX_MACE, AXE, JAVELIN, DAGGER, BOW, LANCE].map((w) => [w.id, w]));
 
