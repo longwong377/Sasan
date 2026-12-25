@@ -12,6 +12,7 @@ import { Input } from './input';
 import { dressed, family, portrait } from './likeness';
 import { progress } from './assets';
 import { Coach, Lesson, Tips } from './lesson';
+import { beat, daySeed, faceOf, linePlan, loadRun, newRun, ORDER, record, take, tell, type Best, type Run } from './ladder';
 import { Match, type Plan } from './match';
 import { drawDrills, drawNumbers, MODE_KEYS, PACES } from './practice';
 import { Music, type Theme } from './music';
@@ -155,7 +156,7 @@ function jot() {
   store.set(SLOTS[slot], G.save(s)); if (s.gone.length > n) { const g = s.gone[s.gone.length - 1]; store.set('house', JSON.stringify({ ...house, gone: [...house.gone, { name: `${g.name} of ${s.house}`, how: g.how, by: g.by, act: g.act, year: g.year }].slice(-24) })); }
 }
 /** Closing the game in the middle of a fight is leaving the fight, wounds and all. A crash is not. */
-addEventListener('pagehide', () => { if (!playing && !paused || !facing || !saga || !match || lost) return; if (match.over) { jot(); return; } const s = G.load(G.save(saga)), t = match.toll(); if (!s) return; G.flee(s, t.wounds, t.blood); store.set(SLOTS[slot], G.save(s)); });
+addEventListener('pagehide', () => { if (lining && run && match && !lost) { const o = match.outcome(); if (match.over && o.won) holdLine(beat(run, match.toll(), match.me.linen)); else endLine({ ...run, stage: 'over', end: 'You left in the middle of a fight.' }); return; } if (!playing && !paused || !facing || !saga || !match || lost) return; if (match.over) { jot(); return; } const s = G.load(G.save(saga)), t = match.toll(); if (!s) return; G.flee(s, t.wounds, t.blood); store.set(SLOTS[slot], G.save(s)); });
 /** A fight in the story is over: write it down, then open the book. */
 function settle() {
   const m = match!, s = saga!, o = m.outcome(), foes = G.opponents(s), rep = reportOf(s, facing!, m.world, m.battle, o, m.toll(), m.name), was = s.hero.name, n = s.gone.length; facing = null; if (o.won) G.won(s, foes, rep); else G.fell(s, foes, rep);
@@ -163,10 +164,10 @@ function settle() {
   stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3), deeds: got.map((d) => ({ name: d.name, gift: d.gift })) });
 }
 // ---- pages of the menu
-type Page = 'title' | 'fight' | 'war' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
+type Page = 'title' | 'fight' | 'war' | 'line' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
 let page: Page = 'title', from: HTMLElement | null = null;
-function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') { helpNow(); padPage(); } if (p === 'houses') houses(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
-for (const [b, p] of [['toFight', 'fight'], ['toWar', 'war'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => turn('title'));
+function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') { helpNow(); padPage(); } if (p === 'houses') houses(); if (p === 'line') drawLine(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : p === 'line' && run?.stage === 'ready' ? '#goLine' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
+for (const [b, p] of [['toFight', 'fight'], ['toWar', 'war'], ['toLine', 'line'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => turn('title'));
 /** Three stories side by side. */
 function houses() {
   aside = false; $('houses').replaceChildren(...SLOTS.map((k, i) => {
@@ -184,10 +185,37 @@ function hall() {
 }
 function resume() { paused = false; playing = input.active = true; $('menu').hidden = true; $('hud').hidden = false; canvas.focus(); }
 function stop() { playing = input.active = paused = false; input.free(); sound.hush(); $('hud').hidden = true; $('lesson').hidden = true; }
+// ---- man against man
+let run: Run | null = loadRun(store.get('line')), lining = false; const TODAY = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const bests = (): Best[] => { try { const l = JSON.parse(store.get('lines') ?? '[]'); return Array.isArray(l) ? l : []; } catch { return []; } }, holdLine = (r: Run | null) => { run = r; store.set('line', r ? JSON.stringify(r) : ''); };
+const men = (n: number) => `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] ?? n} ${n === 1 ? 'man' : 'men'}`;
+function drawLine() {
+  const box = $('line'), go = $('goLine'), el = (tag: string, cls = '', text = '', ...kids: Node[]) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; e.append(...kids); return e; }, pic = (a: string) => { const i = document.createElement('img'); i.src = `assets/${a}.webp`; i.alt = ''; return i; }, r = run; go.hidden = r?.stage !== 'ready'; box.replaceChildren();
+  if (r && r.stage !== 'over') {
+    const sore = Object.values(r.hurt).reduce<number>((a, b) => a + (b ?? 0), 0), dreams = Object.entries(r.boons).map(([b, k]) => tell({ ...r, boons: {} }, { kind: 'dream', id: b }).name + (k > 1 ? ` ×${k}` : ''));
+    box.append(el('p', 'sum', `${r.n ? `${men(r.n)} beaten` : 'Nobody beaten yet'}${r.day ? ', in today’s line' : ''}. ${sore < 0.08 && r.blood > 0.95 ? 'You are whole.' : sore < 0.6 ? 'You are sore.' : 'You are badly hurt.'} ${r.linen === 1 ? 'One dressing' : `${r.linen || 'No'} dressings`} left.${dreams.length ? ` You carry ${dreams.join(', ')}.` : ''}`));
+    if (r.stage === 'choose') { box.append(el('h3', '', 'Take one')); box.append(el('div', 'offers', '', ...r.offers.map((o, k) => { const t = tell(r, o), b = el('button', 'offer', '', pic(t.art), el('b', '', t.name), el('span', '', t.text), ...(t.way ? [el('em', '', t.way)] : [])) as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', () => { holdLine(take(r, k)); drawLine(); go.focus({ preventScroll: true }); }); return b; }))); }
+    else { const f = faceOf(r); box.append(el('div', 'next', '', pic(f.art), el('div', '', '', el('small', '', `The ${ORDER(r.n)} man`), el('h3', '', f.name), el('p', '', f.about), (() => { const b = el('button', 'quiet', 'Give up this line') as HTMLButtonElement; let sure = 0; b.type = 'button'; b.addEventListener('click', () => { if (performance.now() - sure > 4000) { sure = performance.now(); b.textContent = 'Press again to give it up'; return; } endLine({ ...r, stage: 'over', end: 'You walked away from it.' }); drawLine(); }); return b; })()))); }
+    return;
+  }
+  if (r?.end) box.append(el('p', 'sum', `${r.n ? `${men(r.n)} beaten.` : 'You beat nobody.'} ${r.end}`));
+  else box.append(el('p', '', 'One man after another walks out, and each is better than the last. Your wounds stay with you. After every win you may take one thing. The tenth man is Hazarmard, and behind him the line goes on.'));
+  const l = bests(), arms = (id: string, name: string, on: string) => el('fieldset', '', '', el('legend', '', id), (() => { const d = el('div', 'row grid'); d.append(...[...$(name).querySelectorAll('label')].map((q) => { const c = q.cloneNode(true) as HTMLLabelElement, i = c.querySelector('input')!, was = q.querySelector('input')!; i.name = on; i.checked = was.checked; i.addEventListener('change', () => { was.checked = true; }); return c; })); return d; })()), begin_ = (day?: string) => { const b = el('button', day ? 'quiet' : '', day ? 'Today’s line, the same for everyone' : r?.end ? 'Begin again' : 'Begin') as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', () => { holdLine(newRun(day ? daySeed(day) : Math.floor(Math.random() * 1e6), chosen('weapon'), chosen('off'), day)); drawLine(); go.focus({ preventScroll: true }); }); return b; };
+  box.append(arms('Your weapon', 'weapons', 'lweapon'), arms('In the other hand', 'offs', 'loff'), el('div', 'cards2', '', begin_(), begin_(TODAY())));
+  if (l.length) box.append(el('h3', '', 'Your longest lines'), el('ol', 'roll', '', ...l.map((q) => el('li', '', '', el('b', '', men(q.n)), el('span', '', `With the ${G.WEAPON_NAMES[q.weapon] ?? 'sword'}${q.day ? `, in the line of ${q.day}` : ''}.`)))));
+}
+function endLine(r: Run) { if (r.n) store.set('lines', JSON.stringify(record(bests(), r))); holdLine(r); }
+/** One man of the line is dealt with, or you are. */
+function lined(left: boolean) {
+  lining = false; const m = match, r = run; if (!m || !r) return; const o = m.outcome(), w = faceOf(r), n = r.n; if (m.over) feats(m.feats());
+  if (!left && o.won) { const s = beat(r, m.toll(), m.me.linen); if (s.stage === 'over') endLine(s); else holdLine(s); } else endLine({ ...r, stage: 'over', end: left ? `You turned your back on ${w.name}.` : `${w.name}, the ${ORDER(n)} man, ${o.yielded ? 'had you on your knees' : 'killed you'}${o.how ? `: ${o.how}` : ''}.` });
+  openMenu(false); turn('line'); void demo();
+}
+$('goLine').addEventListener('click', () => { if (run?.stage !== 'ready') return; const r = run; void start(() => linePlan(r)).then(() => { lining = true; lastPlan = null; }, () => {}); });
 /** The one way out of a finished bout: show the result, then a demo behind the menu. */
-function leave() { if (old) { passed(); return; } if (facing && saga) { settle(); return; } openMenu(true); void demo(); }
+function leave() { if (lining) { lined(false); return; } if (old) { passed(); return; } if (facing && saga) { settle(); return; } openMenu(true); void demo(); }
 /** Walking out in the middle. */
-function quit() { if (old) { old = 0; store.set('begun', '1'); stop(); $('menu').hidden = true; book.found(); return; } if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
+function quit() { if (lining) { lined(true); return; } if (old) { old = 0; store.set('begun', '1'); stop(); $('menu').hidden = true; book.found(); return; } if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
 function openMenu(result: boolean) {
   const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused || aside; const r = $('result'); r.hidden = !result;
   if (result && match) {
@@ -209,7 +237,7 @@ function herald(n: number) {
 function passed() { const n = old, won = !!match?.won; stop(); if (n === 1 && won) { herald(2); return; } old = 0; store.set('begun', '1'); fate = won ? 'Your father killed the tarkhan before Herat, and died of it eleven days later. He had not yet paid for the horses.' : `Your father was carried off the field before Herat, in the year 588${n === 2 ? ', after the second man' : ''}, and died of it eleven days later. He had not yet paid for the horses.`; $('menu').hidden = true; book.found(fate); }
 function labels(result = false) {
   const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : aside ? 'Back to the book' : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; const hush = paused || aside; $('menu').classList.toggle('over', aside); $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
-  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
+  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : lining ? 'Turn your back on him, and end the line' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toLine', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
 }
 const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
 $('road').addEventListener('click', () => { sound.start(); if (aside) { reopen(); return; } if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
