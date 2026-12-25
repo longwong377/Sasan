@@ -14,7 +14,7 @@ import type { Hud } from './hud';
 import type { Input } from './input';
 import type { Gifts, Style } from '../sim/fighter';
 import type { PartName } from '../sim/rig';
-import { KITS, type Kit } from './kits';
+import { KITS, mixed, variant, type Kit } from './kits';
 import type { PlaceId, Sky } from './place';
 import type { Sound, Tongue } from './audio';
 import { Battle, type BattlePlan, type Order } from '../sim/battle';
@@ -38,7 +38,7 @@ export class Match {
 
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);
-    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, style: m.style, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap ?? 4.4, plan.place), battle = plan.battle ? new Battle(world, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, ranks = plan.battle?.squads.map((q) => KINDS[q.kind]) ?? [];
+    const world = await World.create(plan.men.map((m, i) => ({ name: m.name, weapon: m.weapon, armour: kits[i].pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, style: m.style, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap ?? 4.4, plan.place), battle = plan.battle ? new Battle(world, plan.battle, (k, kind, seed) => mixed(KITS[k], kind, variant(kind, seed)).pieces.map((p) => p.id), seed) : null, ranks = plan.battle?.squads.map((q) => KINDS[q.kind]) ?? [];
     await Promise.all([t.view.enter(plan.place, plan.sky, plan.away), t.view.prepare([...kits, ...ranks.map((k) => KITS[k.kit]), ...(plan.battle?.squads.flatMap((q) => (q.chief?.kit ? [KITS[q.chief.kit]] : [])) ?? [])], [...ranks.flatMap((k) => [k.weapon, ...(k.spare ?? []), ...(k.shield ? [k.shield] : [])]), ...(plan.battle?.squads.flatMap((q) => [q.chief?.weapon, q.chief?.shield].filter((x) => x) as string[]) ?? []), ...world.weapons.map((w) => w.def.id), ...plan.men.flatMap((m) => [...(m.spare ?? []), ...(m.shield ? [m.shield] : [])])], plan.men.some((m) => m.mount) || ranks.some((k) => k.mount), !!plan.battle?.beasts?.length)]); world.mild = !gore.on;
     const minds = plan.men.map((m, i) => (plan.still || (i === 0 && plan.mode !== 'demo') ? null : makeMind(m.bot ?? 'swordsman', seed * 7 + i + 1))), m = new Match(plan, world, minds, t);
     if (plan.mode === 'drill') { m.dummy = new Dummy(makeRng(seed)); minds[1] = m.dummy; m.measure = new Measure(world); for (const f of world.fighters) f.safe = f.tireless = true; }

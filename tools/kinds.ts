@@ -1,6 +1,6 @@
 // Writes what every kind of soldier wears, for tools/forge/crowd.py.
 import { writeFileSync } from 'node:fs';
-import { KITS } from '../src/game/kits';
+import { KITS, mixed, variants } from '../src/game/kits';
 import { KINDS } from '../src/sim/ranks';
 const FILES: Record<string, string> = { 'sasanian-sword': 'sword' };
-writeFileSync('tools/forge/kinds.json', JSON.stringify(Object.values(KINDS).map((k) => ({ id: k.id, skin: KITS[k.kit].skin ?? 0xffffff, pieces: KITS[k.kit].pieces, weapon: FILES[k.weapon] ?? k.weapon, shield: k.shield, board: KITS[k.kit].board }))));
+writeFileSync('tools/forge/kinds.json', JSON.stringify(Object.values(KINDS).flatMap((k) => Array.from({ length: variants(k.id) }, (_, i) => ({ id: k.id + (i ? '_' + i : ''), skin: KITS[k.kit].skin ?? 0xffffff, pieces: mixed(KITS[k.kit], k.id, i).pieces, weapon: FILES[k.weapon] ?? k.weapon, shield: k.shield, board: KITS[k.kit].board })))));

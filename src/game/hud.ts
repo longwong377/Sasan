@@ -48,13 +48,15 @@ export class Hud {
   }
   /** When more than one man is on you: who each of them is and how much he has left, over his head. The one you face is marked. */
   private tags = Array.from({ length: 5 }, () => { const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'); d.className = 'tag'; d.hidden = true; i.append(document.createElement('u')); d.append(b, i); $('hud').append(d); return { d, b, u: i.firstChild as HTMLElement, who: -1, left: -1 }; });
+  /** The size of the letters just now, in pixels. */ private rem = 16; private asked = 0;
   private crowd(w: World, cam: THREE.Camera, off: boolean) {
     const me = w.fighters[0], L: { f: Fighter; d: number }[] = []; if (!off && this.words > 0) for (const f of w.here) { if (f.team === me.team || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z); if (d < (f.mount ? 11 : 6.5)) L.push({ f, d }); }
     $('hisname').hidden = L.length > 1;
-    let n = 0; if (L.length > 1) for (const { f, d } of L.sort((a, b) => a.d - b.d)) {
-      const t = this.tags[n]; if (!t) break; const h = f.rig.parts.head.p, v = this.at.set(h.x, h.y + 0.30, h.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.94 || v.y > 0.92 || v.y < -0.9) continue; n++;
+    /* The man you face is placed first, name and all; the others keep clear of him and of each other. A whole man needs no mark. */ if (this.asked++ % 60 === 0) this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; const rem = this.rem, put: { x: number; y: number; w: number; up: number }[] = [];
+    let n = 0; if (L.length > 1) for (const { f, d } of L.sort((a, b) => (a.f === me.foe ? -99 : a.d) - (b.f === me.foe ? -99 : b.d))) {
+      const t = this.tags[n], mine = f === me.foe; if (!t) break; if (!mine && f.stands > 0.96) continue; const h = f.rig.parts.head.p, v = this.at.set(h.x, h.y + 0.30, h.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.94 || v.y > 0.92 || v.y < -0.9) continue; const x = (0.5 + v.x / 2) * innerWidth, own = { w: (mine ? Math.max(3.2, this.name(f.id).length * 0.56) : 3.2) * rem, up: (mine ? 1.9 : 0.4) * rem }; let y = (0.5 - v.y / 2) * innerHeight, tries = 0; for (let i = 0; i < put.length && tries < 6; i++) { const o = put[i]; if (Math.abs(x - o.x) < (own.w + o.w) / 2 && y > o.y - o.up - 0.2 * rem && y - own.up < o.y + 0.2 * rem) { y = o.y - o.up - 0.35 * rem; i = -1; tries++; } } if (tries > 3) continue; put.push({ x, y, ...own }); n++;
       if (t.who !== f.id) { t.who = f.id; t.b.textContent = cap(this.name(f.id)); } const left = Math.round(Math.max(0, f.stands > 0 ? 0.12 + 0.88 * f.stands : 0.08) * 40); if (left !== t.left) { t.left = left; t.u.style.transform = `scaleX(${left / 40})`; }
-      t.d.hidden = false; t.d.classList.toggle('on', f === me.foe); t.d.style.transform = `translate(${((0.5 + v.x / 2) * innerWidth).toFixed(1)}px,${((0.5 - v.y / 2) * innerHeight).toFixed(1)}px)`; t.d.style.opacity = (f === me.foe ? 1 : Math.min(0.85, (12 - d) / 7)).toFixed(2);
+      t.d.hidden = false; t.d.classList.toggle('on', f === me.foe); t.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; t.d.style.opacity = (f === me.foe ? 1 : Math.min(0.85, (12 - d) / 7)).toFixed(2);
     }
     for (; n < this.tags.length; n++) this.tags[n].d.hidden = true;
   }

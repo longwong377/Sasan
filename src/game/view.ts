@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { breathe, haze, heavens } from './air';
 import { groundOf } from '../sim/grounds';
 import { PLANTED, Standards } from './standards';
-import { fill, fires, key, keyHue, Weather } from './weather';
+import { fill, fires, key, keyHue, Weather, soaked } from './weather';
 import { aftermath, strike } from './dressing';
 import { Finish } from './finish';
 import type { World } from '../sim/world';
@@ -16,7 +16,7 @@ import type { Battle } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { Figure, loadFigures } from './figure';
 import { Drops, gore, GroundMap, Guts, Loose, Motes, Sheets, Sparks } from './gore';
-import type { Kit } from './kits';
+import { mixed, variant, variants, type Kit } from './kits';
 import { loadHorses, Steed } from './steed';
 import { Blaze } from './blaze';
 import { loadTuskers, Tusker } from './tusker';
@@ -55,7 +55,7 @@ class Trail {
 
 const BREATH = new THREE.Color(0.62, 0.68, 0.78);
 const FOAM = new THREE.Color(0.75, 0.74, 0.68);
-const CHIP = new THREE.Color(0.34, 0.2, 0.1);
+const CHIP = new THREE.Color(0.34, 0.2, 0.1), LINT = new THREE.Color(0.46, 0.41, 0.33);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; /** By number, with gaps where a man has left. */ figures: Figure[] = []; private shown: Figure[] = []; private closet = new Map<Kit, Figure[]>(); private rack = new Map<string, { arm: Arm; trail: Trail }[]>(); crowd: Crowd | null = null; kitOf: (id: number) => Kit = () => this.kits[0];
@@ -123,8 +123,8 @@ export class View {
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
     const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b, groundOf(this.place.id)); this.colours?.dispose(); this.colours = new Standards([], b); this.actors.add(this.colours.group); this.crowd.sun = OPEN.has(this.place.id) ? this.place.daylight : null; { const face = (t: number) => { const k = b.men.find((s) => s.team === t && s.k.shield)?.k; return k ? (k.shield === 'scutum' ? 'scutum' : boardOf('shield', kits[k.kit]?.board)) : ''; }, R = this.place.look.reach, [w, d] = typeof R === 'number' ? [R * 0.55, R * 0.55] : [R[0] * 0.85, R[1] * 0.8]; this.field = await aftermath(b.men.length, w, d, face(0), face(1), groundOf(this.place.id)); this.actors.add(this.field); } this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
-    const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
-    const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
+    const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, s.chief ? kits[s.squad.plan.chief!.kit || s.k.kit] : mixed(kits[s.k.kit], s.k.id, variant(s.k.id, s.seed))); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
+    const ks = [...kinds.flatMap((k) => Array.from({ length: Math.max(2, variants(k)) }, (_, i) => mixed(kits[KINDS[k].kit], k, i % variants(k)))), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
   /** A blow lands among men who are only part of the picture. */
   hew(p: { x: number; y: number; z: number; dx: number; dz: number; blunt: boolean; dead: boolean }) { const l = Math.hypot(p.dx, p.dz) || 1; if (gore.on) for (let k = 0; k < (p.blunt ? 5 : 16); k++) this.drops.emit(p, (p.dx / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.6 + Math.random() * 1.6, (p.dz / l) * (1 + Math.random() * 2.6) + rnd(0.9), 0.003 + Math.random() * 0.004); if (gore.on && !p.blunt) this.motes.emit(p, { x: p.dx / l, y: 0.3, z: p.dz / l }, this.place.look.mist, 0.06, 0.3, 0.35, 0.5); this.dust({ x: p.x, y: 0.02, z: p.z }, 3, 0.8); }
@@ -139,7 +139,8 @@ export class View {
   private reinAt = new THREE.Vector3(); private rein(s: Steed | Tusker) { const h = s.h as { rider?: number }, f = h.rider !== undefined && h.rider >= 0 ? this.figures[h.rider] : null; return f && f.f.mount === (s.h as any) ? f.rein(this.reinAt) : null; }
   sync(a: number, dt: number) {
     if (dt > 0) this.lately = Math.max(0.008, dt); if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
-    for (const f of this.shown) { const p = f.f.pos, c = this.camera.position, d = Math.hypot(p.x - c.x, p.z - c.z); f.care = d < 12 ? 3 : 2; f.sync(a, dt); } for (const s of this.steeds) s instanceof Steed ? s.sync(a, dt, this.rein(s)) : s.sync(a, dt);
+    { /* the four nearest have their cloth worked out most carefully; beyond thirty metres nobody can tell */ const c = this.camera.position, l = this.shown.map((f) => ({ f, d: Math.hypot(f.f.pos.x - c.x, f.f.pos.z - c.z) })).sort((a, b) => a.d - b.d); l.forEach((o, i) => { o.f.care = i < 4 && o.d < 12 ? 3 : o.d < 30 ? 2 : 1; }); }
+    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) if (s instanceof Steed) { const p = s.h.body.p, c = this.camera.position, d = Math.hypot(p.x - c.x, p.z - c.z); s.care = d < 10 ? 3 : d < 30 ? 2 : 1; s.sync(a, dt, this.rein(s)); } else s.sync(a, dt);
     this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt, this.camera); this.crowd?.sync(this.part, dt, this.camera.position, this.camera); this.colours?.sync(dt, this.camera.position);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
@@ -149,7 +150,7 @@ export class View {
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
     if (dt > 0 && this.place.look.ground.snow) this.breathe(dt);
-    this.drops.update(dt, this.shown, this.ground); this.sheets.update(dt); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes); this.weather.update(dt, this.camera); this.place.hearths(this.camera.position, fires, this.time); if (this.film) { this.film.fireK.value = this.place.id === 'town' ? 0.9 : this.place.lamp ? 0.35 : 1; } this.place.sun.intensity = this.place.strength * this.weather.share;
+    this.drops.update(dt, this.shown, this.ground); this.sheets.update(dt); this.sparks.update(dt); this.march(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes); this.weather.update(dt, this.camera); this.place.hearths(this.camera.position, fires, this.time); if (this.film) { this.film.fireK.value = this.place.id === 'town' ? 0.9 : this.place.lamp ? 0.35 : 1; } this.place.sun.intensity = this.place.strength * this.weather.share;
   }
   /** In the cold, every breath shows. Tired men blow harder and faster. */
   private breathe(dt: number) {
@@ -178,6 +179,14 @@ export class View {
     for (let k = 0; k < 1 + n / 40; k++) this.motes.emit(at, { x: d.x * speed * 0.35 + rnd(0.35), y: d.y * speed * 0.3 + rnd(0.3) + 0.15, z: d.z * speed * 0.35 + rnd(0.35) }, this.place.look.mist, 0.07 + Math.random() * 0.08, 0.6, 0.3 + Math.random() * 0.25, 0.13, 4, -0.6);
   }
   dust(at: { x: number; y: number; z: number }, n: number, power = 1) { const l = this.place.look; for (let k = 0; k < n; k++) this.motes.emit({ x: at.x + rnd(0.12), y: at.y + 0.03, z: at.z + rnd(0.12) }, { x: rnd(0.7) * power, y: 0.12 + Math.random() * 0.4 * power, z: rnd(0.7) * power }, l.dust, 0.12, 0.42 * power, 0.7 + Math.random() * 0.7, l.dusty * Math.min(1, 0.5 + power * 0.5), 2.6, 0); }
+  /** What a body of men or horses on the move leaves hanging in the air: thickest behind the horses, none when the ground is wet. */
+  private raise = 0;
+  private march(dt: number) {
+    const b = this.crowd?.b; if (!b) return; const l = this.place.look, dry = 1 - Math.min(1, (soaked.value as number) * 1.3), C = this.camera.position; this.raise += dt * 30 * dry; if (this.raise < 1) return;
+    const n = Math.min(4, Math.floor(this.raise)); this.raise %= 1; for (let k = 0; k < n; k++) { const m = b.men[(Math.random() * b.men.length) | 0]; if (!m || m.st === 'down' || m.st === 'gone' || m.f || m.v < 0.7) continue; const d = Math.hypot(m.x - C.x, m.z - C.z); if (d > 70 || d < 3) continue; const big = m.k.mount ? 1.7 : 0.8, v = Math.min(1, m.v / (m.k.mount ? 7 : 3)); this.motes.emit({ x: m.x + rnd(0.6), y: 0.12, z: m.z + rnd(0.6) }, { x: rnd(0.5), y: 0.35 + 0.5 * v, z: rnd(0.5) }, l.dust, 0.5 * big, 0.9 * big * (0.5 + v), 2.6 + Math.random() * 2.2, Math.min(0.30, (0.05 + l.dusty * 0.65) * (0.35 + 0.65 * v)), 0.9, 0.05); }
+  }
+  /** Threads and fluff out of a cut coat. */
+  private lint(at: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, n: number) { for (let k = 0; k < n; k++) this.motes.emit(at, { x: d.x * 1.4 + rnd(1.1), y: 0.5 + Math.random() * 1.3, z: d.z * 1.4 + rnd(1.1) }, LINT, 0.010 + Math.random() * 0.016, 0.012, 0.9 + Math.random() * 1.3, 0.75, 3.2, -1.1); }
   /** Splinters of painted wood. */
   private chips(at: { x: number; y: number; z: number }, n: number) { for (let k = 0; k < n; k++) this.motes.emit(at, { x: rnd(3), y: 0.6 + Math.random() * 2.4, z: rnd(3) }, CHIP, 0.018 + Math.random() * 0.02, 0.012, 0.5 + Math.random() * 0.5, 0.95, 0.8, -9); }
   private smear(who: number, k: number) { for (const [w, { arm }] of this.arms) if (w.holder === who || (w.thrower === who && w.flying > 0)) arm.smear(k); }
@@ -188,7 +197,9 @@ export class View {
       case 'hit': {
         const f = this.figures[e.victim], pw = POWER[e.severity], opened = !!e.gash && e.gash.depth > 0.004 && !e.safe, sharp = e.kind === 'cut' || e.kind === 'thrust'; f.open(e);
         if (opened && gore.on) { t3.set(e.dir.x, e.dir.y, e.dir.z).multiplyScalar(e.kind === 'thrust' ? -0.6 : 0.9); t3.y += 0.12; this.spray(e.pos, t3, Math.round(7 + 46 * Math.min(1.2, pw)), 1.3 + 1.9 * pw, e.victim); this.smear(e.attacker, 0.12 + 0.3 * pw); }
-        else if (!sharp) { this.dust(e.pos, 3, 0.5); if (e.part === 'head' && pw > 0.3 && gore.on && !e.safe) this.spray(e.pos, t3.set(e.dir.x, e.dir.y, e.dir.z), 9, 1.4, e.victim); }
+        if (sharp && e.gash && e.met.some((m) => m.word === 'cloth' || m.word === 'padding')) this.lint(e.pos, e.dir, 3 + Math.round(7 * Math.min(1, pw)));
+        if (!sharp || pw > 0.7) this.dust(e.pos, 3 + Math.round(7 * Math.min(1, pw)), 0.45 + 0.6 * Math.min(1, pw));
+        if (!sharp && !(opened && gore.on)) { if (e.part === 'head' && pw > 0.3 && gore.on && !e.safe) this.spray(e.pos, t3.set(e.dir.x, e.dir.y, e.dir.z), 9, 1.4, e.victim); }
         if (sharp && e.gash && e.gash.depth <= 0.004 && e.met.length) this.sparks.burst(e.pos, 4 + Math.round(Math.min(12, e.energy / 14)), 2.2);
         if (e.kind === 'blunt' && e.met.some((m) => m.word === 'helmet')) this.sparks.burst(e.pos, 7, 2);
         if (e.spill && gore.on) { const g = new Guts(f.f, e.local); this.guts.push(g); this.actors.add(g.group); }

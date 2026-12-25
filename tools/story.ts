@@ -4,7 +4,7 @@ import { jobId, pool } from './pool';
 import { World, HZ } from '../src/sim/world';
 import { Battle } from '../src/sim/battle';
 import { makeMind, type BotName } from '../src/sim/bout';
-import { KITS } from '../src/game/kits';
+import { KITS, mixed, variant } from '../src/game/kits';
 import { seasoned, planFor, reportOf } from '../src/game/campaign';
 import { BOONS } from '../src/game/legends';
 import * as G from '../src/game/saga';
@@ -40,7 +40,7 @@ function wary(f: Fighter, i: Intent, w: World, b: Battle | null) {
 }
 async function fight(s: G.Saga, bot: BotName, seed: number) {
   const q = G.sceneOf(s), plan = seasoned(planFor(s, false), 1), w = await World.create(plan.men.map((m) => ({ name: m.name, weapon: m.weapon, armour: (m.dress ?? KITS[m.kit]).pieces.map((p) => p.id), spare: m.spare, shield: m.shield, gifts: m.gifts, hurt: m.hurt, blood: m.blood, team: m.team, might: m.might, style: m.style, x: m.x, z: m.z, yaw: m.yaw, mount: m.mount })), plan.gap, plan.place);
-  const b = plan.battle ? new Battle(w, plan.battle, (k) => KITS[k].pieces.map((p) => p.id), seed) : null, me = plan.men[0].mount ? (plan.men[0].weapon === 'bow' ? 'horsebow' : 'knight') : plan.men[0].weapon === 'bow' ? 'archer' : bot, minds = plan.men.map((m, i) => makeMind(i ? m.bot ?? 'swordsman' : (me as BotName), seed * 7 + i + 1)); w.fighters.forEach((f, i) => { f.linen = i ? 0 : plan.linen ?? 0; });
+  const b = plan.battle ? new Battle(w, plan.battle, (k, kind, own) => mixed(KITS[k], kind, variant(kind, own)).pieces.map((p) => p.id), seed) : null, me = plan.men[0].mount ? (plan.men[0].weapon === 'bow' ? 'horsebow' : 'knight') : plan.men[0].weapon === 'bow' ? 'archer' : bot, minds = plan.men.map((m, i) => makeMind(i ? m.bot ?? 'swordsman' : (me as BotName), seed * 7 + i + 1)); w.fighters.forEach((f, i) => { f.linen = i ? 0 : plan.linen ?? 0; });
   let won: boolean | null = null, killer = 1, how = '', yielded = false; const max = (b ? 200 : 120) * HZ;
   for (let n = 0; n < max && won === null; n++) {
     if (b && n % 4 === 0) b.step(1 / 60); b?.think(); minds.forEach((m, i) => { const f = w.fighters[i]; if (!i && bot === "idle") { f.auto = false; f.intent = m.think(f, f, [], []); return; } if (!i) { f.intent.shove = false; look(f, w); if (f.pinned > 0) return; } if (f.foe) { f.intent = m.think(f, f.foe, w.weapons, w.here); if (!i && !f.mount && bot !== ("idle" as BotName) && !process.env.BOLD) wary(f, f.intent, w, b); } else if (b) { f.intent = b.stray(f); if (!i && !f.mount && bot !== ("idle" as BotName) && !process.env.BOLD) wary(f, f.intent, w, b); } if (!i && b && !f.mount && w.steed(f)) f.intent.ride = true; }); w.step();

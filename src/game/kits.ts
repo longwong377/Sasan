@@ -107,3 +107,30 @@ function harness(name: string, d: Dress, only?: string[]): Kit {
 }
 /** The hero in what he owns so far. */
 export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => ({ cloak: wool(l.second, l.main, 0.45), ...(owned.includes('helm_persian') ? { ribbons: streamer(l.main, l.ground) } : {}), ...harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned) });
+
+/* No body of men is cut from one cloth. Beside its usual dress every kind of soldier has one or two others: another head-covering, an older coat, a richer or a poorer man. */
+type Change = (p: Piece[]) => Piece[];
+const less = (...ids: string[]): Change => (p) => p.filter((q) => !ids.includes(q.id)), more = (...n: Piece[]): Change => (p) => [...p, ...n], then = (...c: Change[]): Change => (p) => c.reduce((o, f) => f(o), p), hue = (id: string, look: Partial<ShellLook>): Change => (p) => p.map((q) => (q.id === id ? { ...q, look: { ...q.look!, ...look } } : q));
+/** Puts a coat straight after the tunic, where a coat belongs. */
+const coat = (n: Piece): Change => (p) => { const i = p.findIndex((q) => q.id === 'tunic') + 1; return [...p.slice(0, i), n, ...p.slice(i)]; };
+const pad = (tint: number): Piece => ({ id: 'quilted', look: { tile: 'quilt', tint, rough: 0.92, dirt: 0.7 } }), rings: Piece = { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, bare: Piece = { id: 'hair' }, wrap = (tint: number): Piece => ({ id: 'turban', tint });
+const MIX: Record<string, Change[]> = {
+  spearman: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x7a4a2c }), more(bare)), then(less('helm_steppe'), hue('quilted', { tint: 0x7a6a4c }), more(wrap(0x9a8a6a)))],
+  rebel: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x2c3a4a }), more(bare)), then(less('helm_steppe'), more(wrap(0x5a6470)))],
+  bowman: [then(less('quilted', 'hair'), more(wrap(0x8a5a3a))), then(less('hair'), more({ id: 'helm_steppe' }))],
+  daylamite: [then(less('mail', 'greaves'), coat(pad(0x6a5438))), then(less('hair'), more({ id: 'helm_steppe' }))],
+  savar: [then(less('cuirass', 'shoulders', 'helm_persian'), more({ id: 'helm_guard' })), less('shoulders', 'greaves')],
+  rebelrider: [then(less('cuirass', 'shoulders', 'helm_persian'), more({ id: 'helm_guard' })), less('shoulders', 'greaves')],
+  guard: [then(less('mask', 'aventail'), (p) => { const i = p.findIndex((q) => q.id === 'helm_guard'); return [...p.slice(0, i), { id: 'neckmail', look: { tile: 'mail', tint: dark, scale: 0.68 } }, { id: 'beard' }, ...p.slice(i)]; })],
+  roman: [then(less('mail'), coat(pad(0x8a7a62))), more({ id: 'beard' })], romansword: [then(less('mail'), coat({ id: 'longcoat', look: { tile: 'lamellar', tint: 0xb8a888 } })), more({ id: 'beard' })],
+  bucellarius: [less('cuirass')],
+  arab: [coat(pad(0x8a7450)), then(hue('tunic', { tint: 0x6a5a48, trim: 0x2a2622 }), less('turban'), more(wrap(0x2c2a30)))], arabrider: [coat(rings), then(hue('tunic', { tint: 0x5a4a3c, trim: 0x2a2622 }), less('turban'), more(wrap(0x7a2e22)))], arabsword: [then(less('mail', 'neckmail'), coat(pad(0x6a4a34)))],
+  turk: [then(less('longcoat', 'neckmail'), coat(pad(0x4a5a6a)))],
+};
+export const variants = (kind: string) => 1 + (MIX[kind]?.length ?? 0);
+/** Which of them this man is. */
+export const variant = (kind: string, seed: number) => Math.floor((((seed * 53.71) % 1) + 1) % 1 * variants(kind));
+const made = new WeakMap<Kit, Map<string, Kit>>();
+export function mixed(kit: Kit, kind: string, i: number): Kit {
+  const c = MIX[kind]?.[i - 1]; if (!c) return kit; let m = made.get(kit); if (!m) made.set(kit, (m = new Map())); const k = kind + i; let r = m.get(k); if (!r) m.set(k, (r = { ...kit, pieces: c(kit.pieces) })); return r;
+}

@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { float, max, mix, mx_noise_float, smoothstep, texture as tex, uniformArray, uniform, vec3, abs, dot } from 'three/tsl';
 import { AT, BONES, type Horse } from '../sim/horse';
 import { geometry, pack, shape, texture } from './assets';
+import { Trappings } from './trappings';
 import { bent, bindPos, clearView, DARK, facing, FRESH, hardMaterial, lift, wet } from './materials';
 
 const { Matrix4: M4, Vector3: V, Quaternion: Q } = THREE;
@@ -45,16 +46,16 @@ class Reins {
 export class Steed {
   readonly group = new THREE.Group(); private bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); private skel = new THREE.Skeleton(this.bones, AT.map((a) => new M4().makeTranslation(-a.x, -a.y, -a.z)));
   private wounds = Array.from({ length: 6 }, () => new THREE.Vector4(0, -9, 0, 0.001)); private next = 0; private sweat = uniform(0); private mats: THREE.Material[] = [];
-  private reins: Reins | null = null;
+  private reins: Reins | null = null; private hung: Trappings | null = null; /** How exactly to work the cloth, as with the men. */ care = 2;
   constructor(readonly h: Horse, cloth = 0xffffff) {
-    if (h.look.tack) { this.reins = new Reins(); this.group.add(this.reins.mesh); }
+    if (h.look.tack) { this.reins = new Reins(); this.group.add(this.reins.mesh); this.hung = new Trappings(geos.get('h_tack')!); this.group.add(this.hung.group); }
     this.add('h_body', coatMaterial(h.look.coat, uniformArray(this.wounds as any), this.sweat)); if (h.look.tack) this.add('h_tack', hardMaterial('h_tack', null, cloth, -1, THREE.DoubleSide)); if (h.look.bard) this.add('h_bard', hardMaterial('h_bard', null, 0xffffff, -1, THREE.DoubleSide));
   }
   private add(name: string, mat: THREE.NodeMaterial) { clearView(mat, 0.9, 1.5); const m = new THREE.SkinnedMesh(geos.get(name)!, mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.mats.push(mat); this.group.add(m); return m; }
   /** Open a wound at a point in the world. */
   hurt(p: { x: number; y: number; z: number }, harm: number) { const B = this.h.bones; let best = 0, bd = 9; for (let i = 0; i < B.length; i++) { const d = t.set(p.x, p.y, p.z).distanceTo(B[i].p); if (d < bd) { bd = d; best = i; } } t.set(p.x, p.y, p.z).sub(B[best].p).applyQuaternion(new Q().copy(B[best].q).conjugate()).add(AT[best]); this.wounds[this.next++ % 6].set(t.x, t.y, t.z, 0.05 + 0.11 * Math.min(1, harm)); }
   sync(a: number, dt = 0, hand: THREE.Vector3 | null = null) {
-    const B = this.h.pose(a); for (let i = 0; i < B.length; i++) { this.bones[i].matrixWorld.compose(B[i].p, B[i].q, one); } this.sweat.value = 1 - this.h.wind; this.reins?.run(B as any, hand, dt);
+    const B = this.h.pose(a); for (let i = 0; i < B.length; i++) { this.bones[i].matrixWorld.compose(B[i].p, B[i].q, one); } this.sweat.value = 1 - this.h.wind; this.reins?.run(B as any, hand, dt); this.hung?.run(B[0] as any, dt, this.care);
   }
-  dispose() { for (const m of this.mats) m.dispose(); this.skel.dispose(); if (this.reins) { this.reins.mesh.geometry.dispose(); (this.reins.mesh.material as THREE.Material).dispose(); } }
+  dispose() { for (const m of this.mats) m.dispose(); this.skel.dispose(); this.hung?.dispose(); if (this.reins) { this.reins.mesh.geometry.dispose(); (this.reins.mesh.material as THREE.Material).dispose(); } }
 }

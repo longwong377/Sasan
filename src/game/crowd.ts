@@ -9,6 +9,7 @@ import { pack, picture, texture, type MeshInfo } from './assets';
 import type { Figure } from './figure';
 import { DARK, FRESH, stands, wet } from './materials';
 import { COATS } from './steed';
+import { variant, variants } from './kits';
 
 interface Clip { row: number; n: number; fps: number; loop: boolean; horse: number; speed: number }
 const CORPSES = 160, { Matrix4: M4, Vector3: V, Quaternion: Q } = THREE;
@@ -23,9 +24,11 @@ const geos = new Map<string, Geo>(); let mare: THREE.BufferGeometry | null = nul
 /** Undyed, walnut, madder, weld, sheep's own colour: a levy comes in what it has. The other side came out of one dyer's yard, but not in one year. */
 const dyes = (l: [number, number, number][]) => l.map((c) => new THREE.Color(...c)), LEVY = dyes([[1, 1, 1], [0.70, 0.54, 0.40], [1.0, 0.62, 0.42], [0.68, 0.65, 0.50], [1.14, 1.08, 0.98], [0.94, 0.76, 0.40], [0.50, 0.43, 0.37], [0.95, 0.80, 0.68]]), REBEL = dyes([[1, 1, 1], [0.62, 0.66, 0.74], [1.30, 1.22, 1.08], [0.82, 1.06, 0.88], [0.80, 0.74, 1.02], [0.48, 0.49, 0.53], [1.12, 1.16, 1.28]]), REST = dyes([[1, 1, 1], [0.86, 0.78, 0.68], [0.70, 0.62, 0.54], [1.06, 0.98, 0.86], [0.78, 0.80, 0.82], [0.94, 0.86, 0.80]]);
 export const dyeOf = (kind: string, seed: number) => { const l = kind === 'spearman' || kind === 'bowman' || kind === 'daylamite' ? LEVY : kind === 'rebel' ? REBEL : REST; return l[Math.floor(seed * 97) % l.length]; };
+/** The name of a kind of man in one of the ways he dresses. */
+const dressed = (kind: string, i: number) => kind + (i ? '_' + i : ''), manOf = (kind: string, seed: number) => dressed(kind, variant(kind, seed));
 export async function loadCrowd(kinds: string[]) {
   if (!man) { const p = await pack('crowd'), m = p.meta; man = sheet(p.get(m.man), m.bones, m.rows, CORPSES); beast = sheet(p.get(m.horse), m.hoofed, m.hrows, 0); for (const c of m.clips) clips.set(c.way + ':' + c.name, { row: c.row, n: c.n, fps: c.fps, loop: c.loop, horse: c.horse, speed: c.speed }); }
-  await weaves(); await Promise.all([...new Set(kinds)].map(async (id) => {
+  await weaves(); await Promise.all([...new Set(kinds)].flatMap((k) => Array.from({ length: variants(k) }, (_, i) => dressed(k, i))).map(async (id) => {
     if (geos.has(id)) return; const p = await pack('c_' + id), make = (m: MeshInfo & { mat: any }) => solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col as never), p.get(m.mat), p.get(m.joints!), p.get(m.weights!), p.get(m.idx), p.get(m.uv)); if (p.meta.shield) texture(`w_${p.meta.shield}_c`, true); geos.set(id, { shield: p.meta.shield, near: make(p.meta.lods[0]), far: make(p.meta.lods[1]) });
   }));
   if (!mare && kinds.some((k) => KINDS[k].mount)) { const p = await pack('h_low'), m = p.meta.mesh; const n = m.count, mat = new Uint8Array(n * 2); for (let i = 0; i < n; i++) mat[i * 2 + 1] = 150; mare = solid(p.get(m.pos), m, p.get(m.nrm), p.get(m.col), mat, p.get(m.joints), p.get(m.weights), p.get(m.idx)); }
@@ -97,11 +100,11 @@ export class Crowd {
   readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private casts: Casts; /** The sun of the place, and how far its real shadows reach. */ sun: { at: THREE.Vector3; power: number; box: number } | null = null; private shows = new Map<Soldier, Show>(); detail = 26;
   private fallen: { id: string; who: object; x: number; z: number; yaw: number; c: Clip; hue: number }[] = []; private dead = new Map<Soldier, { x: number; z: number }>();
   constructor(readonly b: Battle, edge: { x: number; z: number }) {
-    const kinds = new Map<string, number>(); for (const s of b.men) kinds.set(s.k.id, (kinds.get(s.k.id) ?? 0) + 1);
-    if (b.beasts.length) kinds.set('bowman', (kinds.get('bowman') ?? 0) + b.beasts.length * 3);
+    const kinds = new Map<string, number>(); const count = (id: string, n = 1) => kinds.set(id, (kinds.get(id) ?? 0) + n); for (const s of b.men) count(manOf(s.k.id, s.seed));
+    if (b.beasts.length) count('bowman', b.beasts.length * 3);
     // Some fell before you came: lancers and footmen lie where the first lines met.
-    { let s = b.men.length * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, ks = [...kinds.keys()]; for (let i = 0; i < 22; i++) { const id = ks[i % ks.length], w = KINDS[id].way, names = [...clips.keys()].filter((k) => k.startsWith(w + ':die')), c = clips.get(names[Math.floor(r() * names.length)]); if (!c) continue; const a = r() * 6.283, d = 9 + r() * 30; this.fallen.push({ id, who: {}, x: Math.abs(Math.cos(a) * d) > edge.x - 0.7 ? (r() - 0.5) * 2 * (edge.x - 0.7) : Math.cos(a) * d, z: Math.max(1 - edge.z, Math.min(edge.z - 1, Math.sin(a) * d)), yaw: r() * 6.283, c, hue: r() }); kinds.set(id, kinds.get(id)! + 1); } }
-    for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length + 22, true, true); }
+    { let s = b.men.length * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, ks = [...new Set(b.men.map((q) => q.k.id))]; for (let i = 0; i < 22; i++) { const id = ks[i % ks.length], w = KINDS[id].way, names = [...clips.keys()].filter((k) => k.startsWith(w + ':die')), c = clips.get(names[Math.floor(r() * names.length)]); if (!c) continue; const a = r() * 6.283, d = 9 + r() * 30; const hue = r(), own = manOf(id, hue); this.fallen.push({ id, who: {}, x: Math.abs(Math.cos(a) * d) > edge.x - 0.7 ? (r() - 0.5) * 2 * (edge.x - 0.7) : Math.cos(a) * d, z: Math.max(1 - edge.z, Math.min(edge.z - 1, Math.sin(a) * d)), yaw: r() * 6.283, c, hue }); count(own); } }
+    for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id.split('_')[0]].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length + 22, true, true); }
     this.casts = new Casts(b.men.length + 1); this.group.add(this.casts.mesh); if (this.horses) this.group.add(this.horses.mesh); 
   }
   sync(alpha: number, dt: number, eye: THREE.Vector3, cam?: THREE.PerspectiveCamera) {
@@ -111,7 +114,7 @@ export class Crowd {
     const me = this.b.me.pos, ex = me.x - eye.x, ez = me.z - eye.z, el = Math.max(0.5, Math.hypot(ex, ez));
     for (const [a, b] of this.ranks.values()) { a.begin(); b.begin(); } this.horses?.begin(); if (this.sun) this.casts.begin(this.sun.at, this.sun.power, me.x, me.z, this.sun.box); const near2 = this.detail ** 2;
     for (const s of this.b.men) {
-      if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(s.k.id)!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = dyeOf(s.k.id, s.seed), size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
+      if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(manOf(s.k.id, s.seed))!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = dyeOf(s.k.id, s.seed), size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
       // Anyone between the eye and the player thins out.
       const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el, veil = s.st === 'down' ? 0 : Math.max(0, Math.min(0.97, (1.25 - Math.hypot(x - eye.x, z - eye.z)) * 2.4), along > 0 && along < el - 0.45 && off < 0.5 ? Math.min(0.8, (0.5 - off) * 3) : 0);
       if (s.still >= 0) { const c = this.dead.get(s)!; if (unseen(c.x, c.z)) continue; r.put(s, c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
@@ -120,7 +123,7 @@ export class Crowd {
       if (!s.riderless) { if (v.fade < 1) r.put(s, x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(s, x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
       if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(s, x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
     }
-    for (const o of this.fallen) { if (unseen(o.x, o.z)) continue; const e = o.c.row + o.c.n - 1, h = dyeOf(o.id, o.hue), far = (o.x - eye.x) ** 2 + (o.z - eye.z) ** 2 > near2; this.ranks.get(o.id)![far ? 1 : 0].put(o.who, o.x, 0, o.z, o.yaw, e, e, 0, 0.8, h.r * 0.8, h.g * 0.78, h.b * 0.75, 1); if (this.horses && o.c.horse >= 0) { const k = COAT[Math.floor(o.hue * 5)], g = o.c.horse + o.c.n - 1; this.horses.put(o.who, o.x, 0, o.z, o.yaw, g, g, 0, 0.6, k.r, k.g, k.b, 1); } }
+    for (const o of this.fallen) { if (unseen(o.x, o.z)) continue; const e = o.c.row + o.c.n - 1, h = dyeOf(o.id, o.hue), far = (o.x - eye.x) ** 2 + (o.z - eye.z) ** 2 > near2; this.ranks.get(manOf(o.id, o.hue))![far ? 1 : 0].put(o.who, o.x, 0, o.z, o.yaw, e, e, 0, 0.8, h.r * 0.8, h.g * 0.78, h.b * 0.75, 1); if (this.horses && o.c.horse >= 0) { const k = COAT[Math.floor(o.hue * 5)], g = o.c.horse + o.c.n - 1; this.horses.put(o.who, o.x, 0, o.z, o.yaw, g, g, 0, 0.6, k.r, k.g, k.b, 1); } }
     // The crews of the elephants ride along.
     for (const e of this.b.beasts) CREW.forEach((c, k) => {
       if (!e.crew[k] || e.dead) return; const B = e.bones[0], p = tmp.copy(c).applyQuaternion(B.q).add(B.p), far = (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 > near2, r = this.ranks.get('bowman')![far ? 1 : 0], h = dyeOf('bowman', ((e.id * 3 + k) * 0.17) % 1); let clip: Clip, t = 0;

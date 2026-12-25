@@ -38,7 +38,7 @@ export class Battle {
   readonly beasts: Elephant[] = []; readonly men: Soldier[] = []; readonly squads: Squad[] = []; cries: Cry[] = []; time = 0; over = 0; felled = 0; private rng: () => number; private grid = new Map<number, Soldier[]>(); private by = new Map<number, Soldier>();
   /** The picture side is told when a man takes on a body or lays it down. */
   onJoin: (f: Fighter, s: Soldier) => void = () => {}; onLeave: (f: Fighter, s: Soldier) => void = () => {};
-  constructor(readonly w: World, readonly plan: BattlePlan, private pieces: (kit: string) => string[], seed = 1) {
+  constructor(readonly w: World, readonly plan: BattlePlan, private pieces: (kit: string, kind: string, seed: number) => string[], seed = 1) {
     this.rng = makeRng(seed * 31 + 7);
     for (const p of plan.squads) {
       const k = KINDS[p.kind], yaw = p.yaw ?? (p.team ? Math.PI : 0), q: Squad = { id: this.squads.length, plan: p, k, team: p.team, men: [], x: p.x, z: p.z, yaw, order: p.order ?? 'advance', morale: 1, broken: false, size: p.n, t: 0, wide: p.wide ?? Math.ceil(Math.sqrt(p.n * 3)), next: 2 + this.rng() * 3, come: !p.enter && !p.step, near: 99, ride: 'in', rt: 0, met: 0, with: false, pace: 0 }; this.squads.push(q);
@@ -269,7 +269,7 @@ export class Battle {
   }
   /** Give him a body. */
   private raise(s: Soldier) {
-    const k = s.k, c = s.chief ? s.squad.plan.chief! : null, f = this.w.join({ name: c?.name ?? k.name, weapon: c?.weapon ?? k.weapon, spare: k.spare, shield: c ? c.shield : k.shield, armour: this.pieces(c?.kit ?? k.kit), team: s.team, might: c ? c.might ?? 1.1 : k.might ?? 1, grit: c ? 1 : k.grit ?? 1, gifts: c?.gifts, style: c?.style ?? (c ? { arts: ['rush', 'smash'] } : undefined), mount: k.mount && { coat: this.coat(s), bard: k.mount.bard } }, s.x, s.z, s.yaw);
+    const k = s.k, c = s.chief ? s.squad.plan.chief! : null, f = this.w.join({ name: c?.name ?? k.name, weapon: c?.weapon ?? k.weapon, spare: k.spare, shield: c ? c.shield : k.shield, armour: this.pieces(c?.kit ?? k.kit, c ? '' : k.id, s.seed), team: s.team, might: c ? c.might ?? 1.1 : k.might ?? 1, grit: c ? 1 : k.grit ?? 1, gifts: c?.gifts, style: c?.style ?? (c ? { arts: ['rush', 'smash'] } : undefined), mount: k.mount && { coat: this.coat(s), bard: k.mount.bard } }, s.x, s.z, s.yaw);
     s.f = f; s.st = 'real'; s.mind = makeMind((c?.bot ?? k.bot) as 'soldier', Math.floor(s.seed * 1e6) + 1); this.by.set(f.id, s); const sp = s.v, dx = -Math.sin(s.yaw) * sp, dz = -Math.cos(s.yaw) * sp; if (f.mount) { f.mount.speed = sp; } else for (const r of f.rig.main) { r.v.set(dx, 0, dz); r.writeVel(); } if (s.hp < k.hp) f.vit.litres -= 0.25 * (k.hp - s.hp); this.onJoin(f, s);
   }
   coat(s: Soldier) { return (s.k.mount!.coat + (s.seed > 0.55 ? Math.floor(s.seed * 50) % 5 : 0)) % 5; }

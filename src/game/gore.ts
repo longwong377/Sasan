@@ -1,10 +1,11 @@
 // What leaves a body and what the ground remembers: drops, pools, mist, entrails, loose helmets, footprints.
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cameraViewMatrix, cross, mix, mx_noise_float, positionGeometry, positionView, smoothstep, uniform, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cameraViewMatrix, cross, mix, mx_noise_float, positionGeometry, positionView, positionWorld, smoothstep, uniform, uv, varying, vec3 } from 'three/tsl';
 import type { PartName, Rigid } from '../sim/rig';
 import type { Fighter } from '../sim/fighter';
 import type { Figure } from './figure';
 import { gutMaterial, wet } from './materials';
+import { keyHue, toSun } from './weather';
 
 const { Vector3: V } = THREE;
 type P3 = { x: number; y: number; z: number };
@@ -125,11 +126,11 @@ const eyeUp = (eye: any, a: any, b: any) => eye.mul(0.8).add(vec3(0, 0.55, 0)).a
 /** Soft puffs that always face the eye: blood mist, dust, breath, smoke. */
 export class Motes {
   readonly mesh: THREE.InstancedMesh; private i = 0; private s: { p: THREE.Vector3; v: THREE.Vector3; size: number; grow: number; life: number; full: number; a: number; drag: number; rise: number; spin: number }[] = []; private info: THREE.InstancedBufferAttribute;
-  constructor(private n = 200) {
+  constructor(private n = 460) {
     const g = new THREE.PlaneGeometry(1, 1); this.info = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.info.setUsage(THREE.DynamicDrawUsage); g.setAttribute('info', this.info);
     const seed = new Float32Array(n); for (let k = 0; k < n; k++) seed[k] = Math.random() * 40; g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 1));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), I: any = varying(attribute('info', 'vec4'), 'v_info'), S: any = varying(attribute('seed', 'float'), 'v_seed'), q: any = uv().sub(0.5).mul(2);
-    const n1: any = mx_noise_float(vec3(q.mul(1.4), S)), n2: any = mx_noise_float(vec3(q.mul(3.4), S.add(7))); m.colorNode = I.rgb; m.opacityNode = smoothstep(1, 0.1, q.length().add(n1.mul(0.45))).mul(smoothstep(1, 0.72, q.length())).mul(n2.mul(0.5).add(0.75)).mul(I.a).mul(smoothstep(1.4, 3.6, (positionView as any).length()));
+    const n1: any = mx_noise_float(vec3(q.mul(1.4), S)), n2: any = mx_noise_float(vec3(q.mul(3.4), S.add(7))); /* dust between the eye and the sun is brighter than dust with the sun behind you */ const see: any = varying((positionWorld as any).sub(cameraPosition), 'v_msee'), back: any = see.normalize().dot(toSun).max(0); m.colorNode = I.rgb.mul(back.pow(6).mul(keyHue).mul(1.6).add(back.mul(0.25)).add(0.82)); m.opacityNode = smoothstep(1, 0.1, q.length().add(n1.mul(0.45))).mul(smoothstep(1, 0.72, q.length())).mul(n2.mul(0.5).add(0.75)).mul(I.a).mul(smoothstep(1.4, 3.6, (positionView as any).length()));
     this.mesh = new THREE.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     for (let k = 0; k < n; k++) { this.s.push({ p: new V(), v: new V(), size: 0, grow: 0, life: 0, full: 1, a: 0, drag: 1, rise: 0, spin: 0 }); this.mesh.setMatrixAt(k, M.makeScale(0, 0, 0)); }
   }
