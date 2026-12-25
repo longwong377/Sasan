@@ -65,7 +65,7 @@ class Rank {
     const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
     const grain = noise();
     m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(stands().mul(smoothstep(0.7, 1.1, (positionView as any).length())).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true;
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.userData.held = true;
   }
   /** Where each man was drawn last time, for the finish: see finish.ts. */ private last = new Map<object, [number, number, number, number, number]>(); private turn = 0;
   put(who: object, x: number, y: number, z: number, yaw: number, a: number, b: number, k: number, gore: number, r: number, g: number, bl: number, size: number) { const i = this.n++ * 4, l = this.last.get(who); this.at.array.set([x, y, z, yaw], i); if (l && l[4] === this.turn - 1) { this.was.array.set([l[0], l[1], l[2], l[3]], i); l[0] = x; l[1] = y; l[2] = z; l[3] = yaw; l[4] = this.turn; } else { this.was.array.set([x, y, z, yaw], i); this.last.set(who, [x, y, z, yaw, this.turn]); } this.pose.array.set([a, b, k, gore], i); this.hue.array.set([r, g, bl, size], i); }

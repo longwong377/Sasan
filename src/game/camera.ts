@@ -84,7 +84,7 @@ export class Eye {
     const press = this.press(w, a, fw, dt), duck = (a.pos.y - 0.91) * 0.7, d = input.lockOn && b ? Math.min(4.2, Math.max(1.1, Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) : 4.2;
     this.near += ((input.lockOn && b?.alive ? 1 - Math.min(1, Math.max(0, (d - 1.5) / 2.4)) : 0) - this.near) * (1 - Math.exp(-3.2 * dt)); const k = this.near * this.near * (3 - 2 * this.near), side = (0.3 + 0.42 * k) * this.hand, R = 2.6 + 0.02 * k + 1.25 * press - 0.2 * this.lean;
     this.hand += ((b?.alive && b.side < 0 ? 1 : -1) - this.hand) * (1 - Math.exp(-1.6 * dt)); { const go = a.phase === 'release' ? 1 : a.phase === 'windup' ? -0.5 : b?.phase === 'windup' && this.near > 0.4 ? -0.45 : 0; this.lean += (go - this.lean) * (1 - Math.exp(-(go > 0 ? 16 : 5) * dt)); }
-    this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2); this.want.y = 1.84 + 0.06 * k + 0.62 * press + 1.45 * this.hid + duck - input.pitch * 0.9;
+    this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2 + 1.25 * this.dodge); this.want.y = 1.84 + 0.06 * k + 0.26 * press + 0.38 * this.hid + duck - input.pitch * 0.9;
     const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, (0.16 + 0.12 * k) * this.hand); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50 + 5 * press); this.hold(a, dt, t, 50 + 5 * press);
   }
   /** What the middle of the picture rests on: a man, or the ground. */
@@ -93,13 +93,14 @@ export class Eye {
     for (const f of w.fighters) { if (f.id === 0 || !f.alive) continue; for (const r of f.rig.main) { const t = this.rt.subVectors(r.com, o).dot(d); if (t > 1.2 && t < far && this.rt.lengthSq() - t * t < 0.045) far = t; } }
     return { x: o.x + d.x * far, y: o.y + d.y * far, z: o.z + d.z * far };
   }
+  private dodge = 0; private turned = 0;
   /** How hard the hero is pressed, 0 to 1, and whether somebody stands between him and the eye. */
   private press(w: World, a: Fighter, fw: THREE.Vector3, dt: number) {
     let n = 0; const see = (x: number, z: number) => { const dx = x - a.pos.x, dz = z - a.pos.z, d = Math.hypot(dx, dz); if (d > 6.5 || d < 0.01) return; const ahead = (dx * fw.x + dz * fw.z) / d; n += (1 - Math.max(0, d - 3) / 3.5) * (ahead < 0.72 ? 1.25 : 0.6); };
     for (const f of w.fighters) if (f !== a && f !== a.foe && f.able && f.team !== a.team) see(f.pos.x, f.pos.z); if (this.battle) { n += 1; for (const s of this.battle.men) if (s.team !== 0 && !s.f && s.st !== 'down' && s.st !== 'gone') see(s.x, s.z); }
-    this.pressed += (Math.min(1, n / 2.6) - this.pressed) * (1 - Math.exp(-1.8 * dt)); const ex = a.pos.x - this.at.x, ez = a.pos.z - this.at.z, el = Math.hypot(ex, ez) || 1; let hid = 0;
-    for (const q of this.solid) { const dx = q.x - this.at.x, dz = q.z - this.at.z, al = (dx * ex + dz * ez) / el, off = Math.abs(dx * ez - dz * ex) / el; if (al > 0.2 && al < el - 0.45 && off < q.r + 0.42 + q.half * 0.6) hid = Math.max(hid, 1 - (off / (q.r + 0.42 + q.half * 0.6)) ** 3); }
-    this.hid += (hid - this.hid) * (1 - Math.exp(-(hid > this.hid ? 6 : 1.8) * dt)); return this.pressed;
+    this.pressed += (Math.min(1, n / 2.6) - this.pressed) * (1 - Math.exp(-1.8 * dt)); const ex = a.pos.x - this.at.x, ez = a.pos.z - this.at.z, el = Math.hypot(ex, ez) || 1; let hid = 0, way = 0;
+    for (const q of this.solid) { const dx = q.x - this.at.x, dz = q.z - this.at.z, al = (dx * ex + dz * ez) / el, off = Math.abs(dx * ez - dz * ex) / el; if (al > 0.2 && al < el - 0.45 && off < q.r + 0.42 + q.half * 0.6) { const k = 1 - (off / (q.r + 0.42 + q.half * 0.6)) ** 3; if (k > hid) { hid = k; way = dx * ez - dz * ex > 0 ? 1 : -1; } } }
+    this.hid += (hid - this.hid) * (1 - Math.exp(-(hid > this.hid ? 6 : 1.8) * dt)); /* Someone between the eye and the hero: step round him, on the side he leaves open, and once begun do not dither. */ if (hid < 0.05) this.turned = 0; else this.turned ||= way; this.dodge += (this.turned * hid - this.dodge) * (1 - Math.exp(-(hid > 0.05 ? 5 : 1.6) * dt)); return this.pressed;
   }
   /** Everything with a body, near enough to matter. */
   private gather(w: World, but: Fighter[]) {
