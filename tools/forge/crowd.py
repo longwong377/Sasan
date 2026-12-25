@@ -126,8 +126,106 @@ def store(P, a):
     if t.any(): uv[t] -= np.floor(uv[t].min(0)); span = float(np.ceil(uv[t].max())); uv[t] = uv[t] / span * 2 - 1
     lo, hi = v.min(0), v.max(0); w = np.round(w * 255).astype(int); w[:, 0] += 255 - w.sum(1); s = lambda q: np.round(np.clip(M.to_srgb(q), 0, 1) * 255).astype('u1')
     return dict(span=span, lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, k[:, None]], 1)).astype('i1')), col=P.array(s(c)), mat=P.array(np.round(np.clip(x, 0, 1) * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()), uv=P.array(np.round((uv + 1) / 2 * 65535).astype('<u2')), joints=P.array(j.astype('u1')), weights=P.array(w.astype('u1')))
+# ---- men seen from a few steps away: they wear the same painted skin, folds and iron as the fighters themselves (see crowd.ts)
+CLOSE = dict(man=900, smock=1700, tunic=1100, quilted=1500, mail=1400, longcoat=1700, trousers=800, boots=800, cuirass=900, shoulders=320, vambraces=340, greaves=320, aventail=520, neckmail=320, turban=1100, mask=1000, belt=700, belt_war=760, scabbard=260, helm_persian=1300, helm_guard=1200, helm_roman=1300, helm_steppe=1000); FACE = 2600; HAND = 520
+ARMS = dict(sword=260, spathion=260, spear=200, mace=300, axe=300, lance=160, bow=260, shield=460, scutum=460, dagger=120)
+OVER = ('mail', 'quilted', 'longcoat', 'cuirass'); FOLK = dict(arab='arab', turk='steppe', daylamite='hills', roman='roman', romansword='roman', bucellarius='roman')
+MANES = dict(iran=['locks', 'crop', 'locks'], roman=['crop'] * 3, steppe=['plait', 'knot', 'plait'], arab=['locks', 'crop', 'locks'], hills=['locks', 'crop', 'locks']); BEARDS = dict(iran=['full', 'trim', 'tache'], roman=['trim', 'full', 'trim'], steppe=['long', 'tache', 'trim'], arab=['full', 'trim', 'full'], hills=['full', 'trim', 'full'])
+def quat(axis, a): x = np.zeros(4); x[axis] = np.sin(a / 2); x[3] = np.cos(a / 2); return x
+def rot(q):
+    x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+def closed(p, bones, bind, grip):
+    """The hands of the model lie open. In the ranks they never move, so they are closed here for good: the same bends as Skeleton.arm in figure.ts."""
+    at = {b: np.array(c) for b, (c, _) in zip(bones, bind)}; R = {b: np.array(r) for b, (_, r) in zip(bones, bind)}; T = {}
+    for s, S, g in ((1, 'R', grip[0]), (-1, 'L', grip[1])):
+        H = R['hand' + S]
+        for names, bends, over in [([f + '0', f + '1', f + '2'], [-.12 + 1.12 * g, -.30 + 1.25 * g, -.22 + .72 * g], None) for f in ('index', 'middle', 'ring', 'little')] + [(['thumb0', 'thumb1'], [.05 + .42 * g, .50 * g], [-.42 * g, -.95 * g])]:
+            p0, q, was = at['hand' + S], H.copy(), at['hand' + S]
+            for i, b in enumerate(names):
+                a = at[b + S]; p0 = p0 + q @ H.T @ (a - was); was = a; q = q @ rot(quat(2, -s * bends[i]))
+                if over: q = q @ rot(quat(0, over[i]))
+                T[bones.index(b + S)] = (p0, q @ R[b + S].T, a)
+    return bend(p, T)
+def bend(p, T):
+    v, n = p['v'].copy(), p['n'].copy(); j, w = p['j'].astype(int), p['w']; mine = np.isin(j, list(T)).any(1); V, N = np.zeros_like(v), np.zeros_like(n)
+    for k in range(4):
+        for b in np.unique(j[mine, k]):
+            q = mine & (j[:, k] == b); x, y = v[q], n[q]
+            if b in T: p0, M_, a = T[b]; x = (x - a) @ M_.T + p0; y = y @ M_.T
+            V[q] += x * w[q, k:k + 1]; N[q] += y * w[q, k:k + 1]
+    v[mine] = V[mine] / w[mine].sum(1, keepdims=True); n[mine] = N[mine] / (np.linalg.norm(N[mine], axis=1, keepdims=True) + 1e-9); return dict(p, v=v, n=n)
+MIENS = (dict(frown=.95, squint=.7, brow=-.35, up=-.35, cheek=.3, shut=.10), dict(frown=.45, squint=.35, brow=.1, up=-.2, shut=.16, pain=.35), dict(frown=.7, squint=1., brow=-.2, up=-.1, cheek=.5, shut=.06, wide=.3, sneer=.35))
+def mien(p, bones, bind, m):
+    """The look each of them keeps: the same movements as pose() in faces.ts."""
+    g = lambda k: m.get(k, 0.); at = {b: np.array(c) for b, (c, _) in zip(bones, bind)}; T = {}
+    def put(b, x, y, z, rx=0, rz=0): T[bones.index(b)] = (at[b] + [x, y, z], rot(quat(0, rx)) @ rot(quat(2, rz)), at[b])
+    put('jaw', 0, 0, 0, .034); put('lipU', 0, .0040 * g('sneer'), -.0006 * g('sneer')); put('frown', 0, -.0046 * g('frown') + .0020 * g('pain'), -.0024 * g('frown'))
+    for s, S in ((1, 'R'), (-1, 'L')):
+        put('corn' + S, s * .0052 * g('wide'), .0054 * g('up'), .0040 * g('wide')); put('cheek' + S, s * .001 * g('cheek'), .0042 * g('cheek'), -.0018 * g('cheek')); put('brow' + S, -s * .0026 * g('frown'), .0060 * g('brow') - .0046 * g('frown') * (1 - g('pain')), -.0014 * g('frown'), 0, -s * .27 * (g('pain') - .6 * g('frown') * (1 - g('pain'))))
+        put('lid' + S, 0, 0, .0002, -.80 * g('shut') - .20 * g('squint') * (1 - g('shut'))); put('low' + S, 0, 0, .0002, .12 * g('shut') + .20 * g('squint'))
+    return bend(p, T)
+def repaint(p, v, f):
+    """Like onpaint, but every point takes its place in the picture from between the old points, not from the nearest."""
+    isl = leaves(p); V, F, near = onpaint(p, v, f); uv = p['uv'][near].copy(); tl = p['tile'][near].copy() if p['tile'] is not None else None; own = isl[near]; of = isl[p['f'][:, 0]]
+    for i in np.unique(own):
+        q = np.flatnonzero(own == i); t = p['f'][of == i]; 
+        if len(t) < 2: continue
+        ids, g = np.unique(t, return_inverse=True); g = g.reshape(-1, 3); T = BVHTree.FromPolygons(p['v'][ids].tolist(), g.tolist())
+        for k in q:
+            c, _, h, _ = T.find_nearest(Vector(V[k]))
+            if h is None: continue
+            a, b, d = p['v'][t[h]]; e0, e1, e2 = b - a, d - a, np.array(c) - a; d00, d01, d11, d20, d21 = e0 @ e0, e0 @ e1, e1 @ e1, e2 @ e0, e2 @ e1; D = d00 * d11 - d01 * d01
+            if D < 1e-16: continue
+            y = (d11 * d20 - d01 * d21) / D; z = (d00 * d21 - d01 * d20) / D; l = np.clip([1 - y - z, y, z], 0, 1); l /= l.sum(); uv[k] = l @ p['uv'][t[h]]
+            if tl is not None: tl[k] = l @ p['tile'][t[h]]
+    return V, F, near, uv, tl
+def rich(k, bones, bind, close):
+    """One mesh and a list of what it is made of; nothing is coloured here."""
+    WORN.clear(); WORN.update(q['id'] for q in k['pieces']); base, _, way = k['id'].partition('_'); way = int(way or 0); folk = next((FOLK[q] for q in FOLK if base.startswith(q)), 'iran'); bare_ = not any(q['id'] in OVER for q in k['pieces'])
+    body = closed(mien(piece('man', 'body'), bones, bind, MIENS[way % 3]), bones, bind, (1., 1. if k.get('shield') or k['weapon'] in ('lance', 'bow') else .35)); ps = [dict(body, id='man', name='man', o=None, tint=k['skin'])]
+    for q in k['pieces']:
+        if q['id'] in ('hair', 'beard'): continue
+        i = 'smock' if q['id'] == 'tunic' and bare_ else q['id']; ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
+    over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50
+    for p in ps:
+        t = .028 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
+        if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)
+        if p['id'] == 'boots': p['v'] = p['v'] - p['n'] * .017 * np.clip((p['v'][:, 1:2] - .335) / .05, 0, 1)
+    fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values()); few = bones.index('jaw'); remap[few:] = bones.index('head')
+    A = [[] for _ in range(8)]; parts = []; at = 0
+    def add(part, v, f, n, uv, tl, j, w):
+        nonlocal at; m = len(v); o = np.argsort(-w, 1)[:, :2]; w2 = np.take_along_axis(w, o, 1); j2 = np.take_along_axis(j, o, 1); [a.append(x) for a, x in zip(A, (v, f + at, n, uv, np.zeros((m, 2)) if tl is None else tl, j2, w2[:, 0] / np.maximum(w2.sum(1), 1e-6), np.full(m, len(parts))))]; parts.append(part); at += m
+    for i, p in enumerate(ps):
+        o = p['o']; f = shed(p, [q for q in ps[i + 1:] if q['id'] not in ('belt', 'belt_war', 'scabbard')])
+        if p['id'].startswith('helm'): m = p['v'][f].mean(1) - [0, 1.66, 0]; f = f[~(((p['n'][f].mean(1) * m).sum(1) < 0) & (m[:, 1] > .05) & (np.hypot(m[:, 0], m[:, 2]) > .03))]
+        if not len(f): continue
+        if p['id'] == 'man':
+            q = p['v'][f].mean(1); up = (q[:, 1] > 1.455) & (np.abs(q[:, 0]) < .15); jn = p['j'][f[:, 0]]; hr, hl = (np.array([remap[a] == bones.index('hand' + S) for a in range(len(bones))])[jn[:, 0].astype(int)] for S in 'RL'); rest = ~(up | hr | hl)
+            cuts = [(f[up], FACE if close else 800), (f[hr], HAND if close else 150), (f[hl], HAND if close else 150), (f[rest], int((900 if close else 260) * max(.12, rest.sum() / len(p['f']) * 1.6)))]; part = dict(code=0, tint=hexa(k['skin']).round(4).tolist())
+        else:
+            n = CLOSE[p['id']] * (.35 + .65 * len(f) / len(p['f'])); cuts = [(f, int(n if close else n * .34))]
+            if o: c = lin(mean(f"t_{o['tile']}_c")); g = lambda h: (c * hexa(h)).round(4).tolist(); iron = o['tile'] in IRON; mr = mean(f"t_{o['tile']}_m") if iron else (0, 0); part = dict(code=3 if iron else 2, layer=p['name'], weave=WEAVE.index('lamellar' if o['tile'] == 'scale' else o['tile']) + 1, per=1000 / SPAN[o['tile']] / o.get('scale', 1), tint=g(o.get('tint', 0xffffff)), rough=round(float(mr[1] * o.get('rough', 1) if iron else o.get('rough', .85)), 3), metal=round(float(mr[0]), 3), dirt=o.get('dirt', .5), **({'pattern': o['pattern'], 'span': o.get('patternScale', .24), 'tint2': g(o['tint2']), 'tint3': g(o['tint3'])} if o.get('pattern') else {}), **({'trim': g(o['trim'])} if o.get('trim') is not None and p['id'] in ('smock', 'tunic', 'quilted', 'longcoat') else {}))
+            else: part = dict(code=1, layer=p['name'], tint=hexa(p['tint']).round(4).tolist())
+        for part_f, n in cuts:
+            if not len(part_f): continue
+            v, g, near = thin(p, part_f, n, .002 if p['id'] == 'man' else .012); v, g, near, uv, tl = repaint(dict(p, f=part_f), v, g); add(part, v, g, p['n'][near], uv, tl, remap[p['j'][near]].astype(int), p['w'][near])
+    import face; r, u = face.BALL if np.isscalar(face.BALL) else .0118, np.linspace(0, 2 * np.pi, 11 if close else 7)[:-1]; e_ = len(u)
+    for s in (-1, 1):
+        e = np.array(face.EYE) * [s, 1, 1]; v = [e + [0, 0, -r]]; n = [[0, 0, -1]]; uv = [[0, 0]]
+        for q in (.5, 1.): [(v.append(e + (d := np.array([np.cos(a) * q, np.sin(a) * q, -np.sqrt(max(0, 1 - q * q))])) * r), n.append(d), uv.append([np.cos(a) * q, np.sin(a) * q])) for a in u]
+        f = [[0, 1 + (i + 1) % e_, 1 + i] for i in range(e_)] + [t for i in range(e_) for t in ([1 + i, 1 + (i + 1) % e_, 1 + e_ + i], [1 + (i + 1) % e_, 1 + e_ + (i + 1) % e_, 1 + e_ + i])]; m = len(v); j = np.zeros((m, 4), int); j[:, 0] = bones.index('head'); w = np.zeros((m, 4)); w[:, 0] = 1; add(dict(code=5), np.array(v), np.array(f), np.array(n), np.array(uv) * .5 + .5, None, j, w)
+    lids = any(q.startswith('helm') or q == 'turban' for q in WORN); shut = WORN & {'aventail', 'neckmail', 'mask'}; hair = [('g_' + MANES[folk][way % 3], 'mane')] if 'hair' in WORN else [('g_nape', 'nape')] if lids and not shut else []
+    if 'beard' in WORN: hair.append(('g_' + BEARDS[folk][way % 3], 'beard'))
+    for b, wid in enumerate([k['weapon'], k.get('shield')]):
+        if not wid: continue
+        p = piece('w_' + wid); v, f, near = thin(p, p['f'], ARMS[wid] if close else ARMS[wid] // 3); v, f, near, uv, _ = repaint(p, v, f); n = len(v); j = np.zeros((n, 4), int); j[:, 0] = few + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(dict(code=6 if b else 1, layer='w_' + wid), v, f, p['n'][near], uv, None, j, w)
+    return [np.concatenate(a) for a in A], parts, hair
+def keep(P, a, parts, hair):
+    v, f, n, uv, tl, j, w, of = a; lo, hi = v.min(0), v.max(0); ul, uh, tlo, thi = uv.min(0), uv.max(0), tl.min(0), tl.max(0); r = lambda q: q.round(5).tolist()
+    n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); return dict(parts=parts, hair=hair,  # the hair itself is laid on by the game, from the fighters' own
+         lo=r(lo), hi=r(hi), uvlo=r(ul), uvhi=r(uh), tlo=r(tlo), thi=r(thi), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, of[:, None]], 1)).astype('i1')), uv=P.array(M.q16(uv, ul, uh + 1e-9)), tile=P.array(M.q16(tl, tlo, thi + 1e-9)), joints=P.array(j.astype('u1')), weights=P.array(np.round(w * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()))
 if __name__ == '__main__':
-    bones = pack('man')[0]['bones']; want = sys.argv[1:]
+    bones, bind = pack('man')[0]['bones'], pack('man')[0]['bind']; want = sys.argv[1:]
     for k in json.load(open(f'{HERE}/kinds.json')):
         if want and k['id'] not in want: continue
-        P = M.Pack(); sh = k.get('shield'); P.meta['shield'] = sh and (f"{sh}_{k['board']}" if k.get('board') and os.path.exists(f"{M.OUT}/w_{sh}_{k['board']}_c.webp") else sh); P.meta['lods'] = [store(P, make(k, bones, t)) for t in (3600, 620)]; print(k['id'], [l['tris'] for l in P.meta['lods']], P.save('c_' + k['id']) // 1024, 'KB', flush=True)
+        P = M.Pack(); sh = k.get('shield'); P.meta['shield'] = sh and (f"{sh}_{k['board']}" if k.get('board') and os.path.exists(f"{M.OUT}/w_{sh}_{k['board']}_c.webp") else sh); P.meta['lods'] = [keep(P, *rich(k, bones, bind, c)) for c in (True, False)] + [store(P, make(k, bones, 620))]; print(k['id'], [l['tris'] for l in P.meta['lods']], P.save('c_' + k['id']) // 1024, 'KB', flush=True)
