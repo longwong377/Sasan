@@ -21,7 +21,7 @@ function coatMaterial(coat: number, wounds: any, sweat: any) {
   base = mix(mix(mix(base, vec3(0.10, 0.075, 0.05), hoof), vec3(0.03, 0.018, 0.016), nose), vec3(0.012, 0.007, 0.005), eye);
   let red: any = float(0); for (let i = 0; i < 6; i++) { const w: any = wounds.element(i), d = (bindPos as any).sub(w.xyz), run = d.y.negate().max(0), side = vec3(d.x, d.y.max(0), d.z).length(); red = max(red, smoothstep(w.w, w.w.mul(0.35), side.add(run.mul(0.12)).add(mx_noise_float((bindPos as any).mul(vec3(38, 9, 38))).mul(0.03)))); }
   red = red.mul(wet).toVar(); const damp = (sweat as any).mul(0.35).mul(smoothstep(0.2, 0.7, nm.b));
-  m.colorNode = mix(base.mul(damp.mul(0.5).oneMinus()), mix(FRESH, DARK, 0.6), red.mul(0.9)) as any; m.roughnessNode = mix(mix(mix(float(C.gloss + 0.12), float(0.8), c.g.mul(0.5)).sub(damp.mul(0.6)), float(0.05), eye), float(0.14), red) as any; m.metalnessNode = float(0) as any; m.aoNode = nm.b;
+  m.colorNode = mix(base.mul(damp.mul(0.5).oneMinus()), mix(FRESH, DARK, 0.6), red.mul(0.9)) as any; m.roughnessNode = mix(mix(mix(float(C.gloss + 0.18), float(0.86), c.g.mul(0.5)).sub(damp.mul(0.22)), float(0.05), eye), float(0.14), red) as any; m.userData.fur = true; m.metalnessNode = float(0) as any; m.aoNode = nm.b;
   m.sheenNode = k(C.body).mul(0.22) as any; m.sheenRoughnessNode = float(0.4) as any; m.clearcoatNode = eye as any; m.clearcoatRoughnessNode = float(0.03) as any; m.specularIntensityNode = float(0.6) as any;
   m.normalNode = facing(lift(bent(nm))); void abs; void dot; return m;
 }

@@ -574,7 +574,7 @@ export class Fighter {
   recover(dur: number) { this.setPhase('recover'); this.recoverDur = dur; }
   /** Reins and seat: the body can turn only so far from the way the horse is going. */
   private hold(dt: number) {
-    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.2 : 1.55; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7); this.reeled -= dt;
+    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.2 : (this.screw += clamp((this.phase === 'ready' && !this.guarding ? 0.95 : 1.55) - this.screw, -1.6 * dt, 5 * dt)); this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7); this.reeled -= dt;
     if (i.reins) { h.reins.go = i.reins.go; h.reins.turn = i.reins.turn; this.pace = Math.max(0, i.reins.go); return; }
     this.pace = clamp(this.pace + (i.moveZ > 0 ? (this.intent.run ? 1.1 : 0.55) * i.moveZ : i.moveZ < 0 ? 1.5 * i.moveZ : 0) * dt, 0, this.intent.run ? 1 : Math.max(0.56, this.pace)); h.reins.go = i.moveZ < -0.1 && this.pace <= 0 && h.speed < 0.6 ? -1 : this.pace; h.reins.turn = i.moveX;
   }
@@ -586,7 +586,9 @@ export class Fighter {
   /** On foot without a fit weapon in his hand, and another at his belt: he draws it as soon as he can stand. */
   private bereft = false;
   /** Out of the saddle, to the near side. */
+  /** How far a rider has let himself turn in the saddle, and how long since he was knocked out of it. */ private screw = 0.95; private spilt = 0;
   alight(thrown: boolean) {
+    if (thrown) this.spilt = 2.5;
     const h = this.mount!; this.mount = null; const s = this.id % 2 ? 1 : -1, out = tmp1.set((thrown ? s : -1) * (thrown ? 1.9 : 2.5), thrown ? 1.2 : 1.0, 0).applyQuaternion(yawQuat(h.heading, this.frameQ));
     for (const r of this.rig.main) { r.readVel(); r.v.add(out); if (thrown) r.w.z += s * 1.5; r.writeVel(); } this.heading = thrown ? this.heading : h.heading; this.air = thrown ? 0 : 1e-4; this.fallV = 0;
     // A lance is no use on foot. Thrown, he loses it; getting down, he changes it for whatever hangs at his side.
@@ -618,7 +620,7 @@ export class Fighter {
       return;
     }
     if (this.phase === 'down') {
-      this.downT += dt;
+      this.downT += dt; if (this.spilt > 0) { this.spilt -= dt; /* he goes off over the crupper, not into the sky */ for (const r of this.rig.main) { r.readVel(); const top = Math.max(0.2, 2.4 * (2.05 - r.p.y)); if (r.v.y > top) { r.v.y = top; r.writeVel(); } } }
       this.support = 0;
       if (!this.dying && this.pinned <= 0 && this.downT > 1.15 + 0.35 * this.load && this.pos.y < 1.2) {
         // Up by way of the hands and one knee, from the side he landed on, facing the way he lies.
@@ -919,7 +921,7 @@ export class Fighter {
     }
     if (this.weapon?.def.couch && ['ready', 'recover', 'windup', 'stunned'].includes(this.phase) && !this.guarding && (this.mount || this.phase !== 'windup')) {
       // Carried upright; levelled under the arm for the charge.
-      const k = this.phase === 'windup' ? smooth(0, 0.42, this.phaseT) : 0; hand.set(s * 0.32, 1.02, -0.12).lerp(tmpB.set(s * 0.25, 1.14, -0.06), k); blade.set(s * 0.10, 0.94, -0.33).lerp(tmpB.copy(fwd).setX(-s * 0.055), k).normalize(); edge.set(1, 0, 0);
+      const k = this.phase === 'windup' ? smooth(0, 0.42, this.phaseT) : 0; hand.set(s * (this.mount ? 0.41 : 0.32), 1.04, -0.14).lerp(tmpB.set(s * 0.25, 1.14, -0.06), k); blade.set(s * (this.mount ? -0.13 : 0.10), 0.94, this.mount ? -0.20 : -0.33).lerp(tmpB.copy(fwd).setX(-s * 0.055), k).normalize(); edge.set(1, 0, 0);
       return k > 0.5 ? { torque: 150, force: 700, stiff: 15 } : { torque: 60, force: 420, stiff: 9 };
     }
     if (this.phase === 'windup' || this.phase === 'release') {

@@ -93,11 +93,11 @@ function harness(name: string, d: Dress, only?: string[]): Kit {
   const all: Piece[] = [
     { id: 'trousers', look: { tile: 'linen', tint: d.legs, rough: 0.8 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4e2114, rough: 0.5, scale: 0.4 } }, { id: 'tunic', look: d.cloth }, { id: 'quilted', look: { tile: 'linen', tint: 0xa89468, rough: 0.92, scale: 0.6 } },
     { id: 'mail', look: { tile: 'mail', tint: d.metal, scale: 0.72 } }, { id: 'cuirass', look: d.plate }, { id: 'shoulders', look: { ...d.plate, scale: (d.plate.scale ?? 1) * 0.85 } }, { id: 'vambraces', look: { tile: 'bands', tint: d.metal, scale: 0.8 } }, { id: 'greaves', look: { tile: 'bands', tint: d.metal } },
-    { id: 'belt_war' }, { id: 'scabbard' }, { id: 'aventail', look: { tile: 'mail', tint: d.metal, scale: 0.68 } }, { id: 'beard' }, { id: d.helm },
+    { id: 'belt_war' }, { id: 'scabbard' }, { id: 'aventail', look: { tile: 'mail', tint: d.metal, scale: 0.68 } }, { id: 'neckmail', look: { tile: 'mail', tint: d.metal, scale: 0.68 } }, { id: 'beard' }, { id: d.helm },
   ], base = ['trousers', 'boots', 'tunic', 'belt_war', 'scabbard'];
-  if (!only) return { name, pieces: all.filter((p) => p.id !== 'quilted' && p.id !== 'beard') };
+  if (!only) return { name, pieces: all.filter((p) => p.id !== 'quilted' && p.id !== 'beard' && p.id !== 'neckmail') };
   const has = (id: string) => base.includes(id) || only.includes(id) || id === d.helm && only.includes('helm_persian');
-  return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'quilted' ? has('quilted') : has(p.id))).map((p) => (p.id === 'quilted' && only.includes('mail') ? { ...p, under: true } : p)) };
+  return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'neckmail' ? /* every good helmet has rings hung at the back of it */ only.includes('helm_persian') && !only.includes('aventail') : p.id === 'quilted' ? has('quilted') : has(p.id))).map((p) => (p.id === 'quilted' && only.includes('mail') ? { ...p, under: true } : p)) };
 }
 /** The hero in what he owns so far. */
 export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned);

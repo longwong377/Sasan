@@ -7,6 +7,10 @@ import { ART_WORDS, cap, FINISH_WORDS, type Line } from './words';
 import { BodyMark } from './body';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** A slim crescent on the rim: where the blow comes from. */
+const moon = (x: number, y: number, r: number, w: number, t: number) => { const a = Math.atan2(-y, x), p = (q: number, R: number) => `${(Math.cos(a + q) * R).toFixed(1)} ${(Math.sin(a + q) * R).toFixed(1)}`, r2 = r * 1.0 + t * 2.2; return `M${p(-w, r)}A${r} ${r} 0 0 1 ${p(w, r)}A${r2} ${r2} 0 0 0 ${p(-w, r)}Z`; };
+/** Four points closing in: a thrust. */
+const points = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => `M${x * 40} ${y * 40}L${x * 55} ${y * 48}L${x * 48} ${y * 55}Z`).join('');
 const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
 export function row(l: Line) { const li = document.createElement('li'); li.className = l.tone; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = l.text; s.textContent = l.detail; li.append(b, s); return li; }
 
@@ -97,7 +101,7 @@ export class Hud {
     this.peril(w, cam, over); if (over) { $('goal').hidden = true; this.prompt(''); return; }
     $('arrow').style.opacity = (0.35 + 0.65 * Math.min(1, me.stamina / 0.45)).toFixed(2);
     this.reticle(me, foe, input, cam, dt);
-    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; $('mine').classList.toggle('calm', me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && !foe);
+    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe && (me.bleeding || me.vit.shock > 0.45) ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; $('mine').classList.toggle('calm', me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && !foe);
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
     const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.pinned > 0 && me.slayer?.fin?.slow && me.slayer.fin.step === 0 ? `${K('KeyE')}|tap! tap! throw him off` : me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? `${K('KeyF')}|kick, again and again, to break free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
   }
@@ -113,7 +117,7 @@ export class Hud {
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
     if (this.tell) {
-      const from = (f: Fighter) => (f.thrust ? 'M-37 -37L-23 -23M37 -37L23 -23M-37 37L-23 23M37 37L23 23' : arcPath(f.dir.x, -f.dir.y, 60, 0.42)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      const from = (f: Fighter) => (f.thrust ? points : moon(f.dir.x, -f.dir.y, 70, 0.56, 6)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
       if (foe && busy(foe)) warn = from(foe);
       // Someone else about to strike: which way to turn the blade. Where he is, the points on the rim say.
       const o = me.threat; if (o && o !== foe && busy(o)) { if (!warn) warn = from(o); }

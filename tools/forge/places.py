@@ -101,16 +101,27 @@ def drift(b, fr, u0, u1, w0, w1, y, h=.17, over=.05, seed=1):
     """A soft loaf of snow lying along a ledge."""
     U, V = np.meshgrid(np.linspace(-1, 1, max(4, int((u1 - u0) / .22)) + 1), np.linspace(1, -1, max(4, int((w1 - w0) / .13)) + 1)); u = (u0 + u1) / 2 + U * ((u1 - u0) / 2 + over); w = (w0 + w1) / 2 + V * ((w1 - w0) / 2 + over); n = fbm(np.stack([u, w, np.full_like(u, seed * 3.3 + y)], -1).reshape(-1, 3), 1.7, 3, seed).reshape(u.shape)
     b.sheet('snow', fr.at(u, y - .035 + h * np.clip((1 - np.abs(U) ** 8) * (1 - np.abs(V) ** 4), 0, 1) ** .5 * (.9 + .7 * n), w), np.stack([u, -w], -1), smooth=80., dens=.6)
+def chunk(b, P, r, seed, mat='rubble'):
+    """One squared stone, broken loose: a box with its corners knocked about."""
+    g = np.random.default_rng(seed); e = r * g.uniform(.65, 1.15, 3) * A(1.25, .72, .95); c = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * e * g.uniform(.72, 1.08, (8, 3)); t, p, q = g.uniform(0, 6.28), g.normal(0, .22), g.normal(0, .22); R = np.array([[np.cos(t), 0, np.sin(t)], [0, 1, 0], [-np.sin(t), 0, np.cos(t)]]) @ np.array([[1, 0, 0], [0, np.cos(p), -np.sin(p)], [0, np.sin(p), np.cos(p)]]) @ np.array([[np.cos(q), -np.sin(q), 0], [np.sin(q), np.cos(q), 0], [0, 0, 1]]); c = c @ R.T; c = c - A(0, c[:, 1].min() + r * .16, 0) + np.asarray(P, float); o = g.uniform(0, 2.4, 2)
+    for a in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        Q = c[list(a)]; n = np.cross(Q[1] - Q[0], Q[3] - Q[0]); Q = Q if n @ (Q.mean(0) - c.mean(0)) > 0 else Q[::-1]; u, v = np.linalg.norm(Q[1] - Q[0]), np.linalg.norm(Q[3] - Q[0]); b.sheet(mat, np.array([[Q[0], Q[1]], [Q[3], Q[2]]]), np.array([[(0, 0), (u, 0)], [(0, v), (u, v)]]) * .5 + o, smooth=20., dens=.4)
 def ruin(b, fr, x0, x1, h, depth=.85, mat='rubble', seed=1, rough=.5, dens=.9):
     """A wall broken off at the top, stone by stone. h: height at each of a few evenly spaced places."""
-    g = np.random.default_rng(seed); n = max(2, int((x1 - x0) / .62)); X = np.linspace(x0, x1, n + 1); H = np.interp((X[:-1] + X[1:]) / 2, np.linspace(x0, x1, len(h)), h) + g.uniform(-rough, rough, n) * .55; H = np.maximum(np.round(H / .19) * .19, .19); P = [(x0, 0)]
-    for i in range(n): P += [(X[i] + (.03 if i else 0), H[i] + g.uniform(-.03, .03)), (X[i + 1] - (.03 if i < n - 1 else 0), H[i] + g.uniform(-.03, .03))]
+    g = np.random.default_rng(seed); W = []; stony = mat in ('rubble', 'patchy')
+    while sum(W) < x1 - x0: W.append(g.choice([.24, .36, .5, .8, 1.25], p=[.22, .28, .24, .16, .10]))
+    X = x0 + np.concatenate([[0], np.cumsum(W)]) / sum(W) * (x1 - x0); n = len(W); M_ = (X[:-1] + X[1:]) / 2; H = np.interp(M_, np.linspace(x0, x1, len(h)), h) + g.uniform(-rough, rough, n) * .42 + .22 * rough * np.sin(M_ * 1.7 + seed); H = np.maximum(np.round(H / .17) * .17 + g.uniform(-.03, .03, n), .19); P = [(x0, 0)]
+    for i in range(n): s = g.uniform(-.05, .05); P += [(X[i] + (.04 * g.random() if i else 0), H[i] + s), (X[i + 1] - (.04 * g.random() + .004 if i < n - 1 else 0), H[i] - s)]
     b.plate(mat, fr, np.array(P + [(x1, 0)]), depth=depth, back=True, dens=dens, off=(seed * .7, 0)); i = 0
     while i < n:
         j = i
         while j + 1 < n and abs(H[j + 1] - H[i]) < .1: j += 1
-        if g.random() < .93 and mat == 'rubble': drift(b, fr, X[i], X[j + 1], -depth, 0, H[i], g.uniform(.13, .24), .04, seed * 40 + i)
+        if g.random() < .93 and stony: drift(b, fr, X[i], X[j + 1], -depth, 0, H[i], g.uniform(.10, .22), .03, seed * 40 + i)
         i = j + 1
+    if not stony: return
+    for i in range(n):                                                  # loose stones along the break, and what has fallen from it
+        if g.random() < .45: chunk(b, fr.at(g.uniform(X[i], X[i + 1]), H[i], g.uniform(-depth + .15, -.12)), g.uniform(.09, .17), seed * 100 + i)
+        for k in range(g.poisson(max(0, (3.4 - H[i])) * W[i] * .9)): chunk(b, fr.at(g.uniform(X[i], X[i + 1]), 0, .10 + abs(g.normal(0, .55))), g.uniform(.07, .20), seed * 1000 + i * 20 + k)
 def boulder(b, x, z, r, seed=1, sink=.3, mat='rock'):
     t, q = np.meshgrid(np.linspace(0, 2 * np.pi, 17), np.linspace(.03, 2.6, 11)); d = np.stack([np.sin(q) * np.sin(t), np.cos(q), np.sin(q) * np.cos(t)], -1); D = d.copy(); D[:, -1] = D[:, 0]; k = 1 + .42 * fbm(D.reshape(-1, 3), 1.15, 4, seed).reshape(q.shape); k = k - .10 * np.round(3 * np.abs(D[..., 0] + .4 * D[..., 2])) / 3; P = D * k[..., None] * A(1, .78, .9) * r; P = P[::-1] + A(x, r * (.78 - sink), z); b.sheet(mat, P, np.stack([t[::-1] * r, -q[::-1] * r], -1), smooth=38., dens=.6)
 def altar(b, x, z, s=1., y=0., mat='flags', bowl=True, sash='silk'):
@@ -149,9 +160,9 @@ def temple():
     for sx in (-1, 1): b.plate('wings', Frame((0, y, c + h)), rect(sx * 3.5 - .55, sx * 3.5 + .55, 2.6, 3.7), w=.05, off=(-(sx * 3.5 - .55), -2.6)); jar(b, sx * 3.9, c + h + .55, .6)
     # the broken enclosure
     W, E, S = Frame((-13., 0, 0), '+x'), Frame((13., 0, 0), '-x'), Frame((0, 0, 13.4), '-z')
-    ruin(b, W, -13.2, -4.2, (3.6, 3.3, 2.2, 1.0), seed=2); ruin(b, W, -2.2, 6.5, (.7, 1.7, 2.6, 2.5), seed=3); ruin(b, W, 8.6, 14., (2.8, 3.9, 4.1), seed=4); ruin(b, E, -14., -6.6, (4.1, 3.6, 2.0), seed=5); ruin(b, E, -5.6, 3.4, (1.3, .8, 1.5, 2.8), seed=6); ruin(b, E, 5., 13.2, (3.0, 2.0, 3.1, 3.5), seed=7)
-    for sx in (-1, 1): ruin(b, S, *sorted((sx * 2.1, sx * 3.9)), (4.6, 4.3) if sx < 0 else (3.2, 3.6), 1.2, seed=8 + sx, dens=1.); ruin(b, S, *sorted((sx * 3.9, sx * 13.2)), (3.0, 2.3, 1.2, 2.8)[::sx], .8, seed=12 + sx)
-    ruin(b, Frame((-9.6, 0, -13.4)), -3.4, 2.2, (3.8, 2.6, 1.2), .8, seed=20); ruin(b, Frame((9.6, 0, -13.4)), -2.2, 3.4, (.9, 2.2, 3.4), .8, seed=21)
+    ruin(b, W, -13.2, -4.2, (3.6, 3.3, 2.2, 1.0), mat='patchy', seed=2); ruin(b, W, -2.2, 6.5, (.7, 1.7, 2.6, 2.5), mat='patchy', seed=3); ruin(b, W, 8.6, 14., (2.8, 3.9, 4.1), mat='patchy', seed=4); ruin(b, E, -14., -6.6, (4.1, 3.6, 2.0), mat='patchy', seed=5); ruin(b, E, -5.6, 3.4, (1.3, .8, 1.5, 2.8), mat='patchy', seed=6); ruin(b, E, 5., 13.2, (3.0, 2.0, 3.1, 3.5), mat='patchy', seed=7)
+    for sx in (-1, 1): ruin(b, S, *sorted((sx * 2.1, sx * 3.9)), (4.6, 4.3) if sx < 0 else (3.2, 3.6), 1.2, mat='patchy', seed=8 + sx, dens=1.); ruin(b, S, *sorted((sx * 3.9, sx * 13.2)), (3.0, 2.3, 1.2, 2.8)[::sx], .8, mat='patchy', seed=12 + sx)
+    ruin(b, Frame((-9.6, 0, -13.4)), -3.4, 2.2, (3.8, 2.6, 1.2), .8, mat='patchy', seed=20); ruin(b, Frame((9.6, 0, -13.4)), -2.2, 3.4, (.9, 2.2, 3.4), .8, mat='patchy', seed=21)
     for x, z in ((-9.4, -11.9), (9.4, -11.9), (-7.6, 12.2), (7.6, 12.2)): altar(b, x, z, 1.05, mat='flags')
     g = np.random.default_rng(3)
     for i, (x, z, r) in enumerate(((-11.6, 5.0, .55), (-12.2, 7.4, .8), (12., -4.6, .7), (11.7, 4.2, .5), (-11.9, -2.9, .45), (5.2, 12.9, .5), (-16.5, 2, 1.8), (17.5, -8, 2.3), (-18, -12, 2.6), (16.5, 9, 1.7), (-15, 15, 1.9), (3, 18.5, 1.6), (-9, 19, 2.2), (12, 18.6, 1.7), (-12, -23, 2.4), (11, -24, 2.8), (21, 1, 2.6), (-22, -3, 3.))): boulder(b, x, z, r, i + 2)

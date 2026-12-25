@@ -10,7 +10,7 @@ import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
 import { Arm, boardOf, loadArms } from './arms';
 import { Arrows } from './arrows';
-import { Crowd, loadCrowd } from './crowd';
+import { Crowd, loadCrowd, dyeOf } from './crowd';
 import type { Battle } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { Figure, loadFigures } from './figure';
@@ -110,7 +110,7 @@ export class View {
     const w = this.world!;
     while (this.known < w.horses.length) { const h = w.horses[this.known++]; if (h.away) continue; const s = h instanceof Elephant ? new Tusker(h) : new Steed(h); s.sync(1); this.steeds.push(s); this.actors.add(s.group); }
     for (let k = this.steeds.length - 1; k >= 0; k--) { const s = this.steeds[k]; if (s.h.away) { s.group.removeFromParent(); s.dispose(); this.steeds.splice(k, 1); } }
-    while (this.figures.length < w.fighters.length) { const i = this.figures.length, q = w.fighters[i], kit = this.kitOf(i); this.figures.length++; if (q.gone) continue; let f = this.closet.get(kit)?.pop(); if (f) f.reuse(q); else f = new Figure(q, kit); f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures[i] = f; this.shown.push(f); this.actors.add(f.group); f.sync(1, 0); }
+    while (this.figures.length < w.fighters.length) { const i = this.figures.length, q = w.fighters[i], kit = this.kitOf(i); this.figures.length++; if (q.gone) continue; let f = this.closet.get(kit)?.pop(); if (f) f.reuse(q); else f = new Figure(q, kit); { const s = this.crowd?.b.men.find((m) => m.f === q); if (s) { const c = dyeOf(s.k.id, s.seed); f.stain.dyed.value.set(c.r, c.g, c.b); } else f.stain.dyed.value.set(1, 1, 1); } f.onDrip = (p, v) => { if (gore.on) this.drops.emit(p, v.x * 0.6 + rnd(0.1), v.y * 0.6, v.z * 0.6 + rnd(0.1), 0.0024 + Math.random() * 0.0022, i); }; this.figures[i] = f; this.shown.push(f); this.actors.add(f.group); f.sync(1, 0); }
     for (const [k, a] of this.arms) if (!w.weapons.includes(k)) { a.arm.mesh.removeFromParent(); a.trail.mesh.removeFromParent(); a.arm.clean(); const key = k.def.id + ':' + a.arm.board, l = this.rack.get(key) ?? []; l.push(a); this.rack.set(key, l); this.arms.delete(k); }
     if (this.arms.size !== w.weapons.length) for (const k of w.weapons) if (!this.arms.has(k)) { const b = k.def.shield && k.holder >= 0 ? boardOf(k.def.id, this.kitOf(k.holder)?.board) : '', a = this.rack.get(k.def.id + ':' + b)?.pop() ?? { arm: new Arm(k.def.id, b), trail: new Trail() }; a.trail.reset(); this.arms.set(k, a); this.actors.add(a.arm.mesh, a.trail.mesh); }
   }
@@ -142,7 +142,7 @@ export class View {
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
-      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.45, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail, dt);
+      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.45, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)) * (who ? 1 : 0.22), this.place.look.trail, dt);
       if (dt > 0 && gore.on && arm.gory > 0.3 && v > 9 && Math.random() < dt * 20 * arm.gory) this.drops.emit(t2, w.v.x + rnd(0.5), w.v.y, w.v.z + rnd(0.5), 0.0028);
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }

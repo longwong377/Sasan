@@ -82,7 +82,7 @@ export class Skeleton {
   readonly skirt: { v: THREE.Vector3; p: THREE.Vector3; v2: THREE.Vector3; p2: THREE.Vector3; w: THREE.Vector3 }[] = [];
   private spare: Partial<Record<PartName, Xf>> = {};
   constructor() {
-    this.bones = bind.names.map((n, i) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; this.ix[n] = i; return b; });
+    this.bones = bind.names.map((n, i) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; this.ix[n] = i; return b; });
     this.skel = new THREE.Skeleton(this.bones, bind.inv);
     for (let i = 0; i < 8; i++) this.skirt.push({ v: new V(), p: new V(0, -9, 0), v2: new V(), p2: new V(), w: new V() });
   }
@@ -233,7 +233,7 @@ export class Figure {
     const strands = hairMaterial(this.stain, n.looks), file = (id: string) => (id === 'hair' ? n.looks.mane : id === 'beard' ? n.looks.whiskers : cutOf(kit, id));
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
     this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));
-    if (!has('hair') && !has('aventail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
+    if (!has('hair') && !has('aventail') && !has('neckmail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);

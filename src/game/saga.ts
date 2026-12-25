@@ -57,7 +57,7 @@ const MARES = ['Shabdiz', 'Golgun', 'Rakhshan', 'Simin', 'Tundar', 'Zarrin', 'Sh
 export const HEIRS = 3, FIRST_HARNESS = ['quilted', 'helm_persian', 'mail'];
 export const ARMOUR_NAMES: Record<string, [string, string, number]> = {
   mail: ['Mail coat', 'Stops most cuts. Points can still burst the rings.', 70], cuirass: ['Lamellar cuirass', 'Laced iron plates over the chest and belly.', 80], shoulders: ['Lamellar shoulders', 'Cover the upper arms.', 45],
-  vambraces: ['Splint vambraces', 'Iron bands to the wrist. Most men lose a hand first.', 45], greaves: ['Splint greaves', 'Iron bands from knee to ankle.', 40], aventail: ['Mail aventail', 'A curtain of rings around the neck.', 50],
+  vambraces: ['Splint vambraces', 'Iron bands to the wrist. Most men lose a hand first.', 45], greaves: ['Splint greaves', 'Iron bands from knee to ankle.', 40], aventail: ['Mail aventail', 'Closes the rings over throat and face. Only the eyes are bare.', 50],
 };
 const ALSO: Record<string, string[]> = { longcoat: ['cuirass', 'greaves'], neckmail: ['aventail'] };
 export const WEAPON_NAMES: Record<string, string> = { shield: 'small shield', scutum: 'round shield', 'sasanian-sword': 'long sword', spathion: 'Roman sword', mace: 'iron mace', oxmace: 'ox-headed mace', axe: 'axe', spear: 'javelin', dagger: 'dagger', bow: 'horn bow', lance: 'lance' };

@@ -25,6 +25,7 @@ const grid = (n: readonly number[], channels: number) => {
 };
 /** Blood (fine), wear and dirt (coarse) and open wounds for one fighter. */
 export class Stain {
+  /** What this man's cloth was dyed with, over the common issue of his kind. */ readonly dyed: any = uniform(new THREE.Vector3(1, 1, 1));
   readonly blood = grid(BOX.n.map((k) => k * 2), 1); readonly hurt = grid(BOX.n, 2); readonly gashes = new Gashes();
   private wait = 0;
   /** Add to a channel around a point in the modelling pose: 0 blood, 1 bruises and dents, 2 dirt. */
@@ -140,6 +141,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     }
     base = base.mul(seams.mul(0.52).oneMinus());
   }
+  if ((o.tile === 'linen' || o.tile === 'quilt') && !o.pattern) base = base.mul(piece === 'g_trousers' ? mix(vec3(1), stain.dyed, 0.4) : stain.dyed);
   // Dust of the road from the hem down, sweat and smoke above.
   if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.86, 0.18, Y.add(gr.mul(0.16))).mul(uniform(o.dirt ?? 0.5))); }
   const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
