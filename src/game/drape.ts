@@ -6,7 +6,7 @@ import { draught } from './weather';
 
 type Bones = THREE.Bone[];
 /** How a cloth behaves. */
-export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** How much wider the lower rows may open, as pleats and slits let a coat do: 0.7 is seven tenths. */ pleat?: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number; /** How far it stands off the limbs under it: its own thickness and what is worn below. */ off?: number }
+export interface Stuff { /** Kilograms a square metre: silk 0.15, wool 0.5, mail 9. */ weight: number; /** Resistance to folding, 0 to 1. */ body: number; /** How fast movement dies away in it, per second. */ calm: number; /** How much wider the lower rows may open, as pleats and slits let a coat do: 0.7 is seven tenths. */ pleat?: number; /** However hard he turns, cloth this far below where it is held (0.4: four tenths of its length) comes back under its own weight, so a cloak never rolls up round the neck. */ droop?: number; /** Threads drawn on the slant: 0 loose, 1 firm. */ shear?: number; /** How far it stands off the limbs under it: its own thickness and what is worn below. */ off?: number }
 
 /** Rounded rods that cloth cannot pass: two ends and their radii. The same rods must be given in the same order every time. */
 export class Rods {
@@ -22,10 +22,11 @@ export class Net {
   /** Where points that are held must be, now and a moment ago. */ readonly pin: Float64Array; private pinWas: Float64Array; readonly held: Uint8Array;
   /** How much longer each thread may grow almost for nothing: pleats open before cloth pulls. */ private ease: Float64Array; private a: Int32Array; private b: Int32Array; private len: Float64Array; private k: Float64Array; private top: Float64Array; readonly lead: Int32Array;
   readonly rods = new Rods(); /** The first so many rods are limbs inside this garment: whatever they do, each column stays on its own outer side of them. */ inside = 0; readonly out: Float64Array; /** Cloth that lies under this one: a ring round the hips, which it may not sink into. */ under: Net | null = null; /** How far off it to stay. */ over = 0.02; fresh = true; /** The ground, or below everything. */ floor = 0.014;
+  /** How firmly each point rests where the wearer's shoulders carry it, 0 for free. */ readonly rests: Float64Array;
   private F0: Float64Array;
   constructor(readonly n: number, readonly m: number, readonly ring: boolean, readonly rest: Float64Array, held: (i: number, j: number) => boolean, readonly stuff: Stuff) {
     const N = (this.N = n * m), at = (i: number, j: number) => j * n + (ring ? (i + n) % n : i), A: number[] = [], B: number[] = [], K: number[] = [], L: number[] = [];
-    this.p = Float64Array.from(rest); this.v = new Float64Array(N * 3); this.q = new Float64Array(N * 3); this.nrm = new Float64Array(N * 3); this.pin = Float64Array.from(rest); this.pinWas = Float64Array.from(rest); this.held = new Uint8Array(N); this.top = new Float64Array(N); this.lead = new Int32Array(N);
+    this.p = Float64Array.from(rest); this.v = new Float64Array(N * 3); this.q = new Float64Array(N * 3); this.nrm = new Float64Array(N * 3); this.pin = Float64Array.from(rest); this.pinWas = Float64Array.from(rest); this.held = new Uint8Array(N); this.rests = new Float64Array(N); this.top = new Float64Array(N); this.lead = new Int32Array(N);
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) this.held[at(i, j)] = held(i, j) ? 1 : 0;
     const far = (x: number, y: number) => Math.hypot(rest[x * 3] - rest[y * 3], rest[x * 3 + 1] - rest[y * 3 + 1], rest[x * 3 + 2] - rest[y * 3 + 2]), tie = (x: number, y: number, k: number) => { if (this.held[x] && this.held[y]) return; A.push(x); B.push(y); K.push(k); L.push(far(x, y)); };
     const w = ring ? n : n - 1, slant = stuff.shear ?? 0.25; for (let j = 0; j < m; j++) { for (let i = 0; i < n; i++) if (j) tie(at(i, j - 1), at(i, j), 1); for (let i = 0; i < w; i++) tie(at(i, j), at(i + 1, j), 0.85); if (j) for (let i = 0; i < w; i++) { tie(at(i, j - 1), at(i + 1, j), slant); tie(at(i + 1, j - 1), at(i, j), slant); } }
@@ -91,9 +92,11 @@ export class Net {
         }
       }
       // Bodies, tethers, ground. What lies on something is carried along by it.
-      const lid = this.inside > 0 && this.up.y > 0.55, R = rods.at, Q = rods.was, floor = this.floor, O = this.out, B = this.under; let bx0 = 0, by0 = 0, bz0 = 0; if (B) { for (let i = 0; i < B.n; i++) { bx0 += B.p[i * 3]; by0 += B.p[i * 3 + 1]; bz0 += B.p[i * 3 + 2]; } bx0 /= B.n; by0 /= B.n; bz0 /= B.n; }
+      const lid = this.inside > 0 && this.up.y > 0.55, droop = !lid && stuff.droop && this.up.y > 0.35 ? stuff.droop * Math.min(1, (this.up.y - 0.35) * 3) : 0, soft = this.rests, R = rods.at, Q = rods.was, floor = this.floor, O = this.out, B = this.under; let bx0 = 0, by0 = 0, bz0 = 0; if (B) { for (let i = 0; i < B.n; i++) { bx0 += B.p[i * 3]; by0 += B.p[i * 3 + 1]; bz0 += B.p[i * 3 + 2]; } bx0 /= B.n; by0 /= B.n; bz0 /= B.n; }
       for (let x = 0; x < N; x++) {
-        if (held[x]) continue; const o = x * 3, L = this.lead[x]; if (L >= 0) { const l = L * 3, dx = p[o] - p[l], dy = p[o + 1] - p[l + 1], dz = p[o + 2] - p[l + 2], d2 = dx * dx + dy * dy + dz * dz, T = this.top[x] * 1.015; if (d2 > T * T) { const g = T / Math.sqrt(d2); p[o] = p[l] + dx * g; p[o + 1] = p[l + 1] + dy * g; p[o + 2] = p[l + 2] + dz * g; } }
+        if (held[x]) continue; const o = x * 3, L = this.lead[x]; if (L >= 0) { const l = L * 3, dx = p[o] - p[l], dy = p[o + 1] - p[l + 1], dz = p[o + 2] - p[l + 2], d2 = dx * dx + dy * dy + dz * dz, T = this.top[x] * 1.015; if (d2 > T * T) { const g = T / Math.sqrt(d2); p[o] = p[l] + dx * g; p[o + 1] = p[l + 1] + dy * g; p[o + 2] = p[l + 2] + dz * g; }
+          if (droop) { const most = p[l + 1] + 0.05 - droop * Math.max(0, this.top[x] - 0.12); if (p[o + 1] > most) p[o + 1] = most; } }
+        if (soft[x]) { const w = soft[x]; for (let c = 0; c < 3; c++) p[o + c] += (pinWas[o + c] + (pin[o + c] - pinWas[o + c]) * t - p[o + c]) * w; }
         for (let r = 0; r < rods.n; r++) {
           const e = r * 8, u = 1 - t, ax = Q[e] * u + R[e] * t, ay = Q[e + 1] * u + R[e + 1] * t, az = Q[e + 2] * u + R[e + 2] * t, bx = Q[e + 3] * u + R[e + 3] * t - ax, by = Q[e + 4] * u + R[e + 4] * t - ay, bz = Q[e + 5] * u + R[e + 5] * t - az, cx = p[o] - ax, cy = p[o + 1] - ay, cz = p[o + 2] - az;
           let w = (cx * bx + cy * by + cz * bz) / (bx * bx + by * by + bz * bz || 1); const past = w < -0.02 || w > 1.02; w = w < 0 ? 0 : w > 1 ? 1 : w; const dx = cx - bx * w, dy = cy - by * w, dz = cz - bz * w, rad = R[e + 6] + (R[e + 7] - R[e + 6]) * w, d2 = dx * dx + dy * dy + dz * dz; let done = false;
@@ -146,7 +149,7 @@ export function tie(pos: Float32Array, joints: Uint16Array, weights: Float32Arra
 }
 
 // ---- cloaks and streamers ----
-export interface Cut { n: number; m: number; rest: Float64Array; held: (i: number, j: number) => boolean; /** Which bone each held point rides on. */ on: (i: number) => 'chest' | 'head'; stuff: Stuff; thick: number; fine: number }
+export interface Cut { n: number; m: number; rest: Float64Array; held: (i: number, j: number) => boolean; /** How firmly a row rests on the shoulders. */ rests?: (j: number) => number; /** Which bone each held point rides on. */ on: (i: number) => 'chest' | 'head'; stuff: Stuff; thick: number; fine: number }
 /** A riding cloak, clasped on the breast and hanging down the back: a half circle of wool, wide at the hem. */
 export function cloakCut(long = 0.88): Cut {
   const n = 19, m = 13, rest = new Float64Array(n * m * 3), P = new THREE.Vector3(), Q = new THREE.Vector3();
@@ -158,11 +161,11 @@ export function cloakCut(long = 0.88): Cut {
       Q.set(Math.sin(g) * r * 1.12, 1.44 - 0.05 * a - (t - 0.12) * long, Math.cos(g) * r + 0.015); const w = out * out * (3 - 2 * out), k = (j * n + i) * 3; rest[k] = P.x + (Q.x - P.x) * w; rest[k + 1] = P.y - t * long * 0.55 + (Q.y - (P.y - t * long * 0.55)) * w; rest[k + 2] = P.z + (Q.z - P.z) * w;
     }
   }
-  return { n, m, rest, held: (_, j) => j === 0, on: () => 'chest', stuff: { weight: 0.55, body: 0.12, calm: 1.3, shear: 0.2 }, thick: 0.0022, fine: 3 };
+  return { n, m, rest, held: (_, j) => j === 0, on: () => 'chest', rests: (j) => [0, 0.5, 0.22, 0.07][j] ?? 0, stuff: { weight: 0.95, body: 0.12, calm: 1.5, shear: 0.2, droop: 0.42 }, thick: 0.0022, fine: 3 };
 }
 /** The long pleated ribbons of the noble houses, tied at the back of the helmet. */
 export function ribbonCut(long = 0.52): Cut[] {
-  return [-1, 1].map((s) => { const n = 3, m = 13, rest = new Float64Array(n * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const t = j / (m - 1), k = (j * n + i) * 3, w = 0.020 + 0.062 * Math.min(1, t * 1.5); rest[k] = s * (0.022 + 0.09 * t) + (i / (n - 1) - 0.5) * w; rest[k + 1] = 1.655 - long * t; rest[k + 2] = 0.140 + 0.05 * Math.min(1, t * 4) + 0.03 * t; } return { n, m, rest, held: (_, j) => j < 1, on: () => 'head', stuff: { weight: 0.11, body: 0.10, calm: 0.7, shear: 0.6 }, thick: 0.0012, fine: 4 } as Cut; });
+  return [-1, 1].map((s) => { const n = 3, m = 13, rest = new Float64Array(n * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const t = j / (m - 1), k = (j * n + i) * 3, w = 0.020 + 0.062 * Math.min(1, t * 1.5); rest[k] = s * (0.022 + 0.09 * t) + (i / (n - 1) - 0.5) * w; rest[k + 1] = 1.655 - long * t; rest[k + 2] = 0.140 + 0.05 * Math.min(1, t * 4) + 0.03 * t; } return { n, m, rest, held: (_, j) => j < 1, on: () => 'head', stuff: { weight: 0.16, body: 0.06, calm: 0.9, shear: 0.6, droop: 0.34 }, thick: 0.0012, fine: 4 } as Cut; });
 }
 /** The knot the ribbons are tied in, with its two short loops, against the back of the helmet. */
 export function bow() {
@@ -186,7 +189,7 @@ function joined(parts: THREE.BufferGeometry[]) {
 export class Sheet {
   readonly net: Net; readonly mesh: THREE.SkinnedMesh; private bones: Bones; private local: THREE.Vector3[];
   constructor(readonly cut: Cut, mat: THREE.Material, /** Where the bones it is held by lie in the modelling pose. */ private at: Record<'chest' | 'head', THREE.Vector3>) {
-    const { n, m, rest } = cut; this.net = new Net(n, m, false, rest, cut.held, cut.stuff); this.net.floor = 0.02;
+    const { n, m, rest } = cut; this.net = new Net(n, m, false, rest, cut.held, cut.stuff); this.net.floor = 0.02; if (cut.rests) for (let x = 0; x < n * m; x++) this.net.rests[x] = cut.rests(Math.floor(x / n));
     this.bones = Array.from({ length: n * m }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
     const skel = new THREE.Skeleton(this.bones, this.bones.map((_, x) => new THREE.Matrix4().makeTranslation(-rest[x * 3], -rest[x * 3 + 1], -rest[x * 3 + 2])));
     this.mesh = new THREE.SkinnedMesh(this.sew(), mat); this.mesh.bindMode = THREE.DetachedBindMode; this.mesh.bind(skel, new THREE.Matrix4()); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false;
@@ -209,8 +212,8 @@ export class Sheet {
   }
   /** `by` says where the bone that holds it is now; the rods must have been laid already. */
   run(by: { p: THREE.Vector3; q: THREE.Quaternion }, dt: number, go: THREE.Vector3, care: number) {
-    const N = this.net, c = this.cut; for (let x = 0; x < N.N; x++) if (N.held[x]) { s1.copy(this.local[x]).applyQuaternion(by.q).add(by.p); N.pin[x * 3] = s1.x; N.pin[x * 3 + 1] = s1.y; N.pin[x * 3 + 2] = s1.z; }
-    const A = this.at[c.on(0)]; if (!N.fresh) { const q = (N.lead[0] >= 0 ? N.lead[0] : 0) * 3; if (Math.hypot(N.pin[q] - N.p[q], N.pin[q + 1] - N.p[q + 1], N.pin[q + 2] - N.p[q + 2]) > 0.8) N.fresh = true; }
+    const N = this.net, c = this.cut; for (let x = 0; x < N.N; x++) if (N.held[x] || N.rests[x]) { s1.copy(this.local[x]).applyQuaternion(by.q).add(by.p); N.pin[x * 3] = s1.x; N.pin[x * 3 + 1] = s1.y; N.pin[x * 3 + 2] = s1.z; }
+    N.up.set(0, 1, 0).applyQuaternion(by.q); const A = this.at[c.on(0)]; if (!N.fresh) { const q = (N.lead[0] >= 0 ? N.lead[0] : 0) * 3; if (Math.hypot(N.pin[q] - N.p[q], N.pin[q + 1] - N.p[q + 1], N.pin[q + 2] - N.p[q + 2]) > 0.8) N.fresh = true; }
     if (N.fresh) { N.lay(S1.compose(by.p, by.q, s2.set(1, 1, 1)).multiply(S2.makeTranslation(-A.x, -A.y, -A.z))); N.rods.was.set(N.rods.at); for (let k = 0; k < 40; k++) N.run(0.025, s2.set(0, 0, 0), 3); } else N.run(dt, go, care);
     N.give(this.bones, 0);
   }

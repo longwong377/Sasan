@@ -110,12 +110,20 @@ export class Place {
       if (l.shadow) { const S = L as THREE.SpotLight; S.target.position.set(0, 0.6, 0); S.castShadow = true; S.shadow.mapSize.set(1024, 1024); S.shadow.camera.near = 3; S.shadow.camera.far = 32; S.shadow.bias = -0.002; S.shadow.normalBias = 0.02; p.group.add(S.target); } p.lamps.push(L); p.group.add(L);
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
-    for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
+    for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); if (name.startsWith('h_')) p.dolls.push(mesh); }
     if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); p.group.add(wreckage(M.fires)); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = [new Stones(Math.round(st[0] * 3.2), p.look.wide ? 34 : 28, st[1], st[2] ?? 0), new Stones(Math.round(st[0] * 0.16), p.look.wide ? 60 : 30, st[1], st[2] ?? 0, true)]; p.group.add(...p.stones.map((q) => q.mesh)); }
     if (M.kit) { const L = p.look, d = L.dust; p.group.add(...await furnish(k, M.kit, { top: M.lm.top, fire: M.lm.fire, soft: L.soft, burn: L.burn, dim: p.dim, flick: p.flick, mid: p.mid, near: L.wide ? p.box * 0.8 : 11, far: L.wide ? p.box * 0.62 : L.lamps.length ? 6.5 : 9.6, dust: [d.r * 0.75, d.g * 0.75, d.b * 0.75], snow: !!L.ground.snow, town: id === 'town', turn: viewTurn }, ground)); }
     p.setQuality(q); return p;
   }
 
+  /** The two hosts who look on were modelled as simple shapes, for the light; in a battle real soldiers of both sides stand in their places. */ private dolls: THREE.Mesh[] = [];
+  standIn(real: boolean) { for (const d of this.dolls) d.visible = !real; }
+  /** Where each of them stands, read off his feet. */
+  onlookers(): THREE.Vector3[] {
+    const g = this.dolls.find((d) => d.name === 'h_char')?.geometry, l: { x: number; y: number; z: number; n: number }[] = []; if (!g) return []; const P = g.attributes.position, cells = new Map<string, typeof l>(); 
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.floor(x), b = Math.floor(z); let m: (typeof l)[0] | undefined; for (let u = -1; u < 2 && !m; u++) for (let v = -1; v < 2 && !m; v++) m = cells.get(`${a + u},${b + v}`)?.find((q) => Math.hypot(q.x / q.n - x, q.z / q.n - z) < 0.42); if (m) { m.x += x; m.z += z; m.y = Math.min(m.y, y); m.n++; continue; } const q = { x, y, z, n: 1 }, k = `${a},${b}`; l.push(q); cells.set(k, [...(cells.get(k) ?? []), q]); }
+    return l.map((q) => new THREE.Vector3(q.x / q.n, q.y, q.z / q.n));
+  }
   private charred: THREE.DataTexture | null = null;
   /** How black each stretch of the street is, west side and east side. */
   private char() {

@@ -61,3 +61,8 @@ Top: 05 rider seems backwards; 08 horse neck a shiny tube, shaft out of belly, a
 Art director: atmosphere 6, style 6, characters 4, environments 5, composition 5. "Ambitious indie at early access quality; 01, 07, 11 approach decent indie." Strongest 01, weakest 05.
 Buyer, picture by picture: 6 5 4 5 3 5 6 4 4 4 6. $20-25, wishlist "yes, just".
 Named by both: no pain or weight when hit; hands and grips; crowd faces, clones, men standing idle; cloak, head cloth and scabbard ("peg leg"); poplars on the valley slope stand on floating discs; attack marker over the face; hero blurred or in the dark.
+
+## Round 9 (stills, after the storm pictures, whole-legged riders, new town ground)
+Atmosphere 6.5, style 7, characters 5, environments 6, composition 6. "Decent indie with a strong costume and ornament identity, about 6/10." Strongest 02 (captain on the carpet), weakest 04 (lower field).
+Buyer: 6 6.5 4.5 3.5 6 5 5 5 4 5 6.5; $20-25; wishlist "yes, narrowly".
+First faults: cloak rolls into a tube at the neck in a swing and the ribbon stands up like a horn; doll rows of the far army; stiff men and one shield design per side; hands not closed on lance; see-through ally; battle markers; green mounds and drum forts; wax faces.
