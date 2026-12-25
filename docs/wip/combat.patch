@@ -1,5 +1,5 @@
 diff --git a/src/game/duelists.ts b/src/game/duelists.ts
-index d36db54..57daccc 100644
+index d36db54..703af5e 100644
 --- a/src/game/duelists.ts
 +++ b/src/game/duelists.ts
 @@ -29,5 +29,5 @@ export const DUELISTS: Record<string, Self> = {
@@ -7,7 +7,7 @@ index d36db54..57daccc 100644
    end_east: { gifts: { quick: 1.1, poise: 1.2, ward: 1 }, style: { manner: 'dancer', arts: ['flurry', 'lie', 'flurry'], turn: { manner: 'crusher', arts: ['smash', 'rush', 'flurry'], draw: true, say: 'He takes the axe from his saddle' } } },
    end_sell: { gifts: { ward: 1 }, style: { manner: 'crusher', arts: ['smash', 'stone'], turn: { manner: 'rash', arts: ['smash', 'rush'], say: 'The mask has come off. She does not pick it up' } } },
 -  end_hills: { gifts: { ward: 1, breath: 1.2 }, style: { manner: 'dancer', arts: ['flurry', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'flurry'], shed: true, say: 'He looks up at the last of the carts, and drops the shield' } } },
-+  end_hills: { might: 0.98, gifts: { ward: 1, breath: 1.05 }, style: { manner: 'dancer', arts: ['flurry', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'flurry'], shed: true, say: 'He looks up at the last of the carts, and drops the shield' } } },
++  end_hills: { might: 0.86, gifts: { breath: 0.8 }, style: { manner: 'dancer', arts: ['flurry', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'flurry'], shed: true, say: 'He looks up at the last of the carts, and drops the shield' } } },
  };
 diff --git a/src/game/lesson.ts b/src/game/lesson.ts
 index 73ee610..4808648 100644
