@@ -220,12 +220,20 @@ def rich(k, bones, bind, close):
         if not wid: continue
         p = piece('w_' + wid); v, f, near = thin(p, p['f'], ARMS[wid] if close else ARMS[wid] // 3); v, f, near, uv, _ = repaint(p, v, f); n = len(v); j = np.zeros((n, 4), int); j[:, 0] = few + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(dict(code=6 if b else 1, layer='w_' + wid), v, f, p['n'][near], uv, None, j, w)
     return [np.concatenate(a) for a in A], parts, hair
+def mount():
+    """The horse of the ranks, from close by."""
+    A = [[] for _ in range(8)]; parts = []; at = 0
+    for name, n, code in (('h_body', 5600, 7), ('h_tack', 4600, 1)):
+        p = piece(name); v, f, near = thin(p, p['f'], n, .002 if code == 7 else .012); v, f, near, uv, _ = repaint(p, v, f); j, w = p['j'][near].astype(int), p['w'][near]; m = len(v); o = np.argsort(-w, 1)[:, :2]; w = np.take_along_axis(w, o, 1); j = np.take_along_axis(j, o, 1)
+        [a.append(x) for a, x in zip(A, (v, f + at, p['n'][near], uv, np.zeros((m, 2)), j, w[:, 0] / np.maximum(w.sum(1), 1e-6), np.full(m, len(parts))))]; parts.append(dict(code=code, layer=name)); at += m
+    return [np.concatenate(a) for a in A], parts, [('h_mane', 'mane'), ('h_tail', 'nape')]
 def keep(P, a, parts, hair):
     v, f, n, uv, tl, j, w, of = a; lo, hi = v.min(0), v.max(0); ul, uh, tlo, thi = uv.min(0), uv.max(0), tl.min(0), tl.max(0); r = lambda q: q.round(5).tolist()
     n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9); return dict(parts=parts, hair=hair,  # the hair itself is laid on by the game, from the fighters' own
          lo=r(lo), hi=r(hi), uvlo=r(ul), uvhi=r(uh), tlo=r(tlo), thi=r(thi), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, of[:, None]], 1)).astype('i1')), uv=P.array(M.q16(uv, ul, uh + 1e-9)), tile=P.array(M.q16(tl, tlo, thi + 1e-9)), joints=P.array(j.astype('u1')), weights=P.array(np.round(w * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()))
 if __name__ == '__main__':
     bones, bind = pack('man')[0]['bones'], pack('man')[0]['bind']; want = sys.argv[1:]
+    if not want or 'horse' in want: P = M.Pack(); P.meta['lods'] = [keep(P, *mount())]; print('horse', P.meta['lods'][0]['tris'], P.save('c_horse') // 1024, 'KB', flush=True)
     for k in json.load(open(f'{HERE}/kinds.json')):
         if want and k['id'] not in want: continue
         P = M.Pack(); sh = k.get('shield'); P.meta['shield'] = sh and (f"{sh}_{k['board']}" if k.get('board') and os.path.exists(f"{M.OUT}/w_{sh}_{k['board']}_c.webp") else sh); P.meta['lods'] = [keep(P, *rich(k, bones, bind, c)) for c in (True, False)] + [store(P, make(k, bones, 620))]; print(k['id'], [l['tris'] for l in P.meta['lods']], P.save('c_' + k['id']) // 1024, 'KB', flush=True)

@@ -13,7 +13,7 @@ import { atan, floor, fract, time,
 } from 'three/tsl';
 
 import { above } from './air';
-import { curtains, fires, soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
+import { curtains, fires, soaked, falling, grim, grit, gusty, raining, flash, strike, hanging, mist, toSun, underCloud } from './weather';
 
 /** Moves the grain of every dithered thing from picture to picture, so that `steady` melts it into smoothness. */
 export const tick: any = uniform(0);
@@ -150,8 +150,9 @@ export class Finish {
         warm();
         if (mirror) { const nv = clamp((dot(unwrap(q.xy), normalize(p.negate())) as any), 0, 1), m: any = S(T.vel, u).z, pool: any = smoothstep(0.20, 0.07, q.z).mul(m.oneMinus()).mul(smoothstep(0.75, 0.92, Nw.y)).mul(soaked).toVar(), F = mix(mix(float(0.035).add(pow(nv.oneMinus(), 5).mul(0.965)), float(0.55), m), float(0.05).add(pow(nv.oneMinus(), 2.6).mul(0.9)), pool), k = R.a.div(W).mul(F).mul(smoothstep(0.46, 0.08, q.z).mul(0.5).add(0.5)); const Rw: any = reflect(normalize(Pw.sub(this.eyeAt)), Nw); c.assign(mix(c, above(Rw).min(vec3(4)), pool.mul(F).mul(R.a.div(W).oneMinus().max(0)).mul(0.8))); c.assign(mix(c, R.rgb.div(R.a.max(0.0001)), clamp(k, 0, 0.95))); }
       });
-      c.mulAssign(vec3(1.6, 2.0, 2.7).mul(flash).add(1)); c.addAssign(vec3(0.05, 0.065, 0.09).mul(flash));
-      if (veil) { const sum: any = vec3(0, 0, 0.0001).toVar(), W: any = float(0.0001).toVar(), far = min(z.negate(), 90); for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const a: any = S(T.air, u.add(vec2(x, y).mul(px))), w = exp(abs(a.w.sub(far)).mul(-3).div(far.mul(0.25).add(1))) as any; sum.addAssign(a.xyz.mul(w)); W.addAssign(w); } const a: any = sum.div(W); c.assign(c.mul(a.z).add(mist.sun.mul(a.x)).add(mist.sky.mul(a.y).mul(flash.mul(2).add(1)))); }
+      // Lightning is a lamp in one place in the sky: it cuts out every edge that faces it, leaves the rest dark, and lights the cloud it came from.
+      { const D: any = normalize(this.world.mul(vec4(this.at(u, float(-1)), 0)).xyz), N: any = this.world.mul(vec4(unwrap(q.xy), 0)).xyz, lit: any = here.select((dot(N, strike) as any).max(0).pow(0.8).mul(5.5).add(0.25), exp((dot(D, strike) as any).sub(1).mul(5) as any).mul(3.5).add(0.5)), top: any = max(max(c.r, c.g), c.b).add(0.03); c.addAssign(mix(c, vec3(top), 0.35).mul(vec3(0.72, 0.88, 1.25)).mul(lit).mul(flash)); }
+      if (veil) { const sum: any = vec3(0, 0, 0.0001).toVar(), W: any = float(0.0001).toVar(), far = min(z.negate(), 90); for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const a: any = S(T.air, u.add(vec2(x, y).mul(px))), w = exp(abs(a.w.sub(far)).mul(-3).div(far.mul(0.25).add(1))) as any; sum.addAssign(a.xyz.mul(w)); W.addAssign(w); } const a: any = sum.div(W); c.assign(c.mul(a.z).add(mist.sun.mul(a.x)).add(mist.sky.mul(a.y).mul(flash.mul(0.7).add(1)))); }
       // and light the mist that hangs round them
       const D: any = this.world.mul(vec4(this.at(u, float(-1)), 0)).xyz.toVar(), dl: any = length(D).toVar(), len: any = min(z.negate(), 90).mul(dl).toVar(), way_: any = D.div(dl).toVar(), halo: any = float(0).toVar(); for (const f of this.fires) { const q2: any = f.xyz.sub(this.eyeAt).toVar(), b: any = dot(q2, way_).toVar(), h: any = sqrt(max(dot(q2, q2).sub(b.mul(b)), 0.03)).toVar(); halo.addAssign(atan(len.sub(b), h).add(atan(b, h)).div(h).mul(f.w)); }
       c.addAssign(vec3(1, 0.50, 0.17).mul(halo).mul(mist.thick.mul(0.16).add(0.0008)).min(vec3(3)));

@@ -55,7 +55,7 @@ const N = (p: any, l = 0): any => (tex(cloth, p) as any).level(l);
 const sun: any = uniform(new THREE.Vector3(0, 1, 0)), blown: any = uniform(new THREE.Vector2()), way: any = uniform(new THREE.Vector2(1, 0)), run: any = uniform(0), fell: any = uniform(new THREE.Vector3());
 const clouds: any = uniform(0), cover: any = uniform(0.5), sand: any = uniform(0), breeze: any = uniform(3), rain: any = uniform(0), wild: any = uniform(0), dirt: any = uniform(new THREE.Vector3(0.2, 0.15, 0.1)), pale: any = uniform(new THREE.Vector3(0.5, 0.4, 0.3)), look: any = uniform(new THREE.Vector3(1, 1, 1)), right: any = uniform(new THREE.Vector3(1, 0, 0));
 /** 0..1: how wet everything under the open sky is. */ export const soaked: any = uniform(0);
-/** A flash of lightning, for the finish. */ export const flash: any = uniform(0);
+/** A flash of lightning, for the finish. */ export const flash: any = uniform(0), /** Where in the sky it struck. */ strike: any = uniform(new THREE.Vector3(0.5, 0.5, 0.7));
 /** Mist: thickness, height, light of the sun in it, light of the sky in it. */ export const mist = { thick: uniform(0) as any, lie: uniform(2) as any, sun: uniform(new THREE.Vector3()) as any, sky: uniform(new THREE.Vector3()) as any };
 export const toSun = sun;
 /** How hard it rains, and the way it falls. */ export const raining = rain; export const falling = (): any => vec3(way.x.mul(breeze).mul(0.62), -9, way.y.mul(breeze).mul(0.62)).normalize();
@@ -167,7 +167,7 @@ export class Weather {
   }
   update(dt: number, cam: THREE.Camera) {
     const e = cam.matrixWorld.elements; right.value.set(e[0], 0, e[2]).normalize(); if (dt <= 0) return; this.t += dt; const R = this.want.rain; if (R) { this.blow += ((this.t > this.rainAt ? 1 : 0.22) - this.blow) * Math.min(1, dt / 5); this.wet += ((this.t > this.rainAt + 1 ? R : 0.5 * R) - this.wet) * Math.min(1, dt / 7); }
-    if (this.want.storm) { if ((this.next -= dt) < 0) { this.next = 7 + Math.random() * 15; this.bolt = 0; const near = Math.random(); this.near = near; this.onThunder?.(near, 0.5 + (1 - near) * 2.6); } }
+    if (this.want.storm) { if ((this.next -= dt) < 0) { this.next = 7 + Math.random() * 15; this.bolt = 0; const near = Math.random(); this.near = near; { const a = Math.random() * 6.283, h = 0.35 + near * 0.45; strike.value.set(Math.cos(a), h, Math.sin(a)).normalize(); } this.onThunder?.(near, 0.5 + (1 - near) * 2.6); } }
     if (this.bolt >= 0) { this.bolt += dt; const t = this.bolt, k = Math.exp(-t * 16) + 0.8 * (t > 0.13 ? Math.exp(-(t - 0.13) * 22) : 0) + 0.55 * (t > 0.3 ? Math.exp(-(t - 0.3) * 7) : 0); flash.value = k * (0.35 + this.near * 0.8) * this.calm; if (t > 1.2) { this.bolt = -1; flash.value = 0; } }
     this.put(dt);
   }
