@@ -32,19 +32,23 @@ const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
 /** The faint smear a fast blade leaves on the eye. */
 class Trail {
-  readonly mesh: THREE.Mesh; private pts: THREE.Vector3[] = []; private pos: Float32Array; private col: Float32Array; private n = 14; private strength: number[] = [];
+  /** Air stirred by a fast blade: a tenth of a second of its path, as a smooth curve, thin at every edge. Measured in time, not frames, so it is the same on every machine. */
+  readonly mesh: THREE.Mesh; private past: { b: THREE.Vector3; t: THREE.Vector3; at: number; k: number }[] = []; private pos: Float32Array; private col: Float32Array; private now = 0;
+  private static N = 22; private static ROW = [0, 0.34, 0.72, 0.93, 1]; private static THICK = [0, 0.30, 1, 0.55, 0]; private static LIFE = 0.105;
   constructor() {
-    const g = new THREE.BufferGeometry(); this.pos = new Float32Array(this.n * 6); this.col = new Float32Array(this.n * 8);
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
-    const ix: number[] = []; for (let i = 0; i < this.n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
+    const g = new THREE.BufferGeometry(), n = Trail.N, r = Trail.ROW.length; this.pos = new Float32Array(n * r * 3); this.col = new Float32Array(n * r * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    const ix: number[] = []; for (let i = 0; i < n - 1; i++) for (let k = 0; k < r - 1; k++) { const a = i * r + k; ix.push(a, a + 1, a + r, a + 1, a + r + 1, a + r); } g.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
   }
-  reset() { this.pts.length = 0; this.strength.length = 0; this.mesh.visible = false; }
-  update(base: THREE.Vector3, tip: THREE.Vector3, power: number, tone: THREE.Color) {
-    if (!this.pts.length) for (let i = 0; i < this.n; i++) this.pts.push(base.clone(), tip.clone());
-    this.pts.unshift(this.pts[this.n * 2 - 2].copy(base), this.pts[this.n * 2 - 1].copy(tip)); this.pts.length = this.n * 2; this.strength.unshift(power); this.strength.length = this.n; let any = false;
-    for (let i = 0; i < this.n; i++) { this.pts[i * 2].toArray(this.pos, i * 6); this.pts[i * 2 + 1].toArray(this.pos, i * 6 + 3); const a = (this.strength[i] ?? 0) * (1 - i / (this.n - 1)) ** 1.6; if (a > 0.01) any = true; this.col.set([tone.r, tone.g, tone.b, 0, tone.r, tone.g, tone.b, a * 0.10], i * 8); }
-    this.mesh.visible = any; (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+  reset() { this.past.length = 0; this.mesh.visible = false; }
+  update(base: THREE.Vector3, tip: THREE.Vector3, power: number, tone: THREE.Color, dt: number) {
+    this.now += dt; const P = this.past, L = Trail.LIFE, last = P.length > 40 || (P.length > 3 && this.now - P[P.length - 3].at > L) ? P.pop()! : { b: new THREE.Vector3(), t: new THREE.Vector3(), at: 0, k: 0 }; last.b.copy(base); last.t.copy(tip); last.at = this.now; last.k = power; P.unshift(last); const S = this.mesh; S.visible = P.length > 2 && P.some((p) => p.k > 0.02 && this.now - p.at < L); if (!S.visible) return;
+    const n = Trail.N, R = Trail.ROW, W = Trail.THICK, r = R.length, span = Math.min(L, this.now - P[P.length - 1].at); let q = 0;
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), at = this.now - u * span; while (q < P.length - 2 && P[q + 1].at > at) q++; const p0 = P[Math.max(0, q - 1)], p1 = P[q], p2 = P[q + 1], p3 = P[Math.min(P.length - 1, q + 2)], f = Math.min(1, Math.max(0, (p1.at - at) / Math.max(1e-5, p1.at - p2.at))), a = (p1.k + (p2.k - p1.k) * f) * (1 - (u * span) / L) ** 1.5 * Math.min(1, 0.35 + u * 6) * 0.11;
+      const c0 = f * (-0.5 + f * (1 - 0.5 * f)), c1 = 1 + f * f * (-2.5 + 1.5 * f), c2 = f * (0.5 + f * (2 - 1.5 * f)), c3 = f * f * (-0.5 + 0.5 * f), v = (e: 'b' | 't', x: 'x' | 'y' | 'z') => p0[e][x] * c0 + p1[e][x] * c1 + p2[e][x] * c2 + p3[e][x] * c3, bx = v('b', 'x'), by = v('b', 'y'), bz = v('b', 'z'), tx = v('t', 'x'), ty = v('t', 'y'), tz = v('t', 'z');
+      for (let k = 0; k < r; k++) { const o = i * r + k, m = R[k]; this.pos[o * 3] = bx + (tx - bx) * m; this.pos[o * 3 + 1] = by + (ty - by) * m; this.pos[o * 3 + 2] = bz + (tz - bz) * m; this.col[o * 4] = tone.r; this.col[o * 4 + 1] = tone.g; this.col[o * 4 + 2] = tone.b; this.col[o * 4 + 3] = a * W[k]; } }
+    (S.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true; (S.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
   }
 }
 
@@ -130,14 +134,15 @@ export class View {
   private ready() { const f = () => this.renderer.compileAsync(this.scene, this.camera); return this.film ? this.film.within(f) : f(); }
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
 
+  private reinAt = new THREE.Vector3(); private rein(s: Steed | Tusker) { const h = s.h as { rider?: number }, f = h.rider !== undefined && h.rider >= 0 ? this.figures[h.rider] : null; return f && f.f.mount === (s.h as any) ? f.rein(this.reinAt) : null; }
   sync(a: number, dt: number) {
     if (dt > 0) this.lately = Math.max(0.008, dt); if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
-    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a, dt);
+    for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s instanceof Steed ? s.sync(a, dt, this.rein(s)) : s.sync(a, dt);
     this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt, this.camera); this.crowd?.sync(this.part, dt, this.camera.position, this.camera);
     for (const [w, { arm, trail }] of this.arms) {
       arm.sync(w, a); const m = arm.mesh, who = w.holder >= 0 ? this.figures[w.holder]?.f : null; if (w.def.bow) { const pull = who?.pull ?? 0, hand = who?.rig.parts[who.side > 0 ? 'foreArmL' : 'foreArmR']; m.updateMatrixWorld(true); arm.string(pull, hand && pull > 0 ? m.worldToLocal(t1.set(0, -0.175, 0).applyQuaternion(hand.q).add(hand.p)) : null, dt, !!who && (who.phase === 'windup' && who.phaseT > 0.16)); }
       const v = who ? who.tipVel.length() : w.flying > 0 ? w.v.length() : 0;
-      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.68, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail);
+      if (dt > 0) trail.update(t1.set(0, w.def.length * 0.45, 0).applyQuaternion(m.quaternion).add(m.position), t2.set(0, w.def.length, 0).applyQuaternion(m.quaternion).add(m.position), Math.max(0, Math.min(1, (v - 8) / 12)), this.place.look.trail, dt);
       if (dt > 0 && gore.on && arm.gory > 0.3 && v > 9 && Math.random() < dt * 20 * arm.gory) this.drops.emit(t2, w.v.x + rnd(0.5), w.v.y, w.v.z + rnd(0.5), 0.0028);
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }

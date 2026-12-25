@@ -71,7 +71,7 @@ function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: num
   const run: any = smoothstep(0.24, 0.5, b.mul(1.25).add(n.sub(0.62).mul(1.15)).add(opts.bias ?? 0)).mul(smoothstep(0.02, 0.10, b)).mul(wet).toVar(), thick: any = smoothstep(0.45, 1.0, b.add(n.sub(0.6).mul(0.4)));
   const red: any = (mix as any)(FRESH, DARK, thick), grime: any = h.g.mul(0.8).mul(n);
   const c: any = mix(mix(base, vec3(0.055, 0.045, 0.034), grime), opts.soak > 0.5 ? mix(base.mul(vec3(0.42, 0.05, 0.04)), red, 0.62) : opts.links ? red.mul((base as any).dot(vec3(0.3, 0.6, 0.1)).mul(5).min(1.5).add(0.12)) : red, run);
-  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.4) : float(opts.links ? 0.3 : 0.13).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
+  return { c, r: mix(mix(rough, float(0.9), grime.mul(0.6)), opts.soak > 0.5 ? float(0.60) : float(opts.links ? 0.42 : 0.2).add(n.mul(0.1)), run), m: metal.mul(run.mul(0.9).oneMinus()).mul(grime.mul(0.6).oneMinus()), run, hurt: h.r, n };
 }
 /** Tangent-space normal from a map that keeps x and y in red and green. */
 const bent = (t: any, k: any = 1) => t.xy.mul(2).sub(1).mul(k);

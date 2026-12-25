@@ -11,14 +11,14 @@ export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' 
 /** How a man stands when nothing is happening: hips lowered by `sink`, the front foot `step` ahead and the back foot `back` behind, turned side-on by `side`, and where he keeps his weapon. */
 interface Stance { sink: number; step: number; back: number; side: number; lean: number; bob: number; hand: [number, number, number]; blade: [number, number, number] }
 const STANCES: Record<string, Stance> = {
-  plain: { sink: 0.02, step: 0.18, back: 0.2, side: 0.2, lean: 0.06, bob: 0.4, hand: [0.24, 1.06, -0.34], blade: [-0.16, 0.62, -0.75] },
-  /** Hot blood: upright, the blade up over the shoulder. */ rash: { sink: 0, step: 0.2, back: 0.2, side: 0.1, lean: 0.12, bob: 0.9, hand: [0.27, 1.42, -0.14], blade: [0.16, 0.86, 0.42] },
-  /** Behind the boards, low, the point looking over the rim. */ wall: { sink: 0.09, step: 0.24, back: 0.27, side: 0.34, lean: 0.16, bob: 0.15, hand: [0.32, 1.08, -0.06], blade: [-0.06, 0.3, -0.95] },
-  /** Long and thin: everything he has is out in front. */ reach: { sink: 0.05, step: 0.32, back: 0.3, side: 0.42, lean: 0.08, bob: 0.3, hand: [0.17, 1.2, -0.42], blade: [-0.05, 0.1, -1] },
-  /** Weight on both feet, the iron resting on his shoulder. */ crusher: { sink: 0.05, step: 0.16, back: 0.22, side: 0.12, lean: 0.14, bob: 0.2, hand: [0.29, 1.27, -0.2], blade: [0.2, 0.78, 0.5] },
-  /** On his toes, the blade trailing low as if forgotten. */ dancer: { sink: 0.03, step: 0.12, back: 0.16, side: 0.36, lean: 0.02, bob: 1.3, hand: [0.32, 0.94, -0.22], blade: [0.14, -0.42, -0.85] },
-  /** By the book. */ fencer: { sink: 0.06, step: 0.27, back: 0.25, side: 0.32, lean: 0.05, bob: 0.35, hand: [0.2, 1.12, -0.38], blade: [-0.12, 0.42, -0.9] },
-  /** An axe or a mace in ordinary hands: carried up, where the weight is easy. */ heft: { sink: 0.03, step: 0.2, back: 0.2, side: 0.2, lean: 0.08, bob: 0.35, hand: [0.27, 1.17, -0.27], blade: [0.08, 0.96, 0.12] },
+  plain: { sink: 0.085, step: 0.27, back: 0.28, side: 0.30, lean: 0.11, bob: 0.4, hand: [0.24, 1.06, -0.34], blade: [-0.16, 0.62, -0.75] },
+  /** Hot blood: upright, the blade up over the shoulder. */ rash: { sink: 0.04, step: 0.25, back: 0.25, side: 0.1, lean: 0.12, bob: 0.9, hand: [0.27, 1.42, -0.14], blade: [0.16, 0.86, 0.42] },
+  /** Behind the boards, low, the point looking over the rim. */ wall: { sink: 0.12, step: 0.24, back: 0.27, side: 0.34, lean: 0.16, bob: 0.15, hand: [0.32, 1.08, -0.06], blade: [-0.06, 0.3, -0.95] },
+  /** Long and thin: everything he has is out in front. */ reach: { sink: 0.09, step: 0.32, back: 0.3, side: 0.42, lean: 0.08, bob: 0.3, hand: [0.17, 1.2, -0.42], blade: [-0.05, 0.1, -1] },
+  /** Weight on both feet, the iron resting on his shoulder. */ crusher: { sink: 0.09, step: 0.22, back: 0.27, side: 0.12, lean: 0.14, bob: 0.2, hand: [0.29, 1.27, -0.2], blade: [0.2, 0.78, 0.5] },
+  /** On his toes, the blade trailing low as if forgotten. */ dancer: { sink: 0.06, step: 0.18, back: 0.22, side: 0.36, lean: 0.02, bob: 1.3, hand: [0.32, 0.94, -0.22], blade: [0.14, -0.42, -0.85] },
+  /** By the book. */ fencer: { sink: 0.10, step: 0.27, back: 0.25, side: 0.32, lean: 0.05, bob: 0.35, hand: [0.2, 1.12, -0.38], blade: [-0.12, 0.42, -0.9] },
+  /** An axe or a mace in ordinary hands: carried up, where the weight is easy. */ heft: { sink: 0.08, step: 0.25, back: 0.27, side: 0.2, lean: 0.08, bob: 0.35, hand: [0.27, 1.17, -0.27], blade: [0.08, 0.96, 0.12] },
 };
 /** What a blow does to the body that takes it, for the moment that it does it. */
 interface Flinch { part: PartName; x: number; z: number; k: number; t: number; dur: number }
@@ -665,7 +665,7 @@ export class Fighter {
     const taut = this.taut, still = 1 - Math.min(1, Math.hypot(pel.v.x, pel.v.z) / 1.4), gut = Math.max(this.wounds.pelvis, 0.8 * this.wounds.chest), ease = this.phase === 'ready' && !this.guarding && !this.fin ? 1 - taut : 0; this.stoop += clamp(Math.min(1, gut) - this.stoop, -dt, 1.2 * dt);
     const badR = Math.min(1, this.legDamage(true)), badL = Math.min(1, this.legDamage(false)), limp = badR > badL ? badR * (this.feet[1].t < 1 ? 1 : 0.35) : badL * (this.feet[0].t < 1 ? 1 : 0.35);
     const stride = tmp4.set(this.feet[0].pos.x - this.feet[1].pos.x, 0, this.feet[0].pos.z - this.feet[1].pos.z), sw = clamp(stride.x * -Math.sin(this.heading) + stride.z * -Math.cos(this.heading), -0.9, 0.9) * (1 - still);
-    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.045 + 0.05 * Math.max(0, this.dir.y) : st.sink * taut) - 0.03 * (1 - this.stamina)
+    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.035 + 0.75 * st.sink + 0.05 * Math.max(0, this.dir.y) : st.sink * taut) - 0.03 * (1 - this.stamina)
       - jolt * (legHit ? 0.27 : /chest|pelvis/.test(on) ? 0.1 : 0.04) - (rising ? (this.supine ? 0.32 * (1 - smooth(0.28, 0.6, up)) : 0.2 * (1 - smooth(0.05, 0.3, up))) : 0) + 0.014 * st.bob * Math.sin(this.time * (this.style.manner === 'dancer' ? 9 : 2.6)) * (this.phase === 'ready' && !this.guarding ? 1 : 0);
     if (kneel > 0.4) height = Math.max(height, 0.55); yawQuat(this.heading, this.frameQ);
 
@@ -839,8 +839,8 @@ export class Fighter {
       const s = k === 0 ? 1 : -1, f = this.feet[k], other = this.feet[1 - k];
       const lame = this.legDamage(k === 0) >= 1 || (this.phase === 'yield' && k === 0) || this.sinkT > 0 || (this.rise >= 0 && !this.supine && this.rise < (k === 0 ? 0.6 : 0.3));
       // The sword-side foot leads; the other braces behind.
-      const st = this.stance, going = this.phase === 'release' && !this.weapon?.def.bow && !this.lameLegs, nar = 0.35 + 0.65 * this.taut, front = going ? 0.44 : this.phase === 'windup' ? st.step : this.phase === 'recover' ? 0.34 : st.step * nar, lead = (s === this.fore ? -front : going ? 0.3 : st.back * nar) * (going ? 1 - 0.4 * Math.min(1, speed / 5) : 1 - Math.min(1, speed / 1.7));
-      tmp1.set(s * (0.115 + 0.025 * this.taut), 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
+      const st = this.stance, going = this.phase === 'release' && !this.weapon?.def.bow && !this.lameLegs, nar = 0.35 + 0.65 * this.taut, front = going ? 0.44 : this.phase === 'windup' ? st.step : this.phase === 'recover' ? 0.34 : st.step * nar, lead = (s === this.fore ? -front : going ? 0.3 : st.back * nar) * (going ? 1 - 0.4 * Math.min(1, speed / 5) : 1 - Math.min(1, speed / 2.4) * (0.45 + 0.55 * smooth(1.4, 2.4, speed)));
+      tmp1.set(s * (0.115 + 0.055 * this.taut), 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
       tmp4.copy(this.shift).applyQuaternion(this.frameQ); tmp1.x += pel.p.x + pel.v.x * 0.145 - tmp4.x; tmp1.z += pel.p.z + pel.v.z * 0.145 - tmp4.z; tmp1.y = 0;
       for (const m of this.mess) { const dx = tmp1.x - m.x, dz = tmp1.z - m.z, l = Math.hypot(dx, dz) || 0.01; if (l < 0.3) { tmp1.x += (dx / l) * (0.3 - l); tmp1.z += (dz / l) * (0.3 - l); } }
       const off = Math.hypot(tmp1.x - f.pos.x, tmp1.z - f.pos.z), turn = Math.abs(wrap(this.heading - f.yaw));

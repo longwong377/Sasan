@@ -76,7 +76,7 @@ export interface Mien { jaw: number; wide: number; up: number; sneer: number; br
 const REST: Mien = { jaw: 0, wide: 0, up: 0, sneer: 0, brow: 0, pain: 0, frown: 0, shut: 0.17, squint: 0, cheek: 0, gx: 0, gy: 0 };
 const KEYS = Object.keys(REST) as (keyof Mien)[];
 export const MOODS: Record<string, Partial<Mien>> = {
-  calm: {}, stern: { frown: 0.6, squint: 0.35, brow: -0.25, up: -0.2 }, strain: { frown: 1, squint: 0.7, brow: -0.5, sneer: 0.6, wide: 0.7, jaw: 0.14, cheek: 0.5, up: -0.1 }, shout: { jaw: 1, wide: 0.25, frown: 0.9, brow: -0.2, sneer: 0.7, squint: 0.35, cheek: 0.5 },
+  calm: {}, stern: { frown: 0.95, squint: 0.75, brow: -0.5, up: -0.35, cheek: 0.2, shut: 0.22 }, strain: { frown: 1.2, squint: 1, brow: -0.7, sneer: 0.9, wide: 0.9, jaw: 0.24, cheek: 0.5, up: -0.1 }, shout: { jaw: 1.15, wide: 0.35, frown: 1.1, brow: -0.4, sneer: 0.9, squint: 0.55, cheek: 0.5 },
   pain: { jaw: 0.6, wide: 0.9, frown: 0.8, pain: 1, shut: 0.75, squint: 1, sneer: 0.6, cheek: 0.9, up: -0.5 }, fear: { brow: 1, pain: 0.8, shut: -0.12, jaw: 0.3, up: -0.4 }, spent: { jaw: 0.42, pain: 0.5, shut: 0.3, brow: 0.2, up: -0.2 }, out: { jaw: 0.22, shut: 1 }, dead: { jaw: 0.34, shut: 0.42, gy: 0.22, gx: 0.12, up: -0.25 }, glad: { up: 0.9, wide: 0.6, cheek: 0.7, squint: 0.4 },
 };
 /** Keeps a face alive: breath, blinks, glances, and whatever has just happened to its owner. */
@@ -87,7 +87,7 @@ export class Face {
     const w = this.want, set = (m: Partial<Mien>, k = 1) => { for (const n of KEYS) w[n] += ((m[n] ?? REST[n]) - w[n]) * k; }; this.t += dt; Object.assign(w, REST); const alive = f.alive, harm = 1 - Math.min(1, f.blood) + f.vit.shock; if (harm > this.hurt + 0.04) this.flinch((harm - this.hurt) * 2); this.hurt = harm;
     if (this.mood) set(MOODS[this.mood] ?? {}); else if (!alive) set(MOODS.dead); else if (f.vit.wits < 0.15 || (f.phase === 'down' && f.vit.wits < 0.5)) set(MOODS.out);
     else {
-      set(MOODS.stern, 0.8); const tired = Math.max(0, 0.5 - f.stamina) * 2; if (tired > 0) { set(MOODS.spent, Math.min(0.85, tired)); w.jaw += 0.14 * tired * Math.sin(this.t * 7.5); }
+      set(MOODS.stern, 0.95); const tired = Math.max(0, 0.5 - f.stamina) * 2; if (tired > 0) { set(MOODS.spent, Math.min(0.85, tired)); w.jaw += 0.14 * tired * Math.sin(this.t * 7.5); }
       if (f.phase === 'windup') set(MOODS.strain, 0.55); if (f.phase === 'release' || f.phase === 'kick' || f.phase === 'shove' || f.phase === 'finish') { if (this.yell <= 0) this.yell = Math.random() < 0.45 ? 1 : 0.5; set(this.yell > 0.7 ? MOODS.shout : MOODS.strain); } else this.yell = 0;
       if (f.phase === 'yield') set(MOODS.fear); if (f.phase === 'down') set(MOODS.pain, 0.6); if (this.ache > 0) { set(MOODS.pain, Math.min(1, this.ache)); this.ache -= dt * 0.9; }
       // Eyes jump from the blade to the hands to the face, and shut for a moment now and then.
@@ -100,10 +100,10 @@ const v = new THREE.Vector3(), o = new THREE.Vector3(), q = new THREE.Quaternion
 /** Place the small bones of a face on a head. `put` takes a bone's name and its place in the world. */
 export function pose(m: Mien, head: { p: THREE.Vector3; q: THREE.Quaternion }, at: Record<string, THREE.Vector3>, headY: number, put: (n: string, p: THREE.Vector3, q: THREE.Quaternion) => void) {
   const set = (n: string, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { o.copy(at[n]); v.set(o.x + x, o.y + y - headY, o.z + z).applyQuaternion(head.q).add(head.p); q.setFromEuler(e.set(rx, ry, rz)).premultiply(head.q); put(n, v, q); };
-  const j = Math.max(0, m.jaw), drop = 0.0075 * j; set('jaw', 0, -0.002 * j, -0.004 * j, 0.034 - 0.40 * j); set('lipU', 0, 0.0040 * m.sneer + 0.0012 * j, -0.0006 * m.sneer); set('frown', 0, -0.0034 * m.frown + 0.0020 * m.pain, -0.0016 * m.frown);
+  const j = Math.max(0, m.jaw), drop = 0.0075 * j; set('jaw', 0, -0.002 * j, -0.004 * j, 0.034 - 0.40 * j); set('lipU', 0, 0.0040 * m.sneer + 0.0012 * j, -0.0006 * m.sneer); set('frown', 0, -0.0046 * m.frown + 0.0020 * m.pain, -0.0024 * m.frown);
   for (const s of [1, -1]) {
     const S = s > 0 ? 'R' : 'L'; set('corn' + S, s * (0.0052 * m.wide - 0.0035 * j * (1 - m.wide)), 0.0054 * m.up - drop, 0.0040 * m.wide); set('cheek' + S, s * 0.0010 * m.cheek, 0.0042 * m.cheek, -0.0018 * m.cheek);
-    set('brow' + S, -s * 0.0026 * m.frown, 0.0060 * m.brow - 0.0040 * m.frown * (1 - m.pain), -0.0008 * m.frown, 0, 0, -s * 0.20 * (m.pain - 0.6 * m.frown * (1 - m.pain)));
-    set('lid' + S, 0, 0, 0.0002, -0.70 * Math.max(-0.3, m.shut) - 0.10 * m.squint * (1 - m.shut) + 0.35 * m.gy); set('low' + S, 0, 0, 0.0002, 0.07 * m.shut + 0.14 * m.squint); set('eye' + S, 0, 0, 0, m.gy, m.gx - s * 0.02);
+    set('brow' + S, -s * 0.0026 * m.frown, 0.0060 * m.brow - 0.0046 * m.frown * (1 - m.pain), -0.0014 * m.frown, 0, 0, -s * 0.27 * (m.pain - 0.6 * m.frown * (1 - m.pain)));
+    set('lid' + S, 0, 0, 0.0002, -0.70 * Math.max(-0.3, m.shut) - 0.20 * m.squint * (1 - m.shut) + 0.35 * m.gy); set('low' + S, 0, 0, 0.0002, 0.07 * m.shut + 0.20 * m.squint); set('eye' + S, 0, 0, 0, m.gy, m.gx - s * 0.02);
   }
 }

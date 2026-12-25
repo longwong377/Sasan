@@ -124,6 +124,8 @@ export class Skeleton {
     twoBone(hip, to, DIM.thigh, DIM.shin, sole.knee, true, q1, q2); L.th.q.copy(T.q).slerp(q1, e); L.sh.q.copy(H.q).slerp(q2, e); t1.set(0, -DIM.thigh, 0).applyQuaternion(L.th.q); L.th.p.copy(hip).addScaledVector(t1, 0.5); const knee = t1.add(hip); t2.set(0, -DIM.shin, 0).applyQuaternion(L.sh.q); L.sh.p.copy(knee).addScaledVector(t2, 0.5); knee.add(t2);
     L.ft.q.copy(F.q).slerp(sole.q, e); t2.set(0, 0.04 - DIM.ankleY, -0.06).applyQuaternion(L.ft.q); L.ft.p.copy(knee).add(t2); x[tn] = rest[tn] = L.th; x[sn] = rest[sn] = L.sh; x[fn] = rest[fn] = L.ft; this.put(tn, L.th.p, L.th.q); this.put(sn, L.sh.p, L.sh.q); this.put(fn, L.ft.p, L.ft.q);
   }
+  /** The middle of a closed fist. */
+  fist(S: string, out: THREE.Vector3) { return out.set(0, -0.075, 0).applyMatrix4(this.bones[this.ix['hand' + S]].matrixWorld); }
   private arm(s: number, S: string, F: Xf, hand: (right: boolean, fore: Xf, out: THREE.Quaternion) => boolean) {
     // Hand: as the held thing wants it, within what a wrist can do; the forearm shares the twist.
     q2.copy(F.q);
@@ -246,8 +248,10 @@ export class Figure {
   private sort() { for (const p of this.pieces.values()) p.parts = {}; for (const r of this.f.rig.list) { const p = this.pieces.get(r.chunk); if (p) p.parts[r.part!] = r; } }
   get head() { return this.pieces.get(0)!; }
 
+  /** Where the reins run to: the hand that has no weapon in it, unless it has gone to help with a lance, or a bow. */
+  rein(out: THREE.Vector3) { const f = this.f, d = f.weapon?.def; return f.able && !(d?.couch && !f.shield) && !(d?.bow && f.phase === 'windup') && f.vit.wits > 0.2 && this.xf ? this.head.body.fist(f.side > 0 ? 'L' : 'R', out) : null; }
   sync(alpha: number, dt: number) {
-    if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b ? 1 : 0.35;
+    if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b || this.f.mount ? 1 : 0.35;
     for (const p of this.pieces.values()) {
       let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
       p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face, p.id === 0 && this.f.able ? this.f.feet : undefined);

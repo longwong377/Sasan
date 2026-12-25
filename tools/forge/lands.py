@@ -314,7 +314,9 @@ def bridge():
     x = np.linspace(-150, 150, 30); zz = np.linspace(70, -70, 24); X, Z = np.meshgrid(x, zz); b.sheet('water', np.stack([X, X * 0 - 7.2, Z], -1), np.stack([X, Z], -1), dens=.1); g = np.random.default_rng(6)
     for q in (-1, 1):
         X, D = np.meshgrid(np.linspace(-150, 150, 60), np.linspace(0, 1, 9)); Z = q * (33 + D * 110 + 3 * n2(X, X * 0, .04, 3, 2 + q)); Y = -9.5 + 9.4 * np.clip(D * 9, 0, 1) ** .7 + 2.5 * np.clip(D - .1, 0, 1) * (1 + n2(X, Z, .03, 3, 7)); b.sheet('steppe2', np.stack([X, Y, Z], -1), np.stack([X, -Z], -1), flip=q < 0, smooth=60., dens=.12)
-        for i in range(15): px = g.uniform(8, 80) * g.choice([-1, 1]); pz = q * g.uniform(40, 70); palm(b, px, pz, g.uniform(6, 10), i + 20 * (q + 2), -.4)
+        for i in range(15): px = g.uniform(8, 80) * g.choice([-1, 1]); pz = q * g.uniform(50, 80); palm(b, px, pz, g.uniform(7, 11), i + 20 * (q + 2), -.35); [bush(b, px + g.normal(0, 1.6), pz - q * g.uniform(0, 2.5), g.uniform(1.1, 2.0), g.uniform(1.2, 2.2), int(g.integers(1 << 30)), -.4, False, 60) for _ in range(3)]
+        # the water's edge: cane in broken stands, the dark line that says where the river stops
+        for i in range(44): px = g.choice([-1, 1]) * (9 + 100 * g.random() ** 1.3); reeds(b, px, q * (40.5 + g.normal(0, 1.2)), g.uniform(1.4, 3.2), 13, g.uniform(2.4, 4.0), int(g.integers(1 << 30)), -1.6)
     b.fires = [(s * 3.1, .92, q * 28.7, .7) for s in (-1, 1) for q in (-1, 1)]; return b
 
 def garden():
@@ -378,12 +380,12 @@ def shrub(b, x, z, rx, h, seed=1, rz=None, y=0., flower=None, n=None):
     if flower is not None:
         for i in range(n // 3): a = g.uniform(0, 6.283); e = np.arcsin(g.random() ** .7); d = A(np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)); v = g.uniform(.85, 1.); card(A(x, y, z) + A(d[0] * rx, d[1] * h * .9 + .08, d[2] * rz) * 1.03, d, g.uniform(.13, .20), .5, (v, 0., v * flower))
     b.cards.append((np.array(P), np.array(N), np.array(U, float), np.array(S, float)))
-def bush(b, x, z, r=.45, h=.5, seed=1, y=0., dry=True, n=84):
+def bush(b, x, z, r=.45, h=.5, seed=1, y=0., dry=True, n=150):
     """Camel-thorn and wormwood: a low tangle of grey sprays."""
     g = np.random.default_rng(seed); P, N, U, S = [], [], [], []
     for i in range(n):
-        a = g.uniform(0, 6.283); q = np.sqrt(g.random()); d = A(np.sin(a), 0, np.cos(a)); c = A(x, y + h * (.10 + .75 * g.random() * (1 - .5 * q)), z) + d * r * q * .8; up = A(0, 1, 0) + d * (.35 + .8 * q) + g.normal(0, .12, 3); up /= np.linalg.norm(up); tw = g.uniform(0, 3.14); u = A(np.cos(tw), 0, -np.sin(tw)); s = g.uniform(.20, .40) * h; q_ = g.uniform(.40, .65); k = g.integers(0, 2)
-        Q = [c - u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ + up * s * .7, c - u * s * .5 * q_ + up * s * .7]; P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [A(0, .9, 0) + d * .4] * 6; U += [(k / 4, 0), (k / 4 + .25, 0), (k / 4 + .25, 1), (k / 4, 0), (k / 4 + .25, 1), (k / 4, 1)]; v = g.uniform(.72, 1.); S += [(v, v, .2 * v if dry else v)] * 6
+        a = g.uniform(0, 6.283); q = np.sqrt(g.random()); d = A(np.sin(a), 0, np.cos(a)); c = A(x, y + h * (.10 + .75 * g.random() * (1 - .5 * q)), z) + d * r * q * .8; up = A(0, 1, 0) + d * (.35 + .8 * q) + g.normal(0, .12, 3); up /= np.linalg.norm(up); tw = g.uniform(0, 3.14); u = A(np.cos(tw), 0, -np.sin(tw)); s = g.uniform(.13, .27) * h; q_ = g.uniform(.40, .65); k = g.integers(0, 2)
+        Q = [c - u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ - up * s * .45, c + u * s * .5 * q_ + up * s * .7, c - u * s * .5 * q_ + up * s * .7]; P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [A(0, .75, 0) + d * (.25 + .7 * q)] * 6; U += [(k / 4, 0), (k / 4 + .25, 0), (k / 4 + .25, 1), (k / 4, 0), (k / 4 + .25, 1), (k / 4, 1)]; v = g.uniform(.72, 1.); S += [(v, v, .2 * v if dry else v)] * 6
     b.cards.append((np.array(P), np.array(N), np.array(U), np.array(S)))
 def bushes(b, g, n, R0, R1, at=lambda x, z: 0., dry=True, size=(.25, .55)):
     for i in range(n): t = g.uniform(0, 6.283); R = g.uniform(R0, R1); x, z = R * np.sin(t), R * np.cos(t); h = g.uniform(*size); bush(b, x, z, h * g.uniform(.8, 1.3), h, int(g.integers(1 << 30)), at(x, z) - .03, dry)
