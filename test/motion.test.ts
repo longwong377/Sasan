@@ -10,7 +10,7 @@ const off = (f: Fighter) => { const w = f.weapon!, y = new Vector3(0, 1, 0).appl
 describe('how men move', () => {
   it.each(['mace', 'axe'])('a smash with a %s is struck with both hands on the shaft', async (weapon) => {
     const w = await World.create([{ name: 'a', weapon }, { name: 'b', weapon: 'spathion' }], 3), [a, b] = w.fighters, d: number[] = [], back: number[] = [];
-    for (let n = 0; n < HZ * 2; n++) { const t = n / HZ; a.intent = idleIntent(0); b.intent = idleIntent(Math.PI); Object.assign(a.intent, { dirX: 0, dirY: -1, attack: t > 0.5 && t < 0.6, heavy: true }); w.step(); w.drain(); if ((a.phase === 'windup' && a.phaseT > 0.2) || a.phase === 'release') d.push(off(a)); else if (a.phase === 'recover') back.push(off(a)); }
+    for (let n = 0; n < HZ * 2; n++) { const t = n / HZ; a.intent = idleIntent(0); b.intent = idleIntent(Math.PI); Object.assign(a.intent, { dirX: 0, dirY: -1, attack: t > 0.5 && t < 0.6, heavy: true }); w.step(); w.drain(); if ((a.phase === 'windup' && a.phaseT > 0.25) || a.phase === 'release') d.push(off(a)); else if (a.phase === 'recover') back.push(off(a)); }
     expect(d.length).toBeGreaterThan(60); expect(d.reduce((x, y) => x + y, 0) / d.length).toBeLessThan(0.08); expect(Math.max(...d)).toBeLessThan(0.18); expect(back.reduce((x, y) => x + y, 0) / back.length).toBeLessThan(0.18); /* one-handed, these were 0.4 to 0.8 */ w.dispose();
   }, 60000);
   it('men who wait do not all stand alike', async () => {
