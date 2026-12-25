@@ -31,6 +31,7 @@ function wary(f: Fighter, i: Intent, w: World, b: Battle | null) {
     if (w.fires.at(f.pos.x, f.pos.z, 2.4)) { push(Math.sign(f.pos.x) || 1, 1); i.run = true; return i; }
     if (danger && foeD > 2.6 && held > 2 && f.pos.z < front - 0.3 && b.goal.kind !== 'chief') { push(0, foeD < 5 ? 0.8 : 0.2); i.run = false; }
     else if (b.goal.kind === 'reach' && foeD > 3.5) { push(0, -1); }
+    if (b.aim?.at && (foeD > 3.2 || b.goal.kind === 'retire')) { const t = b.aim.at, dx = t.x + (b.aim.cart ? 2.2 : 0) - f.pos.x, dz = t.z + (b.goal.kind === 'retire' ? 2 : 0) - f.pos.z, d = Math.hypot(dx, dz), k = d < 0.9 ? 0 : Math.min(1, d) / d; push(dx * k, dz * k); i.run = d > 7 && foeD > 8; if (b.goal.kind === 'retire') { i.attack = i.thrust = false; } }
     if (foeD < 4.5 && !i.attack && !i.thrust && !i.guard && f.phase === 'ready') { i.guard = true; i.guardX = 0; i.guardY = 0; }
     i.tend = f.linen > 0 && f.vit.leaks.reduce((a, l) => a + l.rate, 0) > 0.004 && f.blood < 0.93; if (i.tend) { i.guard = i.attack = i.thrust = false; if (foeD < 3) { push(0, 1); i.guard = true; i.tend = false; } }
     if (w.bound.drop && Math.abs(f.pos.x) > w.bound.x - 1.3) push(-Math.sign(f.pos.x), 0);

@@ -11,8 +11,8 @@ import models from '../public/assets/p_kit.json';
 describe('scenes that are walked through', () => {
   it('stand on ground that is there, with somebody to give every answer to', () => {
     for (const [id, q] of Object.entries(STAGES)) for (const page of [id, ...(q.also ?? [])]) {
-      const t = TALES.find((k) => k.id === page)!; expect(t, page).toBeTruthy(); expect(stageOf(page)).toBe(id); const g = groundOf(q.place); expect(Math.abs(q.at[0])).toBeLessThan(g.x); expect(Math.abs(q.at[1])).toBeLessThan(g.z);
-      for (const p of q.cast) { expect(Math.abs(p.x), page).toBeLessThan(g.x); expect(Math.abs(p.z), page).toBeLessThan(g.z); }
+      const t = TALES.find((k) => k.id === page)!; expect(t, page).toBeTruthy(); expect(stageOf(page)).toBe(id); const g = groundOf(q.ground ?? q.place); expect(Math.abs(q.at[0])).toBeLessThan(g.x); expect(Math.abs(q.at[1])).toBeLessThan(g.z);
+      for (const p of q.cast) { expect(Math.abs(p.x), page).toBeLessThan(g.x); /* a king sits above the floor, where nobody walks, and is spoken to from below */ if (p.up) expect(Math.abs(p.z) - (p.from ?? 0), page).toBeLessThan(g.z); else expect(Math.abs(p.z), page).toBeLessThan(g.z); }
       t.picks.forEach((_, k) => { const a = q.give?.[page]?.[k] ?? q.voice ?? 0; if (typeof a === 'number') expect(q.cast[a], page).toBeTruthy(); else { expect(Math.abs(a[0])).toBeLessThan(g.x); expect(Math.abs(a[1])).toBeLessThan(g.z); } });
       for (const p of q.props ?? []) expect((models as any).meta.models[p[0]], p[0]).toBeTruthy(); expect(SCENES.some((k) => k.id === page)).toBe(false);
     }

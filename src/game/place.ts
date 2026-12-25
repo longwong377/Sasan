@@ -99,10 +99,12 @@ export class Place {
     to.forEach((u, i) => { const o = this.order[i]; if (!o) { u.value.set(0, -50, 0, 0); return; } const [x, y, z, s] = o.f, q = x * 3.1 + z; u.value.set(x + 0.05 * Math.sin(t * 5.3 + q), y + s * 0.75, z, s * s * 5.5 * (1 + 0.16 * Math.sin(t * 11.3 + q) * Math.sin(t * 4.1 + q * 2) + 0.10 * Math.sin(t * 23.7 + q))); });
   }
   private falls!: Fall; private extra: THREE.Group | null = null; private glows: THREE.PointLight[] = [];
+  /** The same goods, not yet put anywhere: something that will move. */
+  goods(list: Prop[], g: GroundMap) { return lay(list, this.falls, this.look.wide || this.id === 'garden' || this.id === 'yard' ? 205 : 64, g); }
   /** What stands here for the length of one scene, and the fires that burn in it. */
-  async stand(list: Prop[] | null, fires: [number, number, number, number][] = [], g?: GroundMap) {
+  async stand(list: Prop[] | null, fires: [number, number, number, number][] = [], g?: GroundMap, night = false) {
     if (this.extra) { this.extra.removeFromParent(); this.extra.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); this.extra = null; this.glows = []; } if (!list || !g) return;
-    const G = (this.extra = new THREE.Group()); if (list.length) G.add(...await lay(list, this.falls, this.look.wide || this.id === 'garden' || this.id === 'yard' ? 205 : 120, g));
+    const G = (this.extra = new THREE.Group()); if (list.length) G.add(...await lay(list, this.falls, this.look.wide || this.id === 'garden' || this.id === 'yard' ? (night ? 130 : 205) : 64, g));
     if (fires.length) { const f = this.flames(fires); f.removeFromParent(); G.add(f); for (const [x, y, z, s] of fires) { const l = new THREE.PointLight(0xffa04a, 9 * s, 7, 2); l.position.set(x, y + 0.75, z); l.userData.power = 9 * s; this.glows.push(l); G.add(l);
       /* the ground round a fire is lit by it */ const m = new THREE.MeshBasicNodeMaterial(), r: any = (uv() as any).sub(0.5).length().mul(2); m.colorNode = vec3(1, 0.42, 0.12).mul(pow(r.oneMinus().max(0), 2.2)).mul(this.flick).mul(0.20); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending; const d = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), m); d.position.set(x, 0.045, z); d.renderOrder = 2; G.add(d); } } this.group.add(G);
   }

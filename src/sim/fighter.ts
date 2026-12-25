@@ -24,7 +24,7 @@ const STANCES: Record<string, Stance> = {
 /** What a blow does to the body that takes it, for the moment that it does it. */
 interface Flinch { part: PartName; x: number; z: number; k: number; t: number; dur: number }
 /** What somebody does who is not fighting. */
-export type Mien = 'stand' | 'talk' | 'offer' | 'fold' | 'belt' | 'squat' | 'bow' | 'kneel';
+export type Mien = 'stand' | 'talk' | 'offer' | 'fold' | 'belt' | 'squat' | 'sit' | 'bow' | 'kneel';
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
@@ -226,6 +226,7 @@ export class Fighter {
       else if (m.act === 'fold') to.set(s * 0.045, 0.99 + (lead ? 0.035 : 0), -0.215);
       else if (m.act === 'belt') to.set(s * 0.15, 1.03, -0.17);
       else if (m.act === 'squat') to.set(s * 0.17, lead ? 1.06 + 0.02 * Math.sin(t * 1.7) : 0.92, lead ? -0.42 : -0.3);
+      else if (m.act === 'sit') to.set(s * (lead && m.k > 0.5 ? 0.2 : 0.18), 0.99 + (lead ? 0.05 * Math.max(0, Math.sin(t * 0.5)) : 0), -0.36);
       else if (m.act === 'bow') to.set(lead ? s * -0.04 : s * 0.25, lead ? 1.24 : 0.86, lead ? -0.19 : -0.06);
       else if (m.act === 'kneel') to.set(s * 0.13, 0.86, -0.27);
     }
@@ -737,7 +738,7 @@ export class Fighter {
     { const sore = this.legDamage(true) - this.legDamage(false), to = Math.abs(sore) > 0.15 ? -Math.sign(sore) : clamp(3 * (Math.sin(this.time * (0.36 + 0.1 * own.slow) + this.id * 1.9) + 0.35 * own.fav), -1, 1); this.rests += clamp(to * idling - this.rests, -1.6 * dt, 1.6 * dt); }
     const badR = Math.min(1, this.legDamage(true)), badL = Math.min(1, this.legDamage(false)), limp = badR > badL ? badR * (this.feet[1].t < 1 ? 1 : 0.35) : badL * (this.feet[0].t < 1 ? 1 : 0.35);
     const stride = tmp4.set(this.feet[0].pos.x - this.feet[1].pos.x, 0, this.feet[0].pos.z - this.feet[1].pos.z), sw = clamp(stride.x * -Math.sin(this.heading) + stride.z * -Math.cos(this.heading), -0.9, 0.9) * (1 - still);
-    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - (this.mien?.act === 'squat' ? 0.42 * smooth(0, 1, this.mien.k) : 0) - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.035 + 0.75 * st.sink + 0.05 * Math.max(0, this.dir.y) : (st.sink * (1 + 0.42 * own.deep) + 0.02 * spent) * taut) + 0.016 * idling - 0.03 * (1 - this.stamina)
+    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - (this.mien?.act === 'squat' ? 0.42 * smooth(0, 1, this.mien.k) : this.mien?.act === 'sit' ? 0.40 * smooth(0, 1, this.mien.k) : 0) - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.035 + 0.75 * st.sink + 0.05 * Math.max(0, this.dir.y) : (st.sink * (1 + 0.42 * own.deep) + 0.02 * spent) * taut) + 0.016 * idling - 0.03 * (1 - this.stamina)
       - jolt * (legHit ? 0.27 : /chest|pelvis/.test(on) ? 0.1 : 0.04) - (rising ? (this.supine ? 0.32 * (1 - smooth(0.28, 0.6, up)) : 0.2 * (1 - smooth(0.05, 0.3, up))) : 0) + 0.014 * st.bob * Math.sin(this.time * (this.style.manner === 'dancer' ? 9 : 2.6)) * (this.phase === 'ready' && !this.guarding ? 1 : 0);
     if (kneel > 0.4) height = Math.max(height, 0.55); yawQuat(this.heading, this.frameQ);
 
@@ -836,7 +837,7 @@ export class Fighter {
     if (this.pacing >= 0) lean += 0.2;
     const past = this.gloat; if (past > 0) { const a = this.after; nod += past * 0.55 * smooth(0, 0.35, a) * (1 - smooth(1.5, 2.1, a)); lean += past * (0.13 * (1 - smooth(1.2, 2, a)) - 0.07 * smooth(1.9, 2.4, a) * (1 - smooth(2.7, 3.3, a))); twist -= past * 0.3 * this.side * smooth(0.7, 0.95, a) * (1 - smooth(1.1, 1.7, a)); }
     if (this.phase === 'pickup') lean = 0.8 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI);
-    if (this.mien) { const k = smooth(0, 1, this.mien.k), a = this.mien.act; lean = a === 'bow' ? 0.02 + 0.62 * k : a === 'squat' ? 0.24 * k : 0.02; nod += a === 'bow' ? 0.3 * k : a === 'squat' ? 0.12 : a === 'talk' ? 0.05 * Math.sin(this.time * 2.9) * Math.sin(this.time * 1.1) : 0; twist *= 0.3; }
+    if (this.mien) { const k = smooth(0, 1, this.mien.k), a = this.mien.act; lean = a === 'bow' ? 0.02 + 0.62 * k : a === 'squat' ? 0.24 * k : a === 'sit' ? -0.04 * k : 0.02; nod += a === 'bow' ? 0.3 * k : a === 'squat' ? 0.12 : a === 'talk' ? 0.05 * Math.sin(this.time * 2.9) * Math.sin(this.time * 1.1) : 0; twist *= 0.3; }
     lean += 0.1 * (1 - smooth(0, 0.5, this.stamina)) + (0.02 + 0.035 * spent) * Math.sin(this.breath * 2) + 0.3 * this.crouch * (1 - kneel) - 0.42 * this.leanZ + 0.25 * smooth(0, 0.22, this.landT);
     roll -= 0.5 * this.leanX; if (this.vit.spilled) lean += 0.18; lean += 0.3 * this.stoop * (this.phase === 'release' ? 0.4 : 1); nod += 0.15 * this.stoop + (this.phase === 'ready' ? 0.16 * spent : 0); roll -= 0.055 * this.rests; roll += (badR > badL ? 0.13 * badR : -0.13 * badL) * (1 - kneel) + 0.08 * this.stoop * (this.id % 2 ? 1 : -1);
     if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + this.ride().lean + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
@@ -914,7 +915,7 @@ export class Fighter {
       const lame = this.legDamage(k === 0) >= 1 || (this.phase === 'yield' && k === 0) || this.sinkT > 0 || (this.rise >= 0 && !this.supine && this.rise < (k === 0 ? 0.6 : 0.3));
       // The sword-side foot leads; the other braces behind.
       const st = this.stance, going = this.phase === 'release' && !this.weapon?.def.bow && !this.lameLegs, own = this.own, at = 1 - this.taut, nar = (0.35 + 0.3 * own.long) * at + (1 + 0.16 * own.long) * this.taut, face = this.phase === 'ready' && at > 0.7 && !this.guarding ? this.fore * own.fav : this.fore, front = going ? 0.44 : this.phase === 'windup' ? st.step : this.phase === 'recover' ? 0.34 : st.step * nar, lead = (s === face ? -front : going ? 0.3 : st.back * nar) * (going ? 1 - 0.4 * Math.min(1, speed / 5) : 1 - Math.min(1, speed / 2.4) * (0.45 + 0.55 * smooth(1.4, 2.4, speed)));
-      tmp1.set(s * (0.115 + 0.055 * this.taut + (going ? 0 : 0.028 * own.broad)), 0, kneel && lame ? 0.36 : kneel ? -0.2 : lead).applyQuaternion(this.frameQ);
+      tmp1.set(s * (0.115 + 0.055 * this.taut + (going ? 0 : 0.028 * own.broad)), 0, kneel && lame ? 0.36 : kneel ? -0.2 : this.mien?.act === 'sit' ? -0.4 * this.mien.k : lead).applyQuaternion(this.frameQ);
       tmp4.copy(this.shift).applyQuaternion(this.frameQ); tmp1.x += pel.p.x + pel.v.x * 0.145 - tmp4.x; tmp1.z += pel.p.z + pel.v.z * 0.145 - tmp4.z; tmp1.y = 0;
       for (const m of this.mess) { const dx = tmp1.x - m.x, dz = tmp1.z - m.z, l = Math.hypot(dx, dz) || 0.01; if (l < 0.3) { tmp1.x += (dx / l) * (0.3 - l); tmp1.z += (dz / l) * (0.3 - l); } }
       const off = Math.hypot(tmp1.x - f.pos.x, tmp1.z - f.pos.z), turn = Math.max(0, Math.abs(wrap(this.heading - f.yaw)) - (s === face ? 0 : 0.2));

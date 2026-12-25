@@ -216,7 +216,7 @@ export class Figure {
   without(bone: number) { const p = owners[bone]?.[0]?.[0]; return !!p && !this.head.parts[p]; }
   /** Dress another man in the same clothes: clean, whole, and ready to be seen. */
   reuse(f: Fighter) {
-    this.f = f; this.stain.clear(); this.trickles.length = 0; this.lost = new WeakMap(); for (const [id, p] of this.pieces) if (id) { p.group.removeFromParent(); this.pieces.delete(id); }
+    this.f = f; this.lift = 0; this.stain.clear(); this.trickles.length = 0; this.lost = new WeakMap(); for (const [id, p] of this.pieces) if (id) { p.group.removeFromParent(); this.pieces.delete(id); }
     const main = this.head; for (const l of [...main.layers]) { const g = this.whole.get(l.id); if (!g) { l.mesh.removeFromParent(); main.layers.splice(main.layers.indexOf(l), 1); continue; } l.mesh.geometry = g; l.mesh.visible = true; } for (const g of this.own) g.dispose(); this.own.clear(); main.body.hem.fresh = true; for (const s of this.sheets) s.net.fresh = true; this.sort();
   }
   readonly face = new Face(); readonly nature: Nature; private shaped: THREE.BufferGeometry[] = [];
@@ -259,7 +259,7 @@ export class Figure {
     const under = this.f.mount?.body; if (under) this.lerp(under, alpha, this.hx);
     for (const p of this.pieces.values()) {
       p.body.steed = under && p.id === 0 ? this.hx : null; p.body.care = this.care; let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
-      p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face, p.id === 0 && this.f.able ? this.f.feet : undefined);
+      p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face, p.id === 0 && this.f.able && !this.lift ? this.f.feet : undefined);
     }
     this.stream(dt); if (dt > 0) { this.run(dt); this.soak(dt); } this.stain.flush(dt);
   }
@@ -280,7 +280,8 @@ export class Figure {
       s.net.under = top || X.pelvis.p.y < 0.62 ? null : this.head.body.hem; s.net.lee = this.f.mount ? (top ? 0.4 : 0.16) : top ? 1 : 0.7; s.net.over = 0.014 + (this.head.body.hem.stuff.off ?? 0) * 1.6; s.run(X[s.cut.on(0)], dt, go, this.care);
     }
   }
-  private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }
+  /** He sits or stands this much above the ground on which the engine keeps him: a throne, a step. */ lift = 0;
+  private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.p.y += this.lift; o.q.slerpQuaternions(r.prevQ, r.q, a); }
   private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>; private here = {} as Record<PartName, boolean>;
   private seen: Provider = (n) => (this.here[n] ? this.xf[n] : null);
   private wx: Xf = { p: new V(), q: new Q() }; private bx: Xf = { p: new V(), q: new Q() };

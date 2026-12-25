@@ -18,7 +18,7 @@ export class Eye {
   /** A blow is felt in the picture the way it was going. */
   push(d: { x: number; z: number }, k: number) { k *= this.steady; const l = Math.hypot(d.x, d.z) || 1; this.kickV.x += (d.x / l) * k * 2.1; this.kickV.z += (d.z / l) * k * 2.1; this.kickV.y -= k * 0.5; const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.tiltV += ((d.x * c - d.z * s) / l) * k * 0.55; }
   onJolt = (_: number) => {}; jolt(k: number) { this.shake = Math.max(this.shake, k * this.steady); this.onJolt(k); }
-  reset(yaw = 0) { this.yaw = yaw; this.g0 = null; this.cine = this.come = null; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
+  reset(yaw = 0) { this.yaw = yaw; this.g0 = null; this.cine = this.come = null; this.close = this.beside = 0; this.shake = this.pressed = this.hid = this.tilt = this.tiltV = 0; this.kicked.set(0, 0, 0); this.kickV.set(0, 0, 0); this.battle = null; this.solid.length = 0; }
   /** Step round to the side to watch a killing move. */
   /** Back to the player's own shoulder. */
   drop() { this.cine = null; }
@@ -87,6 +87,22 @@ export class Eye {
     this.want.copy(a.pos).addScaledVector(fw, -R * Math.cos(side)).addScaledVector(rt, R * Math.sin(side) + a.leanX * 0.2 + 1.25 * this.dodge); this.want.y = 1.84 + 0.06 * k + 0.26 * press + 0.38 * this.hid + duck - input.pitch * 0.9;
     const f = Math.min(3, d) * (0.62 - 0.1 * k) + 0.35; this.to.copy(a.pos).addScaledVector(fw, f).addScaledVector(rt, (0.16 + 0.12 * k) * this.hand); this.to.y = 1.14 + duck * 0.6 + input.pitch * 1.6; this.place(this.want, this.to, 15, dt, t, 50 + 5 * press); this.hold(a, dt, t, 50 + 5 * press);
   }
+  /** A scene that is walked through. On foot the hero keeps to one side of the picture; near somebody the eye comes up to his shoulder and looks the other man in the face; what is done between two men is seen from beside them both. */
+  private close = 0; private beside = 0;
+  scene(w: World, input: Input, who: Fighter | null, both: boolean, up: number, t: number, dt: number) {
+    const a = w.fighters[0]; this.gather(w, who ? [a, who] : [a]); this.yaw += Math.atan2(Math.sin(input.yaw - this.yaw), Math.cos(input.yaw - this.yaw)) * (1 - Math.exp(-14 * dt)); const hs = a.rig.parts.head?.p ?? a.pos, low = Math.min(0, hs.y - 1.6);
+    let k = 0; if (who) { const dx = who.pos.x - a.pos.x, dz = who.pos.z - a.pos.z, off = Math.abs(Math.atan2(Math.sin(Math.atan2(-dx, -dz) - this.yaw), Math.cos(Math.atan2(-dx, -dz) - this.yaw))), moving = Math.abs(a.intent.moveX) + Math.abs(a.intent.moveZ) > 0.2; k = off < 1.15 && (!moving || both) ? 1 : 0; }
+    this.close += (k - this.close) * (1 - Math.exp(-(k ? 2.6 : 5) * dt)); this.beside += ((both && k && !up ? 1 : 0) - this.beside) * (1 - Math.exp(-2.2 * dt)); const fw = this.fw.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = this.rt.set(-fw.z, 0, fw.x);
+    this.want.copy(a.pos).addScaledVector(fw, -2.75).addScaledVector(rt, 0.95); this.want.y = 1.72 + low * 0.6 - input.pitch * 0.9; this.to.copy(a.pos).addScaledVector(fw, 2.6).addScaledVector(rt, 0.8); this.to.y = 1.2 + low * 0.5 + input.pitch * 1.6; let fov = 48;
+    if (who && this.close > 0.01) {
+      const p = this.head.copy(who.rig.parts.head?.p ?? who.pos), dx = p.x - hs.x, dz = p.z - hs.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, sx = -uz, sz = ux, c = this.close * this.close * (3 - 2 * this.close), s = this.beside * this.beside * (3 - 2 * this.beside), m = this.bob, far = Math.max(0, d - 1.7); p.y += up;
+      // Over his right shoulder: his head and collar stand at the edge of the picture, and the other man fills it.
+      m.set(hs.x - ux * 1.3 + sx * 0.62, Math.max(1.05, hs.y + Math.min(0, p.y - hs.y) * 0.4 + 0.12), hs.z - uz * 1.3 + sz * 0.62); const cx = (hs.x + p.x) / 2, cz = (hs.z + p.z) / 2, R = 1.75 + 0.62 * d; m.lerp(this.kicked2.set(cx + sx * R, 1.3 + low * 0.2, cz + sz * R), s); this.want.lerp(m, c);
+      m.set(p.x - sx * 0.2, p.y - 0.13, p.z - sz * 0.2).lerp(this.kicked2.set(cx, (hs.y + p.y) / 2 - 0.34, cz), s); this.to.lerp(m, c); fov += (Math.max(19, 29 - 1.7 * far) + (6 - 1.2 * Math.min(4, far)) * s - fov) * c;
+    }
+    this.place(this.want, this.to, 9, dt, t, fov);
+  }
+  private kicked2 = new V(); private head = new V();
   /** What the middle of the picture rests on: a man, or the ground. */
   target(w: World) {
     const o = this.at, d = this.fw.subVectors(this.look, this.at).normalize(); let far = d.y < -0.01 ? Math.min(60, -o.y / d.y) : 60;

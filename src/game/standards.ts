@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Matte } from './skinlight';
 import { abs, attribute, dot, float, fract, max, min, mix, normalWorld, positionWorld, smoothstep, step, texture as tex, uv, vec2, vec3, varying } from 'three/tsl';
 import type { Battle, Squad } from '../sim/battle';
+import type { Aim } from '../sim/aims';
 import { texture } from './assets';
 import { Sheet, type Cut } from './drape';
 import { bent, facing, lift } from './materials';
@@ -85,12 +86,18 @@ export const PLANTED: Partial<Record<PlaceId, [Device, number, number, number][]
 /** All the standards of a place and a battle. */
 export class Standards {
   readonly group = new THREE.Group(); private planted: { s: Standard; x: number; z: number; yaw: number }[] = []; private borne: { s: Standard; q: Squad; man: Squad['men'][0] | null; x: number; z: number; new: boolean }[] = [];
-  constructor(plan: [Device, number, number, number][], battle: Battle | null) {
+  constructor(plan: [Device, number, number, number][], private battle: Battle | null) {
     for (const [d, x, z, yaw] of plan) { const s = new Standard(d); this.planted.push({ s, x, z, yaw }); this.group.add(s.group); }
     if (battle) { const big = [...battle.squads].filter((q) => q.size >= 5).sort((a, b) => b.size - a.size), pick = [0, 1].flatMap((t) => big.filter((q) => q.team === t).slice(0, 3)), kings = new Set<number>(); for (const q of pick) { let d = DEVICE[q.k.id] ?? 'house'; if (d === 'house' && !kings.has(q.team) && q.size >= 10) { d = 'royal'; kings.add(q.team); } if (battle.squads.some((o) => o.team !== q.team && DEVICE[o.k.id] === d) && q.team === 1 && (d === 'house' || d === 'royal')) d = 'rebel'; const s = new Standard(d); this.borne.push({ s, q, man: null, x: q.x, z: q.z, new: true }); this.group.add(s.group); } }
   }
+  /** Ground that is fought over: their colours come down as yours go up. */ private spots: { mine: Standard; his: Standard; k: number }[] = []; private about: Aim | null = null;
+  private ground(b: Battle, dt: number, care: (x: number, z: number) => number) {
+    if (b.aim !== this.about) { for (const p of this.spots) { p.mine.dispose(); p.his.dispose(); } this.spots = []; this.about = b.aim; if (b.aim?.goal.kind === 'take') for (const _ of b.aim.spots) { const foe = b.squads.find((q) => q.team === 1), d = DEVICE[foe?.k.id ?? 'rebel'] ?? 'rebel', p = { mine: new Standard('house'), his: new Standard(d === 'house' ? 'rebel' : d), k: 0 }; this.spots.push(p); this.group.add(p.mine.group, p.his.group); } }
+    b.aim?.spots.forEach((s, i) => { const p = this.spots[i]; if (!p) return; p.k += (s.k - p.k) * Math.min(1, dt * 2.5); p.his.put(dt, s.x, -LONG * 1.02 * Math.min(1, p.k * 1.7), s.z, 0.4 + i, care(s.x, s.z)); p.mine.put(dt, s.x + 0.12, -LONG * 1.02 * Math.min(1, Math.max(0, 1.7 - p.k * 1.7)), s.z, 0.4 + i, care(s.x, s.z)); p.his.group.visible = p.k < 0.62; p.mine.group.visible = p.k > 0.38; });
+  }
   sync(dt: number, eye: THREE.Vector3) {
     const care = (x: number, z: number) => (Math.hypot(x - eye.x, z - eye.z) < 16 ? 2 : 1);
+    if (this.battle) this.ground(this.battle, dt, care);
     for (const p of this.planted) p.s.put(dt, p.x, 0, p.z, p.yaw, care(p.x, p.z));
     for (const b of this.borne) {
       const q = b.q; b.s.group.visible = q.come; if (!q.come) continue; const fit = (m: Squad['men'][0] | null) => !!m && m.st !== 'down' && m.st !== 'gone' && !m.f;
@@ -99,5 +106,5 @@ export class Standards {
       b.s.put(dt, b.x, q.k.mount ? 0.95 : 0.35, b.z, m ? m.yaw : b.s.yaw, care(b.x, b.z), !m);
     }
   }
-  dispose() { for (const p of this.planted) p.s.dispose(); for (const b of this.borne) b.s.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const p of this.spots) { p.mine.dispose(); p.his.dispose(); } for (const p of this.planted) p.s.dispose(); for (const b of this.borne) b.s.dispose(); this.group.removeFromParent(); }
 }

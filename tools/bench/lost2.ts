@@ -1,6 +1,6 @@
 import { tale } from '/home/user/Sasan/src/game/scenes';
 const OLD = process.argv[2]?.split(',') ?? [];
-import { walk } from '/home/user/Sasan/tools/walk'; import * as G from '/home/user/Sasan/src/game/saga'; import { writeFileSync } from 'node:fs';
+import { walk } from '/home/user/Sasan/tools/walk'; import * as G from '/home/user/Sasan/src/game/saga'; 
 const m: Record<string, number> = {}; let n = 0, k = 0, alive = 0; for (let i = 1; i < 260; i++) { const old = i % 2 ? [] : ['madain', 'qadisiyya', 'nihavand', 'constantinople', 'boarguard'], { s, log } = walk(i, G.HOUSES[i % 3].id, old); k++; if (!s.flags.some((f) => /^lost:(qadisiyya|armath)/.test(f))) continue; n++; const l = log.filter((q) => q.act === 3); if (l.length > 4) alive++; for (const q of l) m[q.id] = (m[q.id] ?? 0) + 1; }
 console.log(k, 'lost the first day', n, alive); console.log(m);
 // forced: the first great day of the last war is always lost
