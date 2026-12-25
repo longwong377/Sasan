@@ -8,6 +8,7 @@ import { Measure } from '../sim/measure';
 import { makeRng } from '../sim/rng';
 import { idleIntent, type SimEvent } from '../sim/types';
 import { Watch } from './deeds';
+import { lessonOf } from '../sim/schools';
 import { boon } from './legends';
 import type { Eye } from './camera';
 import type { Hud } from './hud';
@@ -130,7 +131,7 @@ export class Match {
       case 'strip': sound.armour(e.pos, 1, true); line(describe(e, 0, this.name)); break;
       case 'turn': if (!this.demo) { hud.call(e.say, 3200); sound.horn(false); } break;
       case 'ward': { const f = w.fighters[e.who]; if (e.lucky) { sound.thud(f.pos, 1); eye.jolt(1.2); if (!this.demo) { this.slow(0.25, 0.6); hud.call('Not yet', 1800); hud.say({ tone: 'bad', text: 'That should have been the end', detail: `Nearly: ${e.cause}. Nobody is that lucky twice.` }); } break; } sound.blaze(f.pos); eye.jolt(1); this.slow(0.2, 0.5); if (!this.demo) { hud.call(e.who ? 'He will not die' : 'The fire does not burn you', 2200); hud.say({ tone: e.who ? 'bad' : 'good', text: e.who ? `${cap(this.name(e.who))} stands up again` : 'Siyavash’s fire', detail: `That should have been the end: ${e.cause}` }); } break; }
-      case 'boon': { if (e.who !== 0 || this.demo || (this.lent.get(e.id) ?? -9) > w.time - 5) break; this.lent.set(e.id, w.time); const b = boon(e.id); hud.say({ tone: 'good', text: b.name, detail: b.way ?? '' }); break; }
+      case 'boon': { if (e.who !== 0 || this.demo || (this.lent.get(e.id) ?? -99) > w.time - (lessonOf(e.id) ? 16 : 5)) break; this.lent.set(e.id, w.time); const l = lessonOf(e.id); if (l) { hud.say({ tone: 'good', text: l.name, detail: l.gives }); break; } const b = boon(e.id); hud.say({ tone: 'good', text: b.name, detail: b.way ?? '' }); break; }
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (e.who !== 0 && !this.demo && Math.random() < 0.10 + 0.2 * f.charge) sound.shout(f.pos, e.who, this.tongue(e.who), 0.9); else if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
       case 'escape': { hud.call(e.who === 0 ? 'You throw him off' : 'He throws you off', 1100); sound.effort(w.fighters[e.who].pos, e.who); sound.thud(w.fighters[e.foe].pos, 0.7); eye.drop(); break; }
       case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }

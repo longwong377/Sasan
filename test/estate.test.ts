@@ -6,7 +6,7 @@ import { WEAPONS } from '../src/sim/weapons';
 describe('the valley', () => {
   it('is built one thing after another, for harvests, until there is nothing left to build', () => {
     const l: Land = { barn: 1, built: [] }; expect(raise(l, 'well')).toBe(false); l.barn = 2; expect(raise(l, 'mill')).toBe(false); expect(raise(l, 'well')).toBe(true); expect(l).toEqual({ barn: 0, built: ['well'] });
-    l.barn = 999; for (let i = 0; ready(l).length; i++) { expect(i).toBeLessThan(60); expect(raise(l, ready(l)[0].id)).toBe(true); } expect(l.built).toHaveLength(PLOTS); expect(new Set(l.built).size).toBe(PLOTS); expect(PLOTS).toBe(25);
+    l.barn = 999; for (let i = 0; ready(l).length; i++) { expect(i).toBeLessThan(60); expect(raise(l, ready(l)[0].id)).toBe(true); } expect(l.built).toHaveLength(PLOTS); expect(new Set(l.built).size).toBe(PLOTS); expect(PLOTS).toBe(30);
   });
   it('takes many tellings to finish, and gives something after the first', () => {
     const cost = VALLEY.flatMap((f) => f.plots).reduce((a, p) => a + p.cost, 0), poor = newSaga(1), rich = newSaga(1); rich.act = 4; rich.fame = 400; rich.end = 'crown'; rich.flags = ['tide', 'won:a', 'won:b', 'won:c', 'won:d', 'won:e', 'won:f', 'won:g', 'won:h'];
