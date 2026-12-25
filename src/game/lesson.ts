@@ -24,10 +24,12 @@ export const STEPS: Step[] = [
   { title: 'The boot', text: (i) => `A man behind a good guard still has knees. Step close and press ${i.label('KeyF')}.`, need: 2, drill: 'guard', line: 0, heard: (e) => e.type === 'kick' && e.who === 0 && e.landed },
 ];
 const el = (t: string, c: string, ...x: (Node | string)[]) => { const e = document.createElement(t); e.className = c; e.append(...x); return e; };
+/** Seconds that a piece of advice stays up: long enough for twenty words. */
+export const READ = 6;
 /** In the first real fight of anybody's story: stop him, then cut him, then do the one after the other. Until he has been stopped twice he sees every cut coming, so it cannot be won by flailing.
  *  When he strikes, time thickens until the guard is where it should be. */
 export class Coach {
-  over = false; private at = 0; private n = 0; private note = ''; private stopped = -9; private shown = ''; private after = 0; private wary: Fighter | null = null; /** The man says his piece first. */ private lead = 2.6; private walked = 0; private px: number | null = null; private pz = 0;
+  over = false; private at = 0; private n = 0; private note = ''; private stopped = -9; private shown = ''; private key = ''; private age = 0; private after = 0; private wary: Fighter | null = null; /** The man says his piece first. */ private lead = 2.6; private walked = 0; private px: number | null = null; private pz = 0;
   constructor(private m: Match, private input: Input, private box: HTMLElement, private good: () => void, private end: () => void) { m.heard = (e) => this.hear(e); box.classList.add('coach'); this.guarded(true); }
   private guarded(on: boolean) { const m = this.m, i = m.world.fighters.findIndex((f) => f.team !== m.me.team), d = m.mind(i); if (d) d.keen = on; if (on && !this.wary && i > 0) { this.wary = m.world.fighters[i]; this.wary.gifts.skin *= 3; } else if (!on && this.wary) { this.wary.gifts.skin /= 3; this.wary = null; } }
   private step() { this.n++; this.note = ''; this.good(); if (this.n < WAY[this.at].need) return; this.n = 0; this.at++; if (this.at === 2) this.guarded(false); }
@@ -45,8 +47,9 @@ export class Coach {
     const coming = !!foe && foe.able && (foe.phase === 'windup' || foe.phase === 'release') && Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) < 2.6, want = coming && me.cover < 0.5 && me.able && me.phase !== 'release' ? (this.at === 1 ? (this.n ? 0.45 : 0.28) : 1) : 1; m.ease += (want - m.ease) * Math.min(1, dt * 14);
     if ((this.lead -= dt) > 0) { this.box.hidden = true; return; } this.box.hidden = false; if (this.at === 0) { const p = me.pos; if (this.px !== null) this.walked += Math.hypot(p.x - this.px, p.z - this.pz); this.px = p.x; this.pz = p.z; if (this.walked > 1.6) this.step(); }
     if (this.at >= WAY.length) { this.after += dt; if (this.after > 0.9) { this.close(); this.end(); } return; }
-    const s = WAY[this.at], text = s.text(this.input), key = [this.at, this.n, text, this.note].join('|'); if (key === this.shown) return; this.shown = key;
-    const pips = el('span', 'pips'); for (let i = 0; i < s.need; i++) pips.append(el('i', i < this.n ? 'on' : '')); this.box.replaceChildren(el('div', 'now', el('b', '', s.title), pips), el('p', '', text), el('p', 'hint', this.note), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`));
+    const s = WAY[this.at], text = s.text(this.input), key = [this.at, this.n, text, this.note].join('|'), fresh = key !== this.key; if (fresh) { this.key = key; this.age = 0; } else this.age += dt;
+    /* Read once, the words fold away to their heading; they come back if he is getting nowhere and nobody is swinging at him. */ if (this.age > READ + 9 && !coming) this.age = 0; const brief = this.age > READ, look = key + brief; if (look === this.shown) return; this.shown = look;
+    const pips = el('span', 'pips'); for (let i = 0; i < s.need; i++) pips.append(el('i', i < this.n ? 'on' : '')); this.box.replaceChildren(el('div', 'now', el('b', '', s.title), pips), el('p', '', text), el('p', 'hint', this.note), el('small', '', `${this.input.pad.live ? 'Back' : 'Backspace'} puts this away`)); if (brief) this.box.replaceChildren(this.box.firstChild!);
   }
 }
 const WAY: { title: string; need: number; text: (i: Input) => string }[] = [
@@ -68,16 +71,20 @@ const TIPS: Tip[] = [
   { id: 'aside', when: (me) => Object.values(me.wounds).filter((w) => (w ?? 0) > 0.12).length > 1 && !me.mount, title: 'You need not stop everything', text: (i) => `${i.label('ShiftLeft')} and a step to the side springs out of the way. ${i.label('KeyC')} ducks under a high cut.` },
   { id: 'lance', when: (me) => !!me.mount && !!me.weapon?.def.couch, title: 'The lance', text: (i) => `Get the horse to a gallop, hold ${of(i, 'cut')} well before you meet, and keep the point on him.` },
   { id: 'bow', when: (me) => !!me.weapon?.def.bow, title: 'The bow', text: (i) => `Hold ${of(i, 'cut')} until the string is back, aim a little above him if he is far, and let go. ${i.label('KeyZ')} draws your sword.` },
-  { id: 'heavy', when: (me) => !!me.foe && me.foe.able && me.foe.guarding && me.foe.shield !== null, title: 'A shield', text: (i) => `Cut low or at the side he does not cover, or break the boards. ${i.label('KeyF')} close in still works.` },
+  { id: 'heavy', when: (me) => !!me.foe && me.foe.able && me.foe.shield !== null && me.struck.has('S' + me.foe.id), title: 'A shield', text: (i) => `Come close and press ${i.label('KeyF')}: a boot goes under it. Or cut low, or at the side it does not cover. Boards break in the end.` },
 ];
+/** Somebody in reach is in the middle of a blow. */
+const pressed = (me: Fighter) => !!me.foe && me.foe.able && (me.foe.phase === 'windup' || me.foe.phase === 'release') && Math.hypot(me.foe.pos.x - me.pos.x, me.foe.pos.z - me.pos.z) < 3.2;
 export class Tips {
-  private now: Tip | null = null; private t = 0; private late = 0; private rest = 5; private seen: Set<string>;
+  private now: Tip | null = null; private t = 0; private late = 0; private rest = 5; private again = new Set<string>(); private seen: Set<string>;
   constructor(private m: Match, private input: Input, private box: HTMLElement, seen: string | null, private told: (l: string) => void, private good: () => void) { this.seen = new Set((seen ?? '').split(',')); }
   close() { if (this.now) { this.now = null; this.box.hidden = true; this.box.classList.remove('coach'); } }
   frame(dt: number) {
     const m = this.m, me = m.me; if (m.over || !me.able) { this.close(); return; } this.t += dt;
-    if (this.now) { this.late = this.now.past?.(me) ? this.late + dt : 0; if (this.late > 0.5) { this.seen.delete(this.now.id); this.close(); this.rest = 1.5; return; } if (this.t > 8 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 8) this.good(); this.close(); this.rest = 7; } return; }
-    if ((this.rest -= dt) > 0 || (me.foe && me.foe.phase === 'windup')) return; const tip = TIPS.find((q) => !this.seen.has(q.id) && q.when(me, m)); if (!tip) { this.rest = 0.3; return; }
+    if (this.now) { this.late = this.now.past?.(me) ? this.late + dt : 0; if (this.late > 0.5) { this.seen.delete(this.now.id); this.close(); this.rest = 1.5; return; }
+      /* A blow is on its way: eyes on the man, not on the words. What had not been read yet is said once more, later. */ if (this.t > 1.2 && pressed(me)) { if (this.t < READ * 0.6 && !this.again.has(this.now.id)) { this.again.add(this.now.id); this.seen.delete(this.now.id); } this.close(); this.rest = 5; return; }
+      const learnt = this.t > 2.5 && !!this.now.till?.(me); if (this.t > READ || learnt) { if (learnt) this.good(); this.close(); this.rest = 7; } return; }
+    if ((this.rest -= dt) > 0 || pressed(me)) return; const tip = TIPS.find((q) => !this.seen.has(q.id) && q.when(me, m)); if (!tip) { this.rest = 0.3; return; }
     this.now = tip; this.t = this.late = 0; this.seen.add(tip.id); this.told([...this.seen].filter(Boolean).join(',')); this.box.classList.add('coach'); this.box.hidden = false; this.box.replaceChildren(el('div', 'now', el('b', '', tip.title)), el('p', '', tip.text(this.input)));
   }
 }

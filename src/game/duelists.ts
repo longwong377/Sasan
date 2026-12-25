@@ -29,5 +29,5 @@ export const DUELISTS: Record<string, Self> = {
   end_terms: { gifts: { wind: 1.3, breath: 1.3, poise: 1.2, ward: 1 }, style: { manner: 'wall', arts: ['stone', 'rush'], turn: { manner: 'fencer', arts: ['flurry', 'lie', 'stone'], shed: true, say: 'He puts the shield down, carefully, face up' } } },
   end_east: { gifts: { quick: 1.1, poise: 1.2, ward: 1 }, style: { manner: 'dancer', arts: ['flurry', 'lie', 'flurry'], turn: { manner: 'crusher', arts: ['smash', 'rush', 'flurry'], draw: true, say: 'He takes the axe from his saddle' } } },
   end_sell: { gifts: { ward: 1 }, style: { manner: 'crusher', arts: ['smash', 'stone'], turn: { manner: 'rash', arts: ['smash', 'rush'], say: 'The mask has come off. She does not pick it up' } } },
-  end_hills: { gifts: { ward: 1, breath: 1.2 }, style: { manner: 'dancer', arts: ['flurry', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'flurry'], shed: true, say: 'He looks up at the last of the carts, and drops the shield' } } },
+  end_hills: { might: 0.86, gifts: { breath: 0.8 }, style: { manner: 'dancer', arts: ['flurry', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'flurry'], shed: true, say: 'He looks up at the last of the carts, and drops the shield' } } },
 };

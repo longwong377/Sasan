@@ -117,7 +117,7 @@ export class Battle {
       if (e.lashing && (foe || mad) && !e.swat!.met.has(-1 - s.id)) for (let i = 0; i < 3; i++) if (Math.hypot(B[T3 + i].p.x - s.x, B[T3 + i].p.z - s.z) < 0.85) { e.swat!.met.add(-1 - s.id); const k = e.swat!.side; s.x += -fz * k * 1.3; s.z += fx * k * 1.3; this.hurt(s, 4); this.hews.push({ x: s.x, y: 1.1, z: s.z, dx: -fz * k * 6, dz: fx * k * 6, by: -1, blunt: true, dead: s.st === 'down' }); break; }
       if (foe || mad) s.squad.morale -= dt * 0.0011;
       // Now and then somebody gets a point into it.
-      if (foe && s.st !== 'flee' && Math.hypot(lx, ahead) < 2.9 && this.rng() < dt * 0.16) { s.st = 'swing'; s.t = 0; s.hitDone = true; e.hit(this.rng() < 0.12 ? 'trunk' : this.rng() < 0.2 ? (Math.floor(this.rng() * 4)) : 'body', 150, 1, -1, a3.set(s.x, 1.4, s.z)); }
+      if (foe && s.st !== 'flee' && Math.hypot(lx, ahead) < 2.9 && this.rng() < dt * (this.goal.kind === 'beast' && e.team === 1 ? 0.27 : 0.16) /* when it is what they came for */) { s.st = 'swing'; s.t = 0; s.hitDone = true; e.hit(this.rng() < 0.12 ? 'trunk' : this.rng() < 0.2 ? (Math.floor(this.rng() * 4)) : 'body', 150, 1, -1, a3.set(s.x, 1.4, s.z)); }
     });
   }
   private cell(x: number, z: number) { return (Math.floor(x / 2.4) + 500) * 1000 + Math.floor(z / 2.4) + 500; }
@@ -257,6 +257,8 @@ export class Battle {
 
   // ------------------------------------------------------------------ taking on a body, and laying it down
   private pause = 0;
+  /** How many real enemies may be about the captain at once, by how much blood he has left. */
+  static press(cap: number, blood: number) { return Math.max(2, Math.round(cap * 0.42) - (blood < 0.8 ? 1 : 0) - (blood < 0.62 ? 1 : 0)); }
   private swap(me: Fighter) {
     if ((this.pause -= 1) > 0) return; const lead = me.mount ? 0.9 : 0.25, cx = me.pos.x + me.rig.parts.pelvis.v.x * lead, cz = me.pos.z + me.rig.parts.pelvis.v.z * lead, cap = this.plan.near ?? 9; let foes = 0, mates = 0, dead: Soldier | null = null, nd = 0;
     for (const s of this.men) {
@@ -264,7 +266,7 @@ export class Battle {
       if (s.st === 'real') { if (d > (f.mount ? FAR + 13 : FAR) && f.able && f.phase !== 'release') { this.lay(s); this.pause = 4; return; } if (s.team) foes++; else mates++; }
     }
     if (dead && nd > 6) { this.lay(dead); this.pause = 6; return; }
-    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 24 : NEAR; const maxF = Math.round(cap * 0.42), maxM = cap - maxF;
+    if (foes + mates >= cap || this.over) return; let best: Soldier | null = null, bd = me.mount ? 24 : NEAR; /* A man who bleeds is pressed by fewer: his own close up round him. */ const maxF = Battle.press(cap, me.blood), maxM = cap - Math.round(cap * 0.42);
     this.near(cx, cz, bd, (s) => { if (s.f || s.st === 'gone' || s.st === 'down' || s.st === 'flee' || s.riderless || (s.team ? foes >= maxF : mates >= maxM || mates > foes)) return; if (me.mount && !s.k.mount && Math.hypot(s.x - cx, s.z - cz) > 13) return; /* two horses close twenty metres in a second: a rider must have a body, and a lance down, well before that */ const d = Math.hypot(s.x - cx, s.z - cz) + (s.team ? 0 : 2) - (s.chief ? 4 : 0) + (s.st === 'swing' ? 1 : 0); if (d < bd) { bd = d; best = s; } }); if (best) { this.raise(best); this.pause = 5; }
   }
   /** Give him a body. */
