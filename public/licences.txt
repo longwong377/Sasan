@@ -1,4 +1,4 @@
-Sasan uses these works by other people. Their licences ask that these notices travel with it.
+Mard ō Mard uses these works by other people. Their licences ask that these notices travel with it.
 
 three.js
 The MIT License

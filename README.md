@@ -1,4 +1,6 @@
-# Sasan
+# Mard ō Mard
+
+*Mard ō mard* is Middle Persian for "man against man", the call to single combat. Pronounced "mard oh mard". The game was called Sasan until December 2026, so the repository, some file names and the browser's saved games still are.
 
 A third-person melee game in the browser, set in the last sixty years of Sasanian Persia. Weapons are physical objects: how fast, how heavy and at what angle they land decides what happens.
 

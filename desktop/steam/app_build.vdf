@@ -3,7 +3,7 @@
 "AppBuild"
 {
   "AppID" "PUT_APP_ID_HERE"
-  "Desc" "Sasan 0.9.0"
+  "Desc" "Mard ō Mard 0.9.0"
   "ContentRoot" "../out/"
   "BuildOutput" "../out/steam/"
   "Depots"

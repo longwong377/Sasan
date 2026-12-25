@@ -2,7 +2,7 @@
 "DepotBuild"
 {
   "DepotID" "PUT_WINDOWS_DEPOT_ID_HERE"
-  "ContentRoot" "../out/Sasan-win32-x64/"
+  "ContentRoot" "../out/Mard o Mard-win32-x64/"
   "FileMapping"
   {
     "LocalPath" "*"

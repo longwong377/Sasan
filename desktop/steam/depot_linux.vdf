@@ -2,7 +2,7 @@
 "DepotBuild"
 {
   "DepotID" "PUT_LINUX_DEPOT_ID_HERE"
-  "ContentRoot" "../out/Sasan-linux-x64/"
+  "ContentRoot" "../out/Mard o Mard-linux-x64/"
   "FileMapping"
   {
     "LocalPath" "*"

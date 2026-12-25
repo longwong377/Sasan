@@ -13,7 +13,7 @@ if (dry) { console.log(`Would pack for ${platform} (${arch}) into ${out}\nwith l
 if (wrong) stop(wrong);
 const { packager } = require('@electron/packager');
 fs.rmSync(game, { recursive: true, force: true }); fs.cpSync(dist, game, { recursive: true });
-packager({ dir: here, out: path.join(here, 'out'), overwrite: true, platform, arch, asar: true, prune: true, name: 'Sasan', icon: path.join(here, 'icon'), ignore: [/^\/out/, /^\/pack\.cjs$/, /^\/steam/, /^\/README/], appCategoryType: 'public.app-category.action-games' }).then((made) => {
+packager({ dir: here, out: path.join(here, 'out'), overwrite: true, platform, arch, asar: true, prune: true, name: 'Mard o Mard', icon: path.join(here, 'icon'), ignore: [/^\/out/, /^\/pack\.cjs$/, /^\/steam/, /^\/README/], appCategoryType: 'public.app-category.action-games' }).then((made) => {
   // The game's own copy is shut inside its archive, so another lies where a person can open it.
   for (const p of made) { fs.copyFileSync(built, path.join(p, 'licences.txt')); for (const f of ['licences.txt', 'LICENSE', 'LICENSES.chromium.html']) if (!fs.existsSync(path.join(p, f))) throw new Error(`${p} has no ${f}`); console.log(p); }
 }).catch((e) => { console.error(e); process.exit(1); });

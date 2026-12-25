@@ -1,5 +1,7 @@
 # Store page text (draft)
 
+**Name:** Mard ō Mard ("man against man"; files and folders are spelled "Mard o Mard")
+
 **Short description** (Steam allows about 300 characters)
 
 > A sword weighs what a sword weighs. Lead a minor Persian house through the last sixty years of the Sasanian Empire: duels, battles and hard choices, fought with physical weapons that cut, glance and bind exactly where they land. When you fall, your heir takes up the name.
@@ -38,8 +40,8 @@
 
 1. Pay the fee and create the app in Steamworks. That gives an app number. Make two depots, one for Windows and one for Linux, and set each depot's operating system.
 2. Put the app number in `app_build.vdf`, and each depot number both there and in its own file, `depot_windows.vdf` or `depot_linux.vdf`. All of them hold marked placeholders (`PUT_...`) now, and Steam will refuse them as they are.
-3. Set the launch options: `Sasan.exe` for Windows, `Sasan` for Linux.
+3. Set the launch options: `Mard o Mard.exe` for Windows, `Mard o Mard` for Linux.
 4. Pack both systems, then upload from Linux, so that the Linux program stays marked as a program. Use Valve's own tool: `steamcmd +login <account> +run_app_build <full path>/app_build.vdf +quit`.
-5. In Steam Cloud settings, sync `saves.json` from `WinAppDataRoaming/Sasan` (Windows), `LinuxXdgConfigHome/Sasan` (Linux), `MacAppSupport/Sasan` (Mac).
+5. In Steam Cloud settings, sync `saves.json` from `WinAppDataRoaming/Mard o Mard` (Windows), `LinuxXdgConfigHome/Mard o Mard` (Linux), `MacAppSupport/Mard o Mard` (Mac).
 6. Fill in the content survey: violence and gore, yes. Steam also asks whether AI was used to make the game: **yes**, code, art, sound and text.
 7. Send the build and the page to Valve for review.

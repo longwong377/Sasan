@@ -1,4 +1,4 @@
-# Sasan: what is being built
+# Mard ō Mard: what is being built
 
 One rule above the rest: **the blade decides**. What a blow does follows from where it lands, how fast, at what angle and through what. Nothing is picked from a list of canned results.
 
