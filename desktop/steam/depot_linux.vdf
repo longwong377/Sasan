@@ -1,0 +1,12 @@
+// Placeholder number: see app_build.vdf. In Steamworks, set this depot's operating system to Linux + SteamOS.
+"DepotBuild"
+{
+  "DepotID" "PUT_LINUX_DEPOT_ID_HERE"
+  "ContentRoot" "../out/Sasan-linux-x64/"
+  "FileMapping"
+  {
+    "LocalPath" "*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+}

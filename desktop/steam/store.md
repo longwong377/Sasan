@@ -14,13 +14,15 @@
 
 **Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
 
+**Fifteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something for every house you begin afterwards.
+
 **Mature content:** realistic wounds, dismemberment, executions, blood. Blood and dismemberment can be turned off.
 
-**Honest list:** single player. No online play. English only. Keyboard and mouse, or gamepad.
+**Honest list:** single player. No online play. English only. Keyboard and mouse, or gamepad. The deeds are kept in the game; they are not Steam achievements.
 
 **How AI was used** (Steam asks for this text and shows it on the page)
 
-> The code, models, textures, pictures, words, music and sounds of this game were written or generated ahead of release by an AI system working under one person's direction, using scripts made for this game. Nothing is generated while you play, and no outside art, recordings or animations were used.
+> The code, models, textures, pictures, words, music and sounds of this game were written or generated ahead of release by an AI system working under one person's direction, using scripts made for this game. No AI runs while you play. Some sounds and surfaces are worked out on your machine by ordinary code when the game starts. No outside art, recordings or animations were used.
 
 **System requirements** (to be confirmed on real machines before the page goes up; so far the game has only been measured on a machine without a graphics card)
 
@@ -34,9 +36,10 @@
 
 ## Things only the owner of the Steam account can do
 
-1. Pay the fee and create the app in Steamworks. That gives an app number and a depot number.
-2. Put those two numbers in `app_build.vdf`.
-3. Upload with Valve's own tool: `steamcmd +login <account> +run_app_build <full path>/app_build.vdf +quit`.
-4. In Steam Cloud settings, sync `saves.json` from `WinAppDataRoaming/Sasan` (Windows), `LinuxXdgConfigHome/Sasan` (Linux), `MacAppSupport/Sasan` (Mac).
-5. Fill in the content survey: violence and gore, yes. Steam also asks whether AI was used to make the game: **yes**, code, art, sound and text.
-6. Send the build and the page to Valve for review.
+1. Pay the fee and create the app in Steamworks. That gives an app number. Make two depots, one for Windows and one for Linux, and set each depot's operating system.
+2. Put the app number in `app_build.vdf`, and each depot number both there and in its own file, `depot_windows.vdf` or `depot_linux.vdf`. All of them hold marked placeholders (`PUT_...`) now, and Steam will refuse them as they are.
+3. Set the launch options: `Sasan.exe` for Windows, `Sasan` for Linux.
+4. Pack both systems, then upload from Linux, so that the Linux program stays marked as a program. Use Valve's own tool: `steamcmd +login <account> +run_app_build <full path>/app_build.vdf +quit`.
+5. In Steam Cloud settings, sync `saves.json` from `WinAppDataRoaming/Sasan` (Windows), `LinuxXdgConfigHome/Sasan` (Linux), `MacAppSupport/Sasan` (Mac).
+6. Fill in the content survey: violence and gore, yes. Steam also asks whether AI was used to make the game: **yes**, code, art, sound and text.
+7. Send the build and the page to Valve for review.
