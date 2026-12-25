@@ -143,7 +143,9 @@ def shiz(b, x, z, y, a=58., c=43., H=7.2):
     for i in range(n):
         p, q = P[i], P[i + 1]; L = np.hypot(*(q - p)); d = (q - p) / L; o = np.array([d[1], -d[0]]); m = (p + q) / 2; o = o if o @ (m - (x, z)) > 0 else -o; gate = i in (0, n // 2)
         lo = min(y[i], y[i + 1]) - 3; hi = H * (1 - .16 * (np.sin(i * 2.7) > .75)); f = Frame((m[0], 0, m[1])); f.n = A(o[0], 0, o[1]); f.u = np.cross(f.v, f.n); b.plate('ashlar', f, rect(-L / 2 - .1, L / 2 + .1, lo, (y[i] + y[i + 1]) / 2 + hi), [arch(3.4, 3.4, 1.7, 14, base=0.) + [0, (y[i] + y[i + 1]) / 2]] if gate else [], depth=2.4, back=False, dens=.09); b.merlons('ashlar', f, -L / 2 + 2.3, L / 2 - 2.3, (y[i] + y[i + 1]) / 2 + hi - .1, w=1.3, h=1.4, gap=.7, d=.7, steps=3)
-        r_ = 3.1 if gate or i in (1, n // 2 + 1) else 2.5; T = H + (2.4 if r_ > 3 else 1.2) - 2.6 * (np.sin(i * 5.1) > .86); b.lathe('ashlar', [(r_ * 1.08, -3.), (r_ * 1.02, 0), (r_ * .95, T), (r_ * 1.06, T + .3), (r_ * 1.06, T + 1.5), (r_ * .8, T + 1.5), (.0, T + 1.3)], (p[0], y[i], p[1]), 14, smooth=40., dens=.1)
+        r_ = 3.1 if gate or i in (1, n // 2 + 1) else 2.5; T = H + (2.4 if r_ > 3 else 1.2) - 2.6 * (np.sin(i * 5.1) > .86); b.lathe('ashlar', [(r_ * 1.08, -3.), (r_ * 1.02, 0), (r_ * .95, T), (r_ * 1.06, T + .3), (r_ * 1.06, T + 1.5), (r_ * .84, T + 1.5), (r_ * .82, T + .5), (.0, T + .5)], (p[0], y[i], p[1]), 18, smooth=40., dens=.1)
+        for j in range(9): v = j * 2 * np.pi / 9 + i; X_, Z_ = p[0] + r_ * .95 * np.sin(v), p[1] + r_ * .95 * np.cos(v); H_ = (1.0 if (i * 7 + j * 3) % 11 else .3); b.box('ashlar', (X_ - .42, X_ + .42), (y[i] + T + 1.45, y[i] + T + 1.45 + H_), (Z_ - .22, Z_ + .22), '-y', turn=v, dens=.08); b.box('ashlar', (X_ - .20, X_ + .20), (y[i] + T + 1.4 + H_, y[i] + T + 1.85 + H_), (Z_ - .2, Z_ + .2), '-y', turn=v, dens=.08)
+        for h_ in (.42, .72): v = np.arctan2(p[0] - x, p[1] - z); F_ = turned(A(p[0] + r_ * .99 * np.sin(v), y[i] + T * h_, p[1] + r_ * .99 * np.cos(v)), v); b.plate('dark', F_, rect(-.11, .11, 0, 1.0), w=.04, dens=.04)
     Y = float(np.median(y)) + 3.6
     # the hall: one arch as high as the wall is long, with its arcades either side
     f = Frame((x - 13, Y, z + k * 12), '+z' if k > 0 else '-z'); big = arch(11., 8.6, 6.4, 26, 'parabola'); holes = [big] + [arch(2.1, 3.0, 1.05, 10, base=b0, x=s * u) for s in (-1, 1) for b0, u in ((1., 8.1), (1., 11.2), (7.6, 8.1), (7.6, 11.2), (13.2, 8.1), (13.2, 11.2))]
@@ -154,8 +156,18 @@ def shiz(b, x, z, y, a=58., c=43., H=7.2):
     b.box('patchy', (X - R, X + R), (Y + 12.4, Y + 13.1), (Z - R, Z + R), dens=.1); b.lathe('patchy', [(R * .9, 0), (R * .9, 1.6)] + [(R * .88 * np.cos(v), 1.6 + R * 1.02 * np.sin(v)) for v in q], (X, Y + 13., Z), 30, smooth=50., dens=.1)
     for dx, dz, w, l, h in ((-36, 4, 12, 16, 6.), (36, -6, 11, 18, 5.4), (2, -22, 34, 8, 6.4), (-20, -20, 14, 10, 7.4)): b.box('mudwall', (x + dx - w / 2, x + dx + w / 2), (Y - 6, Y + h), sorted((z + k * (dz - l / 2), z + k * (dz + l / 2))), dens=.08)
 SHIZ = (34., -150.); CONE = (-52., 158.)
+def hamlet(b, g, spots, at, mat='mudwall'):
+    """A village of raw brick going up a slope: flat roofs of mud on poplar poles, each the yard of the house above, low doors, a wall about every yard."""
+    for i, (x, z, w, l, h, t) in enumerate(spots):
+        c, n = np.cos(t), np.sin(t); on = lambda u, q: (x + u * c + q * n, z - u * n + q * c); y = min(at(*on(u, q)) for u in (-w / 2, w / 2) for q in (-l / 2, l / 2)); top = max(at(*on(u, q)) for u in (-w / 2, w / 2) for q in (-l / 2, l / 2)) + h
+        b.box(mat, (x - w / 2, x + w / 2), (y - .6, top), (z - l / 2, z + l / 2), '-y', turn=t, dens=.12); b.box('spoil', (x - w / 2 - .22, x + w / 2 + .22), (top, top + .24), (z - l / 2 - .22, z + l / 2 + .22), '-y', turn=t, dens=.1)
+        for e in (-1, 1): X, Z = on(e * (w / 2 - .1), 0); b.box(mat, (X - .16, X + .16), (top + .2, top + .62), (Z - l / 2, Z + l / 2), '-y', turn=t, dens=.08); X, Z = on(0, e * (l / 2 - .1)); b.box(mat, (X - w / 2, X + w / 2), (top + .2, top + .62), (Z - .16, Z + .16), '-y', turn=t, dens=.08)
+        for e in (0, np.pi):
+            s_ = 1 if e == 0 else -1; X, Z = on(0, s_ * l / 2); F = turned(A(X, top - h, Z), t + e); b.plate('dark', F, rect(-w * .22 - .5, -w * .22 + .5, -.3, 1.8), w=.04, dens=.05); [b.plate('dark', F, rect(u - .22, u + .22, h * .62, h * .62 + .5), w=.04, dens=.05) for u in (w * .08, w * .32)]
+            for u in np.arange(-w / 2 + .5, w / 2 - .2, .75): p = on(u, s_ * l / 2); q = on(u, s_ * (l / 2 + .55)); beam(b, 'wood', (p[0], top - .16, p[1]), (q[0], top - .16, q[1]), .12)
+        if i % 3 == 1: X, Z = on(w / 2 + 3, 0); fold(b, [on(w / 2, -l / 2), on(w / 2 + 6, -l / 2), on(w / 2 + 6, l / 2), on(w / 2, l / 2)], 1.6, i + 70, at)
 def valley():
-    """High pasture in Azerbaijan in early summer: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""
+    """High pasture in Azerbaijan in late summer, the grass gone to gold: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""
     b = Build(); b.cards = []; g = np.random.default_rng(12)
     def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return tor(X, Z, carve(X, Z, 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2)), 4, 12., 8.))
     def tor(X, Z, Y):
@@ -172,6 +184,9 @@ def valley():
     for i in range(46): t = g.uniform(0, 6.283); R = g.uniform(60, 105); x, z = R * np.sin(t), R * np.cos(t); boulder(b, x, z, g.uniform(.5, 2.6) * (1.5 if abs(x) > 80 else 1), i + 60) if at(x, z) < .6 else None
     for i, (x, z, r) in enumerate(((-61, -6, 1.7), (-64, -2, 1.1), (60, 14, 1.4), (62, 18, .8), (-59, 38, 1.2), (59, 42, 1.6))): boulder(b, x, z, r, i + 20)
     host(b, g, -40, -16, 59.5, -1, ('tentr', 'tent'), 2, at, mark=12); host(b, g, 18, 42, 59.5, -1, ('tentr', 'tent'), 2, at, mark=12); host(b, g, -40, -6, -60, 1, ('tentb', 'tent'), 2, at); host(b, g, 8, 40, -60, 1, ('tentb', 'tent'), 2, at); bushes(b, g, 60, 14, 56, dry=False); bushes(b, g, 70, 60, 110, at, False, (.4, 1.2)); fold(b, ((-46, -47), (-37, -51), (-33, -44)), .7, 9, at); fold(b, ((50, -20), (53, -8), (51, 6)), .75, 11, at); [boulder(b, x, z, r, i + 200, .45) for i, (x, z, r) in enumerate(((44, -46, 1.9), (47.5, -43.5, 1.1), (42.5, -49.5, .9), (-50, 20, 1.6), (-47.6, 23, .8), (51, 31, 1.3)))]
+    hamlet(b, g, [(-96, -52, 9, 7, 3.2, .3), (-105, -58, 8, 7, 3.0, .2), (-88, -60, 7, 6, 2.9, .5), (-98, -68, 10, 7, 3.4, .1), (-110, -70, 8, 8, 3.0, .4), (-86, -72, 8, 6, 3.1, .3), (-104, -80, 9, 7, 3.3, .2), (-92, -84, 7, 7, 2.9, .6), (-117, -60, 7, 6, 3.0, .1), (92, 52, 9, 7, 3.2, -.4), (101, 60, 8, 7, 3.1, -.2), (88, 64, 7, 6, 2.9, -.5), (98, 72, 9, 7, 3.3, -.3), (110, 66, 8, 6, 3.0, -.1), (108, 80, 7, 7, 3.0, -.6)], at)
+    for i, (x, z) in enumerate(((-83, -54), (-80, -58), (-90, -46), (-112, -50), (84, 54), (82, 60), (94, 44), (104, 50))): poplar(b, x, z, g.uniform(8, 13), i + 80, at(x, z) - .1)
+    dyke(b, ((-61, -57), (-60.5, -30), (-62, -4), (-60, 24), (-61.5, 56)), 4., .9, 'mound', 13, at, ((26, 3.),)); dyke(b, ((61, -57), (60, -28), (61.5, 2), (60, 30), (61, 57)), 4., .9, 'mound', 17, at, ((60, 3.),))
     cart(b, 47, 50, .9); litter(b, g, 30, 28, 54); b.fires = [(x, .05, z, .6) for x, z in ((-14.5, 63), (9, 64), (-5, -65), (8, -66))]
     return b
 

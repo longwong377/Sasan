@@ -3,6 +3,7 @@
 import type { SquadPlan } from '../sim/battle';
 import type { Act, Scene, Tale } from './scenes';
 import type { Saga } from './saga';
+import { EVENING, holds, LASTWAR, PEACE, rostam, sweep } from './held';
 
 const Q = (team: 0 | 1, kind: string, n: number, x: number, z: number, more: Partial<SquadPlan> = {}): SquadPlan => ({ team, kind, n, x, z, ...more });
 const has = (s: Saga, ...f: string[]) => f.some((q) => s.flags.includes(q));
@@ -14,27 +15,22 @@ const WISE = ['waited', 'yazdgerd', 'boran', 'sal:warned'];
 /** How many great days this house has won for it, and how many wise things it has done. */
 export const realm = (s: Saga): number => s.flags.filter((f) => f.startsWith('won:')).length + Math.min(2, WISE.filter((f) => has(s, f)).length);
 /** One more great day would do it. */
-export const near = (s: Saga): boolean => s.act === 3 && realm(s) >= NEED - 1;
+export const near = (s: Saga): boolean => s.act === 3 && !LASTWAR[2].some((id) => has(s, 'won:' + id, 'lost:' + id)) && LASTWAR[1].some((id) => has(s, 'won:' + id, 'lost:' + id)) && (realm(s) >= NEED - 1 || LASTWAR.slice(0, 2).every((l) => l.some((id) => has(s, 'won:' + id))));
+/** Enough has been held: most of the great days of sixty years, or all three of the last war. */
+export const enough = (s: Saga): boolean => realm(s) >= NEED || sweep(s);
 export const turned = (s: Saga): boolean => has(s, 'tide');
 /** Who commands the army now: Rostam, if he lived. */
-export const general = (s: Saga): string => (has(s, 'won:qadisiyya', 'won:armath') && has(s, 'tide:rostam') ? 'Rostam' : 'Farrukhzad');
+export const general = (s: Saga): string => (rostam(s) ? 'Rostam' : 'Farrukhzad');
 /** In a few words, for the page with the map. */
-export const standing = (s: Saga): string => turned(s) ? 'The empire stands, as long as you do.' : realm(s) >= NEED - 1 ? 'One more great day, in the last war, and it will stand.' : realm(s) >= 4 ? 'It leans, but it has not fallen.' : 'It is falling. Win its great days, and it need not.';
+export const standing = (s: Saga): string => turned(s) ? 'The empire stands, as long as you do.' : near(s) ? 'One more great day, the last, and it will stand.' : holds(s) ? 'It is holding. They will come again.' : realm(s) >= 4 ? 'It leans, but it has not fallen.' : 'It is falling. Win its great days, and it need not.';
 
-/** The six days on which it can turn: what is said on the evening, and what the world made of it. */
+/** The third day of the last war, if it is enough: what is said on the evening, and what the world made of it. */
 export const TURNED: Record<string, [string, string]> = {
-  qadisiyya: ['At noon the wind dropped. It simply stopped, like a man who has forgotten what he was going to say, and the dust came down, and for the first time in three days both armies could see each other. There were a good many more of you. Rostam got up from his throne and asked somebody for his boots.',
-    'In every one of his charts Rostam Farrokhzad was dead by that evening. He sat on the drum and went through them again with a lamp, looking for the mistake. “It says here that the banner is sold,” he told you, “for thirty thousand.” It was hanging behind him, with a hole in it. He folded the charts up small and put them on the fire, one by one. Then, because he was a careful man, he sent south to ask on what terms the other side would care to go home. They were polite. Neither believed in it. It was signed for seven years, and it held for seven, and in that time a boy who had been crowned at random learned how to be a king.'],
-  armath: ['It was the second elephant that did it, a small bad-tempered one, whom nobody had been watching. When the white one turned for home she stood in his way. He thought about it. Then he turned round again, and the other thirty-one, who had never had an idea of their own, came after him. By dark there was no one in front of you.',
-    'There were to have been three more days of it. Rostam had seen them in the stars, and had written a letter to his brother about them. He asked for the letter back. “When the pulpit stands beside the throne,” it began, and he read it over, and corrected the spelling, and put it in his boot. They signed for seven years at a well, on a camel saddle. The banner that had been a smith’s apron went back to Ctesiphon with a hole in it, and the boy who had been crowned at random stood under it and asked whether he might be told, in future, before things were as bad as that.'],
-  madain: ['They had swum their horses over a river in flood, and it was a very great thing to have done, and when they reached the top of the bank they were wet through and could not feel their hands. That was when you met them. The camels had got as far as the east gate. Somebody ran after them to say that they could come back.',
-    'Nine hundred camels were unloaded again, by the same clerks, with the same lists, and one spoon was missing. The king had been found under a cart. He was twenty or so, and he had been in the act of leaving, and he knew that everyone had seen him. The next morning he walked down to the river in front of the whole city, and drank from it, and stood there, wet to the knees, until they understood that he was not going anywhere. The garden carpet was put back on the floor of the vault. Nobody has cut it up. There was a truce, which each side meant to break, and which neither got round to for six years.'],
-  bahurasir: ['The boats came back. You had not expected that. They had put the children down on the far bank, and turned round, all of them, bakers and dyers and a man with one arm, with whatever they had been able to find that had an edge. They were not soldiers. There were nine thousand of them, though, and it was their street.',
-    'It is not in any book of war that a city should cross a river in the wrong direction. They opened the west gate in the morning and there was nobody outside it but some goats. The old man who had stayed behind to feed the storks wished to know what all the noise had been. After that people in Ctesiphon walked differently. The king came over in one of the boats, sitting on a sack, and was sick, and was cheered. A truce was signed for six years. The treasury paid for a new bridge, and an arch, and nine thousand very small medals.'],
-  nihavand: ['You had known that it was a trick. You let them run, and you let the young men on the right ride after them, shouting, for exactly as far as the ravine. And there you had them stop. It is the hardest order there is. When the enemy turned round, as they had meant to all along, there was a line in front of them, breathing, with the sun behind it.',
+  nihavand: [EVENING.nihavand,
     'It was to have been called the victory of victories, and so it was, but in the other language. All that winter men came down from the hills to ask whether it was true. There had been an empire that went on like a wheel after the horse has been taken out. Now somebody had put a horse in. The King had been to five cities in five years, and in each of them they had given him a good dinner and shown him the road. He went back through them, one after the other, in the opposite direction. They gave him dinner. He did not mention it, and they never forgot that he had not.'],
-  thorns: ['There were two kinds of string at the mouths of the paths. You had put it there yourself, in case. When the army came pouring out through the thorns to chase them, white was the way out. When it wished to come home, in the dark, at a gallop, with all of them behind it, red was the way back. And you had told nobody on the other side about the string.',
+  thorns: [EVENING.thorns,
     'In the morning they were standing in it, up to the horizon, quite still, like people in a field of barley, and any of them who moved wished that he had not. Their commander was dead under a cloak. You had found him yourself. You sent water out along the red strings, and then you sent men to lead them back by the hand, one by one, to their own side. It took two days. No one had ordered it. It was that which was talked about afterwards, more than the battle, in their country as well. It is how there came to be somebody there to make peace with.'],
+  weir: [EVENING.weir, PEACE.weir], lastplain: [EVENING.lastplain, PEACE.lastplain],
 };
 
 export const PART: Act = { title: 'The year that was not written', years: [643, 651], kin: ['eldest son', 'second son', 'nephew', 'youngest son'],

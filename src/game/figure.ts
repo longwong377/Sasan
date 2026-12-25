@@ -158,7 +158,7 @@ export class Skeleton {
         qn.multiply(q3.setFromAxisAngle(Zv, -s * bends[i])); if (over) qn.multiply(q3.setFromAxisAngle(Xv, over[i])); this.put(n + S, p0, qn);
       });
     };
-    for (const f of FINGERS) chain([f + '0', f + '1', f + '2'], [-0.12 + 1.12 * g, -0.30 + 1.25 * g, -0.22 + 0.72 * g]);
+    FINGERS.forEach((f, i) => { /* they go right round what they hold; in an idle hand the little finger curls most */ const k = (i - 1.5) * (1 - g) * 0.16; chain([f + '0', f + '1', f + '2'], [-0.12 + 1.06 * g + k, -0.30 + 1.86 * g + k, -0.22 + 1.32 * g + k * 0.6]); });
     chain(['thumb0', 'thumb1'], [0.05 + 0.42 * g, 0.50 * g], [-0.42 * g, -0.95 * g]);     // the thumb comes across over the fingers
   }
   /** Skirts of mail and cloth, thrown about by the hips and lying over the legs. */
@@ -255,7 +255,7 @@ export class Figure {
   /** Where the reins run to: the hand that has no weapon in it, unless it has gone to help with a lance, or a bow. */
   rein(out: THREE.Vector3) { const f = this.f, d = f.weapon?.def; return f.able && !(d?.couch && !f.shield) && !(d?.bow && f.phase === 'windup') && f.vit.wits > 0.2 && this.xf ? this.head.body.fist(f.side > 0 ? 'L' : 'R', out) : null; }
   sync(alpha: number, dt: number) {
-    if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b || this.f.mount ? 1 : 0.35;
+    if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b || this.f.mount ? 1 : 0.46;
     const under = this.f.mount?.body; if (under) this.lerp(under, alpha, this.hx);
     for (const p of this.pieces.values()) {
       p.body.steed = under && p.id === 0 ? this.hx : null; p.body.care = this.care; let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }

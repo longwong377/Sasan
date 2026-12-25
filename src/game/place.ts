@@ -29,7 +29,7 @@ const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
 export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
-  valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xa9bccb, 130, 1000], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 34], n: 26000, low: C(0.060, 0.100, 0.026), high: C(0.31, 0.36, 0.12), h: 0.468 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
+  valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xa9bccb, 130, 1000], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 20], n: 26000, low: C(0.105, 0.094, 0.034), high: C(0.47, 0.37, 0.165), h: 0.43 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
   shore: { name: 'The bank of the Euphrates', exposure: 1.02, fog: [0xc3bca6, 90, 900], ground: { soak: 0.7 }, dust: C(0.42, 0.36, 0.27), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 8200, low: C(0.11, 0.16, 0.05), high: C(0.38, 0.44, 0.17), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
   dara: { name: 'Under the walls of Dara', exposure: 1.0, fog: [0xb4ac9c, 60, 420], ground: { soak: 0.88 }, dust: C(0.42, 0.37, 0.29), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 8200, low: C(0.17, 0.165, 0.075), high: C(0.46, 0.43, 0.23), h: 0.28 }, lamps: [], air: 0.5, bloom: 0.16, soft: 1.1, burn: 1, fire: 1.5 },
   desert: { name: 'The edge of the sown at Qadisiyya', exposure: 0.96, fog: [0xd6bd92, 55, 360], ground: { soak: 0.95 }, dust: C(0.54, 0.44, 0.30), dusty: 0.36, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.84), reach: 57, wide: true, grass: { n: 2600, low: C(0.30, 0.25, 0.13), high: C(0.62, 0.55, 0.33), h: 0.22 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
@@ -143,7 +143,11 @@ export class Place {
         // Rain has cut every slope into gullies: dark and damp in the crease, bleached on the shoulder.
         { const hb = (dx: number, dz: number): any => (tex(M, w.add(vec2(dx, dz)).div(67)) as any).b, h0: any = hb(0, 0), k_: any = out.mul(smoothstep(0.995, 0.93, normalWorld.y).mul(0.85).add(0.15)); nm = (nm as any).add(vec3(h0.sub(hb(1.3, 0)).mul(1.7), hb(0, 1.3).sub(h0).mul(1.7), 0).mul(k_)); }
         const cut = mix(wash.b, m2.b, 0.4), worn = mix(vec3(0.66, 0.70, 0.62), vec3(1.22, 1.15, 1.04), smoothstep(0.18, 0.72, cut)); col = col.mul(mix(vec3(1, 1, 1), worn, out)).mul(under.mul(0.5).oneMinus());
-        col = mix(mix(col, r2.rgb.mul(v3(this.id === 'desert' ? [1.35, 1.12, 0.85] : [1.05, 0.98, 0.88])), steep.mul(0.9)), v3(this.id === 'valley' ? [0.074, 0.098, 0.036] : this.id === 'desert' ? [0.21, 0.165, 0.085] : [0.115, 0.108, 0.052]).mul(lit.mul(1.5).add(0.45)), scrub.mul(0.92));
+        col = mix(mix(col, r2.rgb.mul(v3(this.id === 'desert' ? [1.35, 1.12, 0.85] : [1.05, 0.98, 0.88])), steep.mul(0.9)), v3(this.id === 'valley' ? [0.098, 0.096, 0.046] : this.id === 'desert' ? [0.21, 0.165, 0.085] : [0.115, 0.108, 0.052]).mul(lit.mul(1.5).add(0.45)), scrub.mul(this.id === 'valley' ? 0.75 : 0.92));
+        if (this.id === 'valley') { // the hills lie bare in late summer: beds of red, buff and grey-green marl, tilted, showing wherever rain has taken the soil
+          const W: any = positionWorld, bed: any = W.y.add(W.x.mul(0.10)).add(W.z.mul(-0.06)).add(mx_noise_float(vec3(w.mul(0.03), 1)).mul(3.2)), a1 = mx_noise_float(vec3(bed.mul(0.42), 3, 7)), a2 = mx_noise_float(vec3(bed.mul(1.7), 8, 2)), rock: any = mix(mix(vec3(0.36, 0.25, 0.145), vec3(0.33, 0.135, 0.075), smoothstep(0.05, 0.30, a1)), vec3(0.23, 0.215, 0.15), smoothstep(-0.12, -0.34, a1)).mul(a2.mul(0.45).add(1)).mul(r2.g.mul(1.5).add(0.45)).mul(mix(0.66, 1.16, smoothstep(0.2, 0.7, cut)));
+          col = mix(col, rock, smoothstep(0.985, 0.90, normalWorld.y.add(big.mul(0.05))).mul(out).mul(scrub.mul(0.65).oneMinus()).mul(0.88));
+        }
       } }
     else if (o.pattern) { const q = T.div(o.span!), t: any = tex(texture('t_roundel', false, true), q), c = o.tints!, w: any = tex(texture('t_linen_n', false, true), T.mul(9)); nm = w; col = mix(mix(v3(c[0]), v3(c[1]), t.r), v3(c[2]), t.g).mul(w.b.mul(0.5).add(0.5)); rough = rough.sub(t.r.mul(0.15)); }
     else col = v3(o.flat!);
@@ -151,7 +155,7 @@ export class Place {
       const q = T.div(o.overspan!), t: any = tex(texture(o.over + '_c', true, true), q), n2: any = tex(texture(o.over + '_n', false, true), q), lim = 0.80 - (o.bare ?? 0), v = x.b.add(smoothstep(1.3, 0, positionWorld.y).mul(0.12)).add(nm.b.sub(0.8).mul(0.22)).add(n2.b.sub(0.7).mul(0.10)), gone = smoothstep(lim, lim + 0.02, v), lip = smoothstep(lim - 0.045, lim, v).mul(gone.oneMinus());
       col = mix(col.mul(lip.mul(0.28).oneMinus()), t.rgb.mul(smoothstep(lim, lim + 0.07, v).mul(0.42).add(0.55)), gone); nm = mix(nm, n2, gone);
     }
-    if (OPEN.has(this.id) && o.c === 't_steppe') col = col.mul(this.id === 'valley' ? vec3(0.80, 0.86, 0.62) : this.id === 'desert' ? vec3(0.88, 0.84, 0.80) : vec3(0.76, 0.72, 0.68)); /* deep pasture, and bare earth darker than straw */
+    if (OPEN.has(this.id) && o.c === 't_steppe') col = col.mul(this.id === 'valley' ? vec3(0.88, 0.80, 0.64) : this.id === 'desert' ? vec3(0.88, 0.84, 0.80) : vec3(0.76, 0.72, 0.68)); /* deep pasture, and bare earth darker than straw */
     if (nm) { ao = nm.b; col = col.mul(ao.mul(0.35).add(0.65)); }
     const snowy = this.look.ground.snow && !o.floor && !o.metal && !o.glow && o.c !== 't_snow';
     if (snowy) { // snow settles on whatever faces the open sky

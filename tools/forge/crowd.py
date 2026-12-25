@@ -139,7 +139,7 @@ def closed(p, bones, bind, grip):
     at = {b: np.array(c) for b, (c, _) in zip(bones, bind)}; R = {b: np.array(r) for b, (_, r) in zip(bones, bind)}; T = {}
     for s, S, g in ((1, 'R', grip[0]), (-1, 'L', grip[1])):
         H = R['hand' + S]
-        for names, bends, over in [([f + '0', f + '1', f + '2'], [-.12 + 1.12 * g, -.30 + 1.25 * g, -.22 + .72 * g], None) for f in ('index', 'middle', 'ring', 'little')] + [(['thumb0', 'thumb1'], [.05 + .42 * g, .50 * g], [-.42 * g, -.95 * g])]:
+        for names, bends, over in [([f + '0', f + '1', f + '2'], [-.12 + 1.06 * g, -.30 + 1.86 * g, -.22 + 1.32 * g], None) for f in ('index', 'middle', 'ring', 'little')] + [(['thumb0', 'thumb1'], [.05 + .42 * g, .50 * g], [-.42 * g, -.95 * g])]:
             p0, q, was = at['hand' + S], H.copy(), at['hand' + S]
             for i, b in enumerate(names):
                 a = at[b + S]; p0 = p0 + q @ H.T @ (a - was); was = a; q = q @ rot(quat(2, -s * bends[i]))

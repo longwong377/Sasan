@@ -9,7 +9,8 @@ import { KINDS } from '../sim/ranks';
 import { makeRng, type Rng } from '../sim/rng';
 import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
-import { NEED, near, NEW_LAST, OTHERWISE, realm, standing, STANDS, TURNED, turned, general } from './turn';
+import { aidOf, FALLEN, HELD, HELD_TALES, holds, INSTEAD, lastDay, LASTWAR, TOOLATE, TOOLATE_WEST } from './held';
+import { enough, NEED, near, NEW_LAST, OTHERWISE, realm, standing, STANDS, TURNED, turned, general } from './turn';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { ALLIES, FOES, OWN, type Foe } from './people';
 import { ACTS, LOST, scene, SCENES, tale, TALES, type Deed, type Pick, type Row, type Scene, type Tale, type War, word } from './scenes';
@@ -91,25 +92,32 @@ export function newSaga(seed: number, houseId = 'burzen', cycle = 0, livery?: Li
 // ------------------------------------------------------------------ the map
 /** The part that ends the story: the fourth, or, if the empire was saved, the one after it. */
 const lastPart = (s: Saga) => (s.act >= 4 ? 4 : 3);
-const suits = (s: Saga, q: Scene) => q.acts.includes(s.act) && (!q.when || q.when(s));
+const suits = (s: Saga, q: Scene) => q.acts.includes(s.act) && (!q.when || q.when(s)) && !(holds(s) && FALLEN.has(q.id));
 /** Somebody's life goes on, and it has to do with you. */
 const part = (id: string) => id.replace(/(\d)[a-z]$/, '$1');
-const threads = (s: Saga): (Tale & { who: string })[] => THREADS.filter((t) => t.part === s.act && (!t.when || t.when(s)) && !s.seen.some((q) => q === t.id || (q.includes(':') && part(q) === part(t.id))));
+const threads = (s: Saga): (Tale & { who: string })[] => THREADS.filter((t) => t.part === s.act && (!t.when || t.when(s)) && !(holds(s) && FALLEN.has(t.id)) && !s.seen.some((q) => q === t.id || (q.includes(':') && part(q) === part(t.id))));
 const between = (q: { years?: [number, number] }, year: number) => !q.years || (year >= q.years[0] && year <= q.years[1]);
 /** What waits at a place on the map: never twice in one house, nor what an earlier house has seen while there is anything else, and nothing out of its time. */
 function refFor(s: Saga, kind: Row, g: Rng, used: Set<string>, year: number): string {
   const pick = <T extends { id: string }>(...lots: T[][]) => { for (const all of lots) for (const ok of [(q: T) => !used.has(q.id) && !s.seen.includes(q.id) && !s.old.includes(q.id), (q: T) => !used.has(q.id) && !s.seen.includes(q.id)]) { const a = all.filter(ok); if (a.length) { const q = from(a, g); used.add(q.id); return q.id; } } const all = lots.find((l) => l.length)!, rest = all.filter((q) => !used.has(q.id)), q = from(rest.length ? rest : all, g); used.add(q.id); return q.id; };
   if (kind === 'boss' && s.act === lastPart(s)) return 'last'; if (!['event', 'duel', 'fight', 'battle', 'boss'].includes(kind)) return kind;
-  if (kind === 'event') { const own = threads(s).filter((t) => !used.has(t.id)), all = TALES.filter((t) => t.acts.includes(s.act) && (!t.when || t.when(s))), now = all.filter((t) => between(t, year)); return own.length && g() < (own.some((t) => !s.old.includes(t.id)) ? 0.35 : 0.12) ? pick(own) : pick(...(g() < 0.6 ? [now.filter(rare)] : []), now, all); }
+  if (kind === 'event') { const own = threads(s).filter((t) => !used.has(t.id)), all = TALES.filter((t) => t.acts.includes(s.act) && (!t.when || t.when(s)) && !(holds(s) && FALLEN.has(t.id))), now = all.filter((t) => between(t, year)); return own.length && g() < (own.some((t) => !s.old.includes(t.id)) ? 0.35 : 0.12) ? pick(own) : pick(...(g() < 0.6 ? [now.filter(rare)] : []), now, all); }
   const all = SCENES.filter((q) => q.row === kind && suits(s, q) && !FIXED.has(q.id)), now = all.filter((q) => between(q, year)), mine = now.filter((q) => q.own && !used.has(q.id) && !s.seen.includes(q.id)); if (mine.length && g() < 0.75) return pick(mine); return pick(...(g() < 0.4 ? [now.filter(rare)] : []), now, all);
 }
 /** Battles that have their own day are never dealt for another. */
-const FIXED = new Set(ACTS.flatMap((a) => Object.values(a.fixed ?? {}).flat()));
+const FIXED = new Set([...ACTS.flatMap((a) => Object.values(a.fixed ?? {}).flat()), ...LASTWAR.flat()]);
 /** The same day may be told from another place, if an earlier house has already stood where most people stood. */
 const dayOf = (s: Saga, row: number, g: Rng): string | undefined => { const all = ACTS[s.act].fixed?.[row]; if (!all) return undefined; const fresh = all.filter((id) => !s.old.includes(id)); return fresh[0] ?? from(all, g); };
 /** Things that belong to one time, or follow from something you did, go before things that could happen to anybody. */
 const rare = (q: { years?: unknown; when?: unknown }) => !!q.years || !!q.when;
 /** What you have done gets about: further along the road, somebody may now be waiting who was not there when you set out. */
+/** A great day has been held, and the road ahead is another road: the next army comes another way, and nobody is met there who could only have been met in a country that has gone under. */
+function reroute(s: Saga) {
+  if (!holds(s)) return; const here = s.map.nodes[s.map.at]?.row ?? -1, k = LASTWAR.findIndex((l) => l.includes(lastDay(s)!.slice(4))) + 1, g = rngOf(s, 23), rows = Object.entries(ACTS[3].fixed ?? {}).filter(([, l]) => l.some((id) => LASTWAR[k]?.includes(id))).map(([r]) => +r), used = new Set(s.map.nodes.map((n) => n.ref));
+  for (const n of s.map.nodes) { if (n.row <= here || n.kind === 'boss') continue; if (rows.includes(n.row)) { const all = INSTEAD[k], fresh = all.filter((id) => !s.old.includes(id) && !s.seen.includes(id)); n.ref = from(fresh.length ? fresh : all, g); } else if (FALLEN.has(n.ref)) n.ref = refFor(s, n.kind, g, used, ACTS[3].dates[n.row]); }
+  // And some of what the winning of it has brought about is on the way.
+  for (const n of shuffle(s.map.nodes.filter((q) => q.row > here && !FIXED.has(q.ref) && ['event', 'duel', 'fight'].includes(q.kind) && q.ref !== 'rival'), g)) { const lot = (n.kind === 'event' ? HELD_TALES : HELD.filter((q) => q.acts.length && q.row === n.kind)).filter((q) => !used.has(q.id) && !s.seen.includes(q.id) && (!s.old.includes(q.id) || g() < 0.3)); if (lot.length && g() < 0.75) { n.ref = from(lot, g).id; used.add(n.ref); } }
+}
 function stir(s: Saga) {
   const here = s.map.nodes[s.map.at]; if (!here) return; const g = rngOf(s, 19), on = new Set(s.map.nodes.map((n) => n.ref)), dates = ACTS[s.act].dates;
   for (const n of shuffle(s.map.nodes.filter((q) => q.row > here.row + 1 && ['event', 'duel', 'fight', 'battle'].includes(q.kind) && q.ref !== 'rival' && !FIXED.has(q.ref) && !q.ref.includes(':')), g)) {
@@ -180,7 +188,7 @@ export const company = (s: Saga): Friend[] => { const q = sceneOf(s); return q.c
 /** The battle, with your own men standing behind you. `own` are the places of your own squads in the list. */
 export function warOf(s: Saga): (War & { own: { i: number; kind: string }[] }) | null {
   if (!s.scene) return null; const q = sceneOf(s); if (!q.war) return null; const Z = groundOf(q.place).z - 4; const w = q.war(s), own: { i: number; kind: string }[] = [], tight = (w.from.wide ?? 99) < 9, scale = 1 + 0.12 * s.cycle; let z = w.from.z + (tight ? 7 : 3), side = 0;
-  const squads = w.squads.map((p) => (p.team === 1 && !p.chief ? { ...p, n: Math.round(p.n * scale) } : { ...p }));
+  const aid = s.side ? [] : aidOf(s, s.scene), share = aid.reduce((a, q) => a * (q.share ?? 1), 1), squads = [...w.squads.map((p) => (p.team === 1 && !p.chief ? { ...p, n: Math.round(p.n * scale * share) } : { ...p })), ...aid.flatMap((q) => q.squads ?? []).map((q) => ({ ...q }))];
   for (const [kind, n] of Object.entries(s.men)) { if (n <= 0) continue; const k = kind === 'savar', far = kind === 'bowman'; own.push({ i: squads.length, kind }); const x = tight ? 0 : far ? -9 : k ? 24 : side++ % 2 ? 13 : -13; squads.push({ team: 0, kind, n: Math.min(n, tight ? 10 : 24), x, z: Math.min(Z, tight ? (z += 3) : w.from.z + (far ? 11 : 4)), wide: tight ? w.from.wide : undefined, yours: true }); }
   const beasts = [...(w.beasts ?? [])]; if (s.flags.includes('elephant') && !tight && !q.ride && !beasts.some((b) => b.team === 0)) beasts.push({ team: 0, x: -9, z: w.from.z - 1 });
   return { ...w, squads, own, beasts };
@@ -211,8 +219,8 @@ export function won(s: Saga, foes: Opponent[], rep: Report) {
   const pay = Math.round(q.pay * (0.9 + 0.2 * g())); s.silver += pay; s.fame += Math.round(q.fame * (trait(h.trait).fame ?? 1)); const left: string[] = []; if (s.scene === s.side) s.side = null; const notes = [pay ? `${pay} silver` : ''];
   if (s.scene === 'rival') { const r = s.rivals.shift()!; s.scene = null; if (r.why === 'killer') { h.weapon = r.weapon; h.heirloom = r.from; } }
   else if (rep.yielded && last) { if (rep.spared) { if (q.settled || q.row === 'boss') { /* that was all there was to say */ } else if (g() < 0.35 && q.row === 'duel') s.rivals.push({ foe: last.id, name: last.name, weapon: last.weapon === 'lance' || last.weapon === 'bow' ? 'sasanian-sword' : last.weapon, from: '', why: 'spared' }); else if (s.friends.length < 3 && !last.gifts?.ward) { s.friends.push({ id: 'x' + s.draw, foe: last.id, name: last.name, line: 'You had your weapon at his throat and put it away. He is still thinking about why.', sore: 1 }); notes.push(`${last.name} will ride with you`); } s.fame += 1; } else { s.dread++; left.push(...witnessed(s)); if (s.vow === 'mercy') { s.vow = null; s.flags.push('vow:broken'); left.push('You swore something once, at the gate. You remember the words quite well.'); } } }
-  if (LOST[s.scene ?? ''] && s.scene !== s.side && !s.flags.includes('won:' + s.scene)) { s.flags.push('won:' + s.scene); if (s.act === 3 && !turned(s) && realm(s) >= NEED) { s.flags.push('tide'); if (['qadisiyya', 'armath'].includes(s.scene!)) s.flags.push('tide:rostam'); } }
-  s.told = notes.filter(Boolean).join(', '); if (s.told) s.told = cap(s.told) + '.'; const lives = rep.yielded && rep.spared, mark = lives ? q.marks?.spared : q.marks?.killed; if (mark && !s.flags.includes(mark)) s.flags.push(mark); s.told = [turned(s) && s.act === 3 && TURNED[q.id] ? TURNED[q.id][0] : word(lives && q.mercy ? q.mercy : q.after, s), ...left, s.told].filter(Boolean).join('\n');
+  if (LOST[s.scene ?? ''] && s.scene !== s.side && !s.flags.includes('won:' + s.scene)) { s.flags.push('won:' + s.scene); if (s.act === 3 && LASTWAR[2].includes(s.scene!) && enough(s)) s.flags.push('tide'); reroute(s); }
+  s.told = notes.filter(Boolean).join(', '); if (s.told) s.told = cap(s.told) + '.'; const lives = rep.yielded && rep.spared, mark = lives ? q.marks?.spared : q.marks?.killed; if (mark && !s.flags.includes(mark)) s.flags.push(mark); s.told = [word(lives && q.mercy ? q.mercy : q.after, s), LASTWAR[2].includes(q.id) && !turned(s) ? (LASTWAR[1].some((id) => s.flags.includes('won:' + id)) ? TOOLATE : TOOLATE_WEST) : '', ...left, s.told].filter(Boolean).join('\n');
   if (rep.maimed) { pass(s, { how: `won, but lost ${rep.maimed}`, by: '', alive: true }); if (s.stage === 'heir') s.next = q.row === 'boss' ? 'act' : 'map'; if (q.row === 'boss') { s.flags.push('turn'); s.boss = q.id; } return; }
   bound(s); if (q.end) { s.end = q.end; s.stage = 'crowned'; return; }
   s.goods = spoils(s, foes, g); s.stage = 'spoils';
@@ -246,7 +254,7 @@ export function onward(s: Saga) {
   if (s.act >= lastPart(s)) { s.stage = 'choice'; return; } s.boss = n.ref; s.stage = 'close';
 }
 /** The day on which it turned was the last of that part. The road that was to have gone on to Merv is not taken. */
-function tide(s: Saga): boolean { if (!turned(s) || s.act !== 3) return false; const n = s.map.nodes[s.map.at]; s.boss = TURNED[n?.ref] ? n.ref : s.flags.filter((f) => f.startsWith('won:') && TURNED[f.slice(4)]).pop()!.slice(4); s.stage = 'close'; return true; }
+function tide(s: Saga): boolean { if (!turned(s) || s.act !== 3) return false; s.boss = lastDay(s)!.slice(4); if (!TURNED[s.boss]) s.boss = 'nihavand'; s.stage = 'close'; return true; }
 /** Told to one house, and not told over again to the next: it has other people to meet. */
 const ONCE = new Set(['khosrow', 'boar1']);
 /** Somebody comes by. Those you know already come first. */
@@ -378,4 +386,4 @@ export function repair(s: Saga): Saga {
   if (s.stage === 'ready' && !real(s.scene)) { s.scene = null; s.side = null; s.stage = 'map'; } if (s.stage === 'tale' && !tale(s.scene ?? '')) { s.scene = null; s.stage = 'map'; } if (s.side && !real(s.side)) s.side = null; if (!WEAPONS[s.hero.weapon]) s.hero.weapon = whole.hero.weapon; return s;
 }
 
-export { NEED, near, realm, standing, STANDS, turned, OTHERWISE };
+export { aidOf, NEED, near, realm, standing, STANDS, turned, OTHERWISE };
