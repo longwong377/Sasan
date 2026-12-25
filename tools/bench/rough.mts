@@ -1,3 +1,4 @@
+// @ts-nocheck
 import * as THREE from '/home/user/Sasan/node_modules/three/build/three.webgpu.js';
 import { HEM, hemRest, Net, STUFFS } from '/home/user/Sasan/src/game/drape';
 import { HZ, World } from '/home/user/Sasan/src/sim/world';

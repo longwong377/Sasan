@@ -1,3 +1,4 @@
+// @ts-nocheck
 import * as THREE from '/home/user/Sasan/node_modules/three/build/three.webgpu.js';
 import { Net, HEM, STUFFS, hemRest, cloakCut, ribbonCut } from '/home/user/Sasan/src/game/drape';
 const go = new THREE.Vector3(1, 0, 1) as any; const mk = (n: number, m: number, ring: boolean, r: Float64Array, st: any, rods: number, by = 1) => { const N = new Net(n, m, ring, r, (_: number, j: number) => j === 0, st); N.floor = 0; N.rods.begin(); for (let i = 0; i < rods; i++) N.rods.add(new THREE.Vector3(-0.1, 0.5 + i * 0.09, 0) as any, new THREE.Vector3(0.1, 0.5 + i * 0.09, 0) as any, 0.13, 0.13); N.rods.end(); return N; };
