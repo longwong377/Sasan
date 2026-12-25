@@ -19,7 +19,7 @@ function tassel() {
   wool = new THREE.LatheGeometry([...L, ...ball, [0.019, -1.02], [0.026, -1.12], [0.031, -1.26], [0.012, -1.24], [0, -1.2]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 12); return wool;
 }
 function woolly() {
-  const m = new THREE.MeshStandardNodeMaterial(), P: any = positionGeometry, a: any = P.x.atan2(P.z), y: any = P.y, thread: any = mx_noise_float(vec3(a.mul(9), y.mul(7), 3)).mul(0.5).add(0.5), cap: any = smoothstep(-0.635, -0.645, y).mul(smoothstep(-0.735, -0.725, y)), band: any = smoothstep(0.35, 0.65, y.mul(26).sin().mul(0.5).add(0.5)).mul(smoothstep(-0.73, -0.75, y)).mul(smoothstep(-1.03, -1.0, y));
+  const m = new THREE.MeshStandardNodeMaterial(), P: any = positionGeometry, a: any = P.x.atan(P.z), y: any = P.y, thread: any = mx_noise_float(vec3(a.mul(9), y.mul(7), 3)).mul(0.5).add(0.5), cap: any = smoothstep(-0.635, -0.645, y).mul(smoothstep(-0.735, -0.725, y)), band: any = smoothstep(0.35, 0.65, y.mul(26).sin().mul(0.5).add(0.5)).mul(smoothstep(-0.73, -0.75, y)).mul(smoothstep(-1.03, -1.0, y));
   m.colorNode = mix(mix(vec3(0.30, 0.020, 0.014), vec3(0.62, 0.50, 0.33), band).mul(thread.mul(0.9).add(0.45)), vec3(0.86, 0.60, 0.24), cap) as any; m.metalnessNode = cap; m.roughnessNode = mix(float(0.95), float(0.32), cap) as any; m.side = THREE.DoubleSide; m.userData.fur = true; clearView(m, 0.9, 1.5); return m;
 }
 /** Red wool, a blue border sewn with cream squares, and a knotted fringe of loose threads. */
