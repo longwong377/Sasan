@@ -42,8 +42,19 @@ export class Hud {
     }
     for (; n < this.pals.length; n++) this.pals[n].hidden = true;
   }
+  /** When more than one man is on you: who each of them is and how much he has left, over his head. The one you face is marked. */
+  private tags = Array.from({ length: 5 }, () => { const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'); d.className = 'tag'; d.hidden = true; i.append(document.createElement('u')); d.append(b, i); $('hud').append(d); return { d, b, u: i.firstChild as HTMLElement, who: -1, left: -1 }; });
+  private crowd(w: World, cam: THREE.Camera, off: boolean) {
+    const me = w.fighters[0], L: { f: Fighter; d: number }[] = []; if (!off && this.words > 0) for (const f of w.here) { if (f.team === me.team || !f.able) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z); if (d < (f.mount ? 11 : 6.5)) L.push({ f, d }); }
+    let n = 0; if (L.length > 1) for (const { f, d } of L.sort((a, b) => a.d - b.d)) {
+      const t = this.tags[n]; if (!t) break; const h = f.rig.parts.head.p, v = this.at.set(h.x, h.y + 0.30, h.z).project(cam); if (v.z > 1 || Math.abs(v.x) > 0.94 || v.y > 0.92 || v.y < -0.9) continue; n++;
+      if (t.who !== f.id) { t.who = f.id; t.b.textContent = cap(this.name(f.id)); } const left = Math.round(Math.max(0, f.stands > 0 ? 0.12 + 0.88 * f.stands : 0.08) * 40); if (left !== t.left) { t.left = left; t.u.style.transform = `scaleX(${left / 40})`; }
+      t.d.hidden = false; t.d.classList.toggle('on', f === me.foe); t.d.style.transform = `translate(${((0.5 + v.x / 2) * innerWidth).toFixed(1)}px,${((0.5 - v.y / 2) * innerHeight).toFixed(1)}px)`; t.d.style.opacity = (f === me.foe ? 1 : Math.min(0.85, (12 - d) / 7)).toFixed(2);
+    }
+    for (; n < this.tags.length; n++) this.tags[n].d.hidden = true;
+  }
   private peril(w: World, cam: THREE.Camera, off: boolean) {
-    this.friends(w, cam, off);
+    this.friends(w, cam, off); this.crowd(w, cam, off);
     const me = w.fighters[0], L: { f: Fighter; k: number }[] = []; if (!off && this.tell && me.able) for (const f of w.here) {
       if (f.team === me.team || !f.able || (f.foe !== me && me.threat !== f)) continue; const d = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z), up = f.phase === 'windup', bow = f.weapon?.def.bow; let k = 0;
       if (bow) k = up && d < 45 ? 0.35 + 0.65 * f.pull : 0; else if (f.mount) k = d < 15 && Math.abs(f.mount.speed) > 3 && (up || d < 8) ? 1 - d / 22 : 0; else if ((up || f.phase === 'release') && d < 3.3) k = up ? 0.4 + 0.6 * Math.min(1, f.phaseT / f.windupTime) : 1;
@@ -72,7 +83,7 @@ export class Hud {
   struck(me: Fighter, x: number, z: number) { this.from.a = Math.atan2(-(x - me.pos.x), -(z - me.pos.z)); this.from.t = 1; }
   /** Somebody begins what he is known for. Said twice for each kind, then you are expected to know it. */
   art(k: string) { const w = ART_WORDS[k], n = this.told.get(k) ?? 0; if (!w || n > 1 || !this.tell) return; this.told.set(k, n + 1); this.call(w[0], 1500, w[1]); }
-  clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); this.orders(null, () => ''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
+  clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); this.orders(null, () => ''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; for (const t of this.tags) { t.d.hidden = true; t.who = -1; } this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
   prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
 
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {

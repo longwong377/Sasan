@@ -16,7 +16,7 @@ export interface Mood {
 const PLAIN: Mood = { clouds: 0.45, cover: 0.45, mist: 0.010, lie: 2.2, hue: [1, 1, 1], wind: 3, sand: 0, rain: 0, storm: 0, litter: 0, leaf: [0.30, 0.20, 0.07], birds: 0, pyres: 0, contrast: 1.30, rich: 1.24, low: [0.93, 0.98, 1.07], high: [1.04, 1, 0.94], bloom: 1 };
 /** Every place has a temper of its own. */
 const PLACE: Partial<Record<PlaceId, Partial<Mood>>> = {
-  valley: { clouds: 0.72, cover: 0.55, wind: 6, mist: 0.012, birds: 0.6, low: [0.90, 0.99, 1.09], high: [1.05, 1.01, 0.92] },
+  valley: { clouds: 0.78, cover: 0.34, wind: 6, mist: 0.0018, lie: 1.5, birds: 0.6, contrast: 1.45, rich: 1.18, low: [0.88, 0.98, 1.10], high: [1.06, 1.0, 0.90] },
   shore: { clouds: 0.5, mist: 0.030, lie: 1.6, wind: 3, birds: 0.5, low: [0.92, 1.0, 1.05], high: [1.06, 1.0, 0.90] },
   dara: { clouds: 0.62, cover: 0.5, wind: 6, mist: 0.020, sand: 0.35, birds: 1, pyres: 1, low: [0.95, 0.97, 1.06], high: [1.06, 1.0, 0.90] },
   desert: { clouds: 0.25, cover: 0.3, wind: 7, mist: 0.016, lie: 0.9, sand: 0.8, birds: 0.7, low: [0.98, 0.95, 1.02], high: [1.07, 1.0, 0.88] },
@@ -32,7 +32,7 @@ const PLACE: Partial<Record<PlaceId, Partial<Mood>>> = {
   town: { clouds: 0, wind: 4, mist: 0.020, lie: 5, contrast: 1.38, rich: 1.12, low: [0.86, 0.98, 1.16], high: [1.05, 1, 0.92] },
 };
 const SKY: Record<Sky, Partial<Mood>> = {
-  dusk: { clouds: 0.3, mist: 0.022, contrast: 1.42, rich: 1.12, low: [0.84, 0.95, 1.18], high: [1.07, 1.0, 0.90] },
+  dusk: { clouds: 0.5, mist: 0.022, contrast: 1.36, rich: 0.98, low: [0.86, 0.96, 1.15], high: [1.05, 1.0, 0.93] },
   night: { clouds: 0.55, mist: 0.022, hue: [1.1, 1.02, 0.86], sand: 0, contrast: 1.35, rich: 0.98, low: [0.92, 0.99, 1.08], high: [1.05, 1.0, 0.94], birds: 0 },
   fog: { clouds: 0, mist: 0.05, lie: 6, wind: 1.5, sand: 0, birds: 0.4, rich: 0.92, pyres: 0 }, dust: { clouds: 0, mist: 0.075, lie: 6, wind: 13, rich: 1.0, low: [0.94, 0.96, 1.02], high: [1.04, 1.0, 0.92], sand: 1, litter: 0.7, leaf: [0.24, 0.16, 0.07], birds: 0, contrast: 1.45, pyres: 0 },
   storm: { clouds: 0.88, cover: 0.62, mist: 0.024, wind: 10, sand: 0.2, rain: 1, storm: 1, litter: 0.7, contrast: 1.45, rich: 1.12, low: [0.86, 0.97, 1.14], high: [1.08, 1.0, 0.88], birds: 0.5 },
@@ -68,7 +68,7 @@ export const hanging = (p: any): any => { const h = max(p.y, 0), q = p.xz.sub(bl
 /** Grit going past the eye: `turn` round the eye in whole turns, `rise` its slope. Only in a dust storm. */
 export const grit = (turn: any, rise: any): any => { const w = (k: number, v: number, s: number) => N(vec2(turn.mul(k).add((time as any).mul(v)), rise.mul(s).add(turn.mul(6.283).sin().mul(0.05)))); return smoothstep(0.45, 1.0, w(2, 0.62, 7.3).b).pow(2).mul(0.42).add(smoothstep(0.35, 0.95, w(1, 0.24, 1.1).g).mul(0.62)).mul(smoothstep(0.75, 0.1, abs(rise.add(0.12)))).mul(wild); }; export const grim = pale, gusty = wild;
 /** How far a blade of grass leans, along the wind. */
-export const lean = (xz: any): any => gust(xz).mul(breeze.mul(0.085)).add(breeze.mul(0.012)); export const windward = way;
+export const lean = (xz: any): any => gust(xz).mul(breeze.mul(0.085)).add(breeze.mul(0.012)); export const windward = way; /** Grass hides most of what has trodden on it. */ export const soft: any = uniform(0);
 
 // Every surface knows the rain, and everyone who walks is dusty to the knee.
 const proto = THREE.MeshStandardNodeMaterial.prototype as any, plain = proto.setupVariants; void property;
@@ -80,11 +80,21 @@ proto.setupVariants = function (this: any, b: any) {
 
 /** Rings spreading where drops fall on standing water: how it tilts. */
 const rings = (w: any): any => { let s: any = vec2(0); for (const [f, o] of [[3.1, 0], [4.7, 0.37]]) { const q = w.mul(f).add(o * 17), c = q.floor(), h: any = c.x.mul(127.1).add(c.y.mul(311.7)).sin().mul(43758.5).fract(), t = (time as any).mul(1.5).add(h.mul(9)).add(o).fract(), d = q.fract().sub(0.5).sub(vec2(h.sub(0.5), h.mul(7.3).fract().sub(0.5)).mul(0.5)), r = d.length().max(0.001), e = r.sub(t.mul(0.46)); s = s.add(d.div(r).mul((e.mul(46) as any).cos()).mul(exp(e.mul(e).mul(-420))).mul(t.oneMinus())); } return s.mul(rain).mul(0.5); };
+/** The marks of all who came this way before: hooves and boots, thick along the ways that men take and few elsewhere. How deep, how much of a rim, and which way the sides lean. */
+const trodden = (w: any): any => {
+  const D: any = (positionWorld as any).sub(cameraPosition).length(), way_ = N(w.div(41)).r.mul(0.6).add(N(w.div(9.7)).g.mul(0.4)), many = smoothstep(0.42, 0.88, way_).mul(0.52).add(0.008).mul(soft.mul(-0.75).add(1)), crumb = N(w.mul(1.9)).b.sub(0.5).mul(0.55), near = smoothstep(19, 9, D); let pit: any = float(0), rim: any = float(0), tilt: any = vec2(0);
+  for (const [f, o, a, b] of [[2.1, 0, 0.060, 0.072], [1.55, 0.41, 0.046, 0.118], [2.9, 0.73, 0.055, 0.066]]) { // hoof, boot, hoof
+    const q = w.mul(f).add(o * 23), c = q.floor(), h: any = c.x.mul(127.1).add(c.y.mul(311.7)).add(o * 91).sin().mul(43758.5).fract(), g: any = h.mul(17.31).fract(), t = h.mul(6.283), d = q.fract().sub(0.5).sub(vec2(h.sub(0.5), g.sub(0.5)).mul(0.42)).div(f), e = vec2(d.x.mul(t.cos()).add(d.y.mul(t.sin())), d.y.mul(t.cos()).sub(d.x.mul(t.sin()))).div(vec2(a, b)), r = e.length().add(crumb), on = step(h.mul(7.7).fract(), many);
+    pit = max(pit, smoothstep(1.05, 0.72, r).mul(on)); const lip = smoothstep(0.75, 1.02, r).mul(smoothstep(1.55, 1.05, r)).mul(on); rim = max(rim, lip); tilt = tilt.add(d.div(d.length().max(0.004)).mul(smoothstep(0.55, 0.95, r).mul(smoothstep(1.2, 0.95, r)).sub(smoothstep(1.1, 1.3, r).mul(smoothstep(1.6, 1.3, r)).mul(0.6))).mul(on));
+  }
+  return { pit: pit.mul(near), rim: rim.mul(near), tilt: tilt.mul(near) };
+};
 /** Rain, and sand or snow on the run, laid over a floor. `m` has its colour, roughness and world-up normal already; `turn` takes the world to the eye. */
 export function weathered(m: THREE.MeshStandardNodeMaterial, turn: any, up: any, o: { stone?: boolean; snow?: boolean }) {
-  const w: any = positionWorld.xz, a = dot(w, way), c = w.x.mul(way.y).sub(w.y.mul(way.x)); let col: any = m.colorNode, rough: any = m.roughnessNode, n = up;
+  const w: any = positionWorld.xz, a = dot(w, way), c = w.x.mul(way.y).sub(w.y.mul(way.x)); let col: any = m.colorNode, rough: any = m.roughnessNode, n = up, dent: any = float(0);
+  if (!o.stone && !o.snow) { const t = trodden(w), g = N(w.div(0.83)).b; dent = t.pit; col = col.mul(t.pit.mul(0.34).oneMinus()).mul(t.rim.mul(0.05).add(1)).mul(mix(0.86, 1.12, g)); n = (up as any).add(vec3(t.tilt.x, 0, t.tilt.y).mul(-0.34)).normalize(); }
   if (!o.stone) { const s = N(vec2(a.sub(run.mul(1.3)).div(17), c.div(2.4))).g.mul(0.6).add(N(vec2(a.sub(run.mul(1.9)).div(6.5), c.div(0.75))).b.mul(0.4)), k = smoothstep(0.52, 0.82, s).mul(gust(w).mul(0.8).add(0.2)).mul(sand).mul(smoothstep(0, 0.4, float(1).sub(soaked))); col = mix(col, pale, k.mul(o.snow ? 0.75 : 0.62)); rough = mix(rough, float(0.95), k); }
-  if (!o.snow) { const p = smoothstep(0.60, 0.665, N(w.div(o.stone ? 9 : 13)).r.mul(0.7).add(N(w.div(3.3)).g.mul(0.3)).add(soaked.sub(1).mul(0.35))).mul(step(0.02, soaked)), damp = soaked.mul(o.stone ? 0.34 : 0.52); col = col.mul(damp.oneMinus()).mul(mix(1, 0.42, p)); rough = mix(rough, float(0.035), p); n = mix(up, vec3(rings(w), 1).xzy, p.mul(0.97)).normalize(); m.userData.dry = true; rough = mix(rough, max(rough.mul(0.5), 0.05), soaked.mul(0.8)); }
+  if (!o.snow) { const p = smoothstep(0.60, 0.665, N(w.div(o.stone ? 9 : 13)).r.mul(0.7).add(N(w.div(3.3)).g.mul(0.3)).add(soaked.sub(1).mul(0.35))).mul(step(0.02, soaked)).max(dent.mul(smoothstep(0.55, 0.95, soaked)).mul(0.9)), damp = soaked.mul(o.stone ? 0.34 : 0.52); col = col.mul(damp.oneMinus()).mul(mix(1, 0.42, p)); rough = mix(rough, float(0.035), p); n = mix(n, vec3(rings(w), 1).xzy, p.mul(0.97)).normalize(); m.userData.dry = true; rough = mix(rough, max(rough.mul(0.5), 0.05), soaked.mul(0.8)); }
   m.colorNode = col; m.roughnessNode = rough; m.normalNode = turn.mul(n).normalize();
 }
 
@@ -94,7 +104,7 @@ const air = (m: THREE.MeshBasicNodeMaterial) => { m.transparent = true; m.depthW
 export class Weather {
   readonly group = new THREE.Group(); private now: Mood = { ...PLAIN }; private want: Mood = { ...PLAIN }; private rainAt = 0; private t = 0; private next = 6; private bolt = -1; private angle = 0.6; private wet = 0; private blow = 0;
   private drops: THREE.Mesh; private splash: THREE.Mesh; private litter: THREE.Mesh; private birds: THREE.Mesh; private pyres: THREE.Mesh; private leaf: any = uniform(new THREE.Vector3()); /** It thunders: how loud, how long after. */ onThunder: ((near: number, wait: number) => void) | null = null;
-  /** What the finish should make of it, and how much of the sun is left. */ get mood() { return this.now; } share = 1; get raining() { return this.now.rain * this.blow; }
+  /** What the finish should make of it, and how much of the sun is left. */ get mood() { return this.now; } share = 1; get raining() { return this.now.rain * Math.max(0, (this.blow - 0.24) / 0.76); }
   constructor() {
     const box = vec3(22, 12, 22), e: any = positionGeometry, c: any = cameraPosition;
     { // rain: each streak lies along its own fall
@@ -122,22 +132,23 @@ export class Weather {
     for (const o of [this.drops, this.splash, this.litter, this.birds, this.pyres]) { o.frustumCulled = false; o.renderOrder = o === this.birds ? 1 : o === this.pyres ? 0 : 6; this.group.add(o); }
   }
   /** The day begins like this. A storm holds off its rain for a while. */
-  set(id: PlaceId, k: Sky | undefined, late = 14 + Math.random() * 26) {
-    this.want = { ...PLAIN, ...PLACE[id], ...(k ? SKY[k] : {}) }; if (id === 'vault') Object.assign(this.want, { clouds: 0, rain: 0, sand: 0, birds: 0, litter: 0 }); this.now = { ...this.want }; this.t = 0; this.rainAt = k === 'storm' ? late : 0; this.wet = this.want.rain && !this.rainAt ? 1 : 0; this.blow = this.wet; this.next = 3 + Math.random() * 6; this.bolt = -1; this.angle = Math.random() * 6.283; flash.value = 0; this.put(0);
+  set(id: PlaceId, k: Sky | undefined, late = 4 + Math.random() * 13) {
+    this.green = id === 'valley' || id === 'garden'; this.want = { ...PLAIN, ...PLACE[id], ...(k ? SKY[k] : {}) }; if (id === 'vault') Object.assign(this.want, { clouds: 0, rain: 0, sand: 0, birds: 0, litter: 0 }); this.now = { ...this.want }; this.t = 0; this.rainAt = k === 'storm' ? late : 0; this.wet = this.want.rain && !this.rainAt ? 1 : 0; this.blow = this.wet || (this.rainAt ? 0.22 : 0); this.next = 3 + Math.random() * 6; this.bolt = -1; this.angle = Math.random() * 6.283; flash.value = 0; this.put(0);
   }
   private put(dt: number) {
     const m = this.now, B = blown.value as THREE.Vector2, W = way.value as THREE.Vector2; W.set(Math.cos(this.angle), Math.sin(this.angle)); B.addScaledVector(W, m.wind * dt); run.value += m.wind * dt; fell.value.x = (fell.value.x + W.x * m.wind * 0.62 * dt) % 22; fell.value.y = (fell.value.y - 9 * dt) % 12; fell.value.z = (fell.value.z + W.y * m.wind * 0.62 * dt) % 22;
-    const R = m.rain * this.blow; rain.value = R; soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.62 * R; this.leaf.value.set(...m.leaf);
+    const R = m.rain * this.blow; rain.value = m.rain * Math.max(0, (this.blow - 0.24) / 0.76); soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; soft.value = this.green ? 1 : 0; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.62 * R; this.leaf.value.set(...m.leaf);
     this.splash.visible = R > 0.02; this.drops.visible = this.bare && R > 0.02; this.litter.visible = m.litter > 0; (this.litter.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(150 * m.litter); this.pyres.visible = m.pyres > 0; (this.pyres.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(3 * m.pyres) * 26; this.birds.visible = m.birds > 0; (this.birds.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(16 * m.birds);
   }
   /** Colours the weather borrows from the place: its dust, the light in its air, and where its sun stands. */
+  private green = false;
   /** A wall of dust, not a haze. */ private get blows() { return this.now.wind > 12 ? 1 : 0; }
   tone(o: { dust: THREE.Color; air: THREE.Color; sun: THREE.Vector3; ray: THREE.Color; power: number; lamp: boolean; snow: boolean }) {
     sun.value.copy(o.sun); const h = this.now.hue, d = o.dust; dirt.value.set(d.r * 0.62, d.g * 0.58, d.b * 0.54); if (o.snow) dirt.value.set(0.42, 0.45, 0.50); pale.value.set(d.r * 1.15, d.g * 1.12, d.b * 1.05); if (o.snow) pale.value.set(0.74, 0.79, 0.86); look.value.set(o.air.r, o.air.g, o.air.b);
     (mist.sky as any).value.set(o.air.r * h[0] * 0.55, o.air.g * h[1] * 0.55, o.air.b * h[2] * 0.58); const p = o.power * (o.lamp ? 0.034 : 0.16) * (1 - 0.6 * this.now.rain) * (this.now.mist > 0.07 ? 0.42 : 1); (mist.sun as any).value.set(o.ray.r * p, o.ray.g * p, o.ray.b * p);
   }
   update(dt: number, cam: THREE.Camera) {
-    const e = cam.matrixWorld.elements; right.value.set(e[0], 0, e[2]).normalize(); if (dt <= 0) return; this.t += dt; const R = this.want.rain; if (R) { this.blow += ((this.t > this.rainAt ? 1 : 0) - this.blow) * Math.min(1, dt / 5); this.wet += ((this.t > this.rainAt + 1 ? R : 0) - this.wet) * Math.min(1, dt / 14); }
+    const e = cam.matrixWorld.elements; right.value.set(e[0], 0, e[2]).normalize(); if (dt <= 0) return; this.t += dt; const R = this.want.rain; if (R) { this.blow += ((this.t > this.rainAt ? 1 : 0.22) - this.blow) * Math.min(1, dt / 5); this.wet += ((this.t > this.rainAt + 1 ? R : 0) - this.wet) * Math.min(1, dt / 14); }
     if (this.want.storm) { if ((this.next -= dt) < 0) { this.next = 7 + Math.random() * 15; this.bolt = 0; const near = Math.random(); this.near = near; this.onThunder?.(near, 0.5 + (1 - near) * 2.6); } }
     if (this.bolt >= 0) { this.bolt += dt; const t = this.bolt, k = Math.exp(-t * 16) + 0.8 * (t > 0.13 ? Math.exp(-(t - 0.13) * 22) : 0) + 0.55 * (t > 0.3 ? Math.exp(-(t - 0.3) * 7) : 0); flash.value = k * (0.35 + this.near * 0.8) * this.calm; if (t > 1.2) { this.bolt = -1; flash.value = 0; } }
     this.put(dt);

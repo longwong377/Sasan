@@ -427,7 +427,7 @@ export function meeting(me: Fighter, foe: Fighter) {
   const t = k <= 0 || a < 1 ? 0.03 : q > 0 ? Math.min(3, Math.max(0, (-b - Math.sqrt(q)) / a)) : Math.min(3, Math.max(0, -b / a)), g = Math.sqrt(a) || 1; let X = x + u * t, Z = z + w * t; /* the near shoulder: straight at the chest there is a horse's head in the way */ if (foe.mount && a > 9) { const nx = -w / g, nz = u / g, o = X * nx + Z * nz, k2 = Math.sign(o) * Math.min(0.27, Math.abs(o)); X -= nx * k2; Z -= nz * k2; } return { x: X, z: Z, d: Math.hypot(X, Z), t };
 }
 export class Rider implements Mind {
-  private foot: Mind; private state: 'charge' | 'past' | 'wheel' = 'charge'; private t = 0; private side = 1; private slack = 0; /** How long he has been ridden close; how long his man has been on foot; whether he will get down to him. */ private hard = 0; private below = 0; private down: boolean | null = null; private weave = 0; /** How far out his point is, this time. */ private shy = [0, 0]; private miss() { const k = 0.09 + 0.3 * this.skill.slop; this.shy = [(this.rng() + this.rng() - 1) * k * 1.5, (this.rng() + this.rng() - 1) * k]; }
+  private foot: Mind; private state: 'charge' | 'past' | 'wheel' = 'charge'; private t = 0; private side = 1; private slack = 0; /** How long he has been ridden close; how long his man has been on foot; whether he will get down to him. */ private hard = 0; private below = 0; private down: boolean | null = null; private weave = 0; private bout = 0; /** How far out his point is, this time. */ private shy = [0, 0]; private miss() { const k = 0.09 + 0.3 * this.skill.slop; this.shy = [(this.rng() + this.rng() - 1) * k * 1.5, (this.rng() + this.rng() - 1) * k]; }
   constructor(readonly skill: Skill, private rng: Rng, archer = false) { this.foot = archer ? new Archer(skill, rng) : new Swordsman(skill, rng); this.slack = (rng() - 0.5) * 0.5; this.miss(); }
   think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
     const h = me.mount; if (!h || !me.weapon) { const i = this.foot.think(me, foe, loose, all); if (h) i.reins = this.steer(me, bearing(me, foe) + Math.PI, 0.5); return i; }
@@ -438,11 +438,13 @@ export class Rider implements Mind {
     // An archer who is ridden down with steel cannot shoot his way out of it for ever.
     this.hard = bow && d < 4.6 ? this.hard + 1 / HZ : Math.max(0, this.hard - 0.5 / HZ);
     if (bow && this.hard > 1.6 && me.spare.length && me.phase === 'ready') { this.hard = 0; const i = idleIntent(face); i.swap = true; i.reins = this.steer(me, h.heading, 0.8); return i; }
+    // Man against man he does not shoot from too far away all afternoon: half a minute of it, and he draws steel and comes.
+    if (bow && all.length === 2) { this.bout += 1 / HZ; if (this.bout > 20 + 7 * this.slack && me.spare.length && me.phase === 'ready') { this.bout = -1e9; const i = idleIntent(face); i.swap = true; i.reins = this.steer(me, h.heading, 0.6); return i; } }
     if (bow) {
       const i = this.foot.think(me, foe, loose, all), out = 13; i.moveX = i.moveZ = 0; const turn = Math.max(-1.1, Math.min(1.1, (out - d) * 0.12)); i.swap = me.quiver <= 0 && me.phase === 'ready';
       if (me.quiver > 0) i.feint = false; i.reins = this.steer(me, face + this.side * (Math.PI / 2 + turn), d < 6 ? 0.78 : 0.5); return i;
     }
-    if (me.quiver > 0 && me.spare.includes('bow') && d > 24 && me.phase === 'ready' && this.rng() < 0.002) { const i = idleIntent(face); i.swap = true; return i; }
+    if (this.bout >= 0 && me.quiver > 0 && me.spare.includes('bow') && d > 24 && me.phase === 'ready' && this.rng() < 0.002) { const i = idleIntent(face); i.swap = true; return i; }
     const i = idleIntent(face), lance = !!me.weapon.def.couch, side = foe.mount ? 0.95 : lance ? 0.62 : 0.98, v = foe.rig.parts.pelvis.v, ahead = Math.min(1.2, d / Math.max(3, h.speed));
     if (!foe.able) { i.reins = this.steer(me, d < 6 ? face + 1.9 : face + 1.2, 0.3); return i; }
     const rel = Math.abs(wrap(face - h.heading));

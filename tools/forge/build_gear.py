@@ -6,7 +6,7 @@ from shell import *
 T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 swing = lambda top, bot: (lambda p: R.skirt(p, top, bot))
 SOFT = {  # name: (maker, triangles for half, texture size, weights, repeating surface)
-    'trousers': (Wd.trousers, 1300, 768, None), 'tunic': (Wd.tunic, 2100, 1024, swing(.98, .78)), 'smock': (Wd.smock, 2300, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 1700, 768, swing(.98, .78)), 'cuirass': (Wd.cuirass, 900, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 700, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
+    'trousers': (Wd.trousers, 1300, 768, None), 'tunic': (Wd.tunic, 2100, 1024, swing(.98, .78)), 'smock': (Wd.smock, 2300, 1024, lambda p: R.loose(p, .98, .78)), 'mail': (Wd.mail, 2500, 1024, swing(.98, .78)), 'cuirass': (Wd.cuirass, 900, 512, swing(.98, .74)), 'aventail': (Wd.aventail, 700, 512, None), 'neckmail': (Wd.neckmail, 600, 512, None),
     'shoulders': (Wd.shoulders, 260, 256, None), 'boots': (Wd.boots, 900, 512, None), 'greaves': (Wd.greaves, 280, 256, None), 'vambraces': (Wd.vambraces, 320, 256, None), 'longcoat': (Wd.longcoat, 1900, 768, swing(.98, .78)), 'quilted': (Wd.quilted, 1500, 768, swing(.98, .78)), 'hem': (lambda B: Wd.tunic(B, .72, (.206, .187)), 1700, 768, swing(.98, .78))}
 def soft(name, B):
     fn, tris, size, w = SOFT[name]; F, clip = fn(B)
@@ -16,7 +16,7 @@ def soft(name, B):
         if name == 'cuirass': d = Wd.under(d, Wd.mail(B)[0].d, .007)
         if name == 'shoulders': d = Wd.under(d, Wd.mail(B)[0].d, .009)
         F = Field(B, d.astype(np.float32))
-    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=Wd.creases(name) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
+    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=Wd.creases(name) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted', 'mail') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
 def solid(name, m): p = M.Pack(); p.meta['mesh'] = p.mesh(m, m.j, m.k); p.save('g_' + name); say(name, len(m.f))
 def hardpiece(name):
     if name in ('hair', 'beard', 'turban'): import hair; return solid(name, hair.make(name))

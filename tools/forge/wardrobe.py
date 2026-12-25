@@ -51,16 +51,25 @@ def smock(B, hem=.47):
     d = smin(smin(B.soft - .016 + .013 * np.exp(-((B.y - 1.062) / .022) ** 2), hull, .022), sleeve, .022); sk = cone(B, 1.05, hem, (.158, .130), (.236, .216), .175, 8, 67, .85); sk = over(B, sk, .023); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .022)
     return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .512), low(v, hem + .012, .055), collar(v, 1.500)])
 
-def mail(B, sleeve=.33, hem=.655, off=.0145):
-    y = B.a[1]; w = ripple(B, 31, 6); sl = off - .002 + .002 * st_(.05, .2, y); a = np.arctan2(B.a[0], -B.a[2])
-    d = smin(B.soft - off - .003 * w, B.armsoft - sl - folds(y, a, 31, 18, 1.0) * .0045 * st_(.06, .2, y), .022); sk = cone(B, 1.05, hem, (.160, .131), (.206, .187), .085, 7, 33, .9); sk = over(B, sk, .020); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)
-    # belted: drawn in at the waist
-    d = d + .010 * np.exp(-((B.y - 1.065) / .018) ** 2)
-    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, sleeve), low(v, hem + .012), collar(v, 1.505)])
+def drape(B, grow, pleat, seed, sag=.0):
+    """What a heavy coat does when it hangs from the shoulders and is caught by a belt: straight down off the chest and the shoulder blades, a bag of it over the belt."""
+    h = [.98, 1.045, 1.063, 1.080, 1.105, 1.14, 1.20, 1.30, 1.37, 1.42, 1.46]; Y = np.broadcast_to(B.y, B.soft.shape); w = ripple(B, seed, 6)
+    rx, rz, zc = (np.interp(Y, h, v).astype(np.float32) for v in ([.172, .159, .157, .172, .186, .188, .186, .185, .175, .150, .108], [.124, .112, .109, .126, .141, .144, .142, .140, .130, .105, .080], [.006, .004, .003, .002, -.002, -.001, .003, .002, .004, .012, .018]))
+    t = np.arctan2(B.x, -(B.z - .004)); up = st_(1.066, 1.095, B.y) * (1 - st_(1.13, 1.36, B.y)); lean = t + 1.3 * (B.y - 1.07) * np.sign(B.x); win = st_(.02, .34, np.abs(np.sin(t))); bag = sag * np.exp(-((B.y - 1.092 - .010 * np.cos(t * 3)) / .020) ** 2) * (1 + .45 * np.cos(t * 5) + .8 * w)
+    f = 1 + (pleat * np.cos(lean * 8 + 2.8 * w) + .6 * pleat * np.cos(lean * 15 + 1.3 + 3 * w)) * up * win + .020 * w + bag; pull = np.exp(-((np.abs(B.x) - .155 + .55 * (1.37 - B.y)) / .017) ** 2) * st_(1.12, 1.20, B.y) * (1 - st_(1.31, 1.39, B.y))
+    hull = ((np.sqrt((B.x / (rx + grow)) ** 2 + ((B.z - zc) / (rz + grow)) ** 2) - f) * np.minimum(rx, rz)).astype(np.float32) - .005 * pull; return np.where((Y > .97) & (Y < 1.46), hull, 1).astype(np.float32) + np.maximum(1.0 - Y, 0) * 1.5
+
+def mail(B, sleeve=.345, hem=.640, off=.0145):
+    y = B.a[1]; w = ripple(B, 31, 6); a = np.arctan2(B.a[0], -B.a[2])
+    # sleeves cut wide, heavy at the end, with folds that ring the arm
+    sl = off - .002 + .013 * st_(.10, .31, y); d = smin(smin(B.soft - off - .003 * w, drape(B, .004, .030, 31, .055), .022), B.armsoft - sl - folds(y, a, 31, 15, 1.4) * .0085 * st_(.05, .18, y), .026)
+    sk = cone(B, 1.05, hem, (.164, .135), (.226, .206), .165, 6, 33, .86); sk = over(B, sk, .022); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .024)
+    d = d + .008 * np.exp(-((B.y - 1.063) / .013) ** 2)  # the belt bites
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, sleeve), low(v, hem + .012, .02), collar(v, 1.505)])
 
 def cuirass(B):
     """Laced lamellae around the chest and belly, hung from the shoulders."""
-    d = B.soft - .0265; d = d + .007 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .80, (.170, .142), (.198, .180), 0, 1, 1, .9); fl = over(B, fl, .027); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025)
+    d = smin(B.soft - .0265, drape(B, .013, 0, 1), .03); d = d + .007 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .80, (.178, .150), (.210, .190), 0, 1, 1, .9); fl = over(B, fl, .027); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025)
     def clip(v):
         x, y, z = v.T; arm = .110 - np.hypot(x - .250, (y - 1.400) / 1.45); neck = y - (1.420 + .30 * np.maximum(z, -.03) + 2.2 * np.clip(x - .075, 0, .03)); return np.maximum.reduce([.812 - y, arm, neck, x - .235])
     return Field(B, d.astype(np.float32)), clip
@@ -106,11 +115,11 @@ def vambraces(B):
     return Field(B, d.astype(np.float32)), clip
 def longcoat(B, under_=None):
     """Knee-length lamellar coat, split for riding."""
-    d = B.soft - .0245; d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .46, (.168, .140), (.228, .208), .085, 6, 1, .88); fl = over(B, fl, .026); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); arm = B.armsoft - .0175 - .004 * st_(.02, .16, B.a[1]); d = smin(d, arm, .022)
+    d = smin(B.soft - .0245, drape(B, .008, .006, 5, .02), .03); d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .46, (.168, .140), (.228, .208), .085, 6, 1, .88); fl = over(B, fl, .026); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); arm = B.armsoft - .0175 - .004 * st_(.02, .16, B.a[1]); d = smin(d, arm, .022)
     return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .215), low(v, .475), collar(v, 1.495)])
 def quilted(B):
     """Padded coat for men who cannot afford iron."""
-    d = B.soft - .019; d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .60, (.165, .135), (.214, .194), .065, 6, 1, .88); fl = over(B, fl, .022); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); d = smin(d, B.armsoft - .0150, .022)
+    d = smin(B.soft - .019, drape(B, .005, .014, 7, .04), .026); d = d + .008 * np.exp(-((B.y - 1.065) / .022) ** 2); fl = cone(B, 1.05, .60, (.165, .135), (.214, .194), .065, 6, 1, .88); fl = over(B, fl, .022); d = smin(d, np.where(B.y < 1.07, fl, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .025); d = smin(d, B.armsoft - .0150, .022)
     return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .235), low(v, .612), collar(v, 1.500)])
 def neckmail(B):
     """Mail curtain with an open face."""

@@ -574,7 +574,7 @@ export class Fighter {
   recover(dur: number) { this.setPhase('recover'); this.recoverDur = dur; }
   /** Reins and seat: the body can turn only so far from the way the horse is going. */
   private hold(dt: number) {
-    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.45 : 1.9; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7); this.reeled -= dt;
+    const h = this.mount!, i = this.intent, most = this.weapon?.def.bow ? 2.2 : 1.55; this.heading = h.heading + clamp(wrap(this.heading + h.yawRate * dt - h.heading), -most, most); this.seated = Math.min(1, this.seated + dt * 1.7); this.reeled -= dt;
     if (i.reins) { h.reins.go = i.reins.go; h.reins.turn = i.reins.turn; this.pace = Math.max(0, i.reins.go); return; }
     this.pace = clamp(this.pace + (i.moveZ > 0 ? (this.intent.run ? 1.1 : 0.55) * i.moveZ : i.moveZ < 0 ? 1.5 * i.moveZ : 0) * dt, 0, this.intent.run ? 1 : Math.max(0.56, this.pace)); h.reins.go = i.moveZ < -0.1 && this.pace <= 0 && h.speed < 0.6 ? -1 : this.pace; h.reins.turn = i.moveX;
   }

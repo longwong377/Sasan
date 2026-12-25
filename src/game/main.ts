@@ -107,7 +107,7 @@ function play(plan: Plan): Promise<void> {
 /** The first look at a place. Seen once, a second try at the same fight goes straight to it. */
 let seen = ''; function arrive(plan: Plan) {
   const m = match, key = [plan.place, plan.sky, plan.opening, plan.men.length].join(); if (!m || !opt.arrive || key === seen || lesson || m.dummy || eye.inside) return false; seen = key; const L = view.place!.look; eye.arrive(m.world, !!L.wide, plan.battle ? 4.6 : 3.6); m.hold = true;
-  $('card').replaceChildren(plan.battle && plan.opening ? plan.opening : L.name); if (plan.battle && plan.opening) { const q = document.createElement('small'); q.textContent = L.name; $('card').append(q); } document.body.classList.add('arriving'); return true;
+  $('card').replaceChildren(plan.battle && plan.opening ? plan.opening : L.name); if (plan.year) { const q = document.createElement('small'); q.textContent = `${plan.year}`; $('card').append(q); } document.body.classList.add('arriving'); return true;
 }
 function landed() { const m = match; eye.landed(); document.body.classList.remove('arriving'); if (!m?.hold) return; m.hold = false; if (m.plan.opening && !m.plan.battle) hud.call(m.plan.opening, 2400); }
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (eye.arriving && playing && !paused) landed(); });

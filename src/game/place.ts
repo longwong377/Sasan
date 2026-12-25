@@ -28,7 +28,7 @@ const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
 export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
-  valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xb9c4c4, 60, 420], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 34], n: 16000, low: C(0.060, 0.100, 0.026), high: C(0.31, 0.36, 0.12), h: 0.36 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
+  valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xa9bccb, 130, 1000], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 34], n: 26000, low: C(0.060, 0.100, 0.026), high: C(0.31, 0.36, 0.12), h: 0.468 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
   shore: { name: 'The bank of the Euphrates', exposure: 1.02, fog: [0xc3bca6, 90, 900], ground: { soak: 0.7 }, dust: C(0.42, 0.36, 0.27), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 8200, low: C(0.11, 0.16, 0.05), high: C(0.38, 0.44, 0.17), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
   dara: { name: 'Under the walls of Dara', exposure: 1.0, fog: [0xb4ac9c, 60, 420], ground: { soak: 0.88 }, dust: C(0.42, 0.37, 0.29), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 8200, low: C(0.17, 0.165, 0.075), high: C(0.46, 0.43, 0.23), h: 0.28 }, lamps: [], air: 0.5, bloom: 0.16, soft: 1.1, burn: 1, fire: 1.5 },
   desert: { name: 'The edge of the sown at Qadisiyya', exposure: 0.96, fog: [0xd6bd92, 55, 360], ground: { soak: 0.95 }, dust: C(0.54, 0.44, 0.30), dusty: 0.36, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.84), reach: 57, wide: true, grass: { n: 2600, low: C(0.30, 0.25, 0.13), high: C(0.62, 0.55, 0.33), h: 0.22 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
@@ -51,9 +51,9 @@ export type Sky = 'fog' | 'dust' | 'dusk' | 'night' | 'storm' | 'mist';
 interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: [number, number, number]; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
 const SKIES: Record<Sky, Air> = {
   fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: [0.95, 0.95, 0.95], env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0x85664a, 9, 95], sun: 0xffc48c, share: 0.42, dim: [0.60, 0.50, 0.40], env: 0.7, sky: null, exposure: 1 },
-  dusk: { fog: [0x6f6872, 34, 270], sun: 0xffb478, share: 0.92, dim: [0.27, 0.35, 0.55], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x10151d, 12, 120], sun: 0xb4c8ec, share: 0.30, dim: [0.135, 0.165, 0.22], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
+  dusk: { fog: [0x6f6872, 34, 270], sun: 0xffc596, share: 0.66, dim: [0.27, 0.34, 0.50], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x10151d, 12, 120], sun: 0xb4c8ec, share: 0.30, dim: [0.135, 0.165, 0.22], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
   // The last sun comes in low under the cloud: slate above, gold below. Then the rain.
-  storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.44, 0.51, 0.60], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.12 }, mist: { fog: [0x98a4ac, 14, 150], sun: 0xf2ead8, share: 0.50, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
+  storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.57, 0.61, 0.66], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.25 }, mist: { fog: [0x98a4ac, 14, 150], sun: 0xf2ead8, share: 0.50, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
 };
 /** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
 const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
@@ -105,7 +105,7 @@ export class Place {
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
     for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
-    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = new Stones(Math.round(st[0] * { high: 1, medium: 0.7, low: 0.4 }[q]), p.look.wide ? 46 : 30, st[1], st[2] ?? 0); p.group.add(p.stones.mesh); } return p;
+    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = [new Stones(Math.round(st[0] * 3.2), p.look.wide ? 34 : 28, st[1], st[2] ?? 0), new Stones(Math.round(st[0] * 0.16), p.look.wide ? 60 : 30, st[1], st[2] ?? 0, true)]; p.group.add(...p.stones.map((q) => q.mesh)); } p.setQuality(q); return p;
   }
 
   private surface(o: Surf, lm: THREE.Texture, lx: THREE.Texture, ground: GroundMap | null) {
@@ -126,6 +126,7 @@ export class Place {
       const q = T.div(o.overspan!), t: any = tex(texture(o.over + '_c', true, true), q), n2: any = tex(texture(o.over + '_n', false, true), q), lim = 0.80 - (o.bare ?? 0), v = x.b.add(smoothstep(1.3, 0, positionWorld.y).mul(0.12)).add(nm.b.sub(0.8).mul(0.22)).add(n2.b.sub(0.7).mul(0.10)), gone = smoothstep(lim, lim + 0.02, v), lip = smoothstep(lim - 0.045, lim, v).mul(gone.oneMinus());
       col = mix(col.mul(lip.mul(0.28).oneMinus()), t.rgb.mul(smoothstep(lim, lim + 0.07, v).mul(0.42).add(0.55)), gone); nm = mix(nm, n2, gone);
     }
+    if (OPEN.has(this.id) && o.c === 't_steppe') col = col.mul(this.id === 'valley' ? vec3(0.80, 0.86, 0.62) : this.id === 'desert' ? vec3(0.88, 0.84, 0.80) : vec3(0.76, 0.72, 0.68)); /* deep pasture, and bare earth darker than straw */
     if (nm) { ao = nm.b; col = col.mul(ao.mul(0.35).add(0.65)); }
     const snowy = this.look.ground.snow && !o.floor && !o.metal && !o.glow && o.c !== 't_snow';
     if (snowy) { // snow settles on whatever faces the open sky
@@ -187,7 +188,7 @@ export class Place {
       const see: any = varying((vec3(p.x, 0.4, p.y) as any).sub(cameraPosition).normalize(), 'v_see'), back = (see as any).normalize().dot(toSun).max(0).pow(5).mul(k.clamp(0, 1)), straw: any = varying(step(0.89, s.w.mul(7.3).fract()), 'v_straw'); m.colorNode = mix(m.colorNode as any, vec3(0.30, 0.225, 0.10).mul(k.mul(0.7).add(0.3)), straw.mul(0.8)).mul(back.mul(vec3(3.2, 2.9, 1.2)).add(1)); }
     m.roughnessNode = float(0.9); m.side = THREE.DoubleSide; m.envMapIntensity = 0.3; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.grass = mesh;
   }
-  private stones: Stones | null = null; private tufts: THREE.InstancedBufferGeometry | null = null; private grass: THREE.Mesh | null = null;
+  private stones: Stones[] = []; private tufts: THREE.InstancedBufferGeometry | null = null; private grass: THREE.Mesh | null = null;
   /** Sparks and ash on the hot wind of the burning town. */
   /** Fire where it can be seen: along the broken wall tops and out of the burnt doorways, with smoke standing over the roofs. */
   private alight(inside: [number, number, number, number][]) {
@@ -222,7 +223,7 @@ export class Place {
   /** On wide ground the live shadows, the grass and the marks underfoot travel with whoever is watched. */
   follow(p: THREE.Vector3, ground: GroundMap) {
     if (!this.look.wide) return; ground.follow(p.x, p.z); const texel = (this.box * 2) / this.sun.shadow.mapSize.x, d = this.sun.position.clone().sub(this.sun.target.position), r = new THREE.Vector3(0, 1, 0).cross(d).normalize(), u = d.clone().normalize().cross(r), a = Math.round(p.dot(r) / texel) * texel, b = Math.round(p.dot(u) / texel) * texel, f = p.dot(d.clone().normalize());
-    this.sun.target.position.copy(r.multiplyScalar(a)).addScaledVector(u, b).addScaledVector(d.clone().normalize(), f); this.sun.position.copy(this.sun.target.position).add(d); this.mid.value.set(p.x, p.z); this.stones?.mid.value.set(p.x, p.z);
+    this.sun.target.position.copy(r.multiplyScalar(a)).addScaledVector(u, b).addScaledVector(d.clone().normalize(), f); this.sun.position.copy(this.sun.target.position).add(d); this.mid.value.set(p.x, p.z); for (const s of this.stones) s.mid.value.set(p.x, p.z);
   }
   /** Snow coming down: every flake's path is worked out on the graphics card. */
   private snowfall(n = 1400) {
@@ -237,7 +238,7 @@ export class Place {
     this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
     for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)).mul(this.dim); m.needsUpdate = true; } for (const { m, open } of this.matt) { const R: any = m.roughnessNode, v: any = cameraPosition.sub(positionWorld).normalize(), N: any = normalWorld, f = pow(float(1).sub(max(dot(N, v), 0)), 5).mul(max(float(1).sub(R), 0.04).sub(0.04)).add(0.04), see: any = pmremTexture(this.env!, reflectVector, R); m.emissiveNode = see.rgb.mul(f).mul(open).mul(this.dim); m.needsUpdate = true; } return this.env;
   }
-  setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); }
+  setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); for (const s of this.stones) s.share({ high: 1, medium: 0.7, low: 0.4 }[q]); }
   setShade(q: Quality) { const n = q === 'low' ? 768 : q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
   update(t: number, dt: number, cam: THREE.Camera, motes: Motes) {
     const f = 1 + 0.13 * Math.sin(t * 11.3) * Math.sin(t * 4.1) + 0.09 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 2.3); this.flick.value = f; for (const l of this.lamps) l.intensity = l.userData.power * f; const e = cam.matrixWorld.elements; this.right.value.set(e[0], 0, e[2]).normalize();
