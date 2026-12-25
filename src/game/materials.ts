@@ -126,6 +126,9 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
   if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
+  if (tm) { // iron that has been to war: old oil and dust in every gap, bright where plate rubs on plate, no two hand-widths kept equally well
+    const deep: any = smoothstep(0.30, 0.92, tn.b), kept: any = mx_noise_float(bindPos.mul(9)).mul(0.6).add(mx_noise_float(bindPos.mul(31)).mul(0.4)), stained = smoothstep(0.05, 0.55, kept); base = base.mul(mix(vec3(0.20, 0.165, 0.13), vec3(1.10, 1.09, 1.07), deep)).mul(mix(vec3(1, 1, 1), vec3(0.74, 0.62, 0.50), stained.mul(0.55))); rough = rough.add(stained.mul(0.20)).add(deep.oneMinus().mul(0.25)).sub(smoothstep(0.80, 1, tn.b).mul(0.06)).clamp(0.12, 1);
+  }
   if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
     // The coat closes to one side of the middle. Bands along the opening, neck, cuffs and hem, and the seams that hold it all together.
     const X: any = bindPos.x, Y: any = bindPos.y, Z: any = bindPos.z, ax = abs(X), ay = ax.sub(0.2).mul(0.6428).sub(Y.sub(1.43).mul(0.766)), arm = step(0.215, ax).mul(step(0.9, Y)), front = step(Z, -0.02).mul(arm.oneMinus()), at = X.sub(0.034).sub(smoothstep(1.30, 1.50, Y).mul(0.05)), low = float(piece === 'g_quilted' ? 0.612 : 0.512).sub((piece === 'g_quilted' || piece === 'g_longcoat') ? 0 : pow(float(2.718), pow(Z.sub(-0.005).div(0.095), 2).negate()).mul(0.05));
@@ -146,7 +149,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     return iron ? mix(worn, vec3(0.78, 0.77, 0.75), s.y.mul(g.run.mul(0.7).oneMinus())) : mix(worn, worn.mul(0.35), s.y);
   })() as any;
   m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : g.m; m.aoNode = occ;
-  const bump = bent(pn).add(bent(tn, o.bump ?? 1)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
+  const bump = bent(pn).add(bent(tn, (o.bump ?? 1) * (tm ? 1.55 : 1))), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
   m.normalNode = facing(lift(bump.add(knock))); m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
   return m;
 }
