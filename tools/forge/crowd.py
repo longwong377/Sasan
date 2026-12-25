@@ -1,6 +1,6 @@
 """Soldiers for the crowd: a whole man with everything he wears melted into one light mesh, coloured point by point.
 Usage: crowd.py [kind ...]; reads kinds.json (from tools/kinds.ts) and the finished pieces in public/assets."""
-import base64, gzip, json, os, sys
+import re, base64, gzip, json, os, sys
 import numpy as np
 import mesh as M
 from PIL import Image
@@ -187,8 +187,9 @@ def rich(k, bones, bind, close):
         if q['id'] in ('hair', 'beard'): continue
         i = 'smock' if q['id'] == 'tunic' and bare_ else q['id']; ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50
+    rides = re.match('savar|rebelrider|bucellarius|arabrider|turk', k['id']) is not None
     for p in ps:
-        t = .040 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
+        t = (.012 if rides else .040) if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)
         if p['id'] in ('smock', 'tunic', 'mail', 'quilted', 'longcoat', 'hem'):   # a skirt in the ranks is not simulated: it stands off a little, so that a bent knee stays under it
             lowly = np.clip((.98 - p['v'][:, 1:2]) / .28, 0, 1) * np.clip((.30 - np.abs(p['v'][:, :1])) / .05, 0, 1); p['v'] = p['v'] + p['n'] * np.array([1, 0, 1.]) * .036 * lowly
@@ -198,7 +199,7 @@ def rich(k, bones, bind, close):
     def add(part, v, f, n, uv, tl, j, w):
         nonlocal at; m = len(v); o = np.argsort(-w, 1)[:, :2]; w2 = np.take_along_axis(w, o, 1); j2 = np.take_along_axis(j, o, 1); [a.append(x) for a, x in zip(A, (v, f + at, n, uv, np.zeros((m, 2)) if tl is None else tl, j2, w2[:, 0] / np.maximum(w2.sum(1), 1e-6), np.full(m, len(parts))))]; parts.append(part); at += m
     for i, p in enumerate(ps):
-        o = p['o']; f = shed(p, [q for q in ps[i + 1:] if q['id'] not in ('belt', 'belt_war', 'scabbard')])
+        o = p['o']; f = shed(p, [q for q in ps[i + 1:] if q['id'] not in ('belt', 'belt_war', 'scabbard') and not (rides and p['id'] == 'trousers' and q['id'] not in ('boots', 'greaves'))])   # seated, the thigh comes out from under the coat
         if p['id'].startswith('helm'): m = p['v'][f].mean(1) - [0, 1.66, 0]; f = f[~(((p['n'][f].mean(1) * m).sum(1) < 0) & (m[:, 1] > .05) & (np.hypot(m[:, 0], m[:, 2]) > .03))]
         if not len(f): continue
         if p['id'] == 'man':
