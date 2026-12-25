@@ -12,8 +12,11 @@ const toward: any = positionWorld.sub(cameraPosition), far: any = toward.length(
 const rise: any = toward.y.div(fall), lie: any = mix(float(1).sub(exp(rise.negate())).div(mix(rise, float(1), abs(rise).lessThan(0.001) as any)), float(1), abs(rise).lessThan(0.001) as any).mul(exp(max(cameraPosition.y, 0).div(fall).negate()));
 const amount: any = float(1).sub(exp(thick.mul(far).mul(far).div(far.add(near)).mul(lie).negate())).min(0.985);
 const level: any = normalize(vec3(dir.x, max(dir.y, 0.035), dir.z)), beyond: any = skyTex.sample(equirectUV(level)).level(5).rgb.mul(tint), mu: any = dot(dir, sun);
+/** Rain takes the gold out of the air: 0 dry, 1 pouring. */
+export const gloom: any = uniform(0);
+const wetAir = (c: any): any => mix(c, vec3(0.80, 0.93, 1.06).mul(dot(c, vec3(0.3, 0.59, 0.11))).mul(0.78), gloom.mul(0.78));
 /** For `scene.fogNode`. */
-export const haze: any = fog(mix(flat, beyond, open).add(glare.mul(pow(max(mu, 0), 12))), amount);
+export const haze: any = fog(wetAir(mix(flat, beyond, open).add(glare.mul(pow(max(mu, 0), 12)).mul(gloom.mul(0.7).oneMinus()))), amount);
 const look: any = skyTex.sample(equirectUV(normalWorldGeometry)).rgb.mul(tint), face: any = dot(normalize(normalWorldGeometry), sun);
 /** For `scene.backgroundNode`: the sky with the sun's own face in it. */
 export const heavens: any = look.add(disc.mul(smoothstep(size, size.add(0.000012), face)));

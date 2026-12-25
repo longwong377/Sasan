@@ -151,14 +151,14 @@ export class Motes {
 export class Sparks {
   readonly mesh: THREE.InstancedMesh; private i = 0; private p: THREE.Vector3[] = []; private v: THREE.Vector3[] = []; private life: Float32Array;
   constructor(private n = 120) {
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.6, 1.5) }); this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, n); this.mesh.frustumCulled = false; this.life = new Float32Array(n);
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(6.5, 2.7, 0.7) }); this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, n); this.mesh.frustumCulled = false; this.life = new Float32Array(n);
     for (let k = 0; k < n; k++) { this.p.push(new V()); this.v.push(new V()); this.mesh.setMatrixAt(k, M.makeScale(0, 0, 0)); }
   }
   burst(at: P3, count: number, speed: number) { for (let q = 0; q < count; q++) { const k = this.i++ % this.n; this.p[k].set(at.x, at.y, at.z); this.life[k] = 0.12 + Math.random() * 0.35; this.v[k].set(rnd(), rnd() + 0.35, rnd()).normalize().multiplyScalar(speed * (0.25 + Math.random())); } }
   update(dt: number) {
     for (let k = 0; k < this.n; k++) {
       if (this.life[k] <= 0) continue; this.life[k] -= dt; const v = this.v[k], p = this.p[k]; v.y -= 9.8 * dt; v.multiplyScalar(1 - 1.5 * dt); p.addScaledVector(v, dt); if (p.y < 0.005) { p.y = 0.005; v.y = Math.abs(v.y) * 0.35; v.x *= 0.6; v.z *= 0.6; }
-      const L = Math.min(0.09, v.length() * 0.014), w = 0.0022 * Math.min(1, this.life[k] * 8); if (this.life[k] <= 0) this.mesh.setMatrixAt(k, M.makeScale(0, 0, 0)); else this.mesh.setMatrixAt(k, M.compose(p, Qt.setFromUnitVectors(UP, dir.copy(v).normalize()), sc.set(w, L, w)));
+      const L = Math.min(0.055, v.length() * 0.010), w = 0.0013 * Math.min(1, this.life[k] * 8); if (this.life[k] <= 0) this.mesh.setMatrixAt(k, M.makeScale(0, 0, 0)); else this.mesh.setMatrixAt(k, M.compose(p, Qt.setFromUnitVectors(UP, dir.copy(v).normalize()), sc.set(w, L, w)));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }

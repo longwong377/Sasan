@@ -3,6 +3,7 @@
 // that a gust bends the grass, lifts the sand and drives the rain at the same moment.
 import * as THREE from 'three/webgpu';
 import { abs, attribute, cameraPosition, diffuseContribution, dot, exp, float, instancedBufferAttribute, max, metalness, mix, normalWorld, pow, positionGeometry, positionWorld, property, roughness, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
+import { gloom } from './air';
 import type { PlaceId, Sky } from './place';
 
 type T3 = [number, number, number];
@@ -147,7 +148,7 @@ export class Weather {
   }
   private put(dt: number) {
     const m = this.now, B = blown.value as THREE.Vector2, W = way.value as THREE.Vector2; W.set(Math.cos(this.angle), Math.sin(this.angle)); B.addScaledVector(W, m.wind * dt); run.value += m.wind * dt; fell.value.x = (fell.value.x + W.x * m.wind * 0.62 * dt) % 22; fell.value.y = (fell.value.y - 9 * dt) % 12; fell.value.z = (fell.value.z + W.y * m.wind * 0.62 * dt) % 22;
-    const R = m.rain * this.blow; rain.value = m.rain * Math.max(0, (this.blow - 0.24) / 0.76); soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; soft.value = this.green ? 1 : 0; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.62 * R; this.leaf.value.set(...m.leaf);
+    const R = m.rain * this.blow; gloom.value = R; rain.value = m.rain * Math.max(0, (this.blow - 0.24) / 0.76); soaked.value = this.wet; clouds.value = m.clouds + (1 - m.clouds) * R * 0.5; cover.value = Math.min(0.9, m.cover + R * 0.28); sand.value = m.sand; wild.value = this.blows; soft.value = this.green ? 1 : 0; breeze.value = m.wind * (1 + R * 0.3); (mist.thick as any).value = m.mist * (1 + R * 0.7); (mist.lie as any).value = m.lie + R * 5; this.share = 1 - 0.62 * R; this.leaf.value.set(...m.leaf);
     this.splash.visible = R > 0.02; this.drops.visible = this.bare && R > 0.02; this.litter.visible = m.litter > 0; (this.litter.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(150 * m.litter); this.pyres.visible = m.pyres > 0; (this.pyres.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(3 * m.pyres) * 26; this.birds.visible = m.birds > 0; (this.birds.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(16 * m.birds);
   }
   /** Colours the weather borrows from the place: its dust, the light in its air, and where its sun stands. */
@@ -155,7 +156,7 @@ export class Weather {
   /** A wall of dust, not a haze. */ private get blows() { return this.now.wind > 12 ? 1 : 0; }
   tone(o: { dust: THREE.Color; air: THREE.Color; sun: THREE.Vector3; ray: THREE.Color; power: number; lamp: boolean; snow: boolean }) {
     sun.value.copy(o.sun); const h = this.now.hue, d = o.dust; dirt.value.set(d.r * 0.62, d.g * 0.58, d.b * 0.54); if (o.snow) dirt.value.set(0.42, 0.45, 0.50); pale.value.set(d.r * 1.15, d.g * 1.12, d.b * 1.05); if (o.snow) pale.value.set(0.74, 0.79, 0.86); look.value.set(o.air.r, o.air.g, o.air.b);
-    (mist.sky as any).value.set(o.air.r * h[0] * 0.55, o.air.g * h[1] * 0.55, o.air.b * h[2] * 0.58); const p = o.power * (o.lamp ? 0.034 : 0.16) * (1 - 0.6 * this.now.rain) * (this.now.mist > 0.07 ? 0.42 : 1); (mist.sun as any).value.set(o.ray.r * p, o.ray.g * p, o.ray.b * p);
+    const wet = 0.75 * this.now.rain * this.blow, grey = (o.air.r * 0.3 + o.air.g * 0.59 + o.air.b * 0.11) * 0.44, dry = 1 - wet; (mist.sky as any).value.set(o.air.r * h[0] * 0.55 * dry + grey * 0.80 * wet, o.air.g * h[1] * 0.55 * dry + grey * 0.93 * wet, o.air.b * h[2] * 0.58 * dry + grey * 1.06 * wet); const p = o.power * (o.lamp ? 0.034 : 0.16) * (1 - 0.6 * this.now.rain) * (this.now.mist > 0.07 ? 0.42 : 1); (mist.sun as any).value.set(o.ray.r * p, o.ray.g * p, o.ray.b * p);
   }
   update(dt: number, cam: THREE.Camera) {
     const e = cam.matrixWorld.elements; right.value.set(e[0], 0, e[2]).normalize(); if (dt <= 0) return; this.t += dt; const R = this.want.rain; if (R) { this.blow += ((this.t > this.rainAt ? 1 : 0.22) - this.blow) * Math.min(1, dt / 5); this.wet += ((this.t > this.rainAt + 1 ? R : 0.5 * R) - this.wet) * Math.min(1, dt / 7); }

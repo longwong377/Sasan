@@ -87,7 +87,7 @@ const eyeInBind = () => {
 /** Skin with a man's own colouring. The third picture keeps apart where hair grows: brows and lashes, beard, scalp. */
 export function skinMaterial(name: string, stain: Stain, L: Looks) {
   const m = new THREE.MeshPhysicalNodeMaterial(), c: any = tex(texture(name + '_c', true)), nm: any = tex(texture(name + '_n')), hm: any = tex(texture(name + '_h')), beard = uniform(L.whiskers === 'tache' ? Math.min(L.beard, 0.3) : L.beard), scalp = uniform(L.scalp), age = uniform(L.age), hair = dye(L.hair);
-  const flush = c.rgb.mul(dye(L.skin)), pale: any = flush.dot(vec3(0.3, 0.59, 0.11)), worn: any = mix(flush, vec3(pale).mul(vec3(1.08, 0.97, 0.86)), age.mul(0.22)).mul(mix(float(1), nm.b, age.mul(0.5)));
+  const flush = c.rgb.mul(dye(L.skin)).mul(vec3(1.24, 1.29, 1.31)), pale: any = flush.dot(vec3(0.3, 0.59, 0.11)), worn: any = mix(flush, vec3(pale).mul(vec3(1.08, 0.97, 0.86)), age.mul(0.22)).mul(mix(float(1), nm.b, age.mul(0.5)));
   // Short hair shows the skin between; under a full beard or a head of hair the skin is as dark as the hair.
   const cut: any = max(max(hm.r.mul(0.96), hm.g.mul(beard.min(0.42).mul(1.55).add(beard.greaterThan(0.7).select(1.1, 0)))), hm.b.mul(scalp.greaterThan(0.9).select(1.6, scalp))).clamp(0, 0.985), tinge: any = mix(hair, worn.mul(vec3(0.62, 0.66, 0.74)), cut.mul(0.9).oneMinus().mul(0.55)), fleshy = mix(worn, tinge, cut);
   const g = gore(stain, fleshy, mix(float(0.66), float(0.50), nm.b).add(cut.mul(0.18)), float(0), { soak: 0, bias: -0.02 }), w: any = groove(stain.gashes, bindPos, eyeInBind()).toVar(), open = step(0.5, w.w).mul(wet), lip = w.w.div(0.49).min(1).mul(open.oneMinus());
@@ -110,7 +110,7 @@ export function insideMaterial(L: Looks) {
 }
 /** Ribbons of painted strands. Light runs along the hair, not across it. */
 export function hairMaterial(stain: Stain, L: Looks) {
-  const m = new THREE.MeshPhysicalNodeMaterial(), t: any = tex(texture('t_strands')), own = dye(L.hair).mul(1.9).add(vec3(0.010, 0.007, 0.005)), root: any = t.b, V: any = positionViewDirection;
+  const m = new THREE.MeshPhysicalNodeMaterial(), t: any = tex(texture('t_strands')), dyed: any = dye(L.hair).mul(1.9).add(vec3(0.010, 0.007, 0.005)), own: any = dyed.div(dyed.mul(1.25).add(1)) /* white hair is grey in its shadows, not a lamp */, root: any = t.b, V: any = positionViewDirection;
   const N: any = (varying((modelViewMatrix as any).mul(vec4(normalLocal, 0)).xyz, 'v_hn') as any).normalize(), T: any = (varying((modelViewMatrix as any).mul(vec4(tangentLocal as any, 0)).xyz, 'v_ht') as any).normalize(), base = own.mul(t.g.mul(1.5).add(0.30)).mul(smoothstep(1.0, 0.45, root).mul(0.55).add(0.45));
   const g = gore(stain, base, float(0.62).sub(t.g.mul(0.16)), float(0), { soak: 0 }), slant: any = t.g.sub(0.5).mul(0.55), across = dot(V, T), streak = pow(max(float(1).sub(across.mul(across)), 0).sqrt(), 14);
   m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = float(0); m.normalNode = N.add(T.mul(slant)).normalize(); m.sheenNode = own.mul(2.6).add(vec3(0.13, 0.115, 0.10)).mul(streak.mul(0.75).add(0.16)).mul(t.g.mul(0.8).add(0.2)) as any; m.sheenRoughnessNode = float(0.32) as any; m.specularIntensityNode = t.g.mul(0.5).add(0.15) as any; m.opacityNode = t.r; /* tips thin out into single hairs: the cut wanders, and steadying the picture turns it into softness */ m.alphaTestNode = tex(grain(), bindPos.xy.mul(61).add(bindPos.zz.mul(47))).r.mul(0.34).add(0.20).add(smoothstep(0.45, 0.0, root).mul(0.12)) as any; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m;
