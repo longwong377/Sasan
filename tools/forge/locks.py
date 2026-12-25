@@ -31,7 +31,7 @@ class Head:
     def __init__(s):
         st = .0022; c = Clay(np.arange(0, .16, st), np.arange(1.40, 1.80, st), np.arange(-.16, .16, st), .07); man.head(c); man.neck(c); s.c = c
         X, Y, Z = np.arange(0, .30, .006), np.arange(1.38, 1.60, .006), np.arange(-.16, .16, .006); t = Clay(X, Y, Z, .09); man.torso(t); man.neck(t); s.t = t
-    def d(s, p): q = p.copy(); q[:, 0] = np.abs(q[:, 0]); return np.minimum(s.c.sample(q), s.t.sample(q) - .012)
+    def d(s, p): q = p.copy(); q[:, 0] = np.abs(q[:, 0]); return np.minimum(s.c.sample(q), s.t.sample(q) - .012 * step(1.530, 1.480, q[:, 1]))
     def n(s, p, h=.003): g = np.stack([s.d(p + np.eye(3)[i] * h) - s.d(p - np.eye(3)[i] * h) for i in range(3)], 1); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
     def roots(s, k, region, seed, apart, lo=(-.10, 1.50, -.12), hi=(.10, 1.78, .125)):
         """Evenly scattered points on the skin where region(p), 0..1, says hair grows."""
@@ -51,7 +51,8 @@ def grow(H, p, way, length, width, lift, segs, seed, curl=0., wave=0., part=LOCK
     clump 0..1: how far tips draw together, flock at a time. coil (radius, turns, from): ends that curl up. dark: shade at the skin and at the tip."""
     rng = np.random.default_rng(seed); k = len(p); n = H.n(p); pts = [p - n * .0010]; q = p.copy(); L = np.broadcast_to(length, (k,)); ph = rng.random(k) * 6.28; nn = [n]; f = None; lift = np.broadcast_to(lift, (k,)); side0 = None
     for i in range(1, segs + 1):
-        t = i / segs; d = _norm(way(q, n, t)); f = d if f is None else _norm(f * .45 + d * .75); q = q + f * (L / segs)[:, None]; dd = H.d(q); want = lift * np.minimum(1, t * 2.4); q = q + H.n(q) * np.maximum(want - dd, 0)[:, None]; n = H.n(q); pts.append(q.copy()); nn.append(n)
+        t = i / segs; d = _norm(way(q, n, t)); f = d if f is None else _norm(f * .45 + d * .75); q = q + f * (L / segs)[:, None]; dd = H.d(q); want = lift * np.minimum(1, t * 2.4); q = q + H.n(q) * (np.maximum(want - dd, 0) - np.maximum(dd - want, 0) * .85 * step(1.655, 1.695, q[:, 1]))[:, None]; n = H.n(q);     # over the skull hair lies on what is under it
+        pts.append(q.copy()); nn.append(n)
     P = np.stack(pts, 1); N = np.stack(nn, 1); tt = np.linspace(0, 1, segs + 1)
     if clump and k > flock:                                     # neighbours fall in with one of their own
         g = rng.permutation(k)[:max(1, k // flock)]; dist, near = cKDTree(p[g]).query(p); lead = P[g][near]; hold = clump * np.exp(-(dist / .020) ** 2); off = lead - P; P = P + off * (hold[:, None] * tt[None] ** 1.3)[..., None] * np.clip(1 - .0022 / np.maximum(np.linalg.norm(off, axis=2, keepdims=True), 1e-6), 0, 1); ph = np.where(rng.random(k) < .8, ph[g][near], ph) + rng.normal(0, .35, k)
@@ -83,7 +84,7 @@ def scalp(p, off=0., soft=.010):
     a = np.arctan2(np.abs(p[:, 0]), -(p[:, 2] - .005)); ear = np.sqrt(((np.abs(p[:, 0]) - .082) / .016) ** 2 + ((p[:, 1] - 1.646) / .036) ** 2 + ((p[:, 2] - .013) / .022) ** 2); return step(-soft * .6, soft, p[:, 1] - line(a) - off + .0045 * noise(p, 120, 7)) * (ear > 1)
 def cheekline(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; return step(1.6090, 1.5930, y + .0030 * noise(p, 85, 41) - .45 * np.maximum(x - .030, 0) + .06 * np.maximum(-z - .06, 0) - .35 * np.maximum(z + .045, 0))
 def chin(p, low=1.506):
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; m, _ = face.lips(x); up, dn = face.border(x); r = cheekline(p) * step(low, low + .018, y - .25 * z) * step(.012, -.004, z)
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; m, _ = face.lips(x); up, dn = face.border(x); r = cheekline(p) * step(low, low + .018, y - .25 * z) * step(.006, -.014, z)
     mouth = (x < .0275) & (y > m - dn - .0016) & (y < 1.6035); side = np.exp(-((x - .0135) / .0065) ** 2 - ((y - 1.5640) / .0045) ** 2) * (z < -.07); return r * ~mouth * (1 - .75 * side) * ~((x < .024) & (y > 1.600))
 def lip(p):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; m, _ = face.lips(x); up, _ = face.border(x); return ((x < .033) & (y > m + up + .0006 - .20 * np.maximum(x - .022, 0)) & (y < 1.6028 - .32 * np.maximum(x - .014, 0)) & (z < -.066) & ~((z < -.1035) & (y > 1.6005))).astype(float) * (.62 + .38 * step(.0004, .0040, x))
@@ -106,7 +107,7 @@ def tache(H, length=.020, lift=.0034, k=(64, 84, 20), sweep=.55, droop=.60, tail
         def way(q, n, t): a = np.minimum(np.abs(q[:, 0]) / .024, 1.3); out = np.stack([s * (sweep * .45 + sweep * a * (1 - .45 * t)), -(droop + .25 * a + .75 * t * (a > .7) + tail * t), .55 * a], 1); return out - n * (out * n).sum(1, keepdims=True) + n * .30 * (1 - t) ** 1.5
         return way
     p = H.roots(k[0], lip, 31, .0026); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); o = [grow(H, p, lay(s), np.minimum(.0085, length) * r.uniform(.7, 1.2, len(p)), .0056, .0011, 2, 41, part=LOOSE + (2,), dark=(.36, .58), twist=.2)]
-    p = H.roots(k[1], lip, 32, .0024); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); L = length * (.55 + .75 * np.minimum(x / .022, 1.2)) * r.uniform(.8, 1.15, len(p)); o.append(grow(H, p, lay(s), L, .0064 * thick * r.uniform(.8, 1.2, len(p)), lift * r.uniform(.35, 1.15, len(p)), 4, 43, .0003, .0003, LOCK + LOOSE, .4, 5, dark=(.42, 1.)))
+    p = H.roots(k[1], lip, 32, .0024); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); L = length * (.55 + .75 * np.minimum(x / .022, 1.2)) * r.uniform(.8, 1.15, len(p)) + .0035 * (x < .010); o.append(grow(H, p, lay(s), L, .0064 * thick * r.uniform(.8, 1.2, len(p)), lift * r.uniform(.35, 1.15, len(p)), 4, 43, .0003, .0003, LOCK + LOOSE, .4, 5, dark=(.42, 1.)))
     p = H.roots(k[2], lip, 33, .0040); s = np.where(p[:, 0] >= 0, 1., -1.); o.append(grow(H, p, lay(s), length * r.uniform(.7, 1.2, len(p)), .0060, lift * r.uniform(.8, 1.5, len(p)), 3, 45, .0008, .0006, THIN + STRAY, dark=(.6, 1.), twist=.8)); return o
 
 # ---- Hair ----------------------------------------------------------------------------------------------
@@ -121,7 +122,7 @@ def forward(q, n, t):
 def hair(H, length, lift, curl, wave, back=1.0, width=.0150, off=0., seed=51, k=(150, 330, 60, 130), clump=.45, segs=7, coil=None, under=.030, way=None):
     way = way or combed(back); r = np.random.default_rng(seed + 1); out = []
     def size(p): x, y, z = p.T; a = np.arctan2(np.abs(x), -(z - .005)); return np.where(a < .9, length[0], np.where(a < 1.7, length[1], length[2])) + np.maximum(y - 1.66, 0) * length[3]
-    edge = lambda p: .30 + .70 * step(.0, .020, p[:, 1] - line(np.arctan2(np.abs(p[:, 0]), -(p[:, 2] - .005))) - off); front = lambda p: 1 - .55 * step(-.02, -.08, p[:, 2])
+    edge = lambda p: .45 + .55 * step(.0, .020, p[:, 1] - line(np.arctan2(np.abs(p[:, 0]), -(p[:, 2] - .005))) - off); front = lambda p: 1 - .55 * step(-.02, -.08, p[:, 2])
     p = H.roots(k[0], lambda q: scalp(q, off + .004), seed, .0118); out.append(grow(H, p, way, np.minimum(size(p), under) * r.uniform(.8, 1.2, len(p)), .0170 * r.uniform(.8, 1.25, len(p)) * edge(p), .0020 * r.uniform(.4, 1.2, len(p)), 2, seed + 2, part=LOCK, dark=(.34, .52), twist=.15, taper=.8))
     p = H.roots(k[1], lambda q: scalp(q, off + .002), seed + 5, .0080); out.append(grow(H, p, way, size(p) * r.uniform(.78, 1.14, len(p)), width * r.uniform(.70, 1.25, len(p)) * edge(p), lift * r.uniform(.22, 1.0, len(p)) * front(p), segs, seed + 3, curl, wave, LOCK + LOOSE, clump, 5, coil, dark=(.46, 1.), taper=.6))
     p = H.roots(k[2], lambda q: scalp(q, off), seed + 6, .014); out.append(grow(H, p, way, size(p) * r.uniform(.6, 1.15, len(p)), .0110 * r.uniform(.7, 1.3, len(p)), lift * r.uniform(.9, 1.45, len(p)), max(3, segs - 2), seed + 4, curl * 1.6 + .0014, wave * 1.6, THIN + STRAY, dark=(.6, 1.), twist=.9, taper=.9))
@@ -135,7 +136,7 @@ def brows(H):
         def way(q, n, t): x = np.abs(q[:, 0]); up = np.interp(x, [.008, .014, .026, .055], [1.7, .85, .16, -.42]) - .55 * (q[:, 1] - eyebrow(x)) / .005 * (x > .012); out = np.stack([s, up, .35 * np.ones(len(q))], 1); return out - n * (out * n).sum(1, keepdims=True) + n * .20 * (1 - t)
         return way
     o = []
-    for k, w, apart, wide, part, d in ((110, .0036, .0021, .0030, THIN, (.45, .8)), (110, .0046, .0020, .0036, STRAY, (.6, 1.))):
+    for k, w, apart, wide, part, d in ((170, .0038, .0017, .0030, THIN, (.45, .8)), (130, .0044, .0019, .0036, THIN + STRAY, (.6, 1.))):
         p = H.roots(k, where(w), 61 + k, apart, (-.062, 1.655, -.105), (.062, 1.695, -.040)); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); o.append(grow(H, p, lay(s), np.interp(x, [.008, .02, .055], [.0068, .0100, .0075]) * r.uniform(.75, 1.2, len(p)), wide * r.uniform(.8, 1.2, len(p)), .0007 * r.uniform(.4, 1.6, len(p)), 2, 63 + k, part=part, dark=d, twist=.35))
     E = face.EYE
     for up, k, L in ((1, 26, .0072), (0, 13, .0036)):
@@ -174,7 +175,7 @@ if __name__ == '__main__':
     H = Head(); say('head'); swept = combed(1.25, .25, .15); B = lambda s: bunch(H, (s * .087, 1.548, .046), (.036, .046, .044), 5 + s)
     jobs = {
         'locks': lambda: save('locks', hair(H, (.150, .165, .160, .55), .0100, .0030, .0036, 1.0), 1.56),
-        'crop': lambda: save('crop', hair(H, (.034, .028, .024, .10), .0052, .0006, .0006, .8, .0115, 0., 71, (150, 480, 80, 120), .40, 4, under=.018, way=forward)),
+        'crop': lambda: save('crop', hair(H, (.034, .028, .024, .10), .0052, .0005, .0004, .8, .0128, 0., 71, (150, 620, 80, 120), .35, 4, under=.018, way=forward)),
         'knot': lambda: save('knot', hair(H, (.105, .105, .090, .0), .0036, 0., .0005, 1.0, .0140, .004, 91, (150, 300, 50, 130), .25, 6) + bun(H)),
         'plait': lambda: save('plait', hair(H, (.110, .100, .085, .1), .0034, 0., .0004, 1.0, .0140, .002, 91, (150, 280, 50, 130), .25, 6, way=combed(.9, .35, .6)) + sum((braid([(s * .066, 1.612, .044), (s * .076, 1.575, .050), (s * .086, 1.520, .058), (s * .092, 1.470, .094), (s * .094, 1.415, .116), (s * .094, 1.360, .124), (s * .092, 1.310, .126)], .0105, 7 + s, 6.5) for s in (1, -1)), []), 1.58),
         'bunch': lambda: save('bunch', hair(H, (.125, .115, .090, .15), .0052, .0006, .0012, 1.0, .0140, 0., 91, (150, 290, 50, 130), .45, 6, way=swept) + [B(1), B(-1)], 1.56),

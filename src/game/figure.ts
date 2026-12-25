@@ -37,7 +37,7 @@ export async function loadFigures(kits: Kit[]) {
   const need = new Set([...CUTS, ...kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id)))].filter((id) => id !== 'hair' && id !== 'beard'));
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
-const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'full', 'trim', 'tache'];
+const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'bunch', 'plait', 'full', 'trim', 'royal', 'tache', 'long'];
 /** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
 const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
 export const shapeOf = (id: string) => shapes.get(id)!;
@@ -237,7 +237,7 @@ export class Figure {
     this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));
     if (!has('hair') && !has('aventail') && !has('neckmail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
     // A helmet that leaves the face free leaves the beard free too.
-    if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
+    if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' || n.looks.whiskers === 'royal' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);
     this.sort();
   }
