@@ -14,7 +14,7 @@ export function boneParts(names: string[]): [PartName, number][][] {
     if (n === 'waist') return two('pelvis', 'chest'); if (n === 'neck') return two('chest', 'head');
     if (n.startsWith('shoulder')) return two('chest', 'upperArm' + S); if (n.startsWith('elbow')) return two('upperArm' + S, 'foreArm' + S);
     if (n.startsWith('hip')) return two('pelvis', 'thigh' + S); if (n.startsWith('knee')) return two('thigh' + S, 'shin' + S);
-    if (n.startsWith('skirt')) return [['pelvis', 1]]; return [[('foreArm' + S) as PartName, 1]];
+    if (n.startsWith('skirt') || n.startsWith('net')) return [['pelvis', 1]]; return [[('foreArm' + S) as PartName, 1]];
   });
 }
 export interface Plane { part: PartName; at: THREE.Vector3; n: THREE.Vector3; moved: Set<PartName> }

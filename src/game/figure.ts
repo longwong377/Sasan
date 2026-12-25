@@ -10,6 +10,7 @@ import { boneParts, capFor, divide, type Plane } from './cut';
 import { loadFlesh } from './flesh';
 import { Face, mould, pose, reveal, type Nature } from './faces';
 import type { Kit } from './kits';
+import { HEM, HIP, Net, STUFFS, Sheet, clasps, cloakCut, hemRest, ribbonCut, sling, tie, type Stuff } from './drape';
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
 const FINGERS = ['index', 'middle', 'ring', 'little'] as const;
@@ -19,23 +20,25 @@ export type Provider = (n: PartName) => Xf | null;
 interface Bind { names: string[]; inv: THREE.Matrix4[]; at: Record<string, THREE.Vector3>; rot: Record<string, THREE.Quaternion> }
 let bind: Bind;
 const shapes = new Map<string, Shape>(), geos = new Map<string, THREE.BufferGeometry>();
-let owners: [PartName, number][][] = [], limbs: { a: THREE.Vector3; d: THREE.Vector3; l: number }[] = [], faces = 1;
+let sewn = 0; let owners: [PartName, number][][] = [], limbs: { a: THREE.Vector3; d: THREE.Vector3; l: number }[] = [], faces = 1;
 
 /** Loads the body and every piece the given kits need. */
 export async function loadFigures(kits: Kit[]) {
   const man = await pack('man');
   if (!bind) {
-    const names: string[] = man.meta.bones, inv: THREE.Matrix4[] = [], at: Bind['at'] = {}, rot: Bind['rot'] = {};
+    const names: string[] = [...man.meta.bones], inv: THREE.Matrix4[] = [], at: Bind['at'] = {}, rot: Bind['rot'] = {};
     (man.meta.bind as [number[], number[][]][]).forEach(([c, R], i) => {
       const m = new M4().set(R[0][0], R[0][1], R[0][2], c[0], R[1][0], R[1][1], R[1][2], c[1], R[2][0], R[2][1], R[2][2], c[2], 0, 0, 0, 1);
       inv.push(m.clone().invert()); at[names[i]] = new V(...c); rot[names[i]] = new Q().setFromRotationMatrix(m);
     });
+    // After the bones of flesh come those of the cloth that hangs from the hips.
+    const R = hemRest(); sewn = names.length; for (let i = 0; i < R.length / 3; i++) { const p = new V(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]); names.push('net' + i); at['net' + i] = p; rot['net' + i] = new Q(); inv.push(new M4().makeTranslation(-p.x, -p.y, -p.z)); }
     bind = { names, inv, at, rot }; owners = boneParts(names); loadFlesh();
     shapes.set('man', shape(man, man.meta.body as MeshInfo)); shapes.set('inside', shape(man, man.meta.inside as MeshInfo)); limbs = [];
     for (const S of ['R', 'L']) for (const [n, l] of [['upperArm', DIM.upperArm], ['foreArm', DIM.foreArm], ['thigh', DIM.thigh], ['shin', DIM.shin]] as const) { const d = new V(0, -1, 0).applyQuaternion(rot[n + S]); limbs.push({ a: at[n + S].clone().addScaledVector(d, -l / 2), d, l: n === 'foreArm' ? 0.245 : l }); }
   }
   const need = new Set([...CUTS, ...kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id)))].filter((id) => id !== 'hair' && id !== 'beard'));
-  await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
+  await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); const s = shape(p, p.meta.mesh as MeshInfo); if (s.joints && id === 'scabbard') sling(s.joints, s.weights!, sewn); else if (s.joints) tie(s.pos, s.joints, s.weights!, (b) => bind.names[b].startsWith('skirt'), sewn); shapes.set(id, s); } }));
 }
 const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'full', 'trim', 'tache'];
 /** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
@@ -71,7 +74,6 @@ function suited(id: string, over: string[], n: Nature) {
 const t1 = new V(), t2 = new V(), t3 = new V(), a1 = new V(), a2 = new V(), a3 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), mm = new M4(), ONE = new V(1, 1, 1), Yv = new V(0, 1, 0), Zv = new V(0, 0, 1);
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-const vecs = () => Array.from({ length: 8 }, () => new V());
 /** Bone matrices for one connected piece of a body. */
 export class Skeleton {
   readonly bones: THREE.Bone[];
@@ -79,12 +81,13 @@ export class Skeleton {
   private ix: Record<string, number> = {};
   /** How tightly each hand is closed, 0..1. */
   grip = [1, 0.35];
-  readonly skirt: { v: THREE.Vector3; p: THREE.Vector3; v2: THREE.Vector3; p2: THREE.Vector3; w: THREE.Vector3 }[] = [];
+  /** What hangs from the hips, how closely it is worked out, and the horse beneath it. */
+  readonly hem: Net; care = 3; steed: { p: THREE.Vector3; q: THREE.Quaternion } | null = null;
   private spare: Partial<Record<PartName, Xf>> = {};
-  constructor() {
+  constructor(stuff: Stuff = STUFFS.linen) {
     this.bones = bind.names.map((n, i) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; this.ix[n] = i; return b; });
     this.skel = new THREE.Skeleton(this.bones, bind.inv);
-    for (let i = 0; i < 8; i++) this.skirt.push({ v: new V(), p: new V(0, -9, 0), v2: new V(), p2: new V(), w: new V() });
+    this.hem = new Net(HEM.n, HEM.m, true, hemRest(), (_, j) => j === 0, stuff);
   }
   private set = (n: string, p: THREE.Vector3, q: THREE.Quaternion) => this.put(n, p, q);
   private put(n: string, p: THREE.Vector3, q: THREE.Quaternion) { this.bones[this.ix[n]].matrixWorld.compose(p, q, ONE); }
@@ -150,62 +153,43 @@ export class Skeleton {
     for (const f of FINGERS) chain([f + '0', f + '1', f + '2'], [-0.12 + 1.12 * g, -0.30 + 1.25 * g, -0.22 + 0.72 * g]);
     chain(['thumb0', 'thumb1'], [0.05 + 0.25 * g, 0.75 * g]);
   }
-  /** Skirts of mail and cloth: eight flaps, each of two pieces, that swing from the hips and drape over the legs. */
+  /** Skirts of mail and cloth, thrown about by the hips and lying over the legs. */
   private hang(x: Partial<Record<PartName, Xf>>, dt: number) {
-    const P = x.pelvis!, h = Math.min(dt, 1 / 30), go = this.pace.copy(P.p).sub(this.last).multiplyScalar(dt > 0 ? 0.72 / dt : 0); if (go.lengthSq() > 120) go.set(0, 0, 0); this.last.copy(P.p); const D = this.dirs, E = this.ends, R = this.roots, N = this.downs, K = bind.at['skirt0'].y - bind.at['skirt8'].y, H = 0.24;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4, f = this.skirt[i], root = R[i].copy(bind.at['skirt' + i]); root.y -= DIM.pelvisY; root.applyQuaternion(P.q).add(P.p);
-      const out = this.outs[i].set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(P.q), down = N[i].copy(bind.at['skirt' + (i + 8)]).sub(bind.at['skirt' + i]).normalize().applyQuaternion(P.q);
-      if (f.p.y < -5 || f.p.distanceToSquared(root) > 1) { f.p.copy(root).addScaledVector(down, K); f.v.set(0, 0, 0); f.p2.copy(f.p).addScaledVector(down, H); f.v2.set(0, 0, 0); }
-      // Upper piece.
-      f.v.y -= 9.8 * h * 1.3; f.v.sub(go).multiplyScalar(Math.exp(-3.6 * h)).add(go); f.v.addScaledVector(t3.copy(root).addScaledVector(down, K).sub(f.p), 18 * h); f.p.addScaledVector(f.v, h);
-      const d = D[i].copy(f.p).sub(root).normalize(), was = f.w.copy(root).addScaledVector(d, K); this.clear(x, root, d, K, out, t4.set(0, -1, 0).applyQuaternion(P.q), 0.34);
-      f.p.copy(root).addScaledVector(d, K); f.v.addScaledVector(t3.copy(f.p).sub(was), 0.10 / Math.max(h, 1e-3)); f.v.addScaledVector(d, -f.v.dot(d));
-    }
-    // Cloth between two flaps spans them: no flap lags far behind its neighbours.
-    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(D[(i + 1) % 8].dot(o), D[(i + 7) % 8].dot(o)) * 0.72, mine = D[i].dot(o); this.lean[i] = Math.max(0, lead - mine); }
-    for (let i = 0; i < 8; i++) {
-      const f = this.skirt[i], d = D[i]; if (this.lean[i] > 0) d.addScaledVector(this.outs[i], this.lean[i]).normalize(); f.p.copy(R[i]).addScaledVector(d, K);
-      // Lower piece hangs from the knuckle; cloth resists folding right back on itself.
-      f.v2.y -= 9.8 * h * 1.5; f.v2.sub(go).multiplyScalar(Math.exp(-3.0 * h)).add(go); f.v2.addScaledVector(t3.copy(f.p).addScaledVector(d, H).sub(f.p2), 9 * h); f.p2.addScaledVector(f.v2, h);
-      const e = E[i].copy(f.p2).sub(f.p).normalize(), was = f.w.copy(f.p).addScaledVector(e, H); this.clear(x, f.p, e, H, this.outs[i], t4.set(0, -1, 0).applyQuaternion(P.q), 0.5); const k = e.dot(d); if (k < -0.1) e.addScaledVector(d, -0.1 - k).normalize();
-      f.p2.copy(f.p).addScaledVector(e, H); f.v2.addScaledVector(t3.copy(f.p2).sub(was), 0.10 / Math.max(h, 1e-3)); f.v2.addScaledVector(e, -f.v2.dot(e));
-    }
-    for (let i = 0; i < 8; i++) { const o = this.outs[i], lead = Math.max(E[(i + 1) % 8].dot(o), E[(i + 7) % 8].dot(o)) * 0.75 - E[i].dot(o); this.lean[i] = Math.max(0, lead); }
-    for (let i = 0; i < 8; i++) {
-      const e = E[i]; if (this.lean[i] > 0) e.addScaledVector(this.outs[i], this.lean[i]).normalize();
-      q1.setFromUnitVectors(N[i], D[i]).multiply(P.q); this.put('skirt' + i, R[i], q1); q1.setFromUnitVectors(N[i], e).multiply(P.q); this.put('skirt' + (i + 8), this.skirt[i].p, q1);
-    }
+    const P = x.pelvis!, N = this.hem, M = mm.compose(P.p, P.q, ONE).multiply(m2.makeTranslation(0, -DIM.pelvisY, 0)), e = M.elements, r = N.rest, go = this.pace.copy(P.p).sub(this.last).multiplyScalar(dt > 0 ? 0.6 / dt : 0); if (go.lengthSq() > 90) { go.set(0, 0, 0); if (this.last.distanceToSquared(P.p) > 0.5) N.fresh = true; } this.last.copy(P.p);
+    for (let i = 0; i < HEM.n * 3; i += 3) for (let c = 0; c < 3; c++) N.pin[i + c] = e[c] * r[i] + e[4 + c] * r[i + 1] + e[8 + c] * r[i + 2] + e[12 + c];
+    const R = N.rods, O = N.out; R.begin(); let limbs = 0; for (const n of LEGS) { const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; t1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); t2.set(0, -l / 2, 0).applyQuaternion(T.q).add(T.p); R.add(t1, t2, up ? 0.108 : 0.092, up ? 0.092 : 0.076); limbs++; }
+    N.inside = limbs; for (let i = 0; i < HEM.n; i++) { const a = (i / HEM.n) * Math.PI * 2; t1.set(Math.sin(a), 0, -Math.cos(a)).applyQuaternion(P.q); O[i * 3] = t1.x; O[i * 3 + 1] = t1.y; O[i * 3 + 2] = t1.z; }
+    t1.set(-0.055, 0.93 - DIM.pelvisY, 0.004).applyQuaternion(P.q).add(P.p); t2.set(0.055, 0.93 - DIM.pelvisY, 0.004).applyQuaternion(P.q).add(P.p); R.add(t1, t2, 0.112, 0.112);
+    if (x.chest && P.p.y < 0.6) R.add(P.p, x.chest.p, 0.13, 0.15);
+    if (this.steed) for (const [y, w, l] of BARREL) { t1.set(0, y, -l).applyQuaternion(this.steed.q).add(this.steed.p); t2.set(0, y, l).applyQuaternion(this.steed.q).add(this.steed.p); R.add(t1, t2, w, w); }
+    R.end(); if (N.fresh) { N.lay(M); R.was.set(R.at); for (let k = 0; k < 24; k++) N.run(0.025, ZERO, 3); } else N.run(dt, go, this.care);
+    N.give(this.bones, sewn); this.flaps(P);
   }
-  /** Keep a flap on the outer side of both legs: find the least angle, swinging out from the hips, at which its whole width clears them. */
-  private clear(x: Partial<Record<PartName, Xf>>, root: THREE.Vector3, d: THREE.Vector3, L: number, out: THREE.Vector3, down: THREE.Vector3, fling: number) {
-    sv.crossVectors(out, down).normalize(); let least = -0.14;
-    for (const n of LEGS) {
-      const T = x[n]; if (!T) continue; const up = n[0] === 't', l = up ? DIM.thigh : DIM.shin; a1.set(0, l / 2, 0).applyQuaternion(T.q).add(T.p); a2.set(0, -l, 0).applyQuaternion(T.q);
-      for (let k = up ? 1 : 0; k <= 7; k++) {
-        const u = k / 7, r = up ? 0.060 + 0.046 * smooth(0, 0.5, u) : 0.094 - 0.026 * u; t1.copy(a1).addScaledVector(a2, u).sub(root);
-        const e = Math.max(0, Math.abs(t1.dot(sv)) - 0.062); if (e >= r) continue; const re = Math.sqrt(r * r - e * e), o = t1.dot(out), dn = t1.dot(down), far = Math.hypot(o, dn); if (far > L + re || o < -0.16) continue;
-        least = Math.max(least, Math.atan2(o, dn) + Math.asin(Math.min(1, re / Math.max(far, 1e-4))) * (far > L ? 1 - (far - L) / re : 1));
-      }
+  /** The crowd is dressed for sixteen simple flaps: they follow the net. */
+  private flaps(P: Xf) {
+    const p = this.hem.p, n = HEM.n, row = Math.round(((HEM.top - bind.at.skirt8.y) / (HEM.top - HEM.low)) * (HEM.m - 1)) * n, end = (HEM.m - 1) * n;
+    for (let i = 0; i < 8; i++) {
+      const c = Math.round((i * n) / 8) % n, A = bind.at['skirt' + i], B = bind.at['skirt' + (i + 8)], root = t3.copy(A); root.y -= DIM.pelvisY; root.applyQuaternion(P.q).add(P.p); const down = a3.copy(B).sub(A).normalize().applyQuaternion(P.q);
+      t1.fromArray(p, (row + c) * 3); q1.setFromUnitVectors(down, t2.copy(t1).sub(root).normalize()).multiply(P.q); this.put('skirt' + i, root, q1); t2.fromArray(p, (end + c) * 3).sub(t1).normalize(); q1.setFromUnitVectors(down, t2).multiply(P.q); this.put('skirt' + (i + 8), t1, q1);
     }
-    const o = d.dot(out), dn = d.dot(down), w = d.dot(sv), now = Math.atan2(o, dn), flat = Math.hypot(o, dn); least = Math.min(least, 2.1);
-    if (now < least) d.copy(sv).multiplyScalar(w).addScaledVector(out, Math.sin(least) * flat).addScaledVector(down, Math.cos(least) * flat).normalize();
-    // A coat with a mail skirt over it is heavy: thrown out by a turn, it swells and drops back, and never stands out like silk.
-    else if (down.y < -0.75) { const most = Math.max(least, 0) + fling; if (now > most) { const a = most + (now - most) * 0.22; d.copy(sv).multiplyScalar(w * 0.8).addScaledVector(out, Math.sin(a) * flat).addScaledVector(down, Math.cos(a) * flat).normalize(); } }
-    // The ground holds up whatever would hang through it.
-    if (root.y + d.y * L < 0.02) { d.y = Math.max(-1, Math.min(1, (0.02 - root.y) / L)); const k = Math.sqrt(Math.max(1e-6, 1 - d.y * d.y) / Math.max(1e-6, d.x * d.x + d.z * d.z)); d.x *= k; d.z *= k; d.normalize(); }
   }
   private pace = new V(); private last = new V();
-  private dirs = vecs(); private ends = vecs(); private roots = vecs(); private downs = vecs(); private outs = vecs(); private lean = new Float32Array(8);
 }
+/** A horse under its rider, as cloth meets it: height, half its breadth, half its length. */
+const BARREL = [[0.02, 0.33, 0.55]] as const, ZERO = new V(), m2 = new M4();
 const QUIET = new Face(); QUIET.now.jaw = 0.3; QUIET.now.shut = 0.5;
-const LEGS: PartName[] = ['thighR', 'thighL', 'shinR', 'shinL'], sv = new V(), t4 = new V();
+const LEGS: PartName[] = ['thighR', 'thighL', 'shinR', 'shinL'];
 
 type Hit = Extract<SimEvent, { type: 'hit' }>; type Sever = Extract<SimEvent, { type: 'sever' }>;
 /** One connected piece of a man: all of him to begin with. */
 interface Piece { id: number; body: Skeleton; group: THREE.Group; layers: { id: string; mesh: THREE.SkinnedMesh }[]; parts: Partial<Record<PartName, Rigid>> }
 /** Blood finding its way down the body. */
 interface Trickle { part: PartName; piece: number; p: THREE.Vector3; left: number; r: number; pace: number }
+
+let pins: THREE.BufferGeometry | null = null;
+const cloakSheet = (cut: ReturnType<typeof cloakCut>, m: THREE.Material, at: { chest: THREE.Vector3; head: THREE.Vector3 }) => new Sheet(cut, m, at);
+/** The heaviest thing he wears below the belt decides how it all swings. */
+const stuffOf = (k: Kit): Stuff => { const has = (id: string) => k.pieces.some((p) => p.id === id), t = k.pieces.find((p) => p.id === 'longcoat')?.look?.tile; return t && t !== 'linen' ? STUFFS.plates : has('mail') ? STUFFS.mail : has('quilted') ? STUFFS.quilt : STUFFS.linen; };
 
 export class Figure {
   readonly group = new THREE.Group();
@@ -222,7 +206,7 @@ export class Figure {
   /** Dress another man in the same clothes: clean, whole, and ready to be seen. */
   reuse(f: Fighter) {
     this.f = f; this.stain.clear(); this.trickles.length = 0; this.lost = new WeakMap(); for (const [id, p] of this.pieces) if (id) { p.group.removeFromParent(); this.pieces.delete(id); }
-    const main = this.head; for (const l of [...main.layers]) { const g = this.whole.get(l.id); if (!g) { l.mesh.removeFromParent(); main.layers.splice(main.layers.indexOf(l), 1); continue; } l.mesh.geometry = g; l.mesh.visible = true; } for (const g of this.own) g.dispose(); this.own.clear(); for (const k of main.body.skirt) k.p.y = -9; this.sort();
+    const main = this.head; for (const l of [...main.layers]) { const g = this.whole.get(l.id); if (!g) { l.mesh.removeFromParent(); main.layers.splice(main.layers.indexOf(l), 1); continue; } l.mesh.geometry = g; l.mesh.visible = true; } for (const g of this.own) g.dispose(); this.own.clear(); main.body.hem.fresh = true; for (const s of this.sheets) s.net.fresh = true; this.sort();
   }
   readonly face = new Face(); readonly nature: Nature; private shaped: THREE.BufferGeometry[] = [];
   private whole = new Map<string, THREE.BufferGeometry>();
@@ -236,10 +220,12 @@ export class Figure {
     if (!has('hair') && !has('aventail') && !has('neckmail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
+    const at = { chest: bind.at.chest, head: bind.at.head }, hang = (id: string, cut: Parameters<typeof cloakSheet>[0], look: ShellLook) => { const m = this.mats.get(id) ?? shellMaterial('g_' + id, this.stain, look, seen.length + 1); this.mats.set(id, m); const s = cloakSheet(cut, m, at); this.sheets.push(s); this.group.add(s.mesh); };
+    if (kit.cloak) { hang('cloak', cloakCut(), kit.cloak); const m = new THREE.MeshStandardNodeMaterial({ color: 0xc79a4a, metalness: 1, roughness: 0.36 }); this.mats.set('clasp', m); this.brooch = new THREE.Mesh((pins ??= clasps()), m); this.brooch.matrixAutoUpdate = false; this.brooch.frustumCulled = false; this.brooch.castShadow = this.brooch.receiveShadow = true; this.group.add(this.brooch); } this.pad = has('cuirass') || has('longcoat') ? 0.030 : has('mail') || has('quilted') ? 0.016 : 0.004; if (kit.ribbons) for (const c of ribbonCut()) hang('ribbon', c, kit.ribbons);
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);
     this.sort();
   }
-  private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
+  private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(this.kit && stuffOf(this.kit)), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
   private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
     const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
     if (id !== 'cap' && !this.whole.has(id)) this.whole.set(id, g); to.layers.push({ id, mesh: m }); to.group.add(m); return m;
@@ -252,11 +238,29 @@ export class Figure {
   rein(out: THREE.Vector3) { const f = this.f, d = f.weapon?.def; return f.able && !(d?.couch && !f.shield) && !(d?.bow && f.phase === 'windup') && f.vit.wits > 0.2 && this.xf ? this.head.body.fist(f.side > 0 ? 'L' : 'R', out) : null; }
   sync(alpha: number, dt: number) {
     if (dt > 0) this.face.run(this.f, dt); const w = this.f.weapon, b = this.f.shield; if (w) this.lerp(w, alpha, this.wx); if (b) this.lerp(b, alpha, this.bx); this.head.body.grip[this.f.side > 0 ? 1 : 0] = b || this.f.mount ? 1 : 0.35;
+    const under = this.f.mount?.body; if (under) this.lerp(under, alpha, this.hx);
     for (const p of this.pieces.values()) {
-      let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
+      p.body.steed = under && p.id === 0 ? this.hx : null; p.body.care = this.care; let any = false; for (const n of PART_NAMES) { const r = p.parts[n]; this.here[n] = !!r; if (r) { this.lerp(r, alpha, this.xf[n]); any = true; } }
       p.group.visible = any; if (any) p.body.solve(this.seen, p.id === 0 ? this.hold : NOTHING, dt, this.face, p.id === 0 && this.f.able ? this.f.feet : undefined);
     }
-    if (dt > 0) { this.run(dt); this.soak(dt); } this.stain.flush(dt);
+    this.stream(dt); if (dt > 0) { this.run(dt); this.soak(dt); } this.stain.flush(dt);
+  }
+  /** How exactly his clothes are worked out: 3 close to the eye, less far away. */
+  care = 3; private hx: Xf = { p: new V(), q: new Q() };
+  /** Cloaks and streamers: they lie on shoulders, arms, back, coat and horse. */
+  private get slung() { return this.worn.includes('scabbard'); }
+  private brooch: THREE.Mesh | null = null; private pad = 0; private sheets: Sheet[] = []; private wake = new V(); private gone = new V();
+  private stream(dt: number) {
+    if (!this.sheets.length) return; const X = this.xf; if (this.brooch) { const c = X.chest; this.brooch.matrix.compose(c.p, c.q, ONE).multiply(mm.makeTranslation(-bind.at.chest.x, -bind.at.chest.y, -bind.at.chest.z)); this.brooch.matrixWorldNeedsUpdate = true; } const C = X.chest, P = X.pelvis, go = this.wake.copy(C.p).sub(this.gone).multiplyScalar(dt > 0 ? 0.5 / dt : 0); if (go.lengthSq() > 90) go.set(0, 0, 0); this.gone.copy(C.p);
+    for (const s of this.sheets) {
+      const top = s.cut.on(0) === 'head', w = this.pad + (top ? 0.034 : 0), R = s.net.rods, bar = (o: Xf, y0: number, x: number, y: number, z: number, r: number) => { t1.set(-x, y - y0, z).applyQuaternion(o.q).add(o.p); t2.set(x, y - y0, z).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r, r); }, limb = (o: Xf, l: number, r0: number, r1: number) => { t1.set(0, l / 2, 0).applyQuaternion(o.q).add(o.p); t2.set(0, -l / 2, 0).applyQuaternion(o.q).add(o.p); R.add(t1, t2, r0, r1); };
+      R.begin(); bar(C, DIM.chestY, 0.125, 1.392, 0.012, 0.094 + w); bar(C, DIM.chestY, 0.070, 1.30, 0.006, 0.144 + w); bar(C, DIM.chestY, 0.064, 1.20, 0.004, 0.142 + w); bar(P, DIM.pelvisY, 0.060, 1.08, 0.0, 0.140 + w); bar(P, DIM.pelvisY, 0.060, 0.96, 0.0, 0.160);
+      if (top) { bar(X.head, DIM.headY, 0.002, 1.68, 0.004, 0.124); bar(X.head, DIM.headY, 0.002, 1.60, 0.006, 0.142); bar(X.head, DIM.headY, 0.004, 1.53, 0.010, 0.158); bar(C, DIM.chestY, 0.030, 1.46, 0.016, 0.168); }
+      else { limb(X.upperArmR, DIM.upperArm, 0.082, 0.064); limb(X.upperArmL, DIM.upperArm, 0.082, 0.064); limb(X.foreArmR, DIM.foreArm, 0.060, 0.050); limb(X.foreArmL, DIM.foreArm, 0.060, 0.050); limb(X.thighR, DIM.thigh, 0.150, 0.150); limb(X.thighL, DIM.thigh, 0.150, 0.150); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
+      if (this.slung && !top) { const b = this.head.body.bones; t1.set(0, 0, 0); t2.set(0, 0, 0); for (const k of HIP) { const m = b[sewn + k].matrixWorld, o = bind.at['net' + k]; t1.add(t3.set(-0.235, 0.90, 0.03).sub(o).applyMatrix4(m)); t2.add(t3.set(-0.279, 0.382, 0.478).sub(o).applyMatrix4(m)); } R.add(t1.multiplyScalar(0.25), t2.multiplyScalar(0.25), 0.030, 0.026); }
+      if (this.f.mount) { t1.set(0, 0.02, -0.55).applyQuaternion(this.hx.q).add(this.hx.p); t2.set(0, 0.02, 0.62).applyQuaternion(this.hx.q).add(this.hx.p); R.add(t1, t2, 0.36, 0.36); } R.end();
+      s.run(X[s.cut.on(0)], dt, go, this.care);
+    }
   }
   private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }
   private xf = Object.fromEntries(PART_NAMES.map((n) => [n, { p: new V(), q: new Q() }])) as Record<PartName, Xf>; private here = {} as Record<PartName, boolean>;

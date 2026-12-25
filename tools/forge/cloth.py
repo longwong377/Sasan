@@ -33,6 +33,20 @@ def pores(n=1024):
     """Skin close to: pores, the fine net of lines between them, patches of blood and sallow. Blue: how much blood shows."""
     mm = 46; p, _, i, k = cells(n, 62, 62, 90, 1., .15); pore = np.maximum(1 - (p / (.10 + .22 * pick(i, k, 91))) ** 2, 0) * pick(i, k, 92); _, e, _, _ = cells(n, 100, 100, 93, 1., .2); _, e2, _, _ = cells(n, 44, 44, 96, 1., .25); net = st(.13, 0, e) * .6 + st(.09, 0, e2) * .7; h = -pore * .085 - net * .030 + cloud(n, 97, 12, 90, 1.8) * .020; b = .5 + .17 * cloud(n, 98, 3, 90, 1.7) + .06 * cloud(n, 99, 60, 300, 1.) - .16 * pore - .05 * net; over('pores', h, mm, b)
 
-ALL = ['linen', 'quilt', 'leather', 'crease', 'steel', 'pores']
+def cloak(n=512):
+    """How a riding cloak lies: long soft pleats that spread from the neck, a stitched and slightly drawn hem."""
+    v, u = (np.mgrid[0:n, 0:n] + .5) / n; a = (u - .5) * 2; w = cloud(n, 41, 2, 14, 2.4, 0, .4); p = 1.7 * w
+    f = lambda k, s: 1 - 2 * np.abs(np.sin(np.pi * (u * k + s + p * .12))) ** .8
+    H = (f(11, .2) * .6 + f(23, .7) * .28 + f(5, .1) * .5) * (1 - st(.55, 1.05, v) * .45) * st(0, .10, v) * 5.0 + cloud(n, 42, 6, 60, 2.2, 90, .3) * 1.6
+    W = 1500.; L = 860.; e = np.minimum(np.minimum(u, 1 - u) * W, (1 - v) * L); H += 1.6 * np.exp(-((e - 9) / 5) ** 2) - 1.2 * np.exp(-((e - 17) / 2.2) ** 2) + .5 * np.exp(-((e - 40) / 3) ** 2); H += .8 * np.sin(np.where(np.minimum(u, 1 - u) * W < (1 - v) * L, v * L, u * W) * 2 * np.pi / 11) * np.exp(-((e - 17) / 7) ** 2)
+    gx = np.gradient(H, axis=1) / (W / n); gy = np.gradient(H, axis=0) / (L / n); deep = np.clip((G(H, 9) - H) / 9, 0, 1); put('g_cloak_n', gx, gy, 1 - .75 * deep)
+def ribbon(n=256):
+    """Silk set in fine cross pleats."""
+    v, u = (np.mgrid[0:n, 0:n] + .5) / n; w = cloud(n, 51, 2, 20, 2.0); t = v * 34 + .5 * w + .5 * np.cos((u - .5) * 5); H = (np.abs(np.sin(np.pi * t)) ** .7) * 2.1; e = np.minimum(u, 1 - u) * 80; H += 1.0 * np.exp(-((e - 3) / 1.6) ** 2)
+    gx = np.gradient(H, axis=1) / (80 / n); gy = np.gradient(H, axis=0) / (620 / n); put('g_ribbon_n', gx, gy, .45 + .55 * np.clip(H / 2.1, 0, 1))
+def put(name, gx, gy, ao):
+    l = np.sqrt(gx ** 2 + gy ** 2 + 1); print(name, M.save_image(name, np.stack([-gx / l * .5 + .5, gy / l * .5 + .5, np.clip(ao, .05, 1)], -1), 88) // 1024, 'KB', flush=True)
+
+ALL = ['linen', 'quilt', 'leather', 'crease', 'steel', 'pores', 'cloak', 'ribbon']
 if __name__ == '__main__':
     for k in sys.argv[1:] or ALL: globals()[k]()

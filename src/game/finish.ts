@@ -55,7 +55,7 @@ const SHEETS = mrt({
 
 for (const n of ['data', 'velocity']) (SHEETS as any).setBlendMode(n, new (THREE as any).BlendMode((THREE as any).MaterialBlending));
 
-export interface Finishes { /** Corners and contact. */ shade: boolean; mirror: boolean; /** Mist that has depth and drifts. */ air: boolean; glow: boolean; shafts: boolean; /** 0..1 */ blur: number; /** Share of the screen's size the scene is drawn at. */ scale: number }
+export interface Finishes { /** Corners and contact. */ shade: boolean; mirror: boolean; /** Mist that has depth and drifts. */ air: boolean; glow: boolean; shafts: boolean; /** 0..1 */ blur: number; /** Share of the screen's size the scene is drawn at. */ scale: number; /** Far things a little out of focus, never the men: 0..1. */ focus: number }
 export interface Grade { /** Middle of the contrast curve, its strength, colourfulness. */ contrast: number; rich: number; /** Colour of the dark and of the light parts. */ low: THREE.Vector3; high: THREE.Vector3; bloom: number; exposure: number }
 const quad = new THREE.QuadMesh(new THREE.NodeMaterial());
 const half = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -65,7 +65,10 @@ const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /
 const M4 = THREE.Matrix4;
 
 export class Finish {
-  o: Finishes = { shade: true, mirror: true, air: true, glow: true, shafts: true, blur: 0.5, scale: 1 };
+  o: Finishes = { shade: true, mirror: true, air: true, glow: true, shafts: true, blur: 0.5, scale: 1, focus: 0.6 };
+  /** The light whose shadows are cast through the mist. */ caster: THREE.DirectionalLight | THREE.SpotLight | null = null; private casts: any = uniform(new THREE.Matrix4()); private cast: any = uniform(0); private focusK: any = uniform(0.6); private blank = Object.assign(new THREE.DepthTexture(1, 1), { compareFunction: THREE.LessEqualCompare });
+  /** Does the light reach this point of the air? */
+  private reached(P: any): any { const q: any = this.casts.mul(vec4(P, 1)).toVar(), c: any = q.xyz.div(q.w).toVar(), on = step(0.002, c.x).mul(step(c.x, 0.998)).mul(step(0.002, c.y)).mul(step(c.y, 0.998)).mul(step(c.z, 0.9995)).mul(step(0, q.w)).mul(this.cast); return mix(float(1), (this.T.cast.sample(vec2(c.x, c.y.oneMinus())) as any).compare(c.z.sub(0.0006)), on); }
   /** The four nearest fires, where they stand and how strong. */ readonly fires: any[] = fires; /** Less where the scene has lamps of its own. */ readonly fireK: any = uniform(1);
   readonly fade: any = uniform(0); /** Towards the sun or the nearest lamp: a direction when w is 0, a place when it is 1. */ readonly key = new THREE.Vector4(0, 1, 0, 0); /** Colour of the light that hangs in the air. */ readonly beam: any = uniform(new THREE.Vector3());
   private g!: THREE.RenderTarget; private s = sheet('shade'); private r = sheet('mirror'); private l = sheet('light'); private a = sheet('air'); private world: any = uniform(new M4()); private eyeAt: any = uniform(new THREE.Vector3()); private lampAt: any = uniform(new THREE.Vector4()); private h = [sheet('steady a'), sheet('steady b')]; private tiles = sheet('tiles'); private rays = sheet('rays'); private down = Array.from({ length: 5 }, (_, i) => sheet('down' + i)); private up = Array.from({ length: 4 }, (_, i) => sheet('up' + i));
@@ -86,7 +89,7 @@ export class Finish {
   private seen(p: any): any { const c = vec2(this.P.x.mul(p.x).add(this.P.z.mul(p.z)), this.P.y.mul(p.y).add(this.P.w.mul(p.z))).div(p.z.negate()); return vec2(c.x.mul(0.5).add(0.5), c.y.mul(-0.5).add(0.5)); }
 
   private build() {
-    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.air = tex(this.a.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
+    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.cast = tex(this.blank); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.air = tex(this.a.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
     const M = this.M, S = (t: any, u: any): any => t.sample(u).level(0), depth = (u: any): any => S(T.dep, u).r;
 
     // --- shade: ground-truth style occlusion in two slices, and a short march towards the light
@@ -156,11 +159,11 @@ export class Finish {
 
     // --- air: a walk from the eye to whatever stands there, gathering the light that hangs in the mist on the way
     M.air = paint('air', () => {
-      const u: any = uv(), z = this.z(depth(u)), v: any = this.at(u, float(-1)).toVar(), l: any = length(v).toVar(), far: any = min(z.negate(), 90).toVar(), reach = far.mul(l), dir: any = this.world.mul(vec4(v.div(l), 0)).xyz.toVar(), eye: any = this.eyeAt, ig = grain().toVar(), T_: any = float(1).toVar(), a: any = float(0).toVar(), b: any = float(0).toVar(), mu: any = dot(dir, toSun), n = 10;
+      const u: any = uv(), z = this.z(depth(u)), v: any = this.at(u, float(-1)).toVar(), l: any = length(v).toVar(), far: any = min(z.negate(), 90).toVar(), reach = far.mul(l), dir: any = this.world.mul(vec4(v.div(l), 0)).xyz.toVar(), eye: any = this.eyeAt, ig = grain().toVar(), T_: any = float(1).toVar(), a: any = float(0).toVar(), b: any = float(0).toVar(), mu: any = dot(dir, toSun), n = 12;
       const phase = float(0.36).div(pow(float(1.41).sub(mu.mul(1.28)).max(0.02), 1.5)).add(0.25).toVar();
       for (let k = 0; k < n; k++) {
         const s = ig.add(k).div(n), t: any = reach.mul(pow(s, 1.7)).toVar(), dt = reach.mul(pow(s, 0.7)).mul(1.7 / n), P: any = eye.add(dir.mul(t)).toVar(), rho = hanging(P).mul(smoothstep(0.6, 3.5, t)), g: any = exp(rho.mul(dt).negate()).toVar(), got = T_.mul(g.oneMinus()).toVar(), q = P.sub(this.lampAt.xyz);
-        a.addAssign(got.mul(mix(underCloud(P).mul(phase), float(9).div(dot(q, q).add(2.5) as any), this.lampAt.w))); b.addAssign(got); T_.mulAssign(g);
+        a.addAssign(got.mul(mix(underCloud(P).mul(phase), float(9).div(dot(q, q).add(2.5) as any), this.lampAt.w)).mul(this.reached(P))); b.addAssign(got); T_.mulAssign(g);
       }
       return vec4(a, b, T_, far);
     });
@@ -208,6 +211,10 @@ export class Finish {
           c.assign(sum.div(W));
         });
       }
+      If(this.focusK.greaterThan(0.01), () => { // the lens is set on the men: hills, towers and sky beyond them soften, bright points open into discs
+        const soft_ = (d: any): any => (smoothstep(26, 150, this.z(d).negate()) as any).mul(this.focusK), here: any = soft_(depth(u)).toVar();
+        If(here.greaterThan(0.03), () => { const R = this.out.y.mul(0.0052).mul(here).toVar(), sum: any = c.mul(0.6).toVar(), W: any = float(0.6).toVar(), turn = ig.mul(6.2831853); for (let k = 0; k < 14; k++) { const r = Math.sqrt((k + 0.6) / 14), a = turn.add(k * 2.3999632), q = clamp(u.add(vec2(cos(a) as any, sin(a) as any).mul(R.mul(r)).mul(px)), vec2(0.001), vec2(0.999)), o: any = S(T.now, q).rgb.min(vec3(9)).toVar(), w: any = smoothstep(0.0, 0.5, soft_(depth(q)).div(here)).mul((luminance(o) as any).mul(0.35).add(1)).toVar(); sum.addAssign(o.mul(w)); W.addAssign(w); } c.assign(sum.div(W)); });
+      });
       if (glow) c.assign(mix(c, S(T.u[0], u).rgb, this.glowK)); if (rays) c.addAssign(this.beam.mul(S(T.rays, u).r));
       If((gusty as any).greaterThan(0.5), () => { const v: any = this.at(u, float(-1)).toVar(), d: any = normalize(this.world.mul(vec4(v, 0)).xyz).toVar(), far: any = this.z(depth(u)).negate(); c.assign(mix(c, mist.sky.mul(1.9).add(mist.sun.mul(0.5)).mul(grim.mul(0.5).add(0.6)), grit(atan(d.x, d.z).div(6.283185), d.y.div(length(d.xz).max(0.05))).mul(smoothstep(1.2, 5, far)).mul(0.55))); });
       // Rain goes on last: the steadying before this takes anything so thin and fast for a mistake.
@@ -254,9 +261,11 @@ export class Finish {
     const vp = t3.multiplyMatrices(this.flat, c.matrixWorldInverse); if (!this.made) this.lastVP.copy(vp); this.back.value.multiplyMatrices(this.lastVP, c.matrixWorld); this.lastVP.copy(vp); this.world.value.copy(c.matrixWorld); this.eyeAt.value.setFromMatrixPosition(c.matrixWorld); this.lampAt.value.copy(this.key); this.reset.value = this.fresh || !this.made ? 1 : 0; if (this.fresh || !this.made) this.shutter.value = 0; else this.shutter.value = (o.blur * (1 / 60)) / Math.min(0.05, Math.max(0.004, dt || 1 / 60));
     if (this.key.w) this.keyV.value.set(this.key.x, this.key.y, this.key.z, 1).applyMatrix4(c.matrixWorldInverse).setW(1); else { t1.set(this.key.x, this.key.y, this.key.z).transformDirection(c.matrixWorldInverse); this.keyV.value.set(t1.x, t1.y, t1.z, 0); }
     let rays = o.shafts && !this.key.w; if (rays) { const z = -t1.z; if (z < 0.05) rays = false; else { const x = (P[0] * t1.x) / z, y = (P[5] * t1.y) / z, edge = Math.max(Math.abs(x), Math.abs(y)), k = Math.min(1, Math.max(0, (1.9 - edge) / 0.9)); if (k <= 0) rays = false; this.sunAt.value.set(x * 0.5 + 0.5, 0.5 - y * 0.5, k); } }
+    this.focusK.value = o.focus;
     this.begin();
     try {
       r.setRenderTarget(this.g); r.setMRT(SHEETS); r.render(this.scene, c); r.setMRT(null);
+      const S_ = this.caster?.castShadow ? this.caster.shadow : null, D_ = S_?.map?.depthTexture as THREE.DepthTexture | undefined; T.cast.value = D_ && D_.compareFunction ? D_ : this.blank; this.cast.value = T.cast.value === this.blank ? 0 : 1; if (S_) this.casts.value.copy(S_.matrix);
       if (o.shade) this.pass(M.shade, this.s); const mir = o.mirror && o.shade, veil = o.air && mist.thick.value > 0.0005; if (mir) this.pass(M.mirror, this.r); if (veil) this.pass(M.air, this.a); this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 1 : 0}`], this.l);
       this.k ^= 1; T.old.value = this.h[this.k ^ 1].texture; T.now.value = this.h[this.k].texture; this.pass(M.steady, this.h[this.k]);
       if (o.glow) { this.down.forEach((d, i) => this.pass(M['down' + i], d)); for (let i = this.up.length - 1; i >= 0; i--) this.pass(M['up' + i], this.up[i]); }

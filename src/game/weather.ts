@@ -62,10 +62,15 @@ export const toSun = sun;
 
 /** How much of the sun gets past the clouds at a place in the world. */
 export const underCloud = (p: any): any => { const q = p.xz.sub(sun.xz.div(max(sun.y, 0.25)).mul(p.y)).sub(blown.mul(1.4)), n = N(q.div(230)).r.mul(0.78).add(N(q.div(61)).g.mul(0.22)); return float(1).sub(clouds.mul(smoothstep(cover.oneMinus(), cover.oneMinus().add(0.26), n))); };
+/** The same wind for things worked out by the processor: metres a second at a place, and the time. */
+export const draught = (x: number, z: number, out: { x: number; y: number; z: number; w: number }) => {
+  const W = way.value as THREE.Vector2, B = blown.value as THREE.Vector2, a = (x * W.x + z * W.y - (B.x * W.x + B.y * W.y)) / 7.5, c = (x * W.y - z * W.x) / 9, t = run.value * 0.35, g = 0.5 + 0.5 * Math.sin(a + 1.3 * Math.sin(a * 0.37 + c)), f = Math.sin(a * 3.1 + c * 1.7) * 0.18 + Math.sin(a * 7.3 - c) * 0.08, s = breeze.value * (0.22 + 0.62 * g * g + f * 0.5), y = f * 1.6, k = Math.cos(y), n = Math.sin(y);
+  out.x = (W.x * k - W.y * n) * s; out.z = (W.x * n + W.y * k) * s; out.y = s * 0.10 * Math.sin(a * 5.3); out.w = t; return out;
+};
 /** How hard it blows here, now: 0 in a lull, 1 in a gust. */
 export const gust = (xz: any): any => smoothstep(0.34, 0.86, N(xz.sub(blown.mul(1.5)).div(74)).r).mul(0.75).add(N(xz.sub(blown.mul(2)).div(19)).g.mul(0.25));
 /** What hangs in the air at a point, for the finish. */
-export const hanging = (p: any): any => { const h = max(p.y, 0), q = p.xz.sub(blown), a = N(q.add(h.mul(1.7)).div(37)).r, b = N(q.sub(blown.mul(0.5)).add(vec2(h.mul(-1.9), h.mul(2.3))).div(11)).g; return (mist.thick as any).mul(exp(h.div(mist.lie).negate())).mul(mix(smoothstep(0.20, 0.95, a.mul(0.62).add(b.mul(0.38))).mul(2.1).add(0.12), smoothstep(0.38, 0.92, a.mul(0.7).add(b.mul(0.3))).pow(1.6).mul(5.2).add(0.10), wild)); };
+export const hanging = (p: any): any => { const h = max(p.y, 0), q = p.xz.sub(blown), a = N(q.add(h.mul(1.7)).div(37)).r, b = N(q.sub(blown.mul(0.5)).add(vec2(h.mul(-1.9), h.mul(2.3))).div(11)).g; return (mist.thick as any).mul(exp(h.div(mist.lie).negate())).mul(mix(smoothstep(0.30, 0.86, a.mul(0.52).add(b.mul(0.32)).add(N(q.add(vec2(h.mul(2.7), h.mul(-3.1))).sub(blown.mul(0.8)).div(3.7)).b.mul(0.16))).pow(1.35).mul(2.7).add(0.10), smoothstep(0.38, 0.92, a.mul(0.7).add(b.mul(0.3))).pow(1.6).mul(5.2).add(0.10), wild)); };
 /** Grit going past the eye: `turn` round the eye in whole turns, `rise` its slope. Only in a dust storm. */
 export const grit = (turn: any, rise: any): any => { const w = (k: number, v: number, s: number) => N(vec2(turn.mul(k).add((time as any).mul(v)), rise.mul(s).add(turn.mul(6.283).sin().mul(0.05)))); return smoothstep(0.45, 1.0, w(2, 0.62, 7.3).b).pow(2).mul(0.42).add(smoothstep(0.35, 0.95, w(1, 0.24, 1.1).g).mul(0.62)).mul(smoothstep(0.75, 0.1, abs(rise.add(0.12)))).mul(wild); }; export const grim = pale, gusty = wild;
 /** How far a blade of grass leans, along the wind. */

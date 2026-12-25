@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool, min,
+  uv,
 } from 'three/tsl';
 import { texture } from './assets';
 import { tick } from './finish';
@@ -135,7 +136,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     const deep: any = smoothstep(0.30, 0.92, tn.b), kept: any = mx_noise_float(bindPos.mul(9)).mul(0.6).add(mx_noise_float(bindPos.mul(31)).mul(0.4)), stained = smoothstep(0.05, 0.55, kept); base = base.mul(mix(vec3(0.20, 0.165, 0.13), vec3(1.10, 1.09, 1.07), deep)).mul(mix(vec3(1, 1, 1), vec3(0.74, 0.62, 0.50), stained.mul(0.55))); rough = rough.add(stained.mul(0.20)).add(deep.oneMinus().mul(0.25)).sub(smoothstep(0.80, 1, tn.b).mul(0.06)).clamp(0.12, 1);
   }
   if (iron) { base = aged(base, cr, 0.85); rough = rough.add(float(0.56).sub(cr.b).mul(0.75)).clamp(0.10, 1); }
-  else { /* bleached and rubbed on every ridge, dark and greasy in the folds */ const f: any = cr.b.sub(0.5).mul(2), lum: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base.mul(f.mul(0.62).add(1)), vec3(lum).mul(vec3(1.35, 1.28, 1.16)).add(base.mul(0.35)), smoothstep(0.15, 0.75, f).mul(0.30)); rough = rough.add(f.mul(0.10)).clamp(0.2, 1); }
+  else { /* bleached and rubbed on every ridge, dark and greasy in the folds */ const f: any = cr.b.sub(0.5).mul(2), lum: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base.mul(f.mul(piece === 'g_cloak' ? 0.34 : piece === 'g_ribbon' ? 0.12 : 0.62).add(1)), vec3(lum).mul(vec3(1.35, 1.28, 1.16)).add(base.mul(0.35)), smoothstep(0.15, 0.75, f).mul(0.30)); rough = rough.add(f.mul(0.10)).clamp(0.2, 1); }
   if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
     // The coat closes to one side of the middle. Bands along the opening, neck, cuffs and hem, and the seams that hold it all together.
     const X: any = bindPos.x, Y: any = bindPos.y, Z: any = bindPos.z, ax = abs(X), ay = ax.sub(0.2).mul(0.6428).sub(Y.sub(1.43).mul(0.766)), arm = step(0.215, ax).mul(step(0.9, Y)), front = step(Z, -0.02).mul(arm.oneMinus()), at = X.sub(0.034).sub(smoothstep(1.30, 1.50, Y).mul(0.05)), low = float(piece === 'g_quilted' ? 0.612 : 0.512).sub((piece === 'g_quilted' || piece === 'g_longcoat') ? 0 : pow(float(2.718), pow(Z.sub(-0.005).div(0.095), 2).negate()).mul(0.05));
@@ -147,7 +148,12 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     }
     base = base.mul(seams.mul(0.52).oneMinus());
   }
-  if ((o.tile === 'linen' || o.tile === 'quilt') && !o.pattern) base = base.mul(piece === 'g_trousers' ? mix(vec3(1), stain.dyed, 0.4) : stain.dyed);
+  if (piece === 'g_cloak' && o.trim !== undefined) { // a tablet-woven border down both fronts and round the hem
+    const U: any = uv(), e: any = min(min(U.x, U.x.oneMinus()).mul(mix(float(0.55), float(1.75), U.y)), U.y.oneMinus().mul(0.86)), on = step(e, 0.040), u: any = T.x.mul(1 / 0.020), v: any = T.y.mul(1 / 0.020), dia = abs(fract(u).sub(0.5)).add(abs(fract(v).sub(0.5))), knot = max(smoothstep(0.07, 0.0, abs(dia.sub(0.5)).sub(0.03)), smoothstep(0.19, 0.13, dia)), line = smoothstep(0.0045, 0.0015, min(abs(e.sub(0.040)), abs(e.sub(0.006))));
+    base = mix(base, tc.rgb.mul(dye(o.trim)).mul(knot.mul(0.60).add(0.50)).mul(pn.b.mul(0.45).add(0.55)), on); base = base.mul(line.mul(0.55).oneMinus());
+  }
+  if (piece === 'g_ribbon' && o.trim !== undefined) { const U: any = uv(), e = min(U.x, U.x.oneMinus()); base = mix(base, tc.rgb.mul(dye(o.trim)), max(step(e, 0.10), step(0.955, U.y))); }
+  if ((o.tile === 'linen' || o.tile === 'quilt') && !o.pattern && piece !== 'g_cloak' && piece !== 'g_ribbon') base = base.mul(piece === 'g_trousers' ? mix(vec3(1), stain.dyed, 0.4) : stain.dyed);
   // Dust of the road from the hem down, sweat and smoke above.
   if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.86, 0.18, Y.add(gr.mul(0.16))).mul(uniform(o.dirt ?? 0.5))); }
   const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
@@ -157,7 +163,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     return iron ? mix(worn, vec3(0.78, 0.77, 0.75), s.y.mul(g.run.mul(0.7).oneMinus())) : mix(worn, worn.mul(0.35), s.y);
   })() as any;
   m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : g.m; m.aoNode = occ;
-  const bump = bent(pn).add(bent(tn, (o.bump ?? 1) * (tm ? 1.55 : o.tile === 'linen' ? 0.8 : 1))).add(bent(cr, iron ? 0.65 : o.tile === 'quilt' ? 0.55 : 1.15)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
+  const bump = bent(pn).add(bent(tn, (o.bump ?? 1) * (tm ? 1.55 : o.tile === 'linen' ? 0.8 : 1))).add(bent(cr, iron ? 0.65 : piece === 'g_cloak' ? 0.42 : piece === 'g_ribbon' ? 0.15 : o.tile === 'quilt' ? 0.55 : 1.15)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
   m.normalNode = facing(lift(bump.add(knock))); m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
   return m;
 }
