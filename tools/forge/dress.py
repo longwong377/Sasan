@@ -60,7 +60,7 @@ def floor(d, drop):
     for q, (kind, layer, pts, w, l, turn, k, tint, yy) in enumerate(d.lay):
         lift = .006 + .0009 * (q % 9); span = K.LAY[layer]
         if kind == 'mark':
-            n, m = max(1, int(np.ceil(w / 1.1))) + 1, max(1, int(np.ceil(l / 1.1))) + 1; u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); a = np.radians(turn); x, z = (u - .5) * w, (v - .5) * l; grid(pts[0][0] + x * np.cos(a) + z * np.sin(a), pts[0][1] - x * np.sin(a) + z * np.cos(a), np.stack([u, 1 - v], -1), layer, np.full(u.shape, k), tint, lift, yy)
+            n, m = max(1, int(np.ceil(w / 1.1))) + 1, max(1, int(np.ceil(l / 1.1))) + 1; u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); a = np.radians(turn); x, z = (u - .5) * w, (v - .5) * l; grid(pts[0][0] + x * np.cos(a) + z * np.sin(a), pts[0][1] - x * np.sin(a) + z * np.cos(a), np.stack([u, 1 - v], -1), layer, np.where((np.minimum(u, v) < 1e-6) | (np.maximum(u, v) > 1 - 1e-6), 0., k) if layer in ENDLESS and min(n, m) > 2 else np.full(u.shape, k), tint, lift, yy)
         else:
             p = np.array(pts); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); n = max(3, int(s[-1] / 1.0)); t = np.linspace(0, s[-1], n + 1); h = np.stack([np.interp(t, s, p[:, i]) for i in (0, 1)], 1)
             for _ in range(3): h[1:-1] = (h[:-2] + h[1:-1] * 2 + h[2:]) / 4
@@ -85,6 +85,7 @@ def tree(d, x, z, H=8., spread=3.6, seed=1, y=0., r=.30, fork=.30, leaf=(1.0, 1.
     for i in range(m): q = ph + i * 6.283 / m + g.normal(0, .25); up = g.uniform(.55, 1.15); dr = A(np.sin(q), up, np.cos(q)); dr /= np.linalg.norm(dr); grow(top - A(0, .1 * i, 0), dr, spread * .52 * g.uniform(.85, 1.15), r * .62, 3 if cards > 500 else 2)
     T = np.array(tips); mid = T.mean(0); n = cards; o = T[g.integers(0, len(T), n)] + g.normal(0, .26 * (spread / 3.6), (n, 3)); dv = unit((o - mid) * A(1, 1.3, 1)); R = np.linalg.norm((o - mid) / np.maximum(np.abs(T - mid).max(0), .1), axis=1); s = g.uniform(.52, .84, n) * leaf[1]; tw = g.uniform(0, 6.283, n); uu = np.stack([np.cos(tw), 0 * tw, -np.sin(tw)], 1); up = unit(dv * .7 + A(0, .45, 0) + g.normal(0, .45, (n, 3))); wd, tl = uu * (s * .34)[:, None], up * (s * .60)[:, None]; C = [o - wd - tl, o + wd - tl, o + wd + tl, o - wd + tl]; ids = [0, 1, 2, 0, 2, 3]; uv = A((.75, 0), (1., 0), (1., 1), (.75, 0), (1., 1), (.75, 1)); v = np.clip((.52 + .36 * R + .14 * dv[:, 1] + g.uniform(-.09, .09, n)) * leaf[0], .34, 1.); hue = np.stack([v, v, v * (.2 if dry else 1.)], 1)
     d.b.cards.append((np.stack([C[i] for i in ids], 1).reshape(-1, 3), np.repeat(unit(dv * .8 + A(0, .5, 0)), 6, 0), np.tile(uv, (n, 1)), np.repeat(hue, 6, 0)))
+ENDLESS = ('path', 'ruts', 'churn', 'slabs', 'ripple', 'pave')              # pictures that go on for ever and have no edge of their own: laid as a patch, they must die away
 OPEN = ('plain', 'valley', 'desert', 'dara', 'shore', 'strait')
 def dress(id, b):
     d = Dress(id, b); f = globals().get('at_' + id)
