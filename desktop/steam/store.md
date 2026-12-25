@@ -12,6 +12,10 @@
 
 **A house, not a hero.** From the revolt of Bahram Chobin to 651, the year in which the empire fell. Whether it does this time depends on you: win its great days and history turns. Choose your road across a painted map: duels, ambushes, meetings, markets, nights at home. Wounds come with you. If you die, someone of your blood goes after you, and the man who killed you is still out there with your weapon.
 
+**A country at war while you ride.** Enemy armies cross the border, sit down before towns and take them. Send help, or leave the road and ride against them: each battle is made from who they are, where you meet them, what they are doing and the weather.
+
+**Forty-eight lessons.** Beat a master and let him live, and he shows you how he did it. Six schools, for sword, mace, axe, spear, hands and saddle. Your family writes them down.
+
 **Stand in the line.** Bring your own spearmen, bowmen and riders. Give orders from inside the fight. Meet charging horsemen, siege fire and war elephants.
 
 **Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.

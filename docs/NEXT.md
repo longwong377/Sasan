@@ -26,11 +26,11 @@ Written so that the work can be picked up from this repository alone.
 
 ## The road to fifty hours, from the content judge and the awards jury
 Do not write a number of hours anywhere until people have played it. Systems first; more pages of story only after them.
-1. **A lasting estate.** The valley outlives the house: villages, stables, armoury, marriages, feuds, thirty or more things to build that open meetings, troops and choices and are not percentages.
-2. **Weapon schools.** Six, with eight to ten techniques each, learned from masters met on the road, with counters; opponents use them too.
-3. **A war map.** Provinces, supply, armies that march and generals who react; battles made from ground, weather, aim and forces.
+1. **A lasting estate.** *Built, first form (30 things). More meetings behind them wanted.* The valley outlives the house: villages, stables, armoury, marriages, feuds, thirty or more things to build that open meetings, troops and choices and are not percentages.
+2. **Weapon schools.** *Built, 48 lessons. Opponents know them but do not yet set them up on purpose.* Six, with eight to ten techniques each, learned from masters met on the road, with counters; opponents use them too.
+3. **A war map.** *Built, first form. Generals do not yet react to you.* Provinces, supply, armies that march and generals who react; battles made from ground, weather, aim and forces.
 4. **Three true house stories**, each with its own first part and ending.
-5. **Rivals who persist**: they carry the wound you gave them, rise, lead armies, marry in.
+5. **Rivals who persist** *(built)*: they carry the wound you gave them, rise, lead armies, marry in.
 6. **New behaviours and aims**: pike block, two-man team, war dogs, net-man, wrestler, a commander who rallies; storming, escort, night raid, crossing, retreat.
 7. **Dreams that change moves** and combine, and oaths that stack.
 8. Tournaments, weekly fixed campaigns, shared seeds. 9. Versus duels, last.

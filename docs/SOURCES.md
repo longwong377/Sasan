@@ -159,3 +159,7 @@ Bodies, armour, buildings, textures, paintings, lettering, music and sounds were
 - **Commanders on the Arab side are not named.** Two captains in the game used to carry the names of historical commanders (at Bahurasir and Nihavand), one of them revered as a Companion of the Prophet. They are nameless, invented men now. A Muslim reader should still go over these chapters before release.
 
 If the player wins enough of the great days, the empire survives. Everything after that turn is **invented**: the seven years’ truce, the fight at the wells of Hira in 644, the plot of the great houses in 648, the battle of 651, and the peace. In the real world al-Qadisiyya, Ctesiphon and Nihavand were lost, Rostam Farrokhzad was killed at the first, and Yazdgerd III was murdered near Merv in 651.
+
+- **The armies that walk about the country** (`front.ts`): the towns are real, and so are the enemies of each period. Every captain, every march and every one of these battles is invented. None of the captains bears the name of a commander of those wars on purpose.
+- **The six schools of fighting** (`schools.ts`): no fighting manual of the Sasanians survives. The lessons are guesswork, made from what the weapons do.
+- **A child given for a killing** (`rivals.ts`): the scene in which a killer sends his own child to the house of the dead is invented for the game, not taken from a Sasanian law book.
