@@ -20,7 +20,7 @@ describe('the country', () => {
     const shapes = new Set<string>(), places = new Set<string>(); for (let act = 0; act < 5; act++) for (let seed = 1; seed < 40; seed++) {
       const s = at(act, seed); walk(s, 1 + (seed % 7)); const a = s.front!.armies[seed % Math.max(1, s.front!.armies.length)]; if (!a) continue; const town = a.at; ride(s, a.id); expect(s.stage).toBe('ready'); const q = sceneOf(s), w = warOf(s)!; expect(q.text.toString()).not.toMatch(/%|undefined/); expect(q.after!.toString()).not.toMatch(/%|undefined/); shapes.add(q.title.replace(town, '').replace(a.captain, '')); places.add(q.place); for (const p of w.squads) { expect(KINDS[p.kind]).toBeTruthy(); expect(p.n).toBeGreaterThan(0); } const o = odds(w); expect(o.danger).toBeLessThan(5); expect(o.danger).toBeGreaterThan(1);
       expect(sceneOf(s)).toMatchObject({ title: q.title, place: q.place }); won(s, opponents(s), good); expect(armyOf(s, 'field:' + a.id)).toBeUndefined(); expect(s.stage).toBe('spoils'); expect(s.front!.towns[town]).toBeGreaterThan(0); take(s, 'r'); expect(['dream', 'map']).toContain(s.stage);
-    } expect(shapes.size).toBe(6); expect(places.size).toBeGreaterThan(6);
+    } expect(shapes.size).toBe(11); expect(places.size).toBeGreaterThan(6);
   });
   it('a lost day does not end the story, and they are fewer', () => {
     const s = at(3); walk(s, 3); const a = s.front!.armies[0], n = a.n; ride(s, a.id); fell(s, opponents(s), { ...good, won: false, byKind: 'arab', byName: 'x' }); expect(s.stage).toBe('heir'); rise(s, [], 'mace'); expect(s.stage).toBe('map'); expect(armyOf(s, 'field:' + a.id)!.n).toBeLessThan(n);

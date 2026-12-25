@@ -83,7 +83,7 @@ export type Prop = [name: string, x: number, z: number, yaw?: number, size?: num
 /** The same things, put down by hand. Nobody has worked out the light for them beforehand, so they take what falls on open ground there. */
 export async function lay(list: Prop[], air: Air, open: number, ground: GroundMap): Promise<THREE.Mesh[]> {
   const K = await pack('p_kit'), names = [...new Set(list.map((p) => p[0]))], at = new Float32Array(list.length * 16); let n = 0;
-  list.forEach(([name, x, z, yaw = 0, k = 1, tint = [1, 1, 1], y = 0], i) => { const c = Math.cos(yaw) * k, s = Math.sin(yaw) * k; at.set([names.indexOf(name), x, y, z, c, 0, -s, 0, k, 0, s, 0, c, ...tint], i * 16); n += (K.meta.models[name] as KitMesh).count; });
+  list.forEach(([name, x, z, yaw = 0, k = 1, tint = [1, 1, 1], h], i) => { /* what is spread on the ground lies on top of its small stones */ const y = h ?? (/^(mat|rug)\d/.test(name) ? 0.05 + (i % 5) * 0.004 : 0); const c = Math.cos(yaw) * k, s = Math.sin(yaw) * k; at.set([names.indexOf(name), x, y, z, c, 0, -s, 0, k, 0, s, 0, c, ...tint], i * 16); n += (K.meta.models[name] as KitMesh).count; });
   const lit = new Uint8Array(n * 5); for (let i = 0; i < lit.length; i += 5) { lit[i] = lit[i + 1] = lit[i + 2] = open; lit[i + 3] = 0; lit[i + 4] = 200; } const refs = { at, lit } as Record<string, unknown>;
   return furnish({ meta: {}, get: (r: unknown) => refs[r as string] } as unknown as Pack, { names, at: 'at' as unknown as Ref, lit: 'lit' as unknown as Ref } as KitMeta, air, ground);
 }

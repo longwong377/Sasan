@@ -38,7 +38,8 @@ export const partOf = (w: 'take' | 'burn' | 'free' | 'escort' | 'retire', left: 
 /** What stands at the places a battle is about. Their goods, their pens; a standard is drawn by the standards. */
 const STORE: Prop[][] = [[['leanto', 0, -0.4], ['sacks', 1.5, 0.7, 0.6], ['basket2', -1.2, 0.9], ['jar', -1.8, 0.2]], [['cart', 0, -0.3, 0.7], ['strawheap', 1.5, 0.8], ['sack', -1.5, 0.9]], [['leanto', 0.2, 0, 2.6], ['logs', -1.8, 0.5, 0.9], ['basket', 1.7, 0.8]]];
 const PEN: Prop[][] = [[['stakes', 0, -1.5], ['stakes', -1.7, 0, 1.57], ['stakes', 1.7, 0, 1.57], ['bucket', 0.6, -0.4]], [['cart', 0.2, -1.6, 0.2], ['stakes', -1.8, 0, 1.4], ['stakes', 1.8, 0.2, 1.7], ['coil', 0.4, 0.5]]];
+const BARE: Prop[][] = [[['coil', 1.5, 0.6]]];
 export function standsFor(w: Pick<War, 'goal' | 'then'>): Prop[] | undefined {
-  const out: Prop[] = []; for (const g of [w.goal, ...(w.then ?? []).map((t) => t.goal)]) if (g.kind === 'burn' || g.kind === 'free') g.at.forEach(([x, z], i) => { const l = (g.kind === 'burn' ? STORE : PEN), turn = Math.sin(x * 3.1 + z) * 0.7, c = Math.cos(turn), s = Math.sin(turn); for (const [n, u, v, yaw = 0, k = 1] of l[i % l.length]) out.push([n, x + u * c + v * s, z - u * s + v * c, yaw + turn, k]); });
+  const out: Prop[] = []; for (const g of [w.goal, ...(w.then ?? []).map((t) => t.goal)]) if (g.kind === 'burn' || g.kind === 'free') g.at.forEach(([x, z], i) => { const l = g.kind === 'burn' ? STORE : g.bare ? BARE : PEN, turn = Math.sin(x * 3.1 + z) * 0.7, c = Math.cos(turn), s = Math.sin(turn); for (const [n, u, v, yaw = 0, k = 1] of l[i % l.length]) out.push([n, x + u * c + v * s, z - u * s + v * c, yaw + turn, k]); });
   return out.length ? out : undefined;
 }
