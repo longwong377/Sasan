@@ -56,3 +56,8 @@ Top: arms, shoulders, grips (08 broken arm FIXED after; 06 sword at elbow, empty
 
 ## Round 6 (stills): atmosphere 6, style 6, characters 5, environments 5, composition 6 (avg 5.6). Buyer: 6,5,5.5,5,2.5,4,4.5,4.5,3.5,4.5,4; $15-20; no wishlist from these ("not one picture of a convincing hit").
 Top: 05 rider seems backwards; 08 horse neck a shiny tube, shaft out of belly, a horse/man hanging in the air at (435,328); 10 splayed hand; hems see-through (2,7,9,10); clones; heads/hair; 07 walls; empty floors; rain/puddles don't look wet; trees unrooted (01, 09); white dart trails (04); foreground men blocking (09); friend/foe unclear (09).
+
+## Round 8 (stills, two fresh judges, four of eleven taken with the photo mode at the moment of a hit)
+Art director: atmosphere 6, style 6, characters 4, environments 5, composition 5. "Ambitious indie at early access quality; 01, 07, 11 approach decent indie." Strongest 01, weakest 05.
+Buyer, picture by picture: 6 5 4 5 3 5 6 4 4 4 6. $20-25, wishlist "yes, just".
+Named by both: no pain or weight when hit; hands and grips; crowd faces, clones, men standing idle; cloak, head cloth and scabbard ("peg leg"); poplars on the valley slope stand on floating discs; attack marker over the face; hero blurred or in the dark.
