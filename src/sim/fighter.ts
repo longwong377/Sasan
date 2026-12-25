@@ -675,7 +675,7 @@ export class Fighter {
     { const sore = this.legDamage(true) - this.legDamage(false), to = Math.abs(sore) > 0.15 ? -Math.sign(sore) : clamp(3 * (Math.sin(this.time * (0.36 + 0.1 * own.slow) + this.id * 1.9) + 0.35 * own.fav), -1, 1); this.rests += clamp(to * idling - this.rests, -1.6 * dt, 1.6 * dt); }
     const badR = Math.min(1, this.legDamage(true)), badL = Math.min(1, this.legDamage(false)), limp = badR > badL ? badR * (this.feet[1].t < 1 ? 1 : 0.35) : badL * (this.feet[0].t < 1 ? 1 : 0.35);
     const stride = tmp4.set(this.feet[0].pos.x - this.feet[1].pos.x, 0, this.feet[0].pos.z - this.feet[1].pos.z), sw = clamp(stride.x * -Math.sin(this.heading) + stride.z * -Math.cos(this.heading), -0.9, 0.9) * (1 - still);
-    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.035 + 0.75 * st.sink + 0.05 * Math.max(0, this.dir.y) : (st.sink * (1 + 0.42 * own.deep) + 0.02 * spent) * taut) - 0.012 * Math.abs(this.rests) - 0.03 * (1 - this.stamina)
+    let height = DIM.pelvisY - 0.02 - 0.016 * taut - 0.05 * sw * sw + (this.pacing >= 0 ? 0.035 * Math.sin(this.pacing * 4 * Math.PI - 2.6) - 0.02 : 0) - 0.045 * this.stoop - 0.07 * limp * (1 - kneel) - 0.36 * kneel - crouch - 0.33 * this.crouch * (1 - kneel) - 0.22 * smooth(0, 0.22, this.landT) - (this.tackle ? 0.12 : 0) - (this.phase === 'release' ? 0.1 : this.phase === 'windup' ? 0.035 + 0.75 * st.sink + 0.05 * Math.max(0, this.dir.y) : (st.sink * (1 + 0.42 * own.deep) + 0.02 * spent) * taut) + 0.016 * idling - 0.03 * (1 - this.stamina)
       - jolt * (legHit ? 0.27 : /chest|pelvis/.test(on) ? 0.1 : 0.04) - (rising ? (this.supine ? 0.32 * (1 - smooth(0.28, 0.6, up)) : 0.2 * (1 - smooth(0.05, 0.3, up))) : 0) + 0.014 * st.bob * Math.sin(this.time * (this.style.manner === 'dancer' ? 9 : 2.6)) * (this.phase === 'ready' && !this.guarding ? 1 : 0);
     if (kneel > 0.4) height = Math.max(height, 0.55); yawQuat(this.heading, this.frameQ);
 
@@ -717,7 +717,7 @@ export class Fighter {
     if (jolt > 0 && fl && !this.holding) { tmp2.set(fl.x, 0, fl.z).applyQuaternion(this.frameQ); wish.addScaledVector(tmp2, 1.9 * jolt * (legHit ? 0.4 : 1)); }
     // The weight goes back over the rear foot to gather a blow, and forward into it.
     {
-      const w = this.phase === 'windup' && !archer0(this), v = this.phase === 'release' && !archer0(this), k = w ? smooth(0, 1, this.phaseT / this.windupTime) : 0, g = tmp3.set(0, 0, 0); if (w) g.set(-this.dir.x * 0.05 * k * (this.thrust ? 0 : 1), 0, 0.085 * k); else if (v) g.set(this.dir.x * (this.thrust ? 0 : 0.07), 0, this.lameLegs ? -0.04 : -0.17); else if (this.phase === 'ready') g.set(0.022 * st.bob * taut * Math.sin(this.time * 1.3 + this.id) + 0.062 * this.rests, 0, 0);
+      const w = this.phase === 'windup' && !archer0(this), v = this.phase === 'release' && !archer0(this), k = w ? smooth(0, 1, this.phaseT / this.windupTime) : 0, g = tmp3.set(0, 0, 0); if (w) g.set(-this.dir.x * 0.05 * k * (this.thrust ? 0 : 1), 0, 0.085 * k); else if (v) g.set(this.dir.x * (this.thrust ? 0 : 0.07), 0, this.lameLegs ? -0.04 : -0.17); else if (this.phase === 'ready') g.set(0.022 * st.bob * taut * Math.sin(this.time * 1.3 + this.id) + 0.05 * this.rests, 0, 0);
       this.shiftV.copy(g).sub(this.shift).multiplyScalar(1 - Math.exp(-(v ? 16 : 9) * dt)); this.shift.add(this.shiftV); if (!this.fin && this.able) { g.copy(this.shiftV).divideScalar(dt).applyQuaternion(this.frameQ); wish.x += g.x; wish.z += g.z; }
     }
     const grip = flying ? 0 : (this.dodgeT > 0 ? 34 : this.tackle ? 26 : 13) * dt * (0.25 + 0.75 * this.balance) * sup;
@@ -751,7 +751,7 @@ export class Fighter {
     } else if (this.phase === 'release') {
       const k = this.thrust ? smooth(0, 0.18, this.phaseT) : smooth(-1.6, 1.0, this.swingAngle);
       // The hips go first, the shoulders after, and the arm last.
-      const h = 0.32 + 0.68 * (this.thrust ? smooth(-0.04, 0.12, this.phaseT) : smooth(-2.1, 0.1, this.swingAngle));
+      const h = 0.32 + 0.68 * (this.thrust ? smooth(-0.04, 0.12, this.phaseT) : smooth(-2.1, -0.45, this.swingAngle));
       twist = this.thrust ? (-0.72 + 1.35 * k) * this.side : d.x * (1.02 - 1.85 * k); hips = Math.abs(twist) < 0.05 ? 0.4 : clamp(((this.thrust ? (-0.72 + 1.35 * h) * this.side : d.x * (1.02 - 1.95 * h)) * 0.66) / twist, -1, 1); lean = 0.04 + (0.24 + 0.2 * Math.max(0, -d.y)) * k; roll = this.thrust ? 0 : -d.x * 0.16 * k;
     } else if (this.phase === 'recover') { const k = 1 - smooth(0.05, 0.42, this.phaseT); lean = 0.12 + 0.16 * k; if (!archer) { twist = this.thrust ? 0.5 * k * this.side : -d.x * 0.75 * k; roll = this.thrust ? 0 : -d.x * 0.1 * k; } }
     else if (this.phase === 'kick') lean = -0.2;
@@ -781,9 +781,9 @@ export class Fighter {
     const tone = sup * (rising ? 0.9 : this.phase === 'stunned' ? 0.6 : 1) * (this.alive ? 1 : sinking ? 0.55 : 0.35);
     qa.setFromAxisAngle(X, -lean * (rising ? 0.75 - 0.35 * smooth(0.5, 1, up) : 0.4));
     qb.setFromAxisAngle(Y, twist * hips);
-    if (this.mount) { const h = this.mount; qc.copy(h.body.q).multiply(qb.setFromAxisAngle(Y, clamp(wrap(this.heading - h.heading) * 0.34, -0.6, 0.6) + twist * 0.15)); } else { const drop = 0.1 * this.rests + 0.06 * sw; qb.setFromAxisAngle(Y, twist * hips + 0.3 * sw); qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd.setFromAxisAngle(Z, drop)); }
+    if (this.mount) { const h = this.mount; qc.copy(h.body.q).multiply(qb.setFromAxisAngle(Y, clamp(wrap(this.heading - h.heading) * 0.34, -0.6, 0.6) + twist * 0.15)); } else { const drop = 0.1 * this.rests + 0.06 * sw; qb.setFromAxisAngle(Y, twist * hips + 0.24 * sw); qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd.setFromAxisAngle(Z, drop)); }
     drive(pel, qc, 16, 0.35, 260 * tone * dt, this.yawRate);
-    qa.setFromAxisAngle(X, -lean); qb.setFromAxisAngle(Y, twist - 0.22 * sw); qd.setFromAxisAngle(Z, roll);
+    qa.setFromAxisAngle(X, -lean); qb.setFromAxisAngle(Y, twist - 0.38 * sw); qd.setFromAxisAngle(Z, roll);
     drive(chest, qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd), 18, 0.35, 260 * tone * dt, this.yawRate);
     qa.setFromAxisAngle(X, clamp(this.pitch * 0.5, -0.4, 0.3) - lean * 0.3 - (yielding ? 0.5 : 0) - nod + snapX); if (ease > 0.01 && this.auto && !this.mount) { const u = (this.time * 0.13 + this.id * 0.371) % 1; qa.premultiply(qb.setFromAxisAngle(Y, ease * 0.55 * Math.sin(this.id * 2.3 + Math.floor(this.time * 0.13 + this.id * 0.371) * 1.7) * smooth(0, 0.06, u) * (1 - smooth(0.3, 0.38, u)))); } if (snapZ) qa.multiply(qb.setFromAxisAngle(Z, snapZ));
     if (this.rig.has('head')) drive(parts.head, qc.copy(this.frameQ).multiply(qa), 14 * limpHead, 0.3, 200 * limpHead * tone * dt, this.yawRate);
@@ -869,7 +869,7 @@ export class Fighter {
         const u = this.rise, z = this.supine ? (k === 0 ? -0.44 + 0.62 * smooth(0.25, 0.5, u) : -0.36 + 0.2 * smooth(0.3, 0.55, u)) : k === 0 ? 0.34 - 0.18 * smooth(0.58, 0.8, u) : 0.34 - 0.52 * smooth(0.28, 0.46, u), up = this.supine ? 0 : k === 1 ? 0.1 * Math.sin(Math.PI * smooth(0.28, 0.46, u)) : 0.06 * Math.sin(Math.PI * smooth(0.58, 0.8, u));
         tmp1.set(s * 0.14, 0, z).applyQuaternion(this.frameQ); const e = 1 - Math.exp(-22 * dt); f.pos.x += (pel.p.x + tmp1.x - f.pos.x) * e; f.pos.z += (pel.p.z + tmp1.z - f.pos.z) * e; f.pos.y = up; f.yaw = this.heading - s * 0.18; f.t = 1; if (u > 0.92) f.pos.y = 0;
       } else if (f.t >= 1) {
-        const urge = off / (0.17 + 0.05 * speed) + turn / 0.7;
+        const urge = off / (this.rests * s < -0.55 && speed < 0.25 ? 0.06 : 0.17 + 0.05 * speed) + turn / 0.7; /* the idle foot finds a place it likes */
         // One foot stays planted; only a run or a lunge lets them overlap.
         if (urge > 1 && other.t >= (speed > 3 ? 0.8 : 1) && urge >= this.urge[1 - k] * 0.9) {
           f.t = 0; f.dur = going ? 0.19 : clamp(0.3 - 0.045 * speed, 0.13, 0.3) * (1 + 0.35 * (k === 0 ? badR : badL)); f.from.copy(f.pos); f.fromYaw = f.yaw;
@@ -1018,7 +1018,7 @@ export class Fighter {
       const k = 1 - smooth(0.42, 0.7, this.rise), z = this.supine ? 0.32 : -0.36; hand.lerp(tmpB.set(s * 0.34, 0.12 - this.origin.y, z), k); blade.lerp(tmpB.set(s * 0.25, 0.04, -1), k).normalize(); edge.set(1, 0, 0); return { torque: 26, force: 260, stiff: 13 };
     }
     edge.set(0, -0.75, -0.62);
-    if (this.phase === 'recover') { hand.set(-this.dir.x * -0.18 + s * 0.08, 1.02, -0.36); return { torque: TUNE.hold.torque * 0.6, force: 200, stiff: 8 }; }
+    if (this.phase === 'recover') { hand.set((this.dir.x * 0.18 + s * 0.08) * (1 - 0.6 * this.both), 1.02, -0.36); return { torque: TUNE.hold.torque * 0.6, force: 200, stiff: 8 }; }
     if (this.phase === 'stunned') { hand.set(s * 0.33, 0.98, -0.18); blade.set(s * 0.2, 0.1, -0.95).normalize(); return { torque: 5, force: 90, stiff: 6 }; }
     if (this.phase === 'kick' || this.phase === 'shove') { hand.set(s * 0.34, 1.12, -0.12); blade.set(s * 0.3, 0.9, -0.2).normalize(); }
     return { ...TUNE.hold, stiff: 12 };
@@ -1195,7 +1195,7 @@ export class Fighter {
     }
     if (this.phase === 'swap') oh.set(o * 0.2, 0.98, -0.1);
     { const hold = !!w && this.twoHanded && (this.phase === 'windup' || this.phase === 'release' || this.phase === 'recover' || (!!this.fin && this.fin.kind !== 'open' && this.fin.kind !== 'throat') || (this.phase === 'ready' && !this.guarding && this.taut > 0.6)), stab = !!w && this.fin?.kind === 'impale' && !this.shield && !this.holding && !this.mount && this.canHold(-this.side); this.both = clamp(this.both + (hold || stab ? 7 : -7) * dt, 0, w && (stab || this.twoHanded) ? 1 : 0);
-      /* The off fist closes on the butt, under the other: from there it can follow the haft all the way round. */ if (w && this.both > 0) oh.lerp(tmpB.set(0, w.def.length < 0.5 ? -0.03 : -0.095, 0).applyQuaternion(w.q).add(w.p).addScaledVector(w.v, dt * 2).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()), smooth(0, 1, this.both)); }
+      /* The off fist closes on the butt, under the other: from there it can follow the haft all the way round. */ if (w && this.both > 0) oh.lerp(w.velAt(tmpB.set(0, w.def.length < 0.5 ? -0.03 : -0.095, 0).applyQuaternion(w.q).add(w.p), tmp6).multiplyScalar(0.022).add(tmpB).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()), smooth(0, 1, this.both)); }
     if (w?.def.couch && !this.shield && this.phase !== 'pickup' && this.phase !== 'punch') { oh.copy(w.p).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(w.q), 0.42).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()); }
     else if (this.mount && !this.shield && (this.phase === 'ready' || this.phase === 'release' || this.phase === 'recover' || (this.phase === 'windup' && !w?.def.bow))) oh.set(0, 1.62 - 0.36, -0.34).setY(1.04); // the rein hand
     if (this.pacing >= 0 && !this.shield) { const a = Math.sin(this.pacing * 2 * Math.PI + (o > 0 ? 2.4 : -0.7)); oh.set(o * (0.24 - 0.06 * a), 1.08 + 0.12 * a, -0.18 - 0.26 * a); }
@@ -1204,7 +1204,7 @@ export class Fighter {
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
     const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p), broken = this.armDamage(o) >= 1; if (broken) oh.set(o * 0.07, -(DIM.upperArm + DIM.foreArm) * 0.97, -0.05).applyQuaternion(this.frameQ).add(osh);
     twoBone(osh, oh, DIM.upperArm, DIM.foreArm, (broken ? tmp2.set(o * 0.4, 0, 1) : w?.def.bow && this.phase === 'windup' ? tmp2.set(o * 0.9, 0.35, 0.6) : tmp2.set(o * 0.35, -0.9, 0.35)).applyQuaternion(this.frameQ), false, qa, qb);
-    const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1) * dead(o) * (1 + 0.5 * this.both), firm = 20 + 12 * this.both;
+    const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1) * dead(o) * (1 + this.both), firm = 20 + 18 * this.both;
     if (oUp.chunk === 0) drive(oUp, qa, firm, 0.4, 600 * (this.armDamage(o) >= 1 ? 0.35 * tone : ot) * dt, 0);
     if (oFore.chunk === 0) drive(oFore, qb, firm, 0.4, 700 * ot * dt, 0);
   }
