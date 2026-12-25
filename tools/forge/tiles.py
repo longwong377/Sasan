@@ -77,16 +77,54 @@ def hair(n=512):
     for k in range(420):
         x0 = r.random() * n; w = r.uniform(1.2, 4.5); am = r.uniform(2, 12); p = r.random() * 7; g = r.uniform(.3, 1); xc = x0 + am * np.sin(y * r.integers(1, 4) + p) + 2 * np.sin(3 * y + p * 2); d = np.arange(n)[None] - xc[:, None]; d -= np.round(d / n) * n; base = np.maximum(base, g * np.clip(1 - (d / w) ** 2, 0, 1) ** .5)
     c = tint((n, n), (.50, .47, .45)) * (.25 + .95 * base)[..., None]; save('hair', base * 1.6, 60., c, np.zeros((n, n)), np.clip(.62 - .22 * base, 0, 1))
-def roundel(n=512):
-    """Silk pattern: pearl roundels holding the winged dog-bird of Sasanian art. Red: main thread, green: second thread."""
-    y, x = np.mgrid[0:n, 0:n] / n * 2 - 1; y = -y; x, y = x * 1.04, y * 1.04; r = np.hypot(x, y); e = .008; on = lambda d: np.clip(.5 - d / e, 0, 1)
-    def seg(a, b, ra, rb, X=x, Y=y): a, b = np.array(a), np.array(b); d = b - a; t = np.clip(((X - a[0]) * d[0] + (Y - a[1]) * d[1]) / (d @ d), 0, 1); return np.hypot(X - a[0] - d[0] * t, Y - a[1] - d[1] * t) - ra - (rb - ra) * t
-    def line(P, R): return np.minimum.reduce([seg(P[i], P[i + 1], R[i], R[i + 1]) for i in range(len(P) - 1)])
-    th = np.arctan2(x, y); k = 20; a = (th * k / (2 * np.pi)) % 1 - .5; pearl = np.hypot(a * 2 * np.pi / k * .835, r - .835) - .072; ring = np.minimum(np.abs(r - .955) - .016, np.abs(r - .715) - .016)
-    body = np.minimum.reduce([line([(-.18, .27), (-.12, .02), (.08, -.14)], [.095, .165, .135]), seg((-.27, .315), (-.33, .30), .105, .095), seg((-.36, .29), (-.535, .245), .055, .036), seg((-.34, .235), (-.49, .165), .034, .020), line([(-.19, .37), (-.15, .47), (-.21, .55)], [.040, .030, .012])])
-    legs = np.minimum(line([(-.12, -.10), (-.30, -.24), (-.46, -.19)], [.075, .042, .046]), line([(.04, -.22), (-.08, -.40), (-.27, -.44)], [.080, .044, .048])); wing = np.minimum.reduce([line([(-.02, .03), (.05, .25 + .02 * i), (.02 + .085 * i, .52 - .05 * i), (-.05 + .095 * i, .575 - .055 * i)], [.050, .040, .034, .016]) for i in range(5)]); tail = line([(.12, -.16), (.30, -.26), (.46, -.15), (.50, .06), (.40, .20)], [.075, .110, .125, .110, .045])
-    beast = np.minimum.reduce([body, legs, wing, tail]); cut = np.minimum.reduce([np.hypot(x + .315, y - .335) - .020, np.abs(np.hypot(x - .02, y - .02) - .115) - .012 + 1e3 * (x < -.02), np.abs(np.hypot(x - .47, y + .02) - .070) - .016, np.hypot(x - .47, y + .02) - .030, np.abs(line([(-.24, .16), (-.02, .10)], [.0, .0])) - .012])
-    main = np.maximum(on(np.maximum(beast, -cut)), on(pearl)) * (r < .97); cx, cy = 1.04 - np.abs(x), 1.04 - np.abs(y); q = np.hypot(cx, cy); qa = np.arctan2(cy, cx); petal = q - .20 - .10 * np.abs(np.cos(2 * qa)); star = np.minimum(np.maximum(petal, .085 - q), q - .045); main = np.maximum(main, on(star)); second = np.maximum(on(ring), on(np.abs(petal - .045) - .012)); second = np.maximum(second, on(np.maximum(r - .70, -(np.minimum(beast, r * 0 + 1) - .035))) * 1.0); second = np.clip(second - main, 0, 1)
-    weft = .90 + .10 * np.sin(np.arange(n) * np.pi / 2)[:, None]; M.save_image('t_roundel', np.stack([main * weft, second * weft, np.zeros_like(main)], -1), 82); print('roundel')
+def roundel(n=1024):
+    """Silk pattern: pearl roundels holding the senmurv of Sasanian art, a hound's head and paws, an eagle's wing, a peacock's tail. Red: main thread, green: second thread."""
+    from scipy.ndimage import distance_transform_edt as edt
+    from PIL import Image, ImageDraw
+    y, x = np.mgrid[0:n, 0:n] / n * 2 - 1; y = -y; x, y = x * 1.04, y * 1.04; r = np.hypot(x, y); e = .0045; on = lambda d: np.clip(.5 - d / e, 0, 1)
+    def spline(P, k=14, closed=False):
+        P = np.array(P, float); Q = np.vstack([P[-1:], P, P[:2]]) if closed else np.vstack([2 * P[:1] - P[1:2], P, 2 * P[-1:] - P[-2:-1]]); t = np.linspace(0, 1, k, endpoint=False)[:, None]; o = []
+        for a, b, c, d in zip(Q[:-3], Q[1:-2], Q[2:-1], Q[3:]): o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        return np.vstack(o + ([] if closed else [P[-1:]]))
+    def shape(P, sharp=()):
+        """Signed distance to a closed outline; points named in `sharp` stay corners."""
+        L = len(P); runs = []; c = sorted(sharp)
+        if c:
+            for a, b in zip(c, c[1:] + [c[0] + L]): runs.append(spline([P[q % L] for q in range(a, b + 1)])[:-1])
+            q = np.vstack(runs)
+        else: q = spline(P, closed=True)
+        k = 2; im = Image.new('L', (n * k, n * k)); ImageDraw.Draw(im).polygon([((X / 1.04 + 1) * n * k / 2, (1 - Y / 1.04) * n * k / 2) for X, Y in q], fill=255); m = np.asarray(im.resize((n, n), Image.BOX), float) / 255 > .5; u = 2.08 / n; return (edt(~m) - edt(m)) * u
+    def limb(P, R, k=8):
+        P = spline(P, k); R = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(R)), R); d = np.full(x.shape, 9.)
+        for a, b, ra, rb in zip(P[:-1], P[1:], R[:-1], R[1:]):
+            v = b - a; t = np.clip(((x - a[0]) * v[0] + (y - a[1]) * v[1]) / (v @ v + 1e-9), 0, 1); d = np.minimum(d, np.hypot(x - a[0] - v[0] * t, y - a[1] - v[1] * t) - ra - (rb - ra) * t)
+        return d
+    dot = lambda a, b, q: np.hypot(x - a, y - b) - q; ringed = lambda a, b, q, w: np.abs(np.hypot(x - a, y - b) - q) - w
+    main = np.zeros((n, n)); solid = np.full((n, n), 9.)
+    def lay(d, cut=None, gap=.017):
+        nonlocal main, solid; main = main * (1 - on(d - gap)); f = on(d)
+        if cut is not None: f = f * (1 - on(cut))
+        main = np.maximum(main, f); solid = np.minimum(solid, d)
+    # The tail, a peacock's: a paddle of feathers, each with its eye.
+    T = [(.20, -.20), (.38, -.30), (.535, -.17), (.555, .06), (.46, .27), (.30, .40)]; tail = limb(T, [.06, .10, .125, .130, .105, .035]); c = spline(T, 10); cut = np.full((n, n), 9.)
+    for q, s_ in ((15, .046), (25, .054), (34, .050), (42, .038)): a, b = c[q]; cut = np.minimum(cut, np.minimum(ringed(a, b, s_, .0075), dot(a, b, s_ * .42)))
+    edge = np.abs(tail + .022) - .0045; cut = np.minimum(cut, edge); lay(tail, cut)
+    # Far foreleg, then the body with its head, then the near foreleg.
+    paw = lambda a, b: np.minimum.reduce([limb([(a + .02, b), (a - .055, b + .018)], [.026, .012]), limb([(a + .02, b - .01), (a - .060, b - .016)], [.026, .012]), limb([(a + .02, b - .02), (a - .046, b - .046)], [.024, .011])])
+    lay(np.minimum(limb([(-.02, -.14), (-.12, -.33), (-.24, -.43), (-.36, -.42)], [.085, .056, .036, .032]), paw(-.37, -.425)))
+    B = [(-.555, .330), (-.545, .375), (-.47, .395), (-.385, .435), (-.325, .475), (-.275, .640), (-.215, .480), (-.150, .380), (-.075, .230), (.03, .10), (.17, .00), (.29, -.12), (.27, -.27), (.13, -.31), (-.03, -.27), (-.19, -.20), (-.31, -.08), (-.345, .06), (-.31, .175), (-.345, .225), (-.44, .185), (-.520, .200), (-.525, .235), (-.42, .285)]
+    body = shape(B, sharp=(0, 5, 21, 23)); mane = np.minimum.reduce([np.abs(np.hypot(x + .52 - .02 * k, y - .28) - (.235 + .042 * k)) - .0045 + 9 * ((y > .36) | (y < .02)) for k in range(3)]); flank = np.minimum.reduce([np.abs(limb([(.10, .02), (.17, -.12), (.12, -.25)], [.0, .0]) - .012 - .034 * k) - .0045 + 9 * (x < .05 + .02 * k) for k in range(2)])
+    eye = np.minimum(np.maximum(dot(-.375, .372, .026), -dot(-.375, .372, .011)), limb([(-.44, .392), (-.385, .412), (-.33, .392)], [.004, .006, .004])); lay(body, np.minimum.reduce([mane, eye, flank, dot(-.525, .352, .009), limb([(-.265, .50), (-.272, .585)], [.012, .004])]))
+    for k in range(3): lay(limb([(-.395 + .038 * k, .195 - .012 * k), (-.415 + .04 * k, .135 - .012 * k)], [.013, .004]), gap=.008) # the beard
+    lay(np.minimum(limb([(-.20, -.02), (-.33, -.17), (-.44, -.235), (-.545, -.175)], [.095, .060, .038, .032]), paw(-.550, -.165)), np.abs(dot(-.215, -.035, .066)) - .0045)
+    # The wing: five long feathers curling forward, a band of pearls, and the scroll at the shoulder.
+    for i in range(6)[::-1]:
+        a = i / 5; f = limb([(.02 + .16 * a, .07 - .06 * a), (.10 + .20 * a, .27 - .10 * a), (.10 + .27 * a, .47 - .15 * a), (.015 + .30 * a, .60 - .17 * a), (-.055 + .30 * a, .565 - .16 * a)], [.030, .037, .036, .029, .010]); quill = limb([(.03 + .16 * a, .10 - .06 * a), (.10 + .20 * a, .27 - .10 * a), (.10 + .27 * a, .46 - .15 * a)], [.0045, .005, .002]); lay(f, quill, .012)
+    band = limb([(-.045, .135), (.06, .085), (.20, -.005)], [.040, .046, .036]); lay(band, np.minimum.reduce([dot(-.045 + .049 * k, .135 - .0215 * k - .0018 * k * k, .0155) for k in range(6)]), .014)
+    sc = dot(.03, -.055, .115); th = np.arctan2(y + .055, x - .03); rr = np.hypot(x - .03, y + .055); spiral = np.abs(((rr / .040 - th / (2 * np.pi)) % 1) - .5) * .040 - .0055; lay(sc, np.maximum(spiral, rr - .098), .016)
+    th = np.arctan2(x, y); k = 24; a = (th * k / (2 * np.pi)) % 1 - .5; pr = np.hypot(a * 2 * np.pi / k * .838, r - .838); pearl = np.maximum(pr - .069, -(np.abs(pr - .050) - .004)); ring = np.minimum.reduce([np.abs(r - .957) - .014, np.abs(r - .720) - .014]); main = main * (r < .72)
+    main = np.maximum(main, on(pearl)); cx, cy = 1.04 - np.abs(x), 1.04 - np.abs(y); q = np.hypot(cx, cy); qa = np.arctan2(cy, cx); petal = q - .20 - .10 * np.abs(np.cos(2 * qa)); star = np.minimum.reduce([np.maximum(petal, .100 - q), np.maximum(q - .078, .058 - q), q - .034]); star = np.maximum(star, -(np.abs(q - .175) - .006)); main = np.maximum(main, on(star)) * (r < 1.44)
+    disc = np.maximum(r - .706, -(solid - .024)); small = np.abs(((x * 9 + y * 9) % 1) - .5) + np.abs(((x * 9 - y * 9) % 1) - .5) - .10; second = np.maximum.reduce([on(ring), on(np.abs(petal - .040) - .010), on(disc) * (1 - on(small / 9) * .75)]); second = np.clip(second - main, 0, 1)
+    weft = .90 + .10 * np.sin(np.arange(n) * np.pi / 2)[:, None]; M.save_image('t_roundel', np.stack([main * weft, second * weft, np.zeros_like(main)], -1), 84); print('roundel')
 if __name__ == '__main__':
     for f in (sys.argv[1:] or ['mail', 'lamellar', 'scale', 'bands', 'linen', 'leather', 'quilt', 'hair']): globals()[f]()

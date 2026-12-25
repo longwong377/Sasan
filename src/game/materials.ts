@@ -138,7 +138,7 @@ export function hairMaterial(stain: Stain, L: Looks) {
   m.colorNode = g.c; m.roughnessNode = g.r; m.metalnessNode = float(0); m.normalNode = N.add(T.mul(slant)).normalize(); m.specularIntensityNode = kind.x.mul(0.35) as any; m.aoNode = kind.x.mul(0.8).add(0.2); m.strandNode = N.mul(slant.mul(0.42)).add(T).normalize(); m.softNode = N; m.bodyNode = g.c; m.glossNode = kind.x.mul(kind.x).mul(t.g.mul(0.9).add(0.1)).mul(mix(float(1), float(1.6), g.run));
   m.opacityNode = t.r.mul(blur.mul(0.20).add(1)); /* tips thin out into single hairs: the cut wanders, and steadying the picture turns it into softness */ m.alphaTestNode = tex(grain(), bindPos.xy.mul(61).add(bindPos.zz.mul(47))).r.mul(0.32).add(0.20).add(smoothstep(0.35, 0.0, root).mul(0.10)) as any; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m;
 }
-export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number; /** Colour of the bands sewn along the opening, cuffs, hem and upper arms of a coat. */ trim?: number; /** How much road he carries on him, 0 to 1. */ dirt?: number }
+export interface ShellLook { tile: string; tint?: number; metal?: number; rough?: number; scale?: number; bump?: number; soak?: number; pattern?: string; tint2?: number; tint3?: number; patternScale?: number; /** Colour of the bands sewn along the opening, cuffs, hem and upper arms of a coat. */ trim?: number; /** The second colour of a great pearl-ringed medallion on the back of a cloak, and of the figured band above its hem. */ badge?: number; /** How much road he carries on him, 0 to 1. */ dirt?: number }
 const SPAN: Record<string, number> = { mail: 96, lamellar: 208, scale: 80, bands: 150, linen: 96, leather: 90, quilt: 160, hair: 60 };
 export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: number) {
   const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_tile'), k = 1000 / SPAN[o.tile] / (o.scale ?? 1), q = vec2(T.x, T.y.negate()).mul(k);
@@ -149,6 +149,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   let base: any = tc.rgb.mul(dye(o.tint ?? 0xffffff)), shine: any = null;
   if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(dye(o.tint ?? 0xffffff), dye(o.tint2 ?? 0xffffff), pt.r), dye(o.tint3 ?? 0xffffff), pt.g)); shine = pt.r.add(pt.g).min(1); }
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); const metal = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
+  /* gold thread */ let spun: any = null;
   if (shine) rough = rough.sub(shine.mul(0.18));
   base = base.mul(pn.b.mul(0.45).add(0.55));
   if (tm) { // iron that has been to war: old oil and dust in every gap, bright where plate rubs on plate, no two hand-widths kept equally well
@@ -177,13 +178,20 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   }
   if (piece === 'g_cloak' && o.trim !== undefined) { // a tablet-woven border down both fronts and round the hem
     const U: any = uv(), e: any = min(min(U.x, U.x.oneMinus()).mul(mix(float(0.55), float(1.75), U.y)), U.y.oneMinus().mul(0.86)), on = step(e, 0.040), u: any = T.x.mul(1 / 0.020), v: any = T.y.mul(1 / 0.020), dia = abs(fract(u).sub(0.5)).add(abs(fract(v).sub(0.5))), knot = max(smoothstep(0.07, 0.0, abs(dia.sub(0.5)).sub(0.03)), smoothstep(0.19, 0.13, dia)), line = smoothstep(0.0045, 0.0015, min(abs(e.sub(0.040)), abs(e.sub(0.006)))); proud = on.mul(knot.mul(0.0006).add(0.0010));
+    if (o.badge !== undefined) { // woven by people who had a year for it: small lozenges in the field, a row of roundels over the hem, the senmurv in his ring of pearls between the shoulders
+      const lo: any = T.div(0.052), ld = abs(fract(lo.x).sub(0.5)).add(abs(fract(lo.y).sub(0.5))), net = max(smoothstep(0.045, 0.015, abs(ld.sub(0.5))), smoothstep(0.13, 0.08, ld)), weave = tc.rgb.mul(pn.b.mul(0.45).add(0.55)), gold: any = weave.mul(dye(o.trim)).mul(1.12), deep: any = weave.mul(dye(o.badge)), figured = (ground: any, p: any): any => mix(mix(ground, gold, p.r.mul(1.08).min(1)), deep, p.g.mul(1.08).min(1));
+      base = base.mul(net.mul(0.75).add(0.88)); const low: any = U.y.oneMinus().mul(0.86), W = 0.092, inBand = step(0.044, low).mul(step(low, 0.044 + W)).mul(step(0.040, e)), row: any = tex(texture('t_roundel', false, true), vec2(T.x.div(W), low.sub(0.044).div(W)));
+      base = mix(base, figured(weave.mul(dye(o.tint ?? 0xffffff)).mul(0.62), row), inBand); const rule = smoothstep(0.0042, 0.0022, abs(low.sub(0.044 + W + 0.004))).mul(step(0.040, e)); base = mix(base, gold, rule);
+      const R = 0.182, c: any = vec2(bindPos.x, bindPos.y.sub(1.030)).div(R), disc: any = step(c.length(), 0.978).mul(step(0, bindPos.z)), pic: any = tex(texture('t_roundel', false, true), c.div(2.08).add(0.5)); base = mix(base, figured(weave.mul(dye(o.tint ?? 0xffffff)).mul(0.62), pic), disc);
+      const thread: any = max(max(pic.r.mul(disc), row.r.mul(inBand).mul(disc.oneMinus())), max(rule, on.mul(knot))); proud = (proud as any).add(thread.mul(0.0006)); rough = mix(rough, float(0.46), thread); spun = thread;
+    }
     base = mix(base, tc.rgb.mul(dye(o.trim)).mul(knot.mul(0.60).add(0.50)).mul(pn.b.mul(0.45).add(0.55)), on); base = base.mul(line.mul(0.55).oneMinus());
   }
   if (piece === 'g_ribbon' && o.trim !== undefined) { const U: any = uv(), e = min(U.x, U.x.oneMinus()); base = mix(base, tc.rgb.mul(dye(o.trim)), max(step(e, 0.10), step(0.955, U.y))); }
   if ((o.tile === 'linen' || o.tile === 'quilt') && !o.pattern && piece !== 'g_cloak' && piece !== 'g_ribbon') base = base.mul(piece === 'g_trousers' ? mix(vec3(1), stain.dyed, 0.4) : stain.dyed);
   // Dust of the road from the hem down, sweat and smoke above.
   if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.66, 0.02, Y.add(gr.mul(0.26))).mul(uniform(o.dirt ?? 0.5)).mul(piece === 'g_boots' ? 0.40 : 0.72)); }
-  const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
+  const g = gore(stain, base, rough, spun ? (metal as any).max(spun.mul(0.35)) : metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
   m.colorNode = Fn(() => {
     If(s.x.greaterThan(0.5), () => { Discard(); });
     const worn = iron ? mix(g.c, g.c.mul(0.45), dent) : mix(g.c, g.c.mul(0.6), dent.mul(0.6));

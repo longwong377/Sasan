@@ -153,14 +153,14 @@ export function cloakCut(long = 0.88): Cut {
     const s = (i / (n - 1)) * 2 - 1, a = Math.abs(s), f = s * Math.PI * (0.80 - 0.06 * a); // round the neck: 0 behind, both clasps in front
     P.set(Math.sin(f) * (0.118 + 0.052 * Math.sin(Math.min(1, a * 1.15) * Math.PI)), 1.492 - 0.080 * Math.pow(a, 3), Math.cos(f) * (0.112 + 0.062 * a) + 0.012);
     for (let j = 0; j < m; j++) {
-      const t = j / (m - 1), out = Math.min(1, t * 3.2), g = s * Math.PI * (0.80 - 0.06 * a - 0.20 * Math.min(1, t * 2.4)), r = 0.225 + 0.20 * t; // off the shoulders, then straight down and wider
+      const t = j / (m - 1), out = Math.min(1, t * 3.2), g = s * Math.PI * (0.80 - 0.06 * a - 0.20 * Math.min(1, t * 2.4)), r = 0.225 + 0.20 * t + 0.036 * Math.pow(t, 0.7) * Math.cos(s * Math.PI * 4) * (1 - 0.6 * a); /* pleats, that open toward the hem */ // off the shoulders, then straight down and wider
       Q.set(Math.sin(g) * r * 1.12, 1.44 - 0.05 * a - (t - 0.12) * long, Math.cos(g) * r + 0.015); const w = out * out * (3 - 2 * out), k = (j * n + i) * 3; rest[k] = P.x + (Q.x - P.x) * w; rest[k + 1] = P.y - t * long * 0.55 + (Q.y - (P.y - t * long * 0.55)) * w; rest[k + 2] = P.z + (Q.z - P.z) * w;
     }
   }
   return { n, m, rest, held: (_, j) => j === 0, on: () => 'chest', stuff: { weight: 0.55, body: 0.12, calm: 1.3, shear: 0.2 }, thick: 0.0022, fine: 3 };
 }
 /** The long pleated ribbons of the noble houses, tied at the back of the helmet. */
-export function ribbonCut(long = 0.78): Cut[] {
+export function ribbonCut(long = 0.52): Cut[] {
   return [-1, 1].map((s) => { const n = 3, m = 13, rest = new Float64Array(n * m * 3); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const t = j / (m - 1), k = (j * n + i) * 3, w = 0.020 + 0.062 * Math.min(1, t * 1.5); rest[k] = s * (0.022 + 0.09 * t) + (i / (n - 1) - 0.5) * w; rest[k + 1] = 1.655 - long * t; rest[k + 2] = 0.140 + 0.05 * Math.min(1, t * 4) + 0.03 * t; } return { n, m, rest, held: (_, j) => j < 1, on: () => 'head', stuff: { weight: 0.11, body: 0.10, calm: 0.7, shear: 0.6 }, thick: 0.0012, fine: 4 } as Cut; });
 }
 /** Two round brooches and the cord between them, in the modelling pose. */

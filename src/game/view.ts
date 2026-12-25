@@ -157,7 +157,7 @@ export class View {
   private breathe(dt: number) {
     for (const f of this.shown) {
       const q = f.f, h = q.rig.list.find((r) => r.part === 'head'); if (!h || q.safe || !q.alive) continue; const tired = 1 - q.stamina, beat = this.time * (1.7 + 3.6 * tired) + q.id * 2.1, out = Math.sin(beat); if (out < 0.35 || Math.random() > dt * (14 + 22 * tired)) continue;
-      t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.04, 0.24, 0.7 + Math.random() * 0.5, 0.07 + 0.07 * tired, 3.4, 0.2);
+      t1.set(0, -0.045, -0.125).applyQuaternion(h.q).add(h.p); t2.set(rnd(0.05), -0.05, -0.75 - 0.7 * tired).applyQuaternion(h.q); this.motes.emit(t1, { x: t2.x + h.v.x * 0.6, y: t2.y + 0.05, z: t2.z + h.v.z * 0.6 }, BREATH, 0.04, 0.24, 0.7 + Math.random() * 0.5, 0.045 + 0.05 * tired, 3.4, 0.2);
     }
   }
   /** Blood leaves with the beat of the heart, from where the wound really is. */

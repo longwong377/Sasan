@@ -87,9 +87,9 @@ export const KITS: Record<string, Kit> = {
 };
 KITS.hazarmard.pieces.splice(-1, 0, { id: 'mask' });
 /** Plain wool with a woven border, and figured silk for those who can pay. */
-const wool = (tint: number, trim: number, dirt = 0.5): ShellLook => ({ tile: 'linen', tint, trim, rough: 0.92, dirt }), rich = (ground: number, main: number, second: number): ShellLook => ({ ...silk(ground, main, second), patternScale: 0.26 }), streamer = (tint: number, trim: number): ShellLook => ({ tile: 'linen', tint, trim, rough: 0.55, scale: 0.4, dirt: 0.05 });
+const wool = (tint: number, trim: number, dirt = 0.5, badge?: number): ShellLook => ({ tile: 'linen', tint, trim, rough: 0.92, dirt, badge }), rich = (ground: number, main: number, second: number): ShellLook => ({ ...silk(ground, main, second), patternScale: 0.26 }), streamer = (tint: number, trim: number): ShellLook => ({ tile: 'linen', tint, trim, rough: 0.55, scale: 0.4, dirt: 0.05 });
 for (const [k, cloak, ribbons] of [
-  ['savar', wool(0x7a1a18, 0xd9b060), streamer(0xe9dcc0, 0x8a1a16)], ['guard', rich(0x3a0f34, 0xe8d6a8, 0x1f5a48), streamer(0xefe2c4, 0x5a1548)], ['mihran', wool(0x1a1a22, 0xc9a24e), streamer(0xd8b45a, 0x16161c)], ['karin', wool(0x1f4436, 0xd8b868), streamer(0xe0c070, 0x1f4a3a)], ['hazarmard', rich(0x4a0c10, 0xe0bc6c, 0x141418), streamer(0xe9c987, 0x5a0f12)],
+  ['savar', wool(0x7a1a18, 0xd9b060, 0.35, 0x1c3f63), streamer(0xe9dcc0, 0x8a1a16)], ['guard', rich(0x3a0f34, 0xe8d6a8, 0x1f5a48), streamer(0xefe2c4, 0x5a1548)], ['mihran', wool(0x1a1a22, 0xc9a24e, 0.35, 0x6a1620), streamer(0xd8b45a, 0x16161c)], ['karin', wool(0x1f4436, 0xd8b868, 0.35, 0x6e2014), streamer(0xe0c070, 0x1f4a3a)], ['hazarmard', rich(0x4a0c10, 0xe0bc6c, 0x141418), streamer(0xe9c987, 0x5a0f12)],
   ['boukellarios', wool(0x8a3020, 0x2c2a4a), undefined], ['mubariz', wool(0xb8a888, 0x3a4a3a), undefined], ['hephthalite', wool(0x5a4a34, 0x5a1c1c, 0.8), undefined],
 ] as [string, ShellLook, ShellLook | undefined][]) Object.assign(KITS[k], { cloak, ribbons });
 
@@ -106,7 +106,7 @@ function harness(name: string, d: Dress, only?: string[]): Kit {
   return { name, pieces: all.filter((p) => (p.id === 'beard' ? !only.includes('aventail') : p.id === 'neckmail' ? /* every good helmet has rings hung at the back of it */ only.includes('helm_persian') && !only.includes('aventail') : p.id === 'quilted' ? has('quilted') : has(p.id))).map((p) => (p.id === 'quilted' && only.includes('mail') ? { ...p, under: true } : p)) };
 }
 /** The hero in what he owns so far. */
-export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => ({ cloak: wool(l.second, l.main, 0.45), ...(owned.includes('helm_persian') ? { ribbons: streamer(l.main, l.ground) } : {}), ...harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned) });
+export const heroKit = (owned: string[], l = { ground: 0x8a1a16, main: 0xe9c987, second: 0x1c3f63, legs: 0x2a3f58, helm: 'helm_persian' }): Kit => ({ cloak: wool(l.second, l.main, 0.35, l.ground), ...(owned.includes('helm_persian') ? { ribbons: streamer(l.main, l.ground) } : {}), ...harness('House', { cloth: silk(l.ground, l.main, l.second), legs: l.legs, metal: iron, plate: { tile: 'lamellar', tint: iron }, helm: l.helm }, owned) });
 
 /* No body of men is cut from one cloth. Beside its usual dress every kind of soldier has one or two others: another head-covering, an older coat, a richer or a poorer man. */
 type Change = (p: Piece[]) => Piece[];
