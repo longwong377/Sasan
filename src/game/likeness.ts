@@ -21,7 +21,7 @@ const LIKE: Record<string, Like[]> = {
   scholarios: [{ seed: 257, board: 'chirho', age: 0.35, shaved: true, build: 0.8, tunic: 0xd8d0c0, plate: 0xe8c070 }],
   emperor: [{ seed: 263, age: 0.5, whiskers: 'full', hair: 0x9a6a30, eyes: 0x5a6a70, build: 0.4, tunic: 0x5a1a4a, plate: 0xf0c060, metal: 0xd8c9a0 }],
   karin: [{ seed: 269, age: 0.35, whiskers: 'full', open: true }, { seed: 271, age: 0.6, whiskers: 'tache', legs: 0x5a1f1a, metal: 0x9a9690 }, { seed: 277, age: 0.08, whiskers: 'tache', mane: 'locks', open: true, build: -0.4 }],
-  rebel: [{ seed: 281, board: 'rebel', age: 0.3, whiskers: 'full', tunic: 0x1f3a5a, plate: 0x8a8a90 }, { seed: 283, board: 'rebel', age: 0.4, whiskers: 'tache', open: true, tunic: 0x6a2a1c, plate: 0x9a8a70, genes: nose }, { seed: 293, board: 'rebel', age: 0.7, whiskers: 'full', open: true, tunic: 0x3a3a3a, plate: 0x7a6a5a }],
+  rebel: [{ seed: 281, board: 'rebel', age: 0.3, whiskers: 'full', tunic: 0x2a4a30, plate: 0x8a8a90 }, { seed: 283, board: 'rebel', age: 0.4, whiskers: 'tache', open: true, tunic: 0x5c7054, plate: 0x9a8a70, genes: nose }, { seed: 293, board: 'rebel', age: 0.7, whiskers: 'full', open: true, tunic: 0x34402f, plate: 0x7a6a5a }],
   mihran: [{ seed: 307, age: 0.3, whiskers: 'trim', open: true }], lancer: [{ seed: 311, age: 0.4, plate: 0x9a4a2a, tunic: 0x2a1c3a }, { seed: 313, age: 0.5, plate: 0x4a5a6a }],
   chobin: [{ seed: 317, board: 'rebel', age: 0.45, whiskers: 'full', open: true, build: 1, plate: 0xa03a24, metal: 0x5a5552 }],
   guard: [{ seed: 331 }, { seed: 337, plate: 0x8a8278 }], captain: [{ seed: 347, metal: 0x8a7a58, plate: 0xd89a50 }], hazarmard: [{ seed: 349, build: 1.1 }],

@@ -289,8 +289,10 @@ def mill():
     X, Z = np.meshgrid(np.linspace(-26, -11.6, 14), np.linspace(-11.0, -13.6, 4)); b.sheet('water', np.stack([X, X * 0 + .06, Z], -1), np.stack([X, Z], -1), dens=.3); [b.box('ashlar', (-26, -11.4), (0, .34), (z - .22, z + .22), '-y', bevel=.04, dens=.5) for z in (-10.8, -13.8)]
     # yard walls, broken here and there
     ruin(b, Frame((-12.6, 0, 0), '+x'), -13.2, -3.0, (2.4, 2.5, 2.2, 1.2), .6, 'mudwall', 2, .3); ruin(b, Frame((-12.6, 0, 0), '+x'), .2, 13., (1.0, 2.0, 2.4, 2.3), .6, 'mudwall', 3, .3); ruin(b, Frame((12.6, 0, 0), '-x'), -13., 13.2, (2.4, 2.3, 1.4, .8, 1.9, 2.4), .6, 'mudwall', 4, .3)
-    for s in (-1, 1): ruin(b, Frame((0, 0, 13.), '-z'), *sorted((s * 2.2, s * 12.8)), (2.4, 2.2, 1.7, 2.3)[::s], .6, 'mudwall', 6 + s, .3); b.box('ashlar', tuple(sorted((s * 1.7, s * 2.4))), (0, 3.0), (12.6, 13.4), '-y', bevel=.04, dens=.8)
-    b.box('wood', (-2.6, 2.6), (3.0, 3.24), (12.8, 13.1), '-y,+y', bevel=.02, dens=.8)
+    for s in (-1, 1): ruin(b, Frame((0, 0, 13.), '-z'), *sorted((s * 2.2, s * 12.8)), (2.4, 2.2, 1.7, 2.3)[::s], .6, 'mudwall', 6 + s, .3)
+    # the gate: a brick arch somebody was proud of once, its crown fallen in on one side
+    ga = arch(3.4, 1.95, 1.7, 22); fr = Frame((0, 0, 12.55), '-z'); gx = np.array([-2.75, -2.3, -1.7, -1.1, -.5, .1, .7, 1.3, 1.9, 2.4, 2.75]); crown(b, 'mudwall', fr, gx, (3.7, 4.3, 4.75, 4.9, 4.95, 4.7, 4.45, 4.1, 3.5, 2.9), .9, (2.2, 2.8, 3.5, 3.9, 3.95, 3.95, 3.85, 3.5, 2.8, 2.2), [ga], seed=41, dens=1.2)
+    archivolt(b, fr, ga, 'rose', .30, .06); archivolt(b, Frame((0, 0, 13.45), '+z'), ga, 'rose', .30, .06); [b.box('ashlar', tuple(sorted((s * 1.62, s * 2.86))), (0, .5), (12.45, 13.55), '-y', bevel=.05, dens=.8) for s in (-1, 1)]
     skirt(b, [(-12.62, -13.1), (-12.6, -8), (-12.62, -3.0)], .7, .24, seed=2); skirt(b, [(-12.62, .2), (-12.62, 13.)], .75, .26, seed=3); skirt(b, [(12.62, 13.), (12.62, -13.)], .7, .24, seed=4); skirt(b, [(2.5, 13.02), (12.6, 13.02)], .7, .24, seed=5); skirt(b, [(-12.6, 13.02), (-2.5, 13.02)], .7, .22, seed=6)
     # millstones, sacks, jars
     for i, (x, z, k) in enumerate(((10.6, -8.6, 0), (10.9, -6.6, 1), (-10.6, 5.8, 0))):

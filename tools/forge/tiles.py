@@ -26,14 +26,19 @@ rgb = lambda *c: np.array(c, float)
 def tint(shape, c): return np.broadcast_to(np.array(c, float), shape + (3,)).copy()
 def lerp(a, b, t): return a * (1 - t[..., None]) + b * t[..., None]
 
-def mail(n=768, cols=8, rows=16):
-    mm = 96.; px = mm / n; y, x = np.mgrid[0:n, 0:n] * px; sx, sy = mm / cols, mm / rows; R, r = sx * .475, sx * .115; h = np.full((n, n), -3.)
-    for j in range(-1, rows + 1):
-        for i in range(-1, cols + 1):
-            cx, cy = (i + .5 * (j % 2)) * sx + sx / 4, (j + .5) * sy; dx = x - cx; dx -= np.round(dx / mm) * mm; dy = y - cy; dy -= np.round(dy / mm) * mm; d = np.hypot(dx, dy) - R; t = r * r - d * d; ok = (t > 0) & (np.hypot(dx, dy) < R + r)
-            tilt = (.34 if j % 2 else -.34); z = np.sqrt(np.maximum(t, 0)) + dy * tilt + .22 * dx * (1 if j % 2 else -1); h = np.where(ok, np.maximum(h, z), h)
-    gap = h < -2.9; h = np.where(gap, -2.2, h); w = nz(n, 6, 1); wear = st(.3, 1.2, h); c = lerp(tint((n, n), (.17, .16, .155)), tint((n, n), (.56, .55, .54)), wear) * (1 + .22 * w)[..., None]; rust = st(.15, .6, nz(n, 5, 2)) * (1 - wear); c = lerp(c, tint((n, n), (.16, .075, .035)), rust * .55); c[gap] = (.052, .044, .038)
-    ao = np.where(gap, .30, np.clip(.46 + (h + 1) * .42, .15, 1)); save('mail', G(h, .6, mode='wrap'), mm, c, np.where(gap, .3, .95), np.where(gap, .95, np.clip(.50 - .16 * wear + .18 * rust + .06 * w, .2, 1)), ao)
+def mail(n=1024, cols=10, rows=24):
+    """Four in one: every ring goes through two above and two below. Rows lean by turns up and down, so that each pair of rings passes over once and under once. Round wire a millimetre thick, every other row riveted."""
+    mm = 96.; q = 2; N = n * q; px = mm / N; sx, sy = mm / cols, mm / rows; R0, r = sx * .425, sx * .072; h = np.full((N, N), -4.); lum = np.zeros((N, N)); g = np.random.default_rng(12); w = int((R0 + r) * 1.15 / px) + 2
+    for j in range(rows):
+        for i in range(cols):
+            cx, cy = (i + .5 * (j % 2) + .25 + g.normal(0, .018)) * sx, (j + .5 + g.normal(0, .03)) * sy; a, b = int(round(cy / px)), int(round(cx / px)); iy, ix = np.arange(a - w, a + w + 1), np.arange(b - w, b + w + 1); dy, dx = np.meshgrid(iy * px - cy, ix * px - cx, indexing='ij')
+            e = 1 + g.normal(0, .03); rr = np.hypot(dx * e, dy / e); t = r * r - (rr - R0) ** 2; lean = (.40 if j % 2 else -.40) * (1 + g.normal(0, .08)); z = np.sqrt(np.maximum(t, 0)) + dy * lean + dx * g.normal(0, .05); ok = t > 0
+            if j % 2:                                              # the lap is hammered flat, with the head of the rivet standing on it
+                k = g.normal(1.57, .30); lx, ly = R0 * np.cos(k), R0 * np.sin(k); d = np.hypot(dx - lx, dy - ly); lap = (np.hypot((dx - lx) * -np.sin(k) + (dy - ly) * np.cos(k), 0) < r * 3) & (np.abs(rr - R0) < r * 1.35); z = np.where(lap, dy * lean + r * .8, z); ok |= lap; hd = d < r * .85; z = np.where(hd, dy * lean + r * .8 + np.sqrt(np.maximum((r * .85) ** 2 - d * d, 0)), z)
+            Y, X = np.ix_(iy % N, ix % N); old = h[Y, X]; up = ok & (z > old); h[Y, X] = np.where(up, z, old); lum[Y, X] = np.where(up, g.uniform(.72, 1.18), lum[Y, X])
+    gap = h < -3.5; base = np.where(gap, -1.9, h); f = lambda a: a.reshape(n, q, n, q).mean((1, 3)); h, gap, lum = f(base), f(gap * 1.), f(np.where(gap, 1, lum)); top = st(-.9, 1.5, h); w = nz(n, 6, 1); rust = st(.2, .6, nz(n, 5, 2)) * (1 - top)
+    c = lerp(tint((n, n), (.22, .215, .21)), tint((n, n), (.60, .60, .60)), top) * (lum * (1 + .12 * w))[..., None]; c = lerp(c, tint((n, n), (.15, .085, .05)), rust * .35); c = lerp(c, tint((n, n), (.030, .027, .025)), gap)
+    save('mail', G(h, .5, mode='wrap'), mm, c, .95 - .75 * gap, np.clip(.40 - .12 * top + .12 * rust + .05 * w + .5 * gap, .16, 1), np.clip(.40 + .60 * top, .2, 1) * (1 - gap) + .16 * gap)
 
 def lamellar(n=1024, cols=8, rows=4):
     mm = 208.; px = mm / n; y, x = np.mgrid[0:n, 0:n] * px; W, H = mm / cols, mm / rows; h = np.full((n, n), -9.); lace = np.zeros((n, n)); idv = np.zeros((n, n)); r0 = np.random.default_rng(4); v = r0.random((rows, cols))

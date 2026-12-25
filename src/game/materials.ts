@@ -155,7 +155,9 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   if (tm) { // iron that has been to war: old oil and dust in every gap, bright where plate rubs on plate, no two hand-widths kept equally well
     const deep: any = smoothstep(0.30, 0.92, tn.b), kept: any = mx_noise_float(bindPos.mul(9)).mul(0.6).add(mx_noise_float(bindPos.mul(31)).mul(0.4)), stained = smoothstep(0.05, 0.55, kept); base = base.mul(mix(vec3(0.20, 0.165, 0.13), vec3(1.10, 1.09, 1.07), deep)).mul(mix(vec3(1, 1, 1), vec3(0.74, 0.62, 0.50), stained.mul(0.55))); rough = rough.add(stained.mul(0.20)).add(deep.oneMinus().mul(0.25)).sub(smoothstep(0.80, 1, tn.b).mul(0.06)).clamp(0.12, 1);
   }
-  if (iron) { base = aged(base, cr, 0.85); rough = rough.add(float(0.56).sub(cr.b).mul(0.75)).clamp(0.10, 1); }
+  /* Mail is seen as rings from a step or two away. Farther off a pixel holds several, and what is left of them is a cold, broken glitter. */ const ringed = o.tile === 'mail', span: any = ringed ? max((positionView as any).dFdx().length(), (positionView as any).dFdy().length()) : null, blur: any = ringed ? smoothstep(0.0011, 0.0034, span) : null;
+  if (ringed) { const l: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base, vec3(l).mul(vec3(0.98, 1.0, 1.03)), 0.62); }
+  if (iron) { base = aged(base, cr, ringed ? 0.45 : 0.85); rough = rough.add(float(0.56).sub(cr.b).mul(0.75)).clamp(0.10, 1); }
   else { /* bleached and rubbed on every ridge, dark and greasy in the folds */ const f: any = cr.b.sub(0.5).mul(2), lum: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base.mul(f.mul(piece === 'g_cloak' ? 0.34 : piece === 'g_ribbon' ? 0.12 : sewn ? 0.24 : 0.52).add(1)), vec3(lum).mul(vec3(1.35, 1.28, 1.16)).add(base.mul(0.35)), smoothstep(0.15, 0.75, f).mul(0.30)); rough = rough.add(f.mul(0.10)).clamp(0.2, 1); }
   /* how far sewn-on things stand out, in metres */ let proud: any = null, buckle: any = null;
   if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
@@ -198,8 +200,8 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     return iron ? mix(worn, vec3(0.78, 0.77, 0.75), s.y.mul(g.run.mul(0.7).oneMinus())) : mix(worn, worn.mul(0.35), s.y);
   })() as any;
   m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : buckle ? max(g.m, buckle.mul(g.run.oneMinus())) : g.m; m.aoNode = occ;
-  const bump = bent(pn).add(bent(tn, (o.bump ?? 1) * (tm ? 1.55 : o.tile === 'linen' ? 0.8 : 1))).add(bent(cr, iron ? 0.65 : piece === 'g_cloak' ? 0.42 : piece === 'g_ribbon' ? 0.15 : sewn ? 0.16 : 1.15)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
-  const flat_: any = facing(lift(bump.add(knock))); m.normalNode = flat_; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
+  const bump = bent(pn).add((ringed ? bent(tn, 1.25).mul(blur.oneMinus()).add(vec2(mx_noise_float(bindPos.mul(118)), mx_noise_float(bindPos.mul(118).add(17))).mul(blur.mul(0.62))) : bent(tn, (o.bump ?? 1) * (tm ? 1.55 : o.tile === 'linen' ? 0.8 : 1)))).add(bent(cr, iron ? 0.65 : piece === 'g_cloak' ? 0.42 : piece === 'g_ribbon' ? 0.15 : sewn ? 0.16 : 1.15)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
+  const flat_: any = facing(lift(bump.add(knock))); m.normalNode = flat_; m.side = THREE.DoubleSide; /* Every fold of a trouser leg throwing a hard shadow on the next one looks like painted patches. They shade themselves by their slopes alone. */ m.shadowSide = piece === 'g_trousers' || piece === 'g_boots' ? THREE.BackSide : THREE.DoubleSide;
   if (proud) { // the edge of a sewn band catches the light; from farther off than a few steps it is too small to see
     const h: any = proud.toVar(), P: any = positionView, dx: any = P.dFdx().toVar(), dy: any = P.dFdy().toVar(), px: any = dx.length().max(dy.length()).max(1e-5), near = smoothstep(0.0040, 0.0012, px), pull: any = dx.normalize().mul(h.dFdx().div(dx.length().max(1e-5)).clamp(-0.8, 0.8)).add(dy.normalize().mul(h.dFdy().div(dy.length().max(1e-5)).clamp(-0.8, 0.8))); m.normalNode = (flat_ as any).sub(pull.mul(near)).normalize();
   }
