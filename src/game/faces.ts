@@ -99,6 +99,7 @@ const REST: Mien = { jaw: 0, wide: 0, up: 0, sneer: 0, brow: 0, pain: 0, frown: 
 const KEYS = Object.keys(REST) as Exclude<keyof Mien, 'near'>[];
 export const MOODS: Record<string, Partial<Mien>> = {
   calm: {}, stern: { frown: 0.85, squint: 0.45, brow: -0.35, up: -0.30, cheek: 0.2, shut: 0.07 }, strain: { frown: 1.2, squint: 1, brow: -0.7, sneer: 0.9, wide: 0.9, jaw: 0.24, cheek: 0.5, up: -0.1 }, shout: { jaw: 1.15, wide: 0.35, frown: 1.1, brow: -0.4, sneer: 0.9, squint: 0.55, cheek: 0.5 },
+  agony: { jaw: 0.95, wide: 0.75, frown: 0.5, pain: 1.1, brow: 0.5, shut: 0.12, squint: 0.5, sneer: 0.75, cheek: 0.7, up: -0.6 },
   pain: { jaw: 0.6, wide: 0.9, frown: 0.8, pain: 1, shut: 0.75, squint: 1, sneer: 0.6, cheek: 0.9, up: -0.5 }, fear: { brow: 1, pain: 0.8, shut: -0.22, jaw: 0.3, up: -0.4 }, spent: { jaw: 0.42, pain: 0.5, shut: 0.3, brow: 0.2, up: -0.2 }, out: { jaw: 0.22, shut: 1 }, dead: { jaw: 0.34, shut: 0.42, gy: 0.22, gx: 0.12, up: -0.25 }, glad: { up: 0.9, wide: 0.6, cheek: 0.7, squint: 0.4 },
 };
 /** Keeps a face alive: breath, blinks, glances, and whatever has just happened to its owner. */
@@ -114,7 +115,7 @@ export class Face {
   private near = 0;
   run(f: Fighter, dt: number) {
     const w = this.want, set = (m: Partial<Mien>, k = 1) => { for (const n of KEYS) w[n] += ((m[n] ?? REST[n]) - w[n]) * k; }; this.t += dt; Object.assign(w, REST); const alive = f.alive, harm = 1 - Math.min(1, f.blood) + f.vit.shock; if (harm > this.hurt + 0.04) this.flinch((harm - this.hurt) * 2); this.hurt = harm;
-    if (this.mood) set(MOODS[this.mood] ?? {}); else if (!alive) set(MOODS.dead); else if (f.vit.wits < 0.15 || (f.phase === 'down' && f.vit.wits < 0.5)) set(MOODS.out);
+    if (this.mood) set(MOODS[this.mood] ?? {}); else if (!alive) { /* the face goes on hurting for a moment after the rest has stopped mattering */ const t = f.phaseT, cut = /beheaded|brain|skull/.test(f.cause); set(MOODS.agony, cut ? 0.35 : 1); set(MOODS.dead, Math.min(1, Math.max(0, (t - (cut ? 0.1 : 0.9)) / 0.9))); } else if (f.vit.wits < 0.15 || (f.phase === 'down' && f.vit.wits < 0.5)) set(MOODS.out);
     else {
       set(MOODS.stern, 0.95); const tired = Math.max(0, 0.5 - f.stamina) * 2; if (tired > 0) { set(MOODS.spent, Math.min(0.85, tired)); w.jaw += 0.14 * tired * Math.sin(this.t * 7.5); }
       if (f.phase === 'windup') set(MOODS.strain, 0.55); if (f.phase === 'release' || f.phase === 'kick' || f.phase === 'shove' || f.phase === 'finish') { if (this.yell <= 0) this.yell = Math.random() < 0.45 ? 1 : 0.5; set(this.yell > 0.7 ? MOODS.shout : MOODS.strain); } else this.yell = 0;
@@ -122,7 +123,7 @@ export class Face {
       // Eyes jump from the blade to the hands to the face, and shut for a moment now and then.
       this.glance -= dt; if (this.glance < 0) { this.glance = 0.4 + Math.random() * 1.8; this.gx = (Math.random() - 0.5) * 0.26; this.gy = (Math.random() - 0.65) * 0.2; } this.aim(f); w.gx = this.gx * 0.35 + this.ax; w.gy = this.gy * 0.35 + this.ay; this.blink -= dt; if (this.blink < 0) { this.blink = 1.6 + Math.random() * 3.6; this.lid = 1; }
     }
-    if (alive) { const [a, b, c] = this.habit; w.shut += a * (1 - w.shut); w.squint += b; w.frown += c; } this.now.near = this.near; this.lid = Math.max(0, this.lid - dt * 6); const go = 1 - Math.exp(-dt * (alive ? 13 : 4)); for (const n of KEYS) this.now[n] += (w[n] - this.now[n]) * (n === 'gx' || n === 'gy' ? 1 - Math.exp(-dt * 40) : go); if (alive && this.lid > 0) this.now.shut = Math.max(this.now.shut, Math.sin(Math.min(1, this.lid) * Math.PI));
+    if (alive) { const [a, b, c] = this.habit; w.shut += a * (1 - w.shut); w.squint += b; w.frown += c; } this.now.near = this.near; this.lid = Math.max(0, this.lid - dt * 6); const go = 1 - Math.exp(-dt * (alive ? (this.ache > 0.3 ? 26 : 13) : f.phaseT < 0.9 ? 24 : 4)); for (const n of KEYS) this.now[n] += (w[n] - this.now[n]) * (n === 'gx' || n === 'gy' ? 1 - Math.exp(-dt * 40) : go); if (alive && this.lid > 0) this.now.shut = Math.max(this.now.shut, Math.sin(Math.min(1, this.lid) * Math.PI));
   }
 }
 const v = new THREE.Vector3(), o = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();

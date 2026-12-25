@@ -67,7 +67,7 @@ export class Match {
   next() { const me = this.me, all = this.world.enemies(me).filter((o) => o.alive); if (all.length < 2) return false; const g = (o: Fighter) => { const a = Math.atan2(-(o.pos.x - me.pos.x), -(o.pos.z - me.pos.z)) - me.heading; return (a + 12.566) % 6.283; }, now = me.foe ? g(me.foe) : 0; me.foe = all.filter((o) => o !== me.foe).sort((a, b) => ((g(a) - now + 6.283) % 6.283) - ((g(b) - now + 6.283) % 6.283))[0]; return true; }
 
   frame(dt: number) {
-    const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
+    const { input, view } = this.t, w = this.world; this.slowT -= dt; if (this.lateIn > 0 && this.stopT <= 0 && (this.lateIn -= dt) <= 0) this.slow(...this.late); if (this.slowT <= 0) this.rate += (1 - this.rate) * Math.min(1, dt * 7);
     this.stopT -= dt; const speed = (this.stopT > 0 ? 0.04 : this.rate) * (this.dummy ? this.pace : 1) * this.ease * (this.hold && this.battle ? 0.45 : 1) * (this.demo ? 1 : this.t.speed?.() ?? 1); this.acc = Math.min(this.acc + dt * speed, DT * 16); const t0 = performance.now(); let n = 0;
     if (!this.demo) { input.steed = !!w.steed(this.me); const i = input.read(this.me, this.me.foe, dt); if (input.bow) i.aim = this.t.eye.target(w); if (this.acc >= DT) this.me.intent = i; }
     while (this.acc >= DT) {
@@ -121,7 +121,7 @@ export class Match {
         if (pw > 0.5 && !e.safe && w.fighters[e.victim].alive) sound.cry(e.pos, pw, e.victim); line(describe(e, 0, this.name)); if (e.victim === 0 && !this.demo) { const a = w.fighters[e.attacker]?.pos ?? { x: w.fighters[0].pos.x - e.dir.x, z: w.fighters[0].pos.z - e.dir.z }; hud.struck(w.fighters[0], a.x, a.z); } if (mine) {
           // The blade meets something: for a moment nothing moves, and then everything does.
           eye.jolt(pw * (e.victim === 0 ? 0.9 : 0.5)); eye.push(e.dir, e.victim === 0 ? 0.35 + pw * 0.9 : pw * 0.45); const blunt = e.kind === 'blunt' ? 1.4 : 1; if (pw > 0.25 || e.energy > 60) this.stop((0.025 + 0.05 * pw) * blunt);
-          if (e.severity === 'deep') this.slow(0.35, 0.1); if (e.severity === 'ruined' || e.severity === 'fatal') this.slow(0.22, 0.24);
+          if (e.severity === 'deep') this.slowly(0.35, 0.12, 0.09); if (e.severity === 'ruined' || e.severity === 'fatal') this.slowly(0.22, 0.26);
         } break;
       }
       case 'splinter': sound.chop(e.pos); sound.chop(e.pos); line(describe(e, 0, this.name)); if (e.who === 0) eye.jolt(0.8); break;
@@ -173,7 +173,7 @@ export class Match {
     if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
-    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slow(0.2, 0.75); } } }
+    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slowly(0.2, 0.75, 0.16); } } }
     else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
   }
   /** What this fight adds to the deeds. */
@@ -191,5 +191,6 @@ export class Match {
   spare() { if (this.over && this.won && this.yielded) { this.spared = true; if (!this.demo) this.t.hud.call('He lives', 1800); } }
   outcome(): Outcome { return { won: this.won, by: this.won ? (this.last?.id ?? 1) : this.killer, how: this.how, yielded: this.yielded, spared: this.spared || (this.won && this.yielded), time: this.world.time }; }
   /** The blow bites: a few hundredths of a second in which nothing moves. */ private stopT = 0; private stop(t: number) { if (this.t.slow() && !this.dummy && !this.demo) this.stopT = Math.max(this.stopT, t); }
+  /** Time slows only once the body has begun to give: slowed from the first instant, a man run through just stands there. */ private lateIn = 0; private late: [number, number] = [1, 0]; private slowly(rate: number, t: number, wait = 0.12) { if (this.lateIn <= 0 || rate < this.late[0]) this.late = [rate, t]; if (this.lateIn <= 0) this.lateIn = wait; }
   private slow(rate: number, t: number, always = false) { if ((always || this.t.slow()) && !this.dummy && (rate < this.rate || this.slowT <= 0)) { this.rate = rate; this.slowT = t; } }
 }

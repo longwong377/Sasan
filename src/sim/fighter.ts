@@ -195,7 +195,17 @@ export class Fighter {
   /** A blow arrives: `dir` is the way it was going, `k` how much of it the body feels, 0 to 1.2. */
   feel(part: PartName, dir: { x: number; y: number; z: number }, k: number) {
     if (k < 0.05) return; const l = Math.hypot(dir.x, dir.z) || 1, x = dir.x / l, z = dir.z / l; if (k > this.shovedK || this.shovedT > 0.35) { this.shoved.set(x, 0, z); this.shovedT = 0; this.shovedK = k; }
-    if (this.steady || (this.flinch && this.flinch.t < 0.2 && this.flinch.k > k)) return; const c = Math.cos(this.heading), sn = Math.sin(this.heading); this.flinch = { part, x: x * c - z * sn, z: x * sn + z * c, k: Math.min(1.2, k), t: 0, dur: 0.3 + 0.55 * Math.min(1, k) + 0.75 * smooth(0.65, 1.1, k) };
+    this.lastPart = part; if (this.steady || (this.flinch && this.flinch.t < 0.2 && this.flinch.k > k)) return; const c = Math.cos(this.heading), sn = Math.sin(this.heading); this.flinch = { part, x: x * c - z * sn, z: x * sn + z * c, k: Math.min(1.2, k), t: 0, dur: 0.3 + 0.55 * Math.min(1, k) + 0.75 * smooth(0.65, 1.1, k) };
+    if (k > 0.3 && !this.mount && this.support > 0.3) this.rock(part, x, z, Math.min(1.1, k) - 0.15);
+  }
+  /** The blow itself moves him, before any muscle answers: the body folds round it, the head whips after, a struck leg is swept back. (x, z) is the way it was going. */
+  private rock(part: PartName, x: number, z: number, k: number) {
+    const p = this.rig.parts, along = (n: PartName, v: number, w: number) => { if (!this.rig.has(n)) return; const r = p[n]; r.readVel(); r.v.x += x * v * k; r.v.z += z * v * k; r.w.x += z * w * k; r.w.z -= x * w * k; r.writeVel(); };
+    if (part === 'head') { along('head', 0.9, 9); along('chest', 0.9, 3.2); along('pelvis', 0.3, 0); }
+    else if (part === 'chest') { along('chest', 1.0, -3.4); along('pelvis', 1.5, 1.5); along('head', 0.5, -6.5); }
+    else if (part === 'pelvis') { along('pelvis', 1.9, 2); along('chest', 0.5, -5); along('head', 0.3, -6.5); }
+    else if (/thigh|shin|foot/.test(part)) { const s = part.endsWith('R') ? 'R' : 'L'; along(('thigh' + s) as PartName, 1.6, -3); along(('shin' + s) as PartName, 2.2, 2); along('chest', 0.2, -3); }
+    else { along(part, 1.8, 3); along('chest', 0.7, 1.4); }
   }
   /** His own lance meeting something: it drives him back against the cantle and checks the horse. */
   jar() { const h = this.mount; if (!h) return; this.feel('chest', { x: Math.sin(h.heading), y: 0, z: Math.cos(h.heading) }, 0.8); h.speed *= 0.8; h.toss = Math.max(h.toss, 0.5); }
@@ -763,7 +773,7 @@ export class Fighter {
     else if (this.phase === 'punch') { const k = smooth(0.08, 0.2, this.phaseT) * (1 - smooth(0.26, 0.42, this.phaseT)); twist = 0.5 * k * this.side; lean = 0.12 + 0.12 * k; }
     else if (this.phase === 'throw') { const k = smooth(0.2, 0.34, this.phaseT); twist = (-0.6 + 1.1 * k) * this.side; lean = -0.12 + 0.4 * k; }
     if (this.tackle) lean = 0.55;
-    if (sinking) { lean = 0.12 + 0.75 * smooth(0.3, 1, 1 - this.sinkT / this.sinkOf); nod = 0.5; }
+    if (sinking) { const u = 1 - this.sinkT / this.sinkOf; lean = 0.12 + 0.75 * smooth(0.12, 0.9, u); nod = 0.5 * smooth(0, 0.3, u); roll += 0.16 * (this.id % 2 ? 1 : -1) * smooth(0.2, 1, u); }
     // What the blow did: the head snaps, the belly folds, a leg gives, a shoulder is thrown back.
     let snapX = 0, snapZ = 0, limpHead = 1; if (jolt > 0 && fl) {
       if (on === 'head') { snapX = fl.z * jolt * 0.95; snapZ = -fl.x * jolt * 0.8; limpHead = 1.6; lean -= fl.z * 0.3 * jolt; roll -= fl.x * 0.3 * jolt; }
@@ -778,7 +788,7 @@ export class Fighter {
     roll -= 0.5 * this.leanX; if (this.vit.spilled) lean += 0.18; lean += 0.3 * this.stoop * (this.phase === 'release' ? 0.4 : 1); nod += 0.15 * this.stoop + (this.phase === 'ready' ? 0.16 * spent : 0); roll -= 0.055 * this.rests; roll += (badR > badL ? 0.13 * badR : -0.13 * badL) * (1 - kneel) + 0.08 * this.stoop * (this.id % 2 ? 1 : -1);
     if (this.mount) { lean += Math.max(0, -this.pitch) * (this.phase === 'windup' || this.phase === 'release' ? 0.8 : 0.3) + 0.05 * Math.min(1, this.mount.speed / 8) + this.ride().lean + (this.weapon?.def.couch && this.phase === 'windup' ? 0.16 : 0); }
     if (this.mount) roll += this.ride().roll;
-    const tone = sup * (rising ? 0.9 : this.phase === 'stunned' ? 0.6 : 1) * (this.alive ? 1 : sinking ? 0.55 : 0.35);
+    const tone = sup * (rising ? 0.9 : this.phase === 'stunned' ? 0.6 : 1) * (this.alive ? 1 : sinking ? 0.55 : 0.35) * (1 + (sinking || !this.alive ? 0.9 : 0.25) * Math.min(1, jolt));
     qa.setFromAxisAngle(X, -lean * (rising ? 0.75 - 0.35 * smooth(0.5, 1, up) : 0.4));
     qb.setFromAxisAngle(Y, twist * hips);
     if (this.mount) { const h = this.mount; qc.copy(h.body.q).multiply(qb.setFromAxisAngle(Y, clamp(wrap(this.heading - h.heading) * 0.34, -0.6, 0.6) + twist * 0.15)); } else { const drop = 0.1 * this.rests + 0.06 * sw; qb.setFromAxisAngle(Y, twist * hips + 0.24 * sw); qc.copy(this.frameQ).multiply(qb).multiply(qa).multiply(qd.setFromAxisAngle(Z, drop)); }
@@ -1105,6 +1115,12 @@ export class Fighter {
     hand.lerp(c.addScaledVector(blade, -this.weapon!.def.length * 0.4), k);
   }
 
+  /** Where a dying man's hand goes: to the hurt place, or, for one in three, out to the side to catch himself. */
+  private sore(at: Vector3, s: number) {
+    const on = this.flinch?.part ?? this.lastPart, far = (this.id * 7 + (s > 0 ? 1 : 0)) % 3 === 0; if (far) { at.set(s * 0.5, 0.92, -0.22); return; }
+    if (on === 'head') at.set(s * 0.07, 1.58, -0.16); else if (on === 'chest') at.set(s * 0.05, 1.24 + 0.03 * s, -0.15); else at.set(s * 0.06, 1.02, -0.15);
+  }
+  private lastPart: PartName = 'chest';
   /** Radians per second of body turn that go WITH the current swing (negative works against it). */
   get bodyTurn() { return this.thrust ? 0 : -this.dir.x * this.yawRate; }
 
@@ -1112,7 +1128,7 @@ export class Fighter {
     const parts = this.rig.parts, chest = parts.chest;
     const up = parts[this.weaponUpper], fore = parts[this.weaponFore];
     const hand = h1, blade = h2, edge = h3, hv = h4, spin = h5;
-    const lim = this.weaponPose(hand, blade, edge, hv, spin);
+    const lim = this.weaponPose(hand, blade, edge, hv, spin); if (this.sinkT > 0 && !this.weapon) this.sore(hand, this.side);
     this.toWorld(hand);
     blade.applyQuaternion(this.frameQ); edge.applyQuaternion(this.frameQ); hv.applyQuaternion(this.frameQ); spin.applyQuaternion(this.frameQ);
     const sh = h6.set(this.side * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p);
@@ -1186,7 +1202,7 @@ export class Fighter {
     else if (this.wounds.chest > 0.35 || this.wounds.pelvis > 0.35) oh.set(o * 0.05, 1.08, -0.16);
     // A man who is hit puts his hand where it hurts.
     if (numb && numb.k > 0.4 && this.phase === 'stunned') { if (numb.part === 'head') oh.set(o * 0.06, 1.6, -0.2); else if (numb.part === 'pelvis') oh.set(0, 1.0, -0.17); else if (numb.part === 'chest') oh.set(o * 0.02, 1.25, -0.2); else if (/fore|upper/.test(numb.part)) oh.set(this.side * 0.12, 1.15, -0.2); else oh.set(o * 0.3, 0.85, -0.25); }
-    if (this.sinkT > 0) oh.set(o * 0.04, 1.08, -0.18); if (this.rise >= 0) { const u = this.rise; oh.set(o * 0.34, 0.1 - this.origin.y, this.supine ? 0.34 : -0.4); if (u > 0.4) oh.lerp(tmpB.set(o * 0.14, 0.62, -0.34), smooth(0.4, 0.6, u)); if (u > 0.75) oh.lerp(tmpB.set(o * 0.2, 1.05, -0.3), smooth(0.75, 1, u)); }
+    if (this.sinkT > 0) this.sore(oh, o); if (this.rise >= 0) { const u = this.rise; oh.set(o * 0.34, 0.1 - this.origin.y, this.supine ? 0.34 : -0.4); if (u > 0.4) oh.lerp(tmpB.set(o * 0.14, 0.62, -0.34), smooth(0.4, 0.6, u)); if (u > 0.75) oh.lerp(tmpB.set(o * 0.2, 1.05, -0.3), smooth(0.75, 1, u)); }
     if (this.air > 0) oh.set(o * 0.42, 1.35, -0.1);
     if (this.weapon?.def.bow && (this.phase === 'windup' || this.phase === 'release')) {
       // The string hand: to the quiver, to the string, and back to the ear.

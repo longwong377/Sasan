@@ -49,9 +49,9 @@ def wall_line(b, x0, x1, z, H, face, seed, holes=(), mat='mudwall', broke=0., de
     g = np.random.default_rng(seed); n = max(3, int((x1 - x0) / .5)); X = np.linspace(x0, x1, n + 1); T = H + .10 * fbm(np.stack([X, X * 0 + seed, X * 0], 1), .9, 3, seed) - broke * np.clip(.5 + 1.4 * fbm(np.stack([X, X * 0 + seed * 3, X * 0], 1), .35, 3, seed + 5), 0, 1) * H * .7
     f = Frame(z, face); b.plate(mat, f, np.concatenate([[(x0, 0)], np.stack([X, T], 1), [(x1, 0)]]), holes, depth=depth, back=True, dens=1.1); return f, T
 
-def poplar(b, x, z, H=11., seed=1, y=0., keep=.45):
+def poplar(b, x, z, H=11., seed=1, y=0., keep=.45, bed=False):
     """Tall narrow tree of the mountain streams: a pale trunk and an upright flame of leaves."""
-    k = len(b.cards); cypress(b, x, z, H, H * .115, seed, y, H * .16); P, N, U, S = b.cards[k]; n = len(P) // 6; m = np.repeat(np.random.default_rng(seed).random(n) < keep, 6); c = P.reshape(-1, 6, 3).mean(1).repeat(6, 0); P = c + (P - c) * keep ** -.5; b.cards[k] = (P[m], N[m], (U - U.reshape(-1, 6, 2).min(1).repeat(6, 0))[m] + (.75, 0), S[m])
+    k = len(b.cards); cypress(b, x, z, H, H * .115, seed, y, H * .16, bed); P, N, U, S = b.cards[k]; n = len(P) // 6; m = np.repeat(np.random.default_rng(seed).random(n) < keep, 6); c = P.reshape(-1, 6, 3).mean(1).repeat(6, 0); P = c + (P - c) * keep ** -.5; b.cards[k] = (P[m], N[m], (U - U.reshape(-1, 6, 2).min(1).repeat(6, 0))[m] + (.75, 0), S[m])
 def palace(b, x, z, y=0., s=1.):
     """The White Palace at Ctesiphon from the river side: the great arch between two walls of blind arcades. Seen from far off."""
     f = Frame((x, y, z), '+z'); W, H = 45. * s, 35. * s; vault = arch(25. * s, 13. * s, 16.5 * s, 30, 'parabola'); holes = [vault]
@@ -137,12 +137,33 @@ def footing(b, x0, z0, x1, z1, seed=1, H=.34, y=0., mat='mudwall', depth=.6):
     """What is left of a field wall or a house: two or three courses, melted."""
     L = np.hypot(x1 - x0, z1 - z0); f = turned(A(x0, y, z0), float(np.arctan2(-(z1 - z0), x1 - x0))); ruin(b, f, 0, L, tuple(H * k for k in np.random.default_rng(seed).uniform(.45, 1.3, 5)), depth, mat, seed, .3, .3)
 
+def shiz(b, x, z, y, a=58., c=43., H=10.5):
+    """Adur Gushnasp, the king's own fire: an oval wall of dressed stone with round towers on a flat-topped hill, and inside it the great arch, the domed fire-house and its courts. Seen from the pastures below."""
+    n = 34; t = np.linspace(0, 2 * np.pi, n + 1) + .046; P = np.stack([x + a * np.sin(t), z + c * np.cos(t)], 1); k = -1 if z > 0 else 1; y = np.vectorize(y)(P[:, 0], P[:, 1])
+    for i in range(n):
+        p, q = P[i], P[i + 1]; L = np.hypot(*(q - p)); d = (q - p) / L; o = np.array([d[1], -d[0]]); m = (p + q) / 2; o = o if o @ (m - (x, z)) > 0 else -o; gate = i in (0, n // 2)
+        lo = min(y[i], y[i + 1]) - 3; hi = H * (1 - .16 * (np.sin(i * 2.7) > .75)); f = Frame((m[0], 0, m[1])); f.n = A(o[0], 0, o[1]); f.u = np.cross(f.v, f.n); b.plate('ashlar', f, rect(-L / 2 - .1, L / 2 + .1, lo, (y[i] + y[i + 1]) / 2 + hi), [arch(3.4, 3.4, 1.7, 14, base=0.) + [0, (y[i] + y[i + 1]) / 2]] if gate else [], depth=2.4, back=False, dens=.09); b.merlons('ashlar', f, -L / 2 + 2.3, L / 2 - 2.3, (y[i] + y[i + 1]) / 2 + hi - .1, w=1.3, h=1.4, gap=.7, d=.7, steps=3)
+        r_ = 3.1 if gate or i in (1, n // 2 + 1) else 2.5; T = H + (2.4 if r_ > 3 else 1.2) - 2.6 * (np.sin(i * 5.1) > .86); b.lathe('ashlar', [(r_ * 1.08, -3.), (r_ * 1.02, 0), (r_ * .95, T), (r_ * 1.06, T + .3), (r_ * 1.06, T + 1.5), (r_ * .8, T + 1.5), (.0, T + 1.3)], (p[0], y[i], p[1]), 14, smooth=40., dens=.1)
+    Y = float(np.median(y)) + .4
+    # the hall: one arch as high as the wall is long, with its arcades either side
+    f = Frame((x - 13, Y, z + k * 12), '+z' if k > 0 else '-z'); big = arch(11., 8.6, 6.4, 26, 'parabola'); holes = [big] + [arch(2.1, 3.0, 1.05, 10, base=b0, x=s * u) for s in (-1, 1) for b0, u in ((1., 8.1), (1., 11.2), (7.6, 8.1), (7.6, 11.2), (13.2, 8.1), (13.2, 11.2))]
+    b.plate('patchy', f, np.array([(-13.4, 0), (-13.4, 18.4), (-6, 19.6), (5.2, 19.4), (8.8, 17.6), (13.4, 16.9), (13.4, 0)]), holes, depth=2.4, back=True, dens=.12); archivolt(b, f, big, 'rose', 1.1, .3); b.box('patchy', (x - 26, x), (Y, Y + 16.), sorted((z + k * 9.4, z - k * 12)), '-y', dens=.08)
+    # the fire-house: a square block and a dome of brick, plastered once
+    R = 9.; X, Z = x + 17, z + k * 2; q = np.linspace(0, 1, 9) * np.pi / 2
+    for face, o in (('+z', (X, Y, Z + R)), ('-z', (X, Y, Z - R)), ('+x', (X + R, Y, Z)), ('-x', (X - R, Y, Z))): b.plate('patchy', Frame(o, face), rect(-R, R, -2, 12.5), [arch(6.4, 5.2, 3.6, 18, 'parabola')], depth=2.6, back=True, dens=.12)
+    b.box('patchy', (X - R, X + R), (Y + 12.4, Y + 13.1), (Z - R, Z + R), dens=.1); b.lathe('patchy', [(R * .9, 0), (R * .9, 1.6)] + [(R * .88 * np.cos(v), 1.6 + R * 1.02 * np.sin(v)) for v in q], (X, Y + 13., Z), 30, smooth=50., dens=.1)
+    for dx, dz, w, l, h in ((-36, 4, 12, 16, 6.), (36, -6, 11, 18, 5.4), (2, -22, 34, 8, 6.4), (-20, -20, 14, 10, 7.4)): b.box('mudwall', (x + dx - w / 2, x + dx + w / 2), (Y - 1, Y + h), sorted((z + k * (dz - l / 2), z + k * (dz + l / 2))), dens=.08)
+SHIZ = (34., -150.); CONE = (-52., 158.)
 def valley():
     """High pasture in Azerbaijan in early summer: mountains all round, a stream with poplars, an old fire-house on a knoll, a camp at each end."""
     b = Build(); b.cards = []; g = np.random.default_rng(12)
-    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return carve(X, Z, 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2)), 4, 12., 8.)
+    def wave(X, Z): d = np.maximum(np.maximum(np.abs(X), np.abs(Z)) - 57., 0.); side = np.clip((np.abs(X) - 57.) / 60., 0, 3); r = n2(X, Z, .017, 4, 9); return tor(X, Z, carve(X, Z, 3.2 * (1 - np.exp(-(d / 40.) ** 1.5)) * (.6 + 1.2 * np.clip(.5 + r, 0, 2)) + side ** 1.35 * (13 + 22 * np.clip(.5 + r, 0, 2)) + .7 * np.clip(d / 16, 0, 1) * n2(X, Z, .055, 4, 2) + 5.2 * np.exp(-(((X + 78) / 15) ** 2 + ((Z + 26) / 15) ** 2)), 4, 12., 8.))
+    def tor(X, Z, Y):
+        """Two hills of the place itself: the flat one the king's fire stands on, and the hollow cone across the valley from it."""
+        e = np.hypot((X - SHIZ[0]) / 64., (Z - SHIZ[1]) / 49.) + .035 * n2(X, Z, .06, 3, 21); k = np.clip((1.42 - e) / .42, 0, 1); k = k * k * (3 - 2 * k); Y = Y + (np.maximum(Y, 17.) - Y) * k
+        R = np.hypot(X - CONE[0], Z - CONE[1]) * (1 + .09 * n2(X, Z, .05, 3, 33)); cone = 47. * np.exp(-(R / 27.) ** 1.25) - 1.5 * n2(X, Z, .12, 3, 8); cone = np.where(R < 9, np.minimum(cone, 27. + R * .5), cone); return np.maximum(Y, np.where(R < 75, cone, -99.))
     at = lambda x, z: float(wave(np.array([x * 1.]), np.array([z * 1.]))[0]); ground(b, 'pasture', 230., 60., 40, wave, 36)
-    chahartaq(b, -78, -26, at(-78, -26) - .2, 1.15)
+    chahartaq(b, -78, -26, at(-78, -26) - .2, 1.15); shiz(b, *SHIZ, at)
     for i, (x, z, r, h, m) in enumerate(((-8, 68, 4.4, 5.0, 'tentr'), (4, 72, 5.4, 6.0, 'tentr'), (16, 67, 3.6, 4.0, 'tent'), (-20, 70, 3.4, 3.8, 'tent'), (28, 73, 3.4, 4.0, 'tentr'), (-10, -70, 3.6, 3.8, 'tentb'), (2, -73, 4.6, 5.0, 'tentb'), (14, -69, 3.4, 3.6, 'tent'), (-24, -72, 3.4, 3.8, 'tent'), (27, -72, 3.2, 3.6, 'tentb'))): tent(b, x, z, r, h, m, i, .4 * i)
     for x in (-12, 0, 11): banner(b, x, 61., 6.2, 'silk', '-z', 1.3, 3.0); banner(b, x + 2, -61.5, 6.0, 'veil', '+z', 1.2, 2.4)
     for i in range(26): z = -62 + 5.1 * i + g.uniform(-1.6, 1.6); x = 66 + 3.5 * np.sin(z * .07) + g.uniform(-1.4, 1.4); poplar(b, x, z, g.uniform(8.5, 14), i + 1, at(x, z) - .1)
@@ -262,7 +283,7 @@ def strait():
     for i, (x, z, r_, h, m) in enumerate(((-12, 66, 4.6, 5.2, 'tentr'), (1, 71, 5.8, 6.6, 'tentr'), (14, 66, 4.0, 4.4, 'tentb'), (-25, 70, 3.6, 4.0, 'tent'), (27, 71, 3.6, 4.2, 'tentr'), (-37, 74, 3.4, 3.8, 'tent'), (39, 75, 3.6, 4.0, 'tent'), (-6, 88, 4., 4.4, 'tent'), (20, 90, 4., 4.4, 'tentb'), (-24, 92, 4., 4.4, 'tentr'))): tent(b, x, z, r_, h, m, i, np.pi)
     for x in (-17, -6, 6, 18): banner(b, x, 60.5, 6.4, 'silk', '-z', 1.3, 3.2)
     def tree(x, z, H, r, k):                                               # cypress when tall, olive when round
-        cypress(b, x, z, H, r, k, at(x, z) - .1)
+        cypress(b, x, z, H, r, k, at(x, z) - .1, bed=False)
     for i in range(120):
         x, z = g.uniform(-150, 150), g.uniform(-40, 170)
         if max(abs(x), z) < 62 or (abs(x) < 44 and z < 98): continue
@@ -545,7 +566,7 @@ def dara():
         x = g.uniform(-114, 114); d = g.uniform(8, 60)
         if (abs(x + 40) < 16 and d > 34) or (abs(x - 38) < 13 and d > 26): continue
         house(b, g, x, hill(x, d), Z0 - d, g.uniform(6, 12), g.uniform(5.5, 8), g.uniform(5, 10), g.choice([0., .12, -.15, np.pi / 2, np.pi / 2 + .1]), ('ashlar', 'mudwall', 'white', 'rubble')[int(g.integers(4))])
-    for i in range(16): x, d = g.uniform(-110, 110), g.uniform(12, 50); cypress(b, x, Z0 - d, g.uniform(13, 18), g.uniform(1.3, 1.8), 700 + i, hill(x, d) - 1)
+    for i in range(16): x, d = g.uniform(-110, 110), g.uniform(12, 50); cypress(b, x, Z0 - d, g.uniform(13, 18), g.uniform(1.3, 1.8), 700 + i, hill(x, d) - 1, bed=False)
     y = hill(-40, 46); b.box('ashlar', (-52, -28), (0, y + 12), (Z0 - 60, Z0 - 40), '-y', dens=.05); dome(b, -40, y + 12, Z0 - 50, 9, 'lead', .8, 24, 2.5); [b.box('dark', (-40 + q - .5, -40 + q + .5), (y + 6.5, y + 9.5), (Z0 - 40.1, Z0 - 39.94), dens=.05) for q in (-9, -5.4, -1.8, 1.8, 5.4, 9)]
     y = hill(38, 38)                                                     # the great church: a high nave with its own windows, lower aisles, a cross
     for w, h0, h1 in ((9., 0., 21.), (17., 0., 12.)): b.box('white' if w < 10 else 'ashlar', (38 - w / 2, 38 + w / 2), (h0, y + h1), (Z0 - 58, Z0 - (26 if w < 10 else 26.6)), '-y', dens=.05)
