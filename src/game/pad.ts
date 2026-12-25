@@ -5,16 +5,39 @@ const dead = (v: number, d: number) => (Math.abs(v) < d ? 0 : ((Math.abs(v) - d)
 export const PAD_ACTIONS: [string, string][] = [['Space', 'Jump'], ['KeyF', 'Kick, or call off a swing'], ['KeyE', 'Shove, finish, take up, mount'], ['KeyZ', 'Next weapon'], ['ShiftLeft', 'Run, or spring aside'], ['KeyC', 'Crouch'], ['Tab', 'Next foe'], ['KeyG', 'Seize a man'], ['KeyR', 'Throw your weapon'], ['KeyT', 'Throw a fire pot'], ['KeyB', 'Bind a wound'], ['cut', 'Cut'], ['thrust', 'Thrust'], ['guard', 'Guard'], ['orders', 'Orders, with the right stick'], ['Escape', 'Pause']];
 export const PAD_FIRST: Record<string, number> = { Space: 0, KeyF: 1, KeyE: 2, KeyZ: 3, ShiftLeft: 4, KeyC: 10, Tab: 11, KeyG: 12, KeyR: 14, KeyT: 15, KeyB: 13, cut: 7, thrust: 5, guard: 6, orders: 8, Escape: 9 };
 export const BUTTONS = ['A', 'B', 'X', 'Y', 'Left bumper', 'Right bumper', 'Left trigger', 'Right trigger', 'Back', 'Start', 'Left stick', 'Right stick', 'Up', 'Down', 'Left', 'Right', 'Guide'];
+/** The makers print different signs on the same buttons. What the browser calls the pad says whose it is; anything unknown is taken for the first kind, which most copy. */
+export type Make = 'xbox' | 'sony' | 'nintendo';
+export const makeOf = (id: string): Make => (/054c|sony|playstation|dualsense|dualshock|ps[345]/i.test(id) ? 'sony' : /057e|nintendo|joy-?con|switch/i.test(id) ? 'nintendo' : 'xbox');
+const SAID: Record<Make, string[]> = {
+  xbox: BUTTONS,
+  sony: ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'PS'],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', 'Minus', 'Plus', 'Left stick', 'Right stick', 'Up', 'Down', 'Left', 'Right', 'Home'],
+};
+export const buttonName = (n: number, make: Make = 'xbox') => SAID[make][n] ?? `Button ${n}`;
+/** A button drawn as it looks under the thumb: round for the four on the right, a shoulder, a trigger, a stick, a cross with one arm lit. On a 24 by 24 grid, by us. */
+export function buttonIcon(n: number, make: Make = 'xbox'): string {
+  const word = (t: string, y = 16.3, s = 11.5) => `<text x="${t.length > 1 ? 15 : 12}" y="${y}" font-size="${s}" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">${t}</text>`, wrap = (g: string, w = 24) => `<svg class="btn" viewBox="0 0 ${w} 24" role="img" aria-label="${buttonName(n, make)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${g}</svg>`;
+  if (n < 4) { const ring = '<circle cx="12" cy="12" r="10"/>'; return wrap(ring + (make === 'sony' ? ['<path d="M8 8L16 16M16 8L8 16"/>', '<circle cx="12" cy="12" r="4.6"/>', '<path d="M7.8 7.8H16.2V16.2H7.8Z"/>', '<path d="M12 6.4L17 15H7Z"/>'][n] : word(SAID[make][n]))); }
+  if (n < 6) return wrap(`<path d="${n === 4 ? 'M2 19V11Q2 5 9 5H28V19Z' : 'M28 19V11Q28 5 21 5H2V19Z'}"/>` + word({ xbox: ['LB', 'RB'], sony: ['L1', 'R1'], nintendo: ['L', 'R'] }[make][n - 4]).replace('x="12"', 'x="15"'), 30);
+  if (n < 8) return wrap(`<path d="${n === 6 ? 'M4 22V12Q5 2 16 2H26V22Z' : 'M26 22V12Q25 2 14 2H4V22Z'}"/>` + word({ xbox: ['LT', 'RT'], sony: ['L2', 'R2'], nintendo: ['ZL', 'ZR'] }[make][n - 6], 17), 30);
+  if (n < 10) return wrap(n === 8 ? (make === 'nintendo' ? '<path d="M6 12H18"/>' : '<path d="M3 6H14V15H3ZM10 18H21V9H17"/>') : make === 'nintendo' ? '<path d="M6 12H18M12 6V18"/>' : '<path d="M4 7H20M4 12H20M4 17H20"/>');
+  if (n < 12) return wrap('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/>' + word(n === 10 ? 'L' : 'R', 15.2, 9));
+  if (n < 16) return wrap('<path d="M9 2H15V9H22V15H15V22H9V15H2V9H9Z"/>' + `<path fill="currentColor" d="${['M9 2H15V9H9Z', 'M9 15H15V22H9Z', 'M2 9H9V15H2Z', 'M15 9H22V15H15Z'][n - 12]}"/>`);
+  return wrap('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/>');
+}
+/** The drawing for a button named in words, or nothing when the words are a key. */
+export const iconFor = (said: string, make: Make) => { const n = SAID[make].indexOf(said); return n < 0 ? '' : buttonIcon(n, make); };
 export class Pad {
+  /** Whose pad it is, for the signs on its buttons. */ make: Make = 'xbox'; onMake = () => {};
   /** Where each thing lies now. */ at: Record<string, number> = { ...PAD_FIRST }; /** How far a stick must move before it counts. */ slack = 0.16; /** Turning speed of the stick. */ look = 1; /** Waiting for a button, for the page where they are changed. */ ask: ((n: number) => void) | null = null;
-  name(k: string) { const n = this.at[k === 'KeyQ' ? 'KeyF' : /^Digit/.test(k) ? 'orders' : k]; return n === undefined ? '' : BUTTONS[n] ?? `Button ${n}`; }
+  name(k: string) { const n = this.at[k === 'KeyQ' ? 'KeyF' : /^Digit/.test(k) ? 'orders' : k]; return n === undefined ? '' : buttonName(n, this.make); }
 
   /** In use since the last touch of a key or the mouse. */
-  live = false; lx = 0; ly = 0; rx = 0; ry = 0; cut = false; thrust = false; guard = false; held = new Set<string>(); fresh: string[] = []; private was: boolean[] = []; private pages: number[] = []; /** The button for orders is held. */ wheel = false; private bid = ''; private nav = 0; rumble = true;
+  live = false; lx = 0; ly = 0; rx = 0; ry = 0; cut = false; thrust = false; guard = false; held = new Set<string>(); fresh: string[] = []; private was: boolean[] = []; private pages: number[] = []; /** The button for orders is held. */ wheel = false; private bid = ''; private ident = ''; private nav = 0; rumble = true;
   get plugged() { try { return [...(navigator.getGamepads?.() ?? [])].some((p) => p); } catch { return false; } }
   poll() {
     this.fresh.length = 0; this.pages = []; let p: Gamepad | null = null; try { for (const q of navigator.getGamepads?.() ?? []) if (q?.connected && q.mapping === 'standard') { p = q; break; } } catch { /* not allowed here */ }
-    if (!p) { if (this.live) this.clear(); return; } const b = p.buttons.map((q) => q.pressed || q.value > 0.4), a = p.axes, at = this.at, down = (k: string) => !!b[at[k]]; this.lx = dead(a[0] ?? 0, this.slack); this.ly = dead(a[1] ?? 0, this.slack); this.rx = dead(a[2] ?? 0, this.slack); this.ry = dead(a[3] ?? 0, this.slack);
+    if (!p) { if (this.live) this.clear(); return; } if (p.id !== this.ident) { this.ident = p.id; const m = makeOf(p.id); if (m !== this.make) { this.make = m; this.onMake(); } } const b = p.buttons.map((q) => q.pressed || q.value > 0.4), a = p.axes, at = this.at, down = (k: string) => !!b[at[k]]; this.lx = dead(a[0] ?? 0, this.slack); this.ly = dead(a[1] ?? 0, this.slack); this.rx = dead(a[2] ?? 0, this.slack); this.ry = dead(a[3] ?? 0, this.slack);
     if (b.some((q) => q) || this.lx || this.ly || this.rx || this.ry) this.live = true; if (!this.live) return; this.held.clear();
     if (this.ask) { const n = b.findIndex((on, i) => on && !this.was[i]); this.was = b; if (n >= 0) { const f = this.ask; this.ask = null; f(n); } return; }
     this.cut = down('cut'); this.guard = down('guard'); this.thrust = down('thrust');

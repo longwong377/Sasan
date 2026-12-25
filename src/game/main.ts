@@ -20,7 +20,8 @@ import { FOES as PEOPLE } from './people';
 import * as G from './saga';
 import type { Saga } from './saga';
 import { ACTS, SCENES } from './scenes';
-import { buildKeys, buildPad, buildSettings } from './settings';
+import { buttonIcon, buttonName, iconFor } from './pad';
+import { buildKeys, buildPad, buildSettings, divide } from './settings';
 import { gore, View, type Quality } from './view';
 import { cap, hands } from './words';
 
@@ -29,7 +30,9 @@ const params = new URLSearchParams(location.search);
 /** Only in the desktop build: saves in a plain file, a way out, and full screen without asking. */
 const desk = (window as { desktop?: { saves: Record<string, string>; save(k: string, v: string): void; quit(): void; full(): void; screens?: string[]; window?(w: { full?: boolean; screen?: number }): void; windowed?(f: (on: boolean) => void): void; failed?(f: () => void): void } }).desktop;
 const kept: Record<string, string> = { ...desk?.saves };
-export const store = { get(k: string) { if (desk) return kept[k] ?? null; try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { if (desk) { kept[k] = v; desk.save(k, v); return; } try { localStorage.setItem('sasan:' + k, v); } catch { unsaved(); } } };
+const mine = { get(k: string) { try { return localStorage.getItem('sasan:' + k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem('sasan:' + k, v); } catch { unsaved(); } } };
+/** In the desktop build the plain file may be copied to another computer, so what suits only this one is kept out of it. */
+export const store = desk ? divide({ get: (k) => kept[k] ?? null, set: (k, v) => { kept[k] = v; desk.save(k, v); } }, mine) : mine;
 /** A line across the foot of the screen, whatever page is open. */
 let noted = 0; function note(t: string, ms = 9000) { const e = $('note'); e.textContent = t; e.hidden = false; clearTimeout(noted); noted = window.setTimeout(() => (e.hidden = true), ms); }
 /** Said once a minute at most: a story that is not being kept is worth knowing about before it is lost. */
@@ -40,7 +43,8 @@ const keeps = () => { if (desk) return true; try { localStorage.setItem('sasan:t
 // WebGL 2 is the path that has been looked at.
 const view = new View($('stage'), !params.has('webgpu')), sound = new Sound(), music = new Music(sound), hud = new Hud(), eye = new Eye(view.camera); view.weather.onThunder = (near, wait) => { if (!paused) sound.thunder(near, wait); };
 const canvas = view.renderer.domElement; canvas.tabIndex = 0; const input = new Input(canvas); const opt = { slow: true, arrive: true, fps: false, cap: 0, speed: 1 };
-hands.key = (k) => input.label(k); hands.strike = () => { const t = input.label('cut'); return /mouse/i.test(t) ? t.toLowerCase().replace('mouse', 'button') : input.pad.live ? t.toLowerCase() : t; };
+hands.key = (k) => input.label(k); hands.strike = () => { const t = input.label('cut'); return /mouse/i.test(t) ? t.toLowerCase().replace('mouse', 'button') : input.pad.live && t.length > 3 ? t.toLowerCase() : t; };
+hud.signs = (said) => (input.pad.live ? iconFor(said, input.pad.make) : '');
 const tools = { view, sound, hud, eye, input, slow: () => opt.slow, speed: () => opt.speed };
 
 // ---- choices
@@ -58,13 +62,15 @@ const WARS = SCENES.filter((q) => q.war && q.id !== 'blarathonr').sort((a, b) =>
 { const want = params.get('war') ?? store.get('war') ?? ''; battles($('wars'), $('warAbout'), WARS, WARS.includes(want) ? want : 'nightcamp', (id) => single(id, 1, 7, 'sasanian-sword', 'shield').s, (id) => store.set('war', id)); }
 /** The page of controls, in the keys and buttons that are in use. */
 const keysNow = (): [string, string][] => { const k = (c: string) => keyNow(c), l = (...c: string[]) => c.map(k).join(', '), mouse = (c: string) => (/mouse/i.test(k(c)) ? k(c).toLowerCase() : k(c)); return [
-  [`Hold ${mouse('cut')}`, 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust. Holding longer hits harder.'], [`Hold ${mouse('guard')}`, 'Guard. Move the mouse to the side of the red arc. Red diamond: a thrust, keep the guard centred.'],
+  [`Hold ${mouse('cut')}`, 'Wind up. Move the mouse the way the blade should travel, then let go. Push up to thrust. Holding longer hits harder.'], [`Hold ${mouse('guard')}`, 'Guard. Move the mouse to the side where the toothed arc shows. Four points closing in mean a thrust: keep the guard in the middle.'],
   ['Mouse', 'Turn. Turning into a swing makes it hit harder.'], ['In time', 'A guard raised at the last moment, in the right place, throws his weapon wide. After stopping a blow your own next one is faster.'], ['Cut after cut', 'A cut from the other side follows on quicker than the same one again.'], ['Against a shover', 'Stand with your guard up or crouched, and he falls over himself.'], [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(k).join(' '), `Step. ${k('ShiftLeft')} forward runs; ${k('ShiftLeft')} with any other step springs that way.`], [l('Space', 'KeyC'), 'Jump. Crouch: high cuts pass over you.'], [`${k('KeyX')} + step`, 'Lean with your feet planted.'], [l('KeyQ', 'KeyF'), 'Call off a swing. Kick: it opens a guard, but you must be close.'], [k('KeyE'), 'Shove, finish a beaten man, take up a weapon, climb into a saddle.'],
   [`Wheel or ${k('KeyZ')}`, `Next weapon. Bow: hold ${mouse('cut')} to draw, let go to shoot, ${mouse('guard')} eases the string.`], [l('KeyG', 'KeyR', 'KeyT'), 'Seize him. Throw your weapon. Throw a fire pot.'], [`Hold ${k('KeyB')}`, 'Bind your worst wounds.'], [l('Tab', 'KeyV', 'KeyH'), 'Next foe. Free the camera. Look through the helmet.'], [['Digit1', 'Digit2', 'Digit3', 'Digit4'].map(k).join(' '), 'In a battle: follow me, hold, advance, charge.'],
-]; }, PADS: [string, string][] = [['Cut', 'Hold, push the right stick the way the blade should travel, let go.'], ['Thrust', 'Hold and let go.'], ['Guard', 'Hold. The right stick places it.'], ['Sticks', 'Left walks, right turns.'], ['Orders', 'In a battle, hold the button and push the right stick: up charges, down holds, left follows, right advances.']];
+]; }, padsNow = (): [string, string][] => { const p = input.pad, on = (k: string) => `${buttonIcon(p.at[k], p.make)} ${buttonName(p.at[k], p.make)}`; return [[on('cut'), 'Cut. Hold, push the right stick the way the blade should travel, let go.'], [on('thrust'), 'Thrust. Hold and let go.'], [on('guard'), 'Guard. Hold it. The right stick places it.'], ['Sticks', 'Left walks, right turns.'], [on('orders'), 'Orders. In a battle, hold it and push the right stick: up charges, down holds, left follows, right advances.']]; };
 /** What a key is called, though a pad is in hand. */
 const keyNow = (c: string) => { const live = input.pad.live; input.pad.live = false; const t = input.label(c); input.pad.live = live; return t; };
-const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); $('padkeys').innerHTML = table(PADS);
+const table = (l: [string, string][]) => l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); /** The help for whatever is in the player's hands comes first, in reading order and in the order of the Tab key. */
+const padHead = $('padkeys').previousElementSibling as HTMLElement, bindHead = $('binds').previousElementSibling as HTMLElement, keyHead = document.createElement('h3'); keyHead.textContent = 'Mouse and keyboard'; padHead.textContent = 'Gamepad';
+const helpNow = () => { const live = input.pad.live, end = document.querySelector('#menu section[data-page=keys] .ends')!, keys = [keyHead, $('keys'), bindHead, $('binds')], pads = [padHead, $('padkeys'), $('padbinds')]; end.before(...(live ? [...pads, ...keys] : [...keys, ...pads])); $('keys').innerHTML = table(keysNow()); $('padkeys').innerHTML = table(padsNow()); };
 
 // ---- the bout
 const LADDER: BotName[] = ['novice', 'soldier', 'swordsman', 'master']; let fierce = 1;
@@ -159,7 +165,7 @@ function settle() {
 // ---- pages of the menu
 type Page = 'title' | 'fight' | 'war' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
 let page: Page = 'title', from: HTMLElement | null = null;
-function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') $('keys').innerHTML = table(keysNow()); if (p === 'houses') houses(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
+function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') { helpNow(); padPage(); } if (p === 'houses') houses(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
 for (const [b, p] of [['toFight', 'fight'], ['toWar', 'war'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => turn('title'));
 /** Three stories side by side. */
 function houses() {
@@ -235,7 +241,7 @@ const redo = buildSettings($('sets'), store, {
   speed: (v) => (opt.speed = +v), caps: (v) => (hud.caps = v === '1'), full: (v) => desk?.window?.({ full: v === '1' }), screen: (v) => desk?.window?.({ screen: +v }), shade: (v) => view.setPart('shade', v), crowd: (v) => view.setPart('crowd', v), glow: (v) => view.setPart('glow', v), air: (v) => view.setPart('air', v), focus: (v) => view.setPart('focus', v), flash: (v) => (view.weather.calm = +v), corners: (v) => view.setPart('corners', v), mirror: (v) => view.setPart('mirror', v), blur: (v) => view.setPart('blur', v), skins: (v) => view.setPart('skins', v), sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), arrive: (v) => (opt.arrive = v === '1'), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
 }, { desk: !!desk?.window, screens: desk?.screens, extra: (id, v) => { if (id !== 'sharp' && id !== 'picture') return ''; const [w, h] = view.drawn, name = { low: 'Low', medium: 'Medium', high: 'High' }[view.quality]; void v; return `${id === 'picture' ? `Now: ${name}, ` : 'Now: '}drawn at ${w} × ${h}.${id === 'picture' && view.chip ? ` Graphics: ${view.chip.replace(/^ANGLE \((.*)\)$/, '$1').split(',').slice(0, 2).join(',')}.` : ''}`; } });
 desk?.windowed?.((f) => { store.set('full', f ? '1' : '0'); redo(); });
-buildKeys($('binds'), store, input); buildPad($('padbinds'), store, input);
+buildKeys($('binds'), store, input); const padPage = buildPad($('padbinds'), store, input); input.pad.onMake = () => { padPage(); $('padkeys').innerHTML = table(padsNow()); };
 /** Down when the machine cannot keep up, and up again when it has had room to spare for a while. A step that failed once is not tried again until next time. */
 const RUNGS: Quality[] = ['low', 'medium', 'high']; let roof = 2;
 view.onSlow = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || !k) return; roof = k - 1; store.set('auto', RUNGS[k - 1]); view.setQuality(RUNGS[k - 1]); };
