@@ -138,7 +138,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   }
   if (iron) { base = aged(base, cr, 0.85); rough = rough.add(float(0.56).sub(cr.b).mul(0.75)).clamp(0.10, 1); }
   else { /* bleached and rubbed on every ridge, dark and greasy in the folds */ const f: any = cr.b.sub(0.5).mul(2), lum: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base.mul(f.mul(piece === 'g_cloak' ? 0.34 : piece === 'g_ribbon' ? 0.12 : sewn ? 0.24 : 0.52).add(1)), vec3(lum).mul(vec3(1.35, 1.28, 1.16)).add(base.mul(0.35)), smoothstep(0.15, 0.75, f).mul(0.30)); rough = rough.add(f.mul(0.10)).clamp(0.2, 1); }
-  /* how far sewn-on things stand out, in metres */ let proud: any = null;
+  /* how far sewn-on things stand out, in metres */ let proud: any = null, buckle: any = null;
   if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
     const dash = smoothstep(0.30, 0.42, abs(fract(T.x.add(T.y).mul(1 / 0.0075)).sub(0.5))).oneMinus();
     // The coat closes to one side of the middle. Bands along the opening, neck, cuffs and hem, and the seams that hold it all together.
@@ -151,6 +151,12 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
     }
     base = base.mul(seams.mul(dash.mul(0.7).oneMinus()).mul(0.60).oneMinus()); proud = (proud ?? float(0)).sub(seams.mul(0.0012)).add(seams.mul(dash).mul(0.0010));
   }
+  if (piece === 'g_boots') { // made by a shoemaker: a dark sole, a stitched welt, a seam up the side, and two straps with bronze buckles (heights: tools/forge/build_gear.py)
+    const X: any = bindPos.x, Y: any = bindPos.y, Z: any = bindPos.z, band = (d: any, w: number): any => smoothstep(w + 0.0008, w - 0.0008, abs(d)), an: any = Y.sub(float(0.104).sub(Z.mul(0.27))), kn: any = Y.sub(0.372), strap: any = max(band(an, 0.0085), band(kn, 0.0080)), dash = smoothstep(0.22, 0.32, abs(fract(Z.add(X).add(Y).mul(1 / 0.0055)).sub(0.5))).oneMinus();
+    const edge: any = max(band(abs(an).sub(0.0062), 0.0007), band(abs(kn).sub(0.0058), 0.0007)), seam: any = band(Z.sub(0.014), 0.0010).mul(step(0.115, Y)).mul(strap.oneMinus()), row: any = band(abs(Z.sub(0.014)).sub(0.0045), 0.0006).mul(step(0.115, Y)).mul(strap.oneMinus()), welt: any = band(Y.sub(0.0195), 0.0040);
+    base = base.mul(smoothstep(0.0150, 0.0165, Y).mul(0.72).add(0.28)).mul(welt.mul(0.35).oneMinus()); base = mix(base, base.mul(vec3(0.46, 0.40, 0.36)), strap); base = base.mul(seam.mul(0.7).oneMinus()); base = mix(base, vec3(0.30, 0.235, 0.15), max(max(edge, row), band(Y.sub(0.0205), 0.0006)).mul(dash).mul(0.7)); rough = mix(rough, float(0.45), strap.mul(0.7));
+    const out: any = abs(X).sub(0.222), ring = (d: any, z0: number): any => { const q: any = max(abs(d).div(0.0125), abs(Z.sub(z0)).div(0.0105)); return smoothstep(1.0, 0.93, q).mul(smoothstep(0.58, 0.66, q)).mul(step(0, out)); }; buckle = max(ring(an, 0.004), ring(kn, 0.012)); base = mix(base, vec3(0.62, 0.40, 0.17), buckle); rough = mix(rough, float(0.34), buckle);
+  }
   if (piece === 'g_cloak' && o.trim !== undefined) { // a tablet-woven border down both fronts and round the hem
     const U: any = uv(), e: any = min(min(U.x, U.x.oneMinus()).mul(mix(float(0.55), float(1.75), U.y)), U.y.oneMinus().mul(0.86)), on = step(e, 0.040), u: any = T.x.mul(1 / 0.020), v: any = T.y.mul(1 / 0.020), dia = abs(fract(u).sub(0.5)).add(abs(fract(v).sub(0.5))), knot = max(smoothstep(0.07, 0.0, abs(dia.sub(0.5)).sub(0.03)), smoothstep(0.19, 0.13, dia)), line = smoothstep(0.0045, 0.0015, min(abs(e.sub(0.040)), abs(e.sub(0.006)))); proud = on.mul(knot.mul(0.0006).add(0.0010));
     base = mix(base, tc.rgb.mul(dye(o.trim)).mul(knot.mul(0.60).add(0.50)).mul(pn.b.mul(0.45).add(0.55)), on); base = base.mul(line.mul(0.55).oneMinus());
@@ -158,14 +164,14 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   if (piece === 'g_ribbon' && o.trim !== undefined) { const U: any = uv(), e = min(U.x, U.x.oneMinus()); base = mix(base, tc.rgb.mul(dye(o.trim)), max(step(e, 0.10), step(0.955, U.y))); }
   if ((o.tile === 'linen' || o.tile === 'quilt') && !o.pattern && piece !== 'g_cloak' && piece !== 'g_ribbon') base = base.mul(piece === 'g_trousers' ? mix(vec3(1), stain.dyed, 0.4) : stain.dyed);
   // Dust of the road from the hem down, sweat and smoke above.
-  if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.66, 0.02, Y.add(gr.mul(0.26))).mul(uniform(o.dirt ?? 0.5)).mul(0.72)); }
+  if (!iron) { const Y: any = bindPos.y, gr: any = mx_noise_float(bindPos.mul(17)).add(mx_noise_float(bindPos.mul(55)).mul(0.4)); base = base.mul(gr.mul(0.14).add(1)); base = mix(base, vec3(0.105, 0.078, 0.052), smoothstep(0.66, 0.02, Y.add(gr.mul(0.26))).mul(uniform(o.dirt ?? 0.5)).mul(piece === 'g_boots' ? 0.40 : 0.72)); }
   const g = gore(stain, base, rough, metal, { soak: o.soak ?? (tm ? 0 : 1), links: !!tm }), s: any = slit(stain.gashes, bindPos, layer, iron ? 0.0045 : 0.0055, iron ? 0.004 : 0.0022).toVar(), dent = smoothstep(0.15, 0.8, g.hurt.mul(g.n.add(0.35)));
   m.colorNode = Fn(() => {
     If(s.x.greaterThan(0.5), () => { Discard(); });
     const worn = iron ? mix(g.c, g.c.mul(0.45), dent) : mix(g.c, g.c.mul(0.6), dent.mul(0.6));
     return iron ? mix(worn, vec3(0.78, 0.77, 0.75), s.y.mul(g.run.mul(0.7).oneMinus())) : mix(worn, worn.mul(0.35), s.y);
   })() as any;
-  m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : g.m; m.aoNode = occ;
+  m.roughnessNode = iron ? mix(g.r.add(dent.mul(0.25)), float(0.28), s.y) : g.r; m.metalnessNode = iron ? max(g.m.mul(dent.mul(0.5).oneMinus()), s.y) : buckle ? max(g.m, buckle.mul(g.run.oneMinus())) : g.m; m.aoNode = occ;
   const bump = bent(pn).add(bent(tn, (o.bump ?? 1) * (tm ? 1.55 : o.tile === 'linen' ? 0.8 : 1))).add(bent(cr, iron ? 0.65 : piece === 'g_cloak' ? 0.42 : piece === 'g_ribbon' ? 0.15 : sewn ? 0.16 : 1.15)), knock = vec2(mx_noise_float(bindPos.mul(75)), mx_noise_float(bindPos.mul(75).add(9))).mul(dent.mul(iron ? 0.9 : 0.25));
   const flat_: any = facing(lift(bump.add(knock))); m.normalNode = flat_; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide;
   if (proud) { // the edge of a sewn band catches the light; from farther off than a few steps it is too small to see

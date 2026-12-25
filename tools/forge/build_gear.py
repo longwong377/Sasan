@@ -27,15 +27,26 @@ def settled(name, B):
     was, Wd.HAND = Wd.HAND, 0.; F, clip = SOFT[name][0](B); Wd.HAND = was; F = sew.fit(F, clip, B, name)
     if name == 'trousers': F = Field(B, np.maximum(Wd.under(F.d, np.maximum(settled('boots', B)[0].d, .20 - B.y), .0055, .008), B.y - 1.06).astype(np.float32))   # tucked into the boots
     np.save(p, F.d); return F, clip
+def sole(B):
+    """A turned leather sole that stands out under the boot, and a low heel of two lifts."""
+    x, z = B.x - Wd.FT.joint[0], B.z; t = np.clip((z + .206) / .281, 0, 1); half = np.interp(t, [0, .06, .16, .30, .46, .66, .84, .95, 1], [.004, .017, .031, .0425, .0415, .0325, .0335, .025, .004]) + .0055; mid = np.interp(t, [0, .3, .6, 1], [-.004, .008, .004, .0]); u = np.abs(x - mid) - half; e = np.maximum(-.212 - z, z - .083)
+    return np.minimum(np.maximum(np.maximum(u, e), np.abs(B.y - .009) - .0075), np.maximum(np.maximum(u + .003, np.maximum(.020 - z, e)), np.abs(B.y - .004) - .012))
+def cobbled(p):
+    """What a shoemaker adds to a boot, as height: a strap over the instep and one under the knee, a stitched welt above the sole, a seam up the side. The same lines are coloured in materials.ts."""
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; lay = lambda d, w, soft=.0014: 1 - step(w - soft, w + soft, np.abs(d))
+    ankle = y - (.104 - .27 * z); knee = y - .372; up = step(.105, .125, y)
+    h = .0030 * np.maximum(lay(ankle, .0085), lay(knee, .0080)); h -= .0009 * np.maximum(lay(np.abs(ankle) - .0062, .0009, .0006), lay(np.abs(knee) - .0058, .0009, .0006)); h += .0022 * lay(y - .0195, .0040, .0012); h -= .0014 * lay(z - .014, .0012, .0008) * up * (1 - np.maximum(lay(ankle, .0085), lay(knee, .0080))); h += .0008 * lay(np.abs(z - .014) - .0045, .0022) * up
+    return h
 def soft(name, B):
     fn, tris, size, w = SOFT[name]; F, clip = shell_of(name, B)
-    if name in ('mail', 'cuirass', 'shoulders', 'vambraces', 'longcoat', 'quilted', 'greaves', 'boots'):
+    if name == 'boots': F = Field(B, np.minimum(F.d, sole(B)).astype(np.float32))
+    if name in ('mail', 'cuirass', 'shoulders', 'vambraces', 'longcoat', 'quilted', 'greaves'):
         t = shell_of('tunic', B)[0].d if name != 'boots' and name != 'greaves' else None; d = F.d
         if name in ('mail', 'longcoat', 'quilted', 'vambraces'): d = Wd.under(d, t, .006)
         if name == 'cuirass': d = Wd.under(d, shell_of('mail', B)[0].d, .007)
         if name == 'shoulders': d = Wd.under(d, shell_of('mail', B)[0].d, .009)
         F = Field(B, d.astype(np.float32))
-    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=(lambda f: lambda p: f(p) * .28)(Wd.creases(name)) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted', 'mail') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
+    s = Shell(F, clip, tris, weights=w, **({'label': label_boot} if name == 'boots' else {})); k = s.bake(size, 'g_' + name, relief=(lambda f: lambda p: f(p) * .28 + (cobbled(p) if name == 'boots' else 0))(Wd.creases(name)) if name in ('smock', 'tunic', 'hem', 'trousers', 'boots', 'quilted', 'mail') else None); say(name, len(s.m.f), 'triangles', k // 1024, 'KB'); p = M.Pack(); p.meta['mesh'] = s.pack(p); p.save('g_' + name)
 def solid(name, m): p = M.Pack(); p.meta['mesh'] = p.mesh(m, m.j, m.k); p.save('g_' + name); say(name, len(m.f))
 def hardpiece(name):
     if name in ('hair', 'beard', 'turban'): import hair; return solid(name, hair.make(name))

@@ -56,6 +56,7 @@ function geo(id: string, over: string[]) {
   for (let i = 0; i < n; i++) {
     let b = 0; for (let k = 1; k < 4; k++) if (s.weights![i * 4 + k] > s.weights![i * 4 + b]) b = k;
     const part = owners[s.joints[i * 4 + b]][0][0], reg: RegionName = regionOf(part), M = into[part]; p.fromArray(s.pos, i * 3).applyMatrix4(M); d.fromArray(s.nrm, i * 3).transformDirection(M);
+    /* a foot in a boot is never seen */ if (id === 'man' && over.includes('boots') && part.startsWith('foot')) hid[i] = 0.024;
     for (let r = 0; r < 7; r++) { for (const o of over) { const k = tuck(id, o); if (k > hid[i] && ANATOMY.covered(o, reg, p.x, p.y, p.z) >= 0) hid[i] = k; } p.addScaledVector(d, 0.009); }
   }
   // Ease the change so the edge of a sleeve leaves no step. Points doubled at texture seams move together.
