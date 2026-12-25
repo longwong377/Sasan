@@ -67,7 +67,7 @@ def grow(H, p, way, length, width, lift, segs, seed, curl=0., wave=0., part=LOCK
     v = np.stack([a, b], 2).reshape(-1, 3); nv = np.stack([_n3(N - S * .60), _n3(N + S * .60)], 2).reshape(-1, 3); tv = np.repeat(T[:, :, None], 2, 2).reshape(-1, 3); fl = rng.random(k) < .5; u0, u1 = np.where(fl, .97, .03), np.where(fl, .03, .97)
     uu = np.stack([(col + u0)[:, None] / 8 + 0 * tt, (col + u1)[:, None] / 8 + 0 * tt], 2); skip = .21 * np.clip((L - .020) / .070, 0, 1)[:, None]; vv = np.repeat((1 - skip - (1 - skip) * tt[None])[..., None], 2, 2); uv = np.stack([uu, vv], 3).reshape(-1, 2)     # long hair must not begin half way up
     base = ((np.arange(k) * (segs + 1) * 2)[:, None] + (np.arange(segs) * 2)[None]).ravel(); F = np.concatenate([np.stack([base, base + 1, base + 3], 1), np.stack([base, base + 3, base + 2], 1)])
-    high = lift / max(lift.max(), 1e-6); lit = (dark[0] + (dark[1] - dark[0]) * np.clip(tt[None] * .9 + .1, 0, 1)) * (.62 + .38 * high)[:, None]; C = np.stack([np.repeat(lit[..., None], 2, 2).reshape(-1), np.repeat(own, (segs + 1) * 2), np.repeat(np.repeat(tt[None], k, 0)[..., None], 2, 2).reshape(-1)], 1)
+    high = lift / max(lift.max(), 1e-6); lit = (dark[0] + (dark[1] - dark[0]) * np.clip(tt[None] * .9 + .1, 0, 1)) * (.76 + .24 * high)[:, None]; C = np.stack([np.repeat(lit[..., None], 2, 2).reshape(-1), np.repeat(own, (segs + 1) * 2), np.repeat(np.repeat(tt[None], k, 0)[..., None], 2, 2).reshape(-1)], 1)
     return dict(v=v, n=nv, t=tv, uv=uv, f=F, root=np.repeat(p if follow is None else follow, (segs + 1) * 2, 0), c=np.clip(C, 0, 1))
 
 def save(name, parts, loose=None):
@@ -97,9 +97,9 @@ def beard(H, length, point, lift, curl=0., low=1.506, k=(340, 500, 130, 220), wa
     def way(q, n, t): d = down(n) * (1 - .2 * t) + n * (.34 * (1 - t) ** 2 + .04); d[:, 0] -= np.sign(q[:, 0]) * point * t * np.minimum(np.abs(q[:, 0]) / .03, 1); d[:, 2] -= .25 * (1 - t) * (q[:, 2] < -.05); d[:, 1] -= .55 * t; return d
     size = lambda p: (.42 + .85 * step(0, -.07, p[:, 2]) * step(1.60, 1.56, p[:, 1])) * (.30 + .70 * cheekline(p)); out = []
     p = H.roots(k[0], lambda q: chin(q, low), 11, .0044); out.append(grow(H, p, way, np.minimum(.013, length * .7) * r.uniform(.7, 1.2, len(p)) * (.6 + .4 * cheekline(p)), .0085 * r.uniform(.8, 1.2, len(p)) * (.40 + .60 * cheekline(p)), .0016 * r.uniform(.5, 1.2, len(p)), 2, 19, part=LOOSE + (2,), dark=(.34, .55), twist=.2, taper=.6))
-    p = H.roots(k[1], lambda q: chin(q, low + .006) * (.25 + .75 * cheekline(q)), 12, .0038); s = size(p); out.append(grow(H, p, way, length * s * r.uniform(.72, 1.18, len(p)), width * (.50 + .55 * s) * r.uniform(.75, 1.2, len(p)) * (.45 + .55 * cheekline(p)), lift * r.uniform(.30, 1.1, len(p)), segs, 21, curl, wave, LOCK + LOOSE, clump, 6, coil, dark=(.40, 1.)))
+    p = H.roots(k[1], lambda q: chin(q, low + .006) * (.25 + .75 * cheekline(q)), 12, .0022); s = size(p); out.append(grow(H, p, way, length * s * r.uniform(.72, 1.18, len(p)), width * (.50 + .55 * s) * r.uniform(.75, 1.2, len(p)) * (.45 + .55 * cheekline(p)), lift * r.uniform(.30, 1.1, len(p)), segs, 21, curl, wave, LOCK + LOOSE, clump, 6, coil, dark=(.40, 1.)))
     p = H.roots(k[2], lambda q: chin(q, low), 13, .0050); s = size(p); out.append(grow(H, p, way, length * s * r.uniform(.8, 1.35, len(p)), .0060 * r.uniform(.7, 1.3, len(p)), lift * r.uniform(.8, 1.7, len(p)), 4, 23, curl * 2.2 + .0014, wave * 2, THIN + STRAY, dark=(.6, 1.), twist=.9, taper=.9))
-    p = H.roots(k[3], lambda q: ((c := cheekline(q)) > .02) * (c < .75) * step(.012, -.004, q[:, 2]) * (q[:, 1] > 1.575) * (1 - lip(q)) * ~((np.abs(q[:, 0]) < .024) & (q[:, 1] > 1.596)), 14, .0027); out.append(grow(H, p, way, np.minimum(.0095, length * .6) * r.uniform(.6, 1.2, len(p)), .0044 * r.uniform(.7, 1.2, len(p)), .0012, 2, 25, 0, 0, THIN + THIN + STRAY, dark=(.6, .9), twist=.3))    # where cheek turns to beard
+    p = H.roots(k[3], lambda q: ((c := cheekline(q)) > .02) * (c < .75) * step(.012, -.004, q[:, 2]) * (q[:, 1] > 1.575) * (1 - lip(q)) * ~((np.abs(q[:, 0]) < .024) & (q[:, 1] > 1.596)), 14, .0016); out.append(grow(H, p, way, np.minimum(.0095, length * .6) * r.uniform(.6, 1.2, len(p)), .0026 * r.uniform(.7, 1.2, len(p)), .0010, 2, 25, 0, 0, THIN + THIN + STRAY, dark=(.6, .9), twist=.3))    # where cheek turns to beard
     return out
 def tache(H, length=.020, lift=.0034, k=(64, 84, 20), sweep=.55, droop=.60, tail=0., thick=1.):
     """The moustache: rooted in the whole lip, parted under the nose, running down into the beard at the corners."""
@@ -108,7 +108,7 @@ def tache(H, length=.020, lift=.0034, k=(64, 84, 20), sweep=.55, droop=.60, tail
         def way(q, n, t): a = np.minimum(np.abs(q[:, 0]) / .024, 1.3); out = np.stack([s * (sweep * .45 + sweep * a * (1 - .45 * t)), -(droop + .25 * a + .75 * t * (a > .7) + tail * t), .55 * a], 1); return out - n * (out * n).sum(1, keepdims=True) + n * .30 * (1 - t) ** 1.5
         return way
     p = H.roots(k[0], lip, 31, .0026); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); o = [grow(H, p, lay(s), np.minimum(.0085, length) * r.uniform(.7, 1.2, len(p)), .0056, .0011, 2, 41, part=LOOSE + (2,), dark=(.36, .58), twist=.2)]
-    p = H.roots(k[1], lip, 32, .0024); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); L = length * (.55 + .75 * np.minimum(x / .022, 1.2)) * r.uniform(.8, 1.15, len(p)) + .0035 * (x < .010); o.append(grow(H, p, lay(s), L, .0064 * thick * r.uniform(.8, 1.2, len(p)), lift * r.uniform(.35, 1.15, len(p)), 4, 43, .0003, .0003, LOCK + LOOSE, .4, 5, dark=(.42, 1.)))
+    p = H.roots(k[1] * 2, lip, 32, .0014); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); L = length * (.55 + .75 * np.minimum(x / .022, 1.2)) * r.uniform(.8, 1.15, len(p)) + .0035 * (x < .010); o.append(grow(H, p, lay(s), L, .0040 * thick * r.uniform(.8, 1.2, len(p)), lift * r.uniform(.35, 1.15, len(p)), 4, 43, .0003, .0003, LOCK + LOOSE, .4, 5, dark=(.42, 1.)))
     p = H.roots(k[2], lip, 33, .0040); s = np.where(p[:, 0] >= 0, 1., -1.); o.append(grow(H, p, lay(s), length * r.uniform(.7, 1.2, len(p)), .0060, lift * r.uniform(.8, 1.5, len(p)), 3, 45, .0008, .0006, THIN + STRAY, dark=(.6, 1.), twist=.8)); return o
 
 # ---- Hair ----------------------------------------------------------------------------------------------
@@ -180,9 +180,9 @@ if __name__ == '__main__':
         'knot': lambda: save('knot', hair(H, (.105, .105, .090, .0), .0036, 0., .0005, 1.0, .0140, .004, 91, (150, 300, 50, 130), .25, 6) + bun(H)),
         'plait': lambda: save('plait', hair(H, (.110, .100, .085, .1), .0034, 0., .0004, 1.0, .0140, .002, 91, (150, 280, 50, 130), .25, 6, way=combed(.9, .35, .6)) + sum((braid([(s * .066, 1.612, .044), (s * .076, 1.575, .050), (s * .086, 1.520, .058), (s * .092, 1.470, .094), (s * .094, 1.415, .116), (s * .094, 1.360, .124), (s * .092, 1.310, .126)], .0105, 7 + s, 6.5) for s in (1, -1)), []), 1.58),
         'bunch': lambda: save('bunch', hair(H, (.125, .115, .090, .15), .0052, .0006, .0012, 1.0, .0140, 0., 91, (150, 290, 50, 130), .45, 6, way=swept) + [B(1), B(-1)], 1.56),
-        'full': lambda: save('full', beard(H, .050, .50, .0085, .0012, wave=.0016) + tache(H, .022)),
-        'trim': lambda: save('trim', beard(H, .0145, .12, .0036, .0002, 1.518, (300, 640, 110, 220), .0003, .25, segs=3, width=.0066) + tache(H, .0135, .0024)),
-        'royal': lambda: save('royal', beard(H, .060, .30, .0090, .0006, k=(340, 330, 50, 220), wave=.0016, clump=.8, coil=(.0050, 1.25, .45), segs=9, width=.0085) + tache(H, .026, .0040, sweep=.8, droop=.35)),
+        'full': lambda: save('full', beard(H, .050, .50, .0085, .0006, wave=.0009, k=(420, 1050, 170, 620), clump=.42, width=.0052) + tache(H, .022)),
+        'trim': lambda: save('trim', beard(H, .0145, .12, .0036, .0002, 1.518, (420, 1500, 160, 640), .0003, .22, segs=3, width=.0038) + tache(H, .0135, .0024)),
+        'royal': lambda: save('royal', beard(H, .060, .30, .0090, .0006, k=(400, 620, 70, 620), wave=.0010, clump=.8, coil=(.0050, 1.25, .45), segs=8, width=.0062) + tache(H, .026, .0040, sweep=.8, droop=.35)),
         'tache': lambda: save('tache', tache(H, .027, .0042, (70, 110, 26), .60, .55, .15, 1.1)), 'long': lambda: save('long', tache(H, .050, .0050, (70, 120, 26), .62, .55, .70, 1.1)),
         'brows': lambda: save('brows', brows(H)), 'nape': lambda: save('nape', nape(H))}
     if not sys.argv[1:] or 'strands' in sys.argv: paint()
