@@ -1,7 +1,8 @@
 // Draws the world: the place, the fighters, their weapons, and everything that gets knocked loose.
 import * as THREE from 'three/webgpu';
 import { breathe, haze, heavens } from './air';
-import { Weather } from './weather';
+import { groundOf } from '../sim/grounds';
+import { fires, key, keyHue, Weather } from './weather';
 import { aftermath, strike } from './dressing';
 import { Finish } from './finish';
 import type { World } from '../sim/world';
@@ -69,7 +70,7 @@ export class View {
   private finish() {
     if (!this.film) return; const q = this.quality, f = this.film, own = (k: 'glow' | 'corners' | 'mirror' | 'air', d: boolean) => (this.apart[k] === 'auto' ? d : this.apart[k] === '1'), L = this.place?.look;
     f.o.glow = own('glow', q !== 'low'); f.o.shafts = f.o.glow; f.o.shade = own('corners', q !== 'low'); f.o.mirror = own('mirror', q === 'high') && f.o.shade; f.o.blur = this.apart.blur === 'auto' ? (q === 'low' ? 0 : 0.5) : +this.apart.blur; if (!L) return;
-    const M = this.weather.mood; f.o.air = own('air', q !== 'low'); this.bare = f.o.air ? 1 : 1 + 0.4 * M.rain; this.setBright(this.bright); f.setGrade({ bloom: L.bloom * 0.34 * M.bloom, contrast: M.contrast, rich: M.rich, low: t3.set(...M.low), high: t2.set(...M.high) }); const s = this.place.sun, spot = this.place.torch, lamp = this.place.lamp; this.weather.tone({ dust: L.dust, air: this.place.breath, sun: t1.copy(s.position).sub(s.target.position).normalize(), ray: spot && lamp ? lamp.color : s.color, power: spot && lamp ? 60 : s.intensity, lamp: !!spot, snow: !!L.ground.snow }); if (spot) f.key.set(spot.x, spot.y, spot.z, 1); else { t1.copy(s.position).sub(s.target.position).normalize(); f.key.set(t1.x, t1.y, t1.z, 0); }
+    const M = this.weather.mood; f.o.air = own('air', q !== 'low'); this.bare = f.o.air ? 1 : 1 + 0.4 * M.rain; this.setBright(this.bright); f.setGrade({ bloom: L.bloom * 0.34 * M.bloom, contrast: M.contrast, rich: M.rich, low: t3.set(...M.low), high: t2.set(...M.high) }); const s = this.place.sun, spot = this.place.torch, lamp = this.place.lamp; this.weather.tone({ dust: L.dust, air: this.place.breath, sun: t1.copy(s.position).sub(s.target.position).normalize(), ray: spot && lamp ? lamp.color : s.color, power: spot && lamp ? 60 : s.intensity, lamp: !!spot, snow: !!L.ground.snow }); { const c = spot && lamp ? lamp.color : s.color, k = spot && lamp ? 1.1 : Math.min(1.5, s.intensity * 0.42); keyHue.value.set(c.r * k, c.g * k, c.b * k); if (spot) key.value.set(spot.x, spot.y, spot.z, 1); else key.value.set(t1.x, t1.y, t1.z, 0); } if (spot) f.key.set(spot.x, spot.y, spot.z, 1); else { t1.copy(s.position).sub(s.target.position).normalize(); f.key.set(t1.x, t1.y, t1.z, 0); }
     const c = s.color, k = s.intensity * 0.055 * (0.5 + L.dusty); f.beam.value.set(c.r * k, c.g * k, c.b * k); f.cut();
   }
   async init() { await this.renderer.init(); const gl = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; try { if (gl && !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no room for bright light on this chip'); this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.weather.bare = true; this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
@@ -115,7 +116,7 @@ export class View {
   private field: THREE.Group | null = null;
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
-    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.sun = OPEN.has(this.place.id) ? this.place.daylight : null; { const face = (t: number) => { const k = b.men.find((s) => s.team === t && s.k.shield)?.k; return k ? (k.shield === 'scutum' ? 'scutum' : boardOf('shield', kits[k.kit]?.board)) : ''; }, R = this.place.look.reach, [w, d] = typeof R === 'number' ? [R * 0.55, R * 0.55] : [R[0] * 0.85, R[1] * 0.8]; this.field = await aftermath(b.men.length, w, d, face(0), face(1)); this.actors.add(this.field); } this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b, groundOf(this.place.id)); this.crowd.sun = OPEN.has(this.place.id) ? this.place.daylight : null; { const face = (t: number) => { const k = b.men.find((s) => s.team === t && s.k.shield)?.k; return k ? (k.shield === 'scutum' ? 'scutum' : boardOf('shield', kits[k.kit]?.board)) : ''; }, R = this.place.look.reach, [w, d] = typeof R === 'number' ? [R * 0.55, R * 0.55] : [R[0] * 0.85, R[1] * 0.8]; this.field = await aftermath(b.men.length, w, d, face(0), face(1), groundOf(this.place.id)); this.actors.add(this.field); } this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
     const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }
@@ -141,7 +142,7 @@ export class View {
     }
     if (dt > 0) { if (gore.on) this.bleed(dt); for (const g of this.guts) g.update(dt, this.ground); for (const l of this.loose) l.update(dt); }
     if (dt > 0 && this.place.look.ground.snow) this.breathe(dt);
-    this.drops.update(dt, this.shown, this.ground); this.sheets.update(dt); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes); this.weather.update(dt, this.camera); if (this.film) { this.place.hearths(this.camera.position, this.film.fires, this.time); this.film.fireK.value = this.place.id === 'town' ? 0.9 : this.place.lamp ? 0.35 : 1; } this.place.sun.intensity = this.place.strength * this.weather.share;
+    this.drops.update(dt, this.shown, this.ground); this.sheets.update(dt); this.sparks.update(dt); this.motes.update(dt, this.camera); this.ground.flush(dt); this.place.update(this.time, dt, this.camera, this.motes); this.weather.update(dt, this.camera); this.place.hearths(this.camera.position, fires, this.time); if (this.film) { this.film.fireK.value = this.place.id === 'town' ? 0.9 : this.place.lamp ? 0.35 : 1; } this.place.sun.intensity = this.place.strength * this.weather.share;
   }
   /** In the cold, every breath shows. Tired men blow harder and faster. */
   private breathe(dt: number) {

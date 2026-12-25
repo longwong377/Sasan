@@ -23,12 +23,12 @@ export class Stones {
 }
 
 /** Arrows standing in the earth, spears broken off or driven in, shields let fall. */
-export async function aftermath(seed: number, wide: number, deep: number, ours: string, theirs: string): Promise<THREE.Group> {
+export async function aftermath(seed: number, wide: number, deep: number, ours: string, theirs: string, edge: { x: number; z: number }): Promise<THREE.Group> {
   const G = new THREE.Group(), M = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), t = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1); let s = 7 + seed * 131; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const roman = theirs === 'scutum', kinds = ['spear', 'shield', ...(roman ? ['scutum'] : []), 'sasanian-sword']; await loadArms(kinds); const A = await pack('w_arrow'), ag = geometry(shape(A, A.meta.mesh));
   // They fell in knots, where the lines met, not evenly over the field.
   const knots = Array.from({ length: 9 }, () => [(r() - 0.5) * 2 * wide, (r() - 0.5) * 2 * deep]), put = (far = 5) => { const k = knots[Math.floor(r() * knots.length)], a = r() * 6.283, d = r() * r() * far; p.set(k[0] + Math.cos(a) * d, 0, k[1] + Math.sin(a) * d); };
-  const lay = (g: THREE.BufferGeometry, m: THREE.Material, n: number, pose: (i: number) => void) => { const I = new THREE.InstancedMesh(g, m, n); for (let i = 0; i < n; i++) { put(); pose(i); I.setMatrixAt(i, M.compose(p, q, one)); } I.castShadow = I.receiveShadow = true; I.frustumCulled = false; I.matrixAutoUpdate = false; G.add(I); };
+  const lay = (g: THREE.BufferGeometry, m: THREE.Material, n: number, pose: (i: number) => void) => { const I = new THREE.InstancedMesh(g, m, n); for (let i = 0; i < n; i++) { put(); pose(i); /* nothing stands on the river, or in a wall */ p.x = Math.max(-edge.x, Math.min(edge.x, p.x)) * (Math.abs(p.x) > edge.x ? 0.55 + 0.45 * r() : 1); p.z = Math.max(-edge.z, Math.min(edge.z, p.z)); I.setMatrixAt(i, M.compose(p, q, one)); } I.castShadow = I.receiveShadow = true; I.frustumCulled = false; I.matrixAutoUpdate = false; G.add(I); };
   lay(ag, hardMaterial('w_arrow', null), 130, () => { p.x += (r() - 0.5) * 9; p.z += (r() - 0.5) * 9; q.setFromAxisAngle(Y, (r() - 0.5) * 0.9 + (r() < 0.5 ? 0 : Math.PI)).multiply(t.setFromAxisAngle(X, Math.PI - 0.5 - r() * 0.5)); p.add(D.set(0, -0.30, 0).applyQuaternion(q)); });
   const arm = (id: string, board = '') => { const a = new Arm(id, board); a.smear(0.35); return a.mesh; };
   { const a = arm('spear'); lay(a.geometry, a.material as THREE.Material, 24, (i) => { if (i % 3) { q.setFromAxisAngle(Y, r() * 6.283).multiply(t.setFromAxisAngle(X, Math.PI + (r() - 0.5) * 1.1)); p.y = 1.35 + r() * 0.2; } else { q.setFromAxisAngle(Y, r() * 6.283).multiply(t.setFromAxisAngle(X, Math.PI / 2)); p.y = 0.03; } }); }

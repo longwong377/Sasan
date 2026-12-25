@@ -2,7 +2,7 @@
 // catch the light, rain, wet ground, lightning. One set of numbers, read by every surface and by the finish, so
 // that a gust bends the grass, lifts the sand and drives the rain at the same moment.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, cameraPosition, diffuseContribution, dot, exp, float, instancedBufferAttribute, max, metalness, mix, normalWorld, positionGeometry, positionWorld, property, roughness, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, cameraPosition, diffuseContribution, dot, exp, float, instancedBufferAttribute, max, metalness, mix, normalWorld, pow, positionGeometry, positionWorld, property, roughness, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import type { PlaceId, Sky } from './place';
 
 type T3 = [number, number, number];
@@ -70,11 +70,21 @@ export const grit = (turn: any, rise: any): any => { const w = (k: number, v: nu
 /** How far a blade of grass leans, along the wind. */
 export const lean = (xz: any): any => gust(xz).mul(breeze.mul(0.085)).add(breeze.mul(0.012)); export const windward = way; /** Grass hides most of what has trodden on it. */ export const soft: any = uniform(0);
 
+/** The light that stands behind a man draws him out of the dark: the four nearest fires, and the sun or the lamp of the place. */
+export const fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())); export const key: any = uniform(new THREE.Vector4(0, 1, 0, 0)), keyHue: any = uniform(new THREE.Vector3()), rimK: any = uniform(1);
+const edge = (lit: any): any => {
+  const V: any = (cameraPosition as any).sub(positionWorld).normalize().toVar(), Nw: any = (normalWorld as any).normalize().toVar(), f = pow((dot(Nw, V) as any).max(0).oneMinus(), 2.3).toVar(), sum: any = vec3(0).toVar();
+  const from = (d: any, hue: any) => { const L: any = d.normalize().toVar(); sum.addAssign(hue.mul((dot(Nw, L) as any).add(0.15).max(0)).mul((smoothstep(0.35, -0.55, dot(L, V)) as any).mul(f).add(0.07))); };
+  from(mix(key.xyz, key.xyz.sub(positionWorld), key.w), keyHue); for (const q of fires) { const d: any = q.xyz.sub(positionWorld).toVar(); from(d, vec3(1, 0.40, 0.10).mul(q.w.mul(5).div((dot(d, d) as any).add(14)).min(1.1))); }
+  return sum.mul(lit.mul(1.6).add(0.16)).mul(rimK);
+};
+
 // Every surface knows the rain, and everyone who walks is dusty to the knee.
 const proto = THREE.MeshStandardNodeMaterial.prototype as any, plain = proto.setupVariants; void property;
 proto.setupVariants = function (this: any, b: any) {
   plain.call(this, b); if (this.userData.dry) return; const P: any = positionWorld, up: any = (normalWorld as any).y, k = soaked.mul(smoothstep(-0.7, 0.45, up)).toVar();
   const D: any = diffuseContribution, R: any = roughness; if (b.object?.isSkinnedMesh) { const B: any = positionGeometry, n = N(vec2(B.x.add(B.z.mul(0.8)), B.y.add(B.z.mul(0.6))).mul(1.9)).g.mul(0.55).add(N(vec2(B.z.sub(B.x.mul(0.5)), B.y).mul(3.3)).b.mul(0.45)), g = smoothstep(0.95, 0.02, P.y.sub(n.sub(0.5).mul(0.9))).mul(0.62).add(smoothstep(0.55, 0.85, n).mul(0.13)).mul(metalness.mul(0.35).oneMinus()); D.assign(mix(D, dirt.mul(mix(0.75, 1.15, n)), g)); R.assign(mix(R, max(R, 0.72), g)); /* steel that has been handled, rained on and rubbed with sand */ const u = N(vec2(B.x.mul(1.3).add(B.z), B.y.mul(1.7)).mul(4.1)).g, tarn = smoothstep(0.50, 0.92, n.mul(0.5).add(u.mul(0.5))).mul(metalness); D.mulAssign(tarn.mul(0.34).oneMinus()); R.addAssign(tarn.mul(0.20).add(u.sub(0.5).mul(metalness).mul(0.10))); }
+  if (b.object?.isSkinnedMesh && !this.emissiveNode) this.emissiveNode = edge(D);
   D.mulAssign(k.mul(metalness.oneMinus()).mul(0.42).oneMinus()); R.assign(mix(R, max(R.mul(0.42), 0.07), k.mul(0.85)));
 };
 

@@ -13,7 +13,7 @@ import { atan, floor, fract, time,
 } from 'three/tsl';
 
 import { above } from './air';
-import { soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
+import { fires, soaked, falling, grim, grit, gusty, raining, flash, hanging, mist, toSun, underCloud } from './weather';
 
 /** Moves the grain of every dithered thing from picture to picture, so that `steady` melts it into smoothness. */
 export const tick: any = uniform(0);
@@ -66,7 +66,7 @@ const M4 = THREE.Matrix4;
 
 export class Finish {
   o: Finishes = { shade: true, mirror: true, air: true, glow: true, shafts: true, blur: 0.5, scale: 1 };
-  /** The four nearest fires, where they stand and how strong. */ readonly fires: any[] = [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())); /** Less where the scene has lamps of its own. */ readonly fireK: any = uniform(1);
+  /** The four nearest fires, where they stand and how strong. */ readonly fires: any[] = fires; /** Less where the scene has lamps of its own. */ readonly fireK: any = uniform(1);
   readonly fade: any = uniform(0); /** Towards the sun or the nearest lamp: a direction when w is 0, a place when it is 1. */ readonly key = new THREE.Vector4(0, 1, 0, 0); /** Colour of the light that hangs in the air. */ readonly beam: any = uniform(new THREE.Vector3());
   private g!: THREE.RenderTarget; private s = sheet('shade'); private r = sheet('mirror'); private l = sheet('light'); private a = sheet('air'); private world: any = uniform(new M4()); private eyeAt: any = uniform(new THREE.Vector3()); private lampAt: any = uniform(new THREE.Vector4()); private h = [sheet('steady a'), sheet('steady b')]; private tiles = sheet('tiles'); private rays = sheet('rays'); private down = Array.from({ length: 5 }, (_, i) => sheet('down' + i)); private up = Array.from({ length: 4 }, (_, i) => sheet('up' + i));
   private w = 1; private hh = 1; private iw = 1; private ih = 1; private k = 0; private fresh = true; private frame = 0; private made = false;
