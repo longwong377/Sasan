@@ -1,4 +1,4 @@
-# Handoff, 25 December 2026, about 23:10 UTC
+# Handoff, 25 December 2026, later the same night
 
 For whoever picks the work up in a fresh container. Where this file and `docs/NEXT.md` differ, this one is newer. Scores: `docs/wip/judge-scores.md`.
 
@@ -7,23 +7,17 @@ For whoever picks the work up in a fresh container. Where this file and `docs/NE
 - Playable page: artifact `99cf51f5-0b38-43ed-95e4-057cd23c3d13`, last known version `1798237840-043d`. It was built from commit `5d6fccd`, so it lacks `34f178c` (staying away from a great day) and the walked scenes. When it is updated, replace `assets/index-CY-MmM2v.js`, `index-gtLuh4Vi.css`, `__vite-browser-external-CKeMHa3H.js` and `SOURCES-C44R0DM6.js` by the newly built files. Limits there: 256 files, 32 MiB each, 64 MiB a call, relative paths.
 - Desktop packages and store pictures are stale; the store pictures still need the name "Mard ō Mard".
 
-## The unfinished step: story scenes walked through in 3D
-The awards jury's first request. `src/game/staged.ts` puts a written tale on its ground: people stand about, the text comes as captions, you walk up to somebody and answer with a digit key. The choices and results are the book's own. Six are staged: `oath`, `khosrow`, `boar1`, `boar2`, `boar3`, `rostam`. Poses are `Mien` in `src/sim/fighter.ts`; props and fires are `lay()` in `dressing.ts` and `Place.stand()`; `book.ts` offers "Go in" or "Read it instead".
-
-Seen in a browser, without errors, **before** props existed: `oath` (approach, captions, markers) and the opening of `boar1`.
-Never seen in a picture: any scene with props or fires; `khosrow`, `boar2`, `boar3`, `rostam`; the answer list; the result of an answer; the return to the book. `boar1` with props loads and draws a frame, and that is all that is known. The hero losing his helmet in these scenes (`atHome`) has been seen working.
-In that `oath` run and the first `boar1` run the hero was told to walk up to somebody and never arrived, so no answers appeared. The arrival hold was probably still on; `stage.cjs` now releases it, but whether a player can walk up and answer is unproven.
-Checks: types are clean; `staged`, `saga`, `release` and `page` tests pass (36). The full suite was last run before `34f178c`.
-
-Next for it: photograph all six with `tools/bench/stage.cjs`, mend what is wrong, run the full suite and `tools/smoke.cjs`, build, update the page. Mark the invented faces of named people in `docs/SOURCES.md`.
-Two small faults: the told page's button says "Go on without him" even after staying away (`book.ts`, near `LOST[`; flag `away:<id>`), and the war elephant has an empty portrait box on the battle page.
+## Done since
+- Six walked story scenes seen in pictures (khosrow, boar1-3, oath, rostam), with a conversation camera; ten new battle scenes in `src/game/orders.ts`; five new battle aims (`src/sim/aims.ts`: take, burn, free, escort, retire), also on the war map; enemy generals who react (`src/sim/general.ts`); a wrestler and a pair who strike together; the song of the week (`src/game/week.ts`); seven pairs of dreams that meet (`DUOS` in `legends.ts`); levies paint their own shields.
+- The hero could ride off on the cart's own horse and the cart ran after him, so escort battles won themselves in 24 s. `Horse.harnessed` stops it. Escort balance measured before that commit is void.
+- Checks: all 23 test files pass on that code.
 
 ## Finding about speed
 There is no graphics card in the container. One low-quality frame at 640x360 of the shore took about 4.8 s, with 1.09 million triangles and 177 draw calls. Stepping `match.frame` in a loop queues a drawing for each step; that is the likely cause of a run reaching 10 GB, and two browsers at once did run out of memory. `stage.cjs` now silences `view.render` while stepping. That repair had not yet produced a picture when work stopped.
 
 ## After that
-1. From the content critic and the awards jury: battle aims (escort, storming, night raid, fighting retreat, rescue); generals who react; new enemy behaviours (pike block, paired fighters, net man, wrestler, rallying commander, dogs); three house campaigns with their own first part and ending; playable daughters; dreams and lessons that combine; sparing pays more than killing (3 lessons to 1); weekly campaigns and tournaments; more distinct voices, fewer closing quips, less "eleven"; a lasting Arab-side voice who believes; Iranian silhouettes.
-2. Looks: banded brick at Dara, fog as an even strip, flat night battle, rubbery snow, altar base, flat puddles, flame cards and patches in the town, blood that falls as beads, one shield design per army, a crowded battle display, stiff idle crowds.
+1. From the content critic and the awards jury: storming and night-raid aims; generals who react on the war map; new enemy behaviours (pike block, net man, dogs); three house campaigns with their own first part and ending; playable daughters; lessons that combine; sparing pays more than killing (3 lessons to 1); tournaments; more distinct voices, fewer closing quips, less "eleven"; a lasting Arab-side voice who believes; Iranian silhouettes.
+2. Looks: banded brick at Dara, fog as an even strip, flat night battle, rubbery snow, altar base, flat puddles, flame cards and patches in the town, blood that falls as beads, a crowded battle display, stiff idle crowds.
 3. Round 10: eleven new stills for the art director and the buyer. The content critic and awards jury for round 10 are done.
 4. `smoke.cjs all`, desktop packages, store art. Never measured: speed on real hardware, load time, memory, and how it sounds.
 
