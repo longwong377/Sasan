@@ -7,8 +7,8 @@ import { ART_WORDS, cap, FINISH_WORDS, type Line } from './words';
 import { BodyMark } from './body';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-/** A slim crescent on the rim: where the blow comes from. */
-const moon = (x: number, y: number, r: number, w: number, t: number) => { const a = Math.atan2(-y, x), p = (q: number, R: number) => `${(Math.cos(a + q) * R).toFixed(1)} ${(Math.sin(a + q) * R).toFixed(1)}`, r2 = r * 1.0 + t * 2.2; return `M${p(-w, r)}A${r} ${r} 0 0 1 ${p(w, r)}A${r2} ${r2} 0 0 0 ${p(-w, r)}Z`; };
+/** An arc with three teeth on its inner edge, pointing the way the blow will travel. Nothing else in the game has that outline, so it is known by its shape before its colour. */
+export const toothed = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x), p = (q: number, R: number) => `${(Math.cos(a + q) * R).toFixed(1)} ${(Math.sin(a + q) * R).toFixed(1)}`; return `M${p(-w, r)}A${r} ${r} 0 0 1 ${p(w, r)}L${[[0.36, 6], [0.24, 15], [0.11, 6], [0, 21], [-0.11, 6], [-0.24, 15], [-0.36, 6]].map(([q, d]) => p(q, r - d)).join('L')}Z`; };
 /** Four points closing in: a thrust. */
 const points = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => `M${x * 40} ${y * 40}L${x * 55} ${y * 48}L${x * 48} ${y * 55}Z`).join('');
 const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
@@ -33,7 +33,7 @@ export class Hud {
   mark(m: { x: number; y: number; z: number; far: number } | null, cam: THREE.Camera) {
     const g = $('goal'); g.hidden = !m; if (!m) return; const v = this.at.set(m.x, m.y, m.z).applyMatrix4(cam.matrixWorldInverse), behind = v.z > -0.1, vx = v.x, vy = v.y; v.set(m.x, m.y, m.z).project(cam); let x = v.x, y = v.y, turn = 0; const edge = behind || Math.abs(x) > 0.93 || y > 0.80 || y < -0.86;
     if (edge) { let dx = behind ? vx : x, dy = behind ? Math.min(-Math.abs(vy), -Math.abs(vx) * 0.35) : y; const k = 1 / Math.max(Math.abs(dx) / 0.93, Math.abs(dy) / (dy > 0 ? 0.72 : 0.80), 1e-4); x = dx *= k; y = Math.max(-0.42, dy *= k); turn = Math.atan2(dx * innerWidth, -dy * innerHeight); }
-    g.classList.toggle('edge', edge); g.style.transform = `translate(${((0.5 + x / 2) * innerWidth).toFixed(1)}px,${((0.5 - y / 2) * innerHeight).toFixed(1)}px)`; (g.firstElementChild as HTMLElement).style.transform = edge ? `rotate(${(-turn).toFixed(3)}rad)` : ''; const t = m.far > 6 ? `${Math.round(m.far)} m` : ''; if (g.lastElementChild!.textContent !== t) g.lastElementChild!.textContent = t;
+    g.classList.toggle('edge', edge); g.style.transform = `translate(${((0.5 + x / 2) * innerWidth).toFixed(1)}px,${((0.5 - y / 2) * innerHeight).toFixed(1)}px)`; (g.firstElementChild as HTMLElement).style.transform = edge ? `rotate(${(-turn).toFixed(3)}rad)` : ''; const t = m.far > 6 ? `${Math.round(m.far)} metres` : ''; if (g.lastElementChild!.textContent !== t) g.lastElementChild!.textContent = t;
   }
   /** Blows on their way from men you may not be looking at: a point over him, or on the rim of the picture when he is out of it. */
   private perils = Array.from({ length: 4 }, () => { const d = document.createElement('div'); d.className = 'peril'; d.hidden = true; d.innerHTML = '<i></i>'; $('hud').append(d); return d; });
@@ -79,9 +79,9 @@ export class Hud {
   /** How much of each side still stands; a negative number hides the scales. */
   field(ours: number, theirs: number, felled: number, what = 'Theirs') { const f = $('field'), k = theirs < 0 ? '' : `${ours.toFixed(2)}|${theirs.toFixed(2)}|${felled}|${what}`; if (k === this.lines) return; this.lines = k; f.hidden = !k; if (!k) return; $('ours').style.transform = `scaleX(${ours.toFixed(3)})`; $('theirs').style.transform = `scaleX(${theirs.toFixed(3)})`; $('felled').textContent = felled ? `${felled} by your hand` : ''; $('felled').previousElementSibling!.textContent = what; f.classList.toggle('clock', what !== 'Theirs'); }
   /** Your own men: what they were told last, and what else they could be told. */
-  private bid = ''; orders(now: string | null, key: (k: string) => string, open = false) {
-    const pad = !/^.$/.test(key('Digit1')) && key('Digit1') === key('Digit2'), k = now === null ? '' : `${now}${key('Digit1')}${open}`; if (k === this.bid) return; this.bid = k; const o = $('orders'); o.hidden = now === null; if (now === null) return;
-    o.className = pad ? (open ? 'wheel' : 'pad') : ''; if (pad && !open) { const b = document.createElement('b'), s = document.createElement('span'); b.textContent = key('Digit1'); s.className = 'on'; s.append(b, { follow: 'They follow you', hold: 'They hold', advance: 'They advance', charge: 'They charge' }[now] ?? now); o.replaceChildren(s); return; }
+  private bid = ''; private bidT = 0; orders(now: string | null, key: (k: string) => string, open = false) {
+    const pad = !!key('Digit1') && key('Digit1') === key('Digit2'), k = now === null ? '' : `${now}${key('Digit1')}${open}`; if (k === this.bid) return; this.bid = k; const o = $('orders'); /* the choices are shown when one is made, and then only the one that stands */ clearTimeout(this.bidT); o.classList.remove('still'); if (now !== null) this.bidT = window.setTimeout(() => o.classList.add('still'), 12000); o.hidden = now === null; if (now === null) return;
+    o.className = pad ? (open ? 'wheel' : 'pad') : ''; if (pad && !open) { const b = document.createElement('b'), s = document.createElement('span'); this.sign(b, key('Digit1')); s.className = 'on'; s.append(b, { follow: 'They follow you', hold: 'They hold', advance: 'They advance', charge: 'They charge' }[now] ?? now); o.replaceChildren(s); return; }
     o.replaceChildren(...([['follow', 'Follow me'], ['hold', 'Hold'], ['advance', 'Advance'], ['charge', 'Charge']] as const).map(([id, t], i) => { const s = document.createElement('span'), b = document.createElement('b'); s.className = id === now ? 'on' : ''; s.dataset.o = id; b.textContent = pad ? '' : key(`Digit${i + 1}`); s.append(b, t); return s; }));
   }
   /** Large words in the middle, with a smaller line under them when there is more to say. */
@@ -91,7 +91,9 @@ export class Hud {
   /** Somebody begins what he is known for. Said twice for each kind, then you are expected to know it. */
   art(k: string) { const w = ART_WORDS[k], n = this.told.get(k) ?? 0; if (!w || n > 1 || !this.tell) return; this.told.set(k, n + 1); this.call(w[0], 1500, w[1]); }
   clear() { this.mine.fresh(); this.his.fresh(); this.whose = -1; this.from.t = 0; $('from').style.opacity = '0'; this.task(''); this.orders(null, () => ''); $('goal').hidden = true; for (const p of this.perils) p.hidden = true; for (const t of this.tags) { t.d.hidden = true; t.who = -1; } this.ledger = []; $('log').replaceChildren(); $('call').classList.remove('on'); this.prompt(''); $('hurt').style.opacity = '0'; }
-  prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); b.textContent = k; p.append(b, document.createTextNode(r.join('|'))); }
+  prompt(t: string) { if (t === this.said) return; this.said = t; const p = $('prompt'); p.replaceChildren(); p.hidden = !t; if (!t) return; const [k, ...r] = t.split('|'), b = document.createElement('b'); this.sign(b, k); p.append(b, document.createTextNode(r.join('|'))); }
+  /** Set by the game: the drawing for a gamepad button named in words, or nothing. */
+  signs: (said: string) => string = () => ''; private sign(b: HTMLElement, said: string) { const hold = /^Hold /.test(said) ? 'Hold ' : '', art = this.signs(said.slice(hold.length)); b.classList.toggle('sign', !!art); if (!art) { b.textContent = said; return; } b.innerHTML = art; if (hold) b.prepend(hold); }
 
   private fresh = 0;
   update(w: World, input: Input, cam: THREE.Camera, over: boolean, dt: number) {
@@ -103,7 +105,7 @@ export class Hud {
     this.peril(w, cam, over); if (over) { $('goal').hidden = true; this.prompt(''); return; }
     $('arrow').style.opacity = (0.35 + 0.65 * Math.min(1, me.stamina / 0.45)).toFixed(2);
     this.reticle(me, foe, input, cam, dt);
-    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe && (me.bleeding || me.vit.shock > 0.45) ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; $('mine').classList.toggle('calm', me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && !foe);
+    const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe && (me.bleeding || me.vit.shock > 0.45) ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; { const m = $('mine').classList, calm = me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && (!foe || Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > 14); m.toggle('calm', calm); /* a whole man with nobody near needs no picture of himself */ m.toggle('well', calm && me.stands > 0.96); }
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
     const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.pinned > 0 && me.slayer?.fin?.slow && me.slayer.fin.step === 0 ? `${K('KeyE')}|tap! tap! throw him off` : me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? `${K('KeyF')}|kick, again and again, to break free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
   }
@@ -119,7 +121,7 @@ export class Hud {
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
     if (this.tell) {
-      const from = (f: Fighter) => (f.thrust ? points : moon(f.dir.x, -f.dir.y, 70, 0.56, 6)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      const from = (f: Fighter) => (f.thrust ? points : toothed(f.dir.x, -f.dir.y, 70, 0.6)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
       if (foe && busy(foe)) warn = from(foe);
       // Someone else about to strike: which way to turn the blade. Where he is, the points on the rim say.
       const o = me.threat; if (o && o !== foe && busy(o)) { if (!warn) warn = from(o); }
