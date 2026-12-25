@@ -12,8 +12,8 @@ const has = (s: Saga, ...f: string[]) => f.some((q) => s.flags.includes(q));
 export const NEED = 8;
 /** Things done with words that hold it up as well as a battle does; no more than two of them count. */
 const WISE = ['waited', 'yazdgerd', 'boran', 'sal:warned'];
-/** How many great days this house has won for it, and how many wise things it has done. */
-export const realm = (s: Saga): number => s.flags.filter((f) => f.startsWith('won:')).length + Math.min(2, WISE.filter((f) => has(s, f)).length);
+/** How many great days this house has won for it, how many wise things it has done, and how many parts of the story ended without a town lost. */
+export const realm = (s: Saga): number => s.flags.filter((f) => f.startsWith('won:')).length + Math.min(2, WISE.filter((f) => has(s, f)).length) + Math.min(2, s.flags.filter((f) => f.startsWith('whole:')).length);
 /** One more great day would do it. */
 export const near = (s: Saga): boolean => s.act === 3 && !LASTWAR[2].some((id) => has(s, 'won:' + id, 'lost:' + id)) && LASTWAR[1].some((id) => has(s, 'won:' + id, 'lost:' + id)) && (realm(s) >= NEED - 1 || LASTWAR.slice(0, 2).every((l) => l.some((id) => has(s, 'won:' + id))));
 /** Enough has been held: most of the great days of sixty years, or all three of the last war. */
