@@ -5,7 +5,7 @@ import {
   abs, attribute, cameraPosition, dot, float, instancedBufferAttribute, lights, max, min, mix, mx_noise_float, normalWorld, pmremTexture, positionGeometry, positionLocal, positionView, positionWorld, pow, reflectVector, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { above, behind, breathe, haze } from './air';
-import { furnish, Stones, wreckage, type KitMeta } from './dressing';
+import { type Air as Fall, lay, type Prop, furnish, Stones, wreckage, type KitMeta } from './dressing';
 import { toSun, lean, weathered, windward } from './weather';
 import { geometry, pack, shape, texture, type MeshInfo } from './assets';
 import { shadowed } from './finish';
@@ -98,6 +98,14 @@ export class Place {
     if (!this.order.length) this.order = this.burning.map((f) => ({ f, d: 0 })); for (const o of this.order) o.d = ((o.f[0] - p.x) ** 2 + (o.f[2] - p.z) ** 2) / o.f[3]; this.order.sort((a, b) => a.d - b.d);
     to.forEach((u, i) => { const o = this.order[i]; if (!o) { u.value.set(0, -50, 0, 0); return; } const [x, y, z, s] = o.f, q = x * 3.1 + z; u.value.set(x + 0.05 * Math.sin(t * 5.3 + q), y + s * 0.75, z, s * s * 5.5 * (1 + 0.16 * Math.sin(t * 11.3 + q) * Math.sin(t * 4.1 + q * 2) + 0.10 * Math.sin(t * 23.7 + q))); });
   }
+  private falls!: Fall; private extra: THREE.Group | null = null; private glows: THREE.PointLight[] = [];
+  /** What stands here for the length of one scene, and the fires that burn in it. */
+  async stand(list: Prop[] | null, fires: [number, number, number, number][] = [], g?: GroundMap) {
+    if (this.extra) { this.extra.removeFromParent(); this.extra.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); }); this.extra = null; this.glows = []; } if (!list || !g) return;
+    const G = (this.extra = new THREE.Group()); if (list.length) G.add(...await lay(list, this.falls, this.look.wide || this.id === 'garden' || this.id === 'yard' ? 205 : 120, g));
+    if (fires.length) { const f = this.flames(fires); f.removeFromParent(); G.add(f); for (const [x, y, z, s] of fires) { const l = new THREE.PointLight(0xffa04a, 9 * s, 7, 2); l.position.set(x, y + 0.75, z); l.userData.power = 9 * s; this.glows.push(l); G.add(l);
+      /* the ground round a fire is lit by it */ const m = new THREE.MeshBasicNodeMaterial(), r: any = (uv() as any).sub(0.5).length().mul(2); m.colorNode = vec3(1, 0.42, 0.12).mul(pow(r.oneMinus().max(0), 2.2)).mul(this.flick).mul(0.20); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending; const d = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2), m); d.position.set(x, 0.045, z); d.renderOrder = 2; G.add(d); } } this.group.add(G);
+  }
   /** The brightest lamp, where lamps light the place. */ get lamp() { return this.lamps[0] ?? null; }
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
 
@@ -112,7 +120,7 @@ export class Place {
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
     for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); if (name.startsWith('h_')) p.dolls.push(mesh); }
     if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); p.group.add(wreckage(M.fires)); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = [new Stones(Math.round(st[0] * 3.2), p.look.wide ? 34 : 28, st[1], st[2] ?? 0), new Stones(Math.round(st[0] * 0.16), p.look.wide ? 60 : 30, st[1], st[2] ?? 0, true)]; p.group.add(...p.stones.map((q) => q.mesh)); }
-    if (M.kit) { const L = p.look, d = L.dust; p.group.add(...await furnish(k, M.kit, { top: M.lm.top, fire: M.lm.fire, soft: L.soft, burn: L.burn, dim: p.dim, flick: p.flick, mid: p.mid, near: L.wide ? p.box * 0.8 : 11, far: L.wide ? p.box * 0.62 : L.lamps.length ? 6.5 : 9.6, dust: [d.r * 0.75, d.g * 0.75, d.b * 0.75], snow: !!L.ground.snow, town: id === 'town', turn: viewTurn }, ground)); }
+    { const L = p.look, d = L.dust; p.falls = { top: M.lm.top, fire: M.lm.fire, soft: L.soft, burn: L.burn, dim: p.dim, flick: p.flick, mid: p.mid, near: L.wide ? p.box * 0.8 : 11, far: L.wide ? p.box * 0.62 : L.lamps.length ? 6.5 : 9.6, dust: [d.r * 0.75, d.g * 0.75, d.b * 0.75], snow: !!L.ground.snow, town: id === 'town', turn: viewTurn }; if (M.kit) p.group.add(...await furnish(k, M.kit, p.falls, ground)); }
     p.setQuality(q); return p;
   }
 
@@ -303,7 +311,7 @@ export class Place {
   setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); for (const s of this.stones) s.share({ high: 1, medium: 0.7, low: 0.4 }[q]); }
   setShade(q: Quality) { const n = q === 'low' ? 768 : q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }
   update(t: number, dt: number, cam: THREE.Camera, motes: Motes) {
-    const f = 1 + 0.13 * Math.sin(t * 11.3) * Math.sin(t * 4.1) + 0.09 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 2.3); this.flick.value = f; for (const l of this.lamps) l.intensity = l.userData.power * f; const e = cam.matrixWorld.elements; this.right.value.set(e[0], 0, e[2]).normalize();
+    const f = 1 + 0.13 * Math.sin(t * 11.3) * Math.sin(t * 4.1) + 0.09 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 2.3); this.flick.value = f; for (const l of this.glows) l.intensity = l.userData.power * f; for (const l of this.lamps) l.intensity = l.userData.power * f; const e = cam.matrixWorld.elements; this.right.value.set(e[0], 0, e[2]).normalize();
     // Dust hanging in the light.
     if (dt > 0 && (this.wait -= dt) < 0 && this.look.air > 0) { this.wait = 0.16 / this.look.air; const a = Math.random() * 6.28, r = 1 + Math.random() * 6; motes.emit({ x: cam.position.x * 0.4 + Math.sin(a) * r, y: 0.3 + Math.random() * 2.6, z: cam.position.z * 0.4 + Math.cos(a) * r }, { x: 0.05, y: 0.02, z: 0.03 }, this.look.dust, 0.5 + Math.random() * 0.9, 0.05, 5 + Math.random() * 4, 0.02 * this.look.air, 0.1, 0); }
   }

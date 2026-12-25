@@ -1,0 +1,2 @@
+import * as G from '/home/user/Sasan/src/game/saga'; import { march } from '/home/user/Sasan/src/game/front'; import { writeFileSync } from 'node:fs';
+const s = G.newSaga(7); s.oath = 'king'; s.act = 3; s.stage = 'act'; G.setOut(s); for (let i = 0; i < 5; i++) march(s); s.men.spearman = 12; s.lessons = ['sword_lie', 'hand_heel', 'sword_slide']; G.ride(s, s.front!.armies[0].id); console.log(G.sceneOf(s).title, G.sceneOf(s).place); writeFileSync('/tmp/claude-0/s/507616518355/scratchpad/field.json', G.save(s));

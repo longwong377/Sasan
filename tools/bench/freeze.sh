@@ -1,5 +1,5 @@
 # Copies the working tree to the frozen server, touching only what changed: wiping public/ makes vite lose its files.
-S=/tmp/claude-0/s/507616518355/scratchpad; cd /home/user/Sasan; for d in src public tools test docs; do $S/venv/bin/python - $d $S/frozen/$d <<'PY'
+: "${S:?set S to your scratch folder}"; cd /home/user/Sasan; for d in src public tools test docs; do $S/venv/bin/python - $d $S/frozen/$d <<'PY'
 import sys,os,shutil,filecmp
 a,b=sys.argv[1:]; seen=set()
 for r,_,fs in os.walk(a):

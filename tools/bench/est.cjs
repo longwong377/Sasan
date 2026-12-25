@@ -1,0 +1,7 @@
+const { chromium } = require('playwright'); (async () => { const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio'] });
+ const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', e => console.log('ERR', e.message));
+ await p.addInitScript(() => { localStorage.setItem('sasan:picture', 'low'); localStorage.setItem('sasan:house', JSON.stringify({ runs: 2, crowns: 1, best: 4, score: 1, gone: [], tally: {}, deeds: ['first'], land: { burzen: { barn: 9, built: ['well', 'mill', 'paddock', 'rack', 'path'] } } })); });
+ await p.goto('http://localhost:5199/', { timeout: 100000 }); await p.waitForFunction(() => { const r = document.getElementById('road'); return r && !r.disabled; }, null, { timeout: 160000 });
+ await p.evaluate(() => window.duel.book.found()); await p.waitForTimeout(1500); const v = p.locator('.valley'); await v.scrollIntoViewIfNeeded(); await p.evaluate(() => document.querySelector('.valley').scrollIntoView()); await p.screenshot({ path: process.env.S + '/est1.jpg', type: 'jpeg', timeout: 90000 });
+ await p.locator('.valley .card:not([disabled])').first().click(); await p.waitForTimeout(800); console.log(await p.locator('.valley summary').textContent(), JSON.parse(await p.evaluate(() => localStorage.getItem('sasan:house'))).land.burzen);
+ await b.close(); })();

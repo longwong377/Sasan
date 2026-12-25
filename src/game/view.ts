@@ -22,6 +22,7 @@ import { loadHorses, Steed } from './steed';
 import { Blaze } from './blaze';
 import { loadTuskers, Tusker } from './tusker';
 import { Elephant } from '../sim/elephant';
+import type { Prop } from './dressing';
 import { settled, nextTurn, setShare, sweep } from './assets';
 import { OPEN, Place, type PlaceId, type Sky } from './place';
 
@@ -87,7 +88,8 @@ export class View {
 
   private sky: Sky | undefined;
   /** Go somewhere. Lights, air and reflections all come from the place. */
-  async enter(id: PlaceId, sky?: Sky, away = false) {
+  async enter(id: PlaceId, sky?: Sky, away = false, props?: { list: Prop[]; fires?: [number, number, number, number][] }) { if (this.place) await this.place.stand(null); await this.go(id, sky, away); if (props) await this.place!.stand(props.list, props.fires, this.ground); }
+  private async go(id: PlaceId, sky?: Sky, away = false) {
     this.camera.far = id === 'strait' ? 640 : 260; this.camera.updateProjectionMatrix();
     nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); next.setShade(this.level('shade')); next.weather(sky); this.weather.set(id, sky); await settled(); next.capital(!away);
     if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = next.back ? null : heavens; breathe(next); (this.scene as unknown as { fogNode: unknown }).fogNode = haze; this.setBright(this.bright);

@@ -78,6 +78,16 @@ function stack(name: string, srgb: boolean) {
 }
 export interface Air { top: number; fire: number; soft: number; burn: number; dim: any; flick: any; /** Where the live shadows stop, from the middle. */ mid: any; near: number; far: number; dust: [number, number, number]; snow: boolean; town: boolean; turn: any }
 
+/** A thing stood on the ground for one scene: what, where, turned how far, how big, coloured how. */
+export type Prop = [name: string, x: number, z: number, yaw?: number, size?: number, tint?: [number, number, number], y?: number];
+/** The same things, put down by hand. Nobody has worked out the light for them beforehand, so they take what falls on open ground there. */
+export async function lay(list: Prop[], air: Air, open: number, ground: GroundMap): Promise<THREE.Mesh[]> {
+  const K = await pack('p_kit'), names = [...new Set(list.map((p) => p[0]))], at = new Float32Array(list.length * 16); let n = 0;
+  list.forEach(([name, x, z, yaw = 0, k = 1, tint = [1, 1, 1], y = 0], i) => { const c = Math.cos(yaw) * k, s = Math.sin(yaw) * k; at.set([names.indexOf(name), x, y, z, c, 0, -s, 0, k, 0, s, 0, c, ...tint], i * 16); n += (K.meta.models[name] as KitMesh).count; });
+  const lit = new Uint8Array(n * 5); for (let i = 0; i < lit.length; i += 5) { lit[i] = lit[i + 1] = lit[i + 2] = open; lit[i + 3] = 0; lit[i + 4] = 200; } const refs = { at, lit } as Record<string, unknown>;
+  return furnish({ meta: {}, get: (r: unknown) => refs[r as string] } as unknown as Pack, { names, at: 'at' as unknown as Ref, lit: 'lit' as unknown as Ref } as KitMeta, air, ground);
+}
+
 /** Everything people have left about a place, joined into a few meshes, and the paths and litter on its ground. */
 export async function furnish(k: Pack, meta: KitMeta, air: Air, ground: GroundMap): Promise<THREE.Mesh[]> {
   const out: THREE.Mesh[] = [], [kc, kn, lc, ln, K] = await Promise.all([stack('o_kit_c', true), stack('o_kit_n', false), meta.marks ? stack('o_lay_c', true) : null, meta.marks ? stack('o_lay_n', false) : null, meta.names?.length ? pack('p_kit') : null]);

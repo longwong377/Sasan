@@ -1,0 +1,8 @@
+const { chromium } = require('playwright'); (async () => { const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio'] });
+ const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', e => console.log('ERR', e.message));
+ await p.addInitScript(() => localStorage.setItem('sasan:picture', 'low'));
+ const up = () => p.waitForFunction(() => { const r = document.getElementById('road'); return r && !r.disabled; }, null, { timeout: 160000 });
+ await p.goto('http://localhost:5199/', { timeout: 100000 }); await up();
+ await p.evaluate(async () => { const G = await import('/src/game/saga.ts'), F = await import('/src/game/front.ts'); const s = G.newSaga(7); s.oath = 'king'; s.act = 3; s.stage = 'act'; G.setOut(s); G.go(s, G.open(s)[0]); s.stage = 'map'; s.scene = null; for (let i = 0; i < 7; i++) F.march(s); s.men.spearman = 12; s.silver = 90; s.lessons = ['sword_lie', 'hand_heel']; localStorage.setItem('sasan:saga', G.save(s)); localStorage.setItem('sasan:begun', '1'); localStorage.setItem('sasan:slot', '0'); });
+ await p.goto('http://localhost:5199/'); await up(); await p.waitForTimeout(800); await p.evaluate(() => document.getElementById('road').click()); await p.waitForTimeout(3500); await p.screenshot({ path: process.env.S + '/ctry1.jpg', type: 'jpeg', timeout: 90000 });
+ await p.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Ride against him').click()); await p.waitForTimeout(1500); await p.screenshot({ path: process.env.S + '/ctry2.jpg', type: 'jpeg', timeout: 90000 }); await b.close(); })();
