@@ -15,12 +15,12 @@ describe('the market says what would change', () => {
   it('every piece of armour stops more where it lies, and weighs something', () => {
     for (const p of Object.keys(ARMOUR_NAMES)) {
       const s = newSaga(3, 'burzen'); s.hero.harness = s.hero.harness.filter((q) => q !== p); const [cut, stab, kg] = changes(s, good('armour', p));
-      console.log(p, cut, stab, kg); expect(Number(cut.next), p).toBeGreaterThan(Number(cut.now)); expect(Number(stab.next), p).toBeGreaterThan(Number(stab.now)); expect(cut.up).toBe(1); expect(kg.up).toBe(-1); expect(parseFloat(kg.next)).toBeGreaterThan(parseFloat(kg.now));
+      expect(Number(cut.next), p).toBeGreaterThan(Number(cut.now)); expect(Number(stab.next), p).toBeGreaterThan(Number(stab.now)); expect(cut.up).toBe(1); expect(kg.up).toBe(-1); expect(parseFloat(kg.next)).toBeGreaterThan(parseFloat(kg.now));
     }
   });
   it('weapons and shields are set against the one in hand', () => {
     const s = newSaga(3, 'burzen'); s.hero.weapon = 'sasanian-sword'; s.hero.shield = null;
-    for (const w of Object.keys(WEAPON_NAMES)) { const L = changes(s, good(w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', w)); console.log(w, L.map((c) => `${c.what} ${c.now} > ${c.next} ${c.up}`).join('; ')); expect(L.length, w).toBeGreaterThan(0); for (const c of L) expect(`${c.now}${c.next}`).not.toMatch(/NaN|undefined/); }
+    for (const w of Object.keys(WEAPON_NAMES)) { const L = changes(s, good(w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', w)); expect(L.length, w).toBeGreaterThan(0); for (const c of L) expect(`${c.now}${c.next}`).not.toMatch(/NaN|undefined/); }
     expect(changes(s, good('weapon', 'mace')).find((c) => c.what === 'Can thrust')).toMatchObject({ now: 'yes', next: 'no', up: -1 }); expect(changes(s, good('shield', 'shield'))[0].now).toBe('none');
     expect(changes(s, good('linen', undefined, 2))[0].next).toBe(String(Number(changes(s, good('linen', undefined, 2))[0].now) + 2));
   });
