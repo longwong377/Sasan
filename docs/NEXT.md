@@ -10,7 +10,7 @@ Written so that the work can be picked up from this repository alone.
 - Surfaces travel in four bundles (`vite.config.ts`, `assets.ts`), because one file may not pass 32 MB on the page's host.
 
 ## Next, in order
-1. Work saved in `docs/wip/` (see its README): interface, sound, combat, motion.
+1. Work saved in `docs/wip/` (see its README): combat and motion. Neither has been reviewed.
 2. Eleven places have layouts written in `tools/forge/dress.py` but are not baked: mill, bridge, vault, garden, temple, plain, valley, desert, shore, strait, passage. Bake with `build_place.py NAME` from `tools/forge`, then look at each in the game. Look at the garden's trees first: the leaves changed everywhere.
 3. Look closely at a shaved and a bearded man, cut-off heads and hands, helmets, and hair far away: not yet seen in the game since the new heads.
 4. Shoot the eleven judging scenes again and run the judges (round 7). Scenes: captain:5, shushtar:8, burning:5, dara:6:swordsman:storm, steppe:5:swordsman:mist, gate:5:swordsman:clear, whitehun:5, horsemen:7:swordsman:clear, lowerfield:11, night:4, end_stand:5.
