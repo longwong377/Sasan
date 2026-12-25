@@ -8,7 +8,7 @@ import { FULL, Vitals } from './vitals';
 import type { Horse } from './horse';
 import { type At, type Lesson, LESSONS, type Moment, schoolOf, type State, suits } from './schools';
 
-export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer'; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[]; /** What becomes of him once he has been hurt in earnest. */ turn?: { manner: NonNullable<Style['manner']>; arts: Art[]; say: string; /** Throws the shield away. */ shed?: boolean; /** Takes the other weapon. */ draw?: boolean } }
+export interface Style { /** How he likes to fight. */ manner?: 'rash' | 'wall' | 'reach' | 'crusher' | 'dancer' | 'fencer' | /** Wants to get his hands on you. */ 'wrestler'; /** Has fought beside one other man all his life: they strike together, and one of them alone is not himself. */ pair?: boolean; /** Moves he is known for, the later ones kept for when he is hurt. */ arts?: Art[]; /** What becomes of him once he has been hurt in earnest. */ turn?: { manner: NonNullable<Style['manner']>; arts: Art[]; say: string; /** Throws the shield away. */ shed?: boolean; /** Takes the other weapon. */ draw?: boolean } }
 /** How a man stands when nothing is happening: hips lowered by `sink`, the front foot `step` ahead and the back foot `back` behind, turned side-on by `side`, and where he keeps his weapon. */
 interface Stance { sink: number; step: number; back: number; side: number; lean: number; bob: number; hand: [number, number, number]; blade: [number, number, number] }
 const STANCES: Record<string, Stance> = {

@@ -31,7 +31,7 @@ Do not write a number of hours anywhere until people have played it. Systems fir
 3. **A war map.** *Built, first form. Generals do not yet react to you.* Provinces, supply, armies that march and generals who react; battles made from ground, weather, aim and forces.
 4. **Three true house stories**, each with its own first part and ending.
 5. **Rivals who persist** *(built)*: they carry the wound you gave them, rise, lead armies, marry in.
-6. **New behaviours and aims**: pike block, two-man team, war dogs, net-man, wrestler, a commander who rallies; storming, escort, night raid, crossing, retreat.
+6. **New behaviours and aims**: *aims built (burn, take, free, escort, retreat; ten written battles in `orders.ts`), and a commander who sends, spends and rallies.* Still wanted: pike block, two-man team, war dogs, net-man, wrestler, storming, crossing.
 7. **Dreams that change moves** and combine, and oaths that stack.
 8. Tournaments, weekly fixed campaigns, shared seeds. 9. Versus duels, last.
 From the jury also: staged moments in the round and not on the page; heirs who are people, daughters among them; more and better painted plates; each speaker his own voice; historians and a Muslim reader before release; Persian and Arabic.

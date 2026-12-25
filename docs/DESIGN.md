@@ -40,7 +40,9 @@ Crouch, jump, lean, run, dodge, kick, shove, grab, throw a man, throw a weapon, 
 - A horse is a body with legs, weight and wounds. The rider sits on it; both can be hurt, and either can fall.
 - A battle is lines of men who hold, push, tire, lose heart and run. The few nearest you are full physical fighters; a man changes from one to the other without being seen to.
 - You can order your own men: hold, forward, charge, follow me.
-- Every battle has its own aim: break them, hold a place, reach a place, kill the captain, stop the beast.
+- Every battle has its own aim: break them, hold a place, reach a place, kill the captain, stop the beast, take their standards, burn their stores, cut prisoners loose, bring a cart through, or bring your own men back (`aims.ts`, `aimwords.ts`).
+- Somebody commands the other side (`general.ts`): he sends men to stop what you are doing, spends his reserve when his line shakes, and steadies it while he stands.
+- Some meetings are walked through instead of read (`staged.ts`): you go up to somebody and answer him.
 
 ## Places
 

@@ -115,7 +115,7 @@ export class Swordsman implements Mind {
   private settle(me: Fighter) {
     this.ready = true; const again = !!this.plain; this.plain ??= { ...this.skill }; const s = this.skill, w = me.weapon?.def, m = this.manner = me.style.manner ?? (me.shield ? 'wall' : w && w.length > 1.2 ? 'reach' : w && !w.sharp ? 'crusher' : s.punish < 0.3 ? 'rash' : 'fencer');
     if (again) Object.assign(s, this.plain); if (me.auto && !again) { me.gifts.quick *= s.quick; me.might *= s.hand; }
-    const by: Partial<Record<typeof m, Partial<Skill>>> = { rash: { tempo: s.tempo * 0.5, read: s.read * 0.75, combo: s.combo + 0.3, feint: 0 }, wall: { tempo: s.tempo * 1.7, riposte: Math.min(1, s.riposte + 0.15), kick: s.kick + 0.3, slip: s.slip * 0.3 }, reach: { tempo: s.tempo * 0.9, grab: 0, kick: s.kick * 0.5 }, crusher: { kick: s.kick + 0.35, tempo: s.tempo * 1.4, feint: s.feint * 0.6, combo: s.combo * 0.6 }, dancer: { slip: s.slip + 0.3, tempo: s.tempo * 0.8, combo: s.combo + 0.25, grab: 0 } };
+    const by: Partial<Record<typeof m, Partial<Skill>>> = { rash: { tempo: s.tempo * 0.5, read: s.read * 0.75, combo: s.combo + 0.3, feint: 0 }, wall: { tempo: s.tempo * 1.7, riposte: Math.min(1, s.riposte + 0.15), kick: s.kick + 0.3, slip: s.slip * 0.3 }, reach: { tempo: s.tempo * 0.9, grab: 0, kick: s.kick * 0.5 }, crusher: { kick: s.kick + 0.35, tempo: s.tempo * 1.4, feint: s.feint * 0.6, combo: s.combo * 0.6 }, dancer: { slip: s.slip + 0.3, tempo: s.tempo * 0.8, combo: s.combo + 0.25, grab: 0 }, wrestler: { grab: 0.85, kick: s.kick + 0.2, tempo: s.tempo * 1.6, feint: 0, slip: s.slip + 0.12, finish: Math.min(1, s.finish + 0.2) } };
     Object.assign(s, by[m] ?? {}); this.artT = again ? 0.4 : 1.6 + this.rng() * 1.8;
   }
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
@@ -155,7 +155,7 @@ export class Swordsman implements Mind {
     // Where is he weakest? Looked at again whenever his armour changes.
     const state = `${foe.id}:${foe.armour.gone.size}`; if (state !== this.marked) { this.marked = state; this.marks = openings(foe, me.weapon.def.sharp); } this.fond = me.weapon.def.thrusty ?? 0; this.boards = foe.shield ? foe.side : 0;
     // Several against one take turns: the rest spread out and wait.
-    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), going = mates.some((o) => o.phase === 'windup' || o.phase === 'release'); if (going) this.after = this.t + 1.3 * (1 - s.punish); /* A friend going down gives the rest something to think about. */ if (mates.length < this.friends) this.after = Math.max(this.after, this.t + 3.4 * (1 - s.punish)); this.friends = mates.length; const busy = going || this.t < this.after;
+    const mates = all.filter((o) => o !== me && o.team === me.team && o.able && o.foe === foe), going = mates.some((o) => o.phase === 'windup' || o.phase === 'release'); if (going) this.after = this.t + 1.3 * (1 - s.punish); /* A friend going down gives the rest something to think about. */ if (mates.length < this.friends) this.after = Math.max(this.after, this.t + 3.4 * (1 - s.punish)); /* Two who belong together do not take turns: when one lifts his arm the other is already coming, and the one who is left forgets everything he was taught. */ if (me.style.pair && this.friends > mates.length && me.style.turn && !me.turned && me.phase === 'ready') { me.change(); this.ready = false; this.plan = null; } if (me.style.pair && going) { this.after = 0; if (this.turn < this.t && me.phase === 'ready' && !this.plan && this.rng() < dt * 9 * s.punish) { this.turn = this.t + 0.9; this.cool = Math.min(this.cool, 0); } } this.friends = mates.length; const busy = (going && !me.style.pair) || this.t < this.after;
     // One comes forward while the others circle out of reach; every few seconds the front man changes.
     const line = [me, ...mates].sort((a, b) => a.id - b.id), mine = line[Math.floor(this.t / 4.2) % line.length] === me;
     // A man busy with somebody else, or with his back to you, is worth stepping out of turn for. One at a time, though.
@@ -280,11 +280,12 @@ export class Swordsman implements Mind {
       if (this.rng() < 0.55) this.circle = -this.circle;
       this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0);
     }
-    const target = this.plan ? reach - 0.06 : waits ? reach + 1.3 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
+    const hug = this.manner === 'wrestler' && !this.plan && !waits && !foe.mount && me.stamina > 0.3 && this.kickCd <= 0.5; const target = hug ? 1.05 : this.plan ? reach - 0.06 : waits ? reach + 1.3 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
     i.moveZ = Math.max(-1, Math.min(1, err * 3.2));
     i.moveX = this.plan ? this.circle * 0.25 : this.circle * 0.75;
-    if (!this.plan && d < reach - 0.05) { i.moveZ = -1; i.moveX *= 0.5; } // too close to see a blow coming: give ground
+    if (hug && see.phase !== 'recover' && d < foeReach + 0.6 && d > 1.2) { i.guard = true; i.guardX = 0; i.guardY = 0; }
+    if (!this.plan && !hug && d < reach - 0.05) { i.moveZ = -1; i.moveX *= 0.5; } // too close to see a blow coming: give ground
     if (mates.length && !this.plan) {
       // Work round to the side away from friends.
       let push = 0; for (const o of mates) { const a = wrap(Math.atan2(me.pos.x - foe.pos.x, me.pos.z - foe.pos.z) - Math.atan2(o.pos.x - foe.pos.x, o.pos.z - foe.pos.z)); push += Math.sign(a || 1) * Math.max(0, 1.8 - Math.abs(a)); }
@@ -293,7 +294,7 @@ export class Swordsman implements Mind {
     i.run = d > 4;
 
     if (!this.plan && this.kickCd <= 0 && d < 1.34 && me.stamina > 0.2) {
-      this.kickCd = 1.6;
+      this.kickCd = this.manner === 'wrestler' ? 0.8 : 1.6;
       if (this.rng() < s.grab * (see.guard ? 1.5 : 0.6)) { i.grab = true; return i; }
       if (this.rng() < s.kick * (see.guard ? 1.6 : 0.8) * (foe.shield ? 1.4 : 1)) { if (d < 1.2) i.shove = true; else i.kick = true; return i; }
     }

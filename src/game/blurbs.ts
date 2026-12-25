@@ -13,7 +13,7 @@ export function atHome(s: Saga): string {
   const news = [
     has(s, 'dog', 'doghome') && 'The yellow dog with the four eyes meets you a mile out. He looks at each of you in turn, and seems satisfied, and runs ahead to tell them.',
     has(s, 'ni:room') && 'Half of the beds are empty. They have gone up into the hills with the old man, and left the doors on the latch.', has(s, 'holyfire') && 'There is a new hearth in the hall. The fire in it was lit from a very old one, and people lower their voices when they pass it without knowing that they do.',
-    has(s, 'aza:child') && 'A boy with a remarkable nose takes your horse. He knows its name, and its mother’s name.', has(s, 'den:school') && 'There are eleven girls on the wall by the lower field, and every one of them has a stone in her hand. They let you pass.',
+    has(s, 'aza:child') && 'A boy with a remarkable nose takes your horse. He knows its name, and its mother’s name.', has(s, 'den:school') && 'There are nine girls on the wall by the lower field, and every one of them has a stone in her hand. They let you pass.',
     has(s, 'sha:home') && '“In,” says Shahrak from his chair by the gate, and writes it down, and then, after some thought, adds the time.', has(s, 'carpet') && 'They have hung the strip of carpet on the north wall, where nobody can walk on it. In the evening the silver catches the lamp.',
     last && last.act === s.act && `${last.name}’s boots are still by the door. Nobody has said anything about them. Nobody has moved them.`,
   ].filter(Boolean) as string[];
