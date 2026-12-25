@@ -186,7 +186,7 @@ body.arriving::before,body.arriving::after{height:11vh}#hud{transition:opacity .
 :root{--lesson:max(18rem,min(35rem,100vw - 2*var(--edge) - 40rem))}#lesson:not(.coach){width:var(--lesson);bottom:max(7%,3.6rem)}#caps{bottom:10.6rem}
 /* The box of the lessons grows with its words, so nothing is set above it: the prompt goes below, the sounds in words to the right, and the lines at the left end before it begins. */
 #lesson:not(.coach,[hidden])~#prompt{bottom:.6rem}#hud:has(#lesson:not(.coach,[hidden])) #caps{left:auto;right:calc(1.6rem + var(--edge));translate:none;justify-items:end}#hud:has(#lesson:not(.coach,[hidden])) #log{width:min(23rem,50vw - var(--edge) - var(--lesson)/2 - 2.2rem)}
-#mine.well{opacity:0}#orders.still:not(.wheel) span:not(.on){display:none}
+#mine.well{opacity:0}#orders{transition:opacity .8s}#orders.still:not(.wheel){opacity:0}
 /* The buttons of a gamepad, drawn. */
 .btn{height:1.5em;width:auto;vertical-align:-.38em;font-family:var(--body)}#prompt b.sign{display:inline-block;padding:.12rem .45rem}#padbinds .key b{display:flex;align-items:center;gap:.5rem;flex-direction:row-reverse;white-space:nowrap}#padbinds .sign{display:contents}#padkeys dt{white-space:nowrap}#padkeys{grid-template-columns:auto minmax(0,1fr)}
 /* What a thing would change: now, then. The arrow points up for better and down for worse. */

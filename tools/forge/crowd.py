@@ -84,7 +84,7 @@ def make(k, bones, tris):
     ps = [dict(piece('man', 'body'), id='man', name='man', o=None, tint=k['skin'])] + [dict(piece('g_' + q['id']), id=q['id'], name='g_' + q['id'], o=q.get('look'), tint=q.get('tint', 0xffffff)) for q in k['pieces']]
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50  # as far as the coat above reaches; past it the sleeve lies free
     for p in ps:  # what is worn underneath draws in
-        t = .028 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and any(q['id'] in ('mail', 'quilted') for q in ps) else 0
+        t = .040 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and any(q['id'] in ('mail', 'quilted') for q in ps) else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)
     ids = [p['id'] for p in ps]; share = [SHARE.get(i.split('_')[0] if i.startswith('helm') else i, .05) for i in ids]; tot = sum(share); V, F, N, C, X, J, W, UV, K = [], [], [], [], [], [], [], [], []; at = 0
     fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values()); few = bones.index('jaw'); remap[few:] = bones.index('head')  # faces stay still in a crowd; the bones after the last of the body are the two hands' weapons
@@ -188,8 +188,10 @@ def rich(k, bones, bind, close):
         i = 'smock' if q['id'] == 'tunic' and bare_ else q['id']; ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50
     for p in ps:
-        t = .028 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
+        t = .040 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)
+        if p['id'] in ('smock', 'tunic', 'mail', 'quilted', 'longcoat', 'hem'):   # a skirt in the ranks is not simulated: it stands off a little, so that a bent knee stays under it
+            lowly = np.clip((.98 - p['v'][:, 1:2]) / .28, 0, 1) * np.clip((.30 - np.abs(p['v'][:, :1])) / .05, 0, 1); p['v'] = p['v'] + p['n'] * np.array([1, 0, 1.]) * .036 * lowly
         if p['id'] == 'boots': p['v'] = p['v'] - p['n'] * .017 * np.clip((p['v'][:, 1:2] - .335) / .05, 0, 1)
     fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values()); few = bones.index('jaw'); remap[few:] = bones.index('head')
     A = [[] for _ in range(8)]; parts = []; at = 0
