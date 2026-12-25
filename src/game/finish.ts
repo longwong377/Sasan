@@ -189,7 +189,7 @@ export class Finish {
     });
 
     // --- how fast the fastest thing in each patch of the screen moves
-    const moved = (u: any): any => { const v: any = S(T.vel, u).xy, cam: any = this.drift(u, depth(u)); return mix(v.sub(cam).add(cam.mul(0.35)), cam.mul(0.35), step(0.99999, depth(u))); };
+    const moved = (u: any): any => { const v: any = S(T.vel, u).xy, cam: any = this.drift(u, depth(u)); return mix(v.sub(cam).add(cam.mul(0.14)), cam.mul(0.14), step(0.99999, depth(u))); };
     M.tiles = paint('tiles', () => { const u: any = uv(), px = vec2(1).div(this.size.div(24)), m: any = vec2(0).toVar(), b: any = float(0).toVar(); for (let x = -2; x < 3; x++) for (let y = -2; y < 3; y++) { const v = moved(clamp(u.add(vec2(x, y).add(grain().sub(0.5)).mul(0.3).mul(px)), vec2(0.001), vec2(0.999))).toVar(), l = dot(v, v); If(l.greaterThan(b), () => { b.assign(l); m.assign(v); }); } return vec4(m, 0, 1); });
 
     // --- glow: light spilling inside the lens
@@ -214,7 +214,7 @@ export class Finish {
       if (blur) {
         const tile: any = S(T.tiles, u.add(vec2(ig, ig.mul(5.3).fract()).sub(0.5).mul(vec2(20).div(this.size)))).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l: any = (length(tile.mul(this.out)) as any).toVar(), cap = this.out.x.mul(0.035); tile.mulAssign(min(cap.div(l.max(0.001)), 1));
         If(l.greaterThan(1.2), () => {
-          const z0 = this.z(depth(u)).toVar(), cam = this.drift(u, depth(u)).mul(0.65).toVar(), own = (v: any): any => (length(v.sub(cam).mul(vec2(0.5, 0.5)).mul(this.shutter).mul(this.out)) as any), v0 = own(S(T.vel, u).xy).toVar(), L = min(l, cap), sum: any = c.toVar(), W: any = float(1).toVar();
+          const z0 = this.z(depth(u)).toVar(), cam = this.drift(u, depth(u)).mul(0.86).toVar(), own = (v: any): any => (length(v.sub(cam).mul(vec2(0.5, 0.5)).mul(this.shutter).mul(this.out)) as any), v0 = own(S(T.vel, u).xy).toVar(), L = min(l, cap), sum: any = c.toVar(), W: any = float(1).toVar();
           for (let k = 0; k < 13; k++) { const t = ig.add(k).div(13).sub(0.5), q = u.add(tile.mul(t)), z1 = this.z(depth(q)).toVar(), v1 = own(S(T.vel, q).xy), dist = abs(t).mul(L), front = clamp(z1.sub(z0).mul(8).add(0.5), 0, 1), wt = front.mul(smoothstep(dist.mul(0.7).sub(1), dist.add(1), v1)).add(front.oneMinus().mul(smoothstep(dist.mul(0.7).sub(1), dist.add(1), v0))).toVar(); sum.addAssign(S(T.now, q).rgb.min(vec3(12)).mul(wt)); W.addAssign(wt); }
           c.assign(sum.div(W));
         });

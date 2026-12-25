@@ -7,6 +7,7 @@ import { hero } from './materials';
 import { Eye } from './camera';
 import { planFor, reportOf, single, seasoned } from './campaign';
 import { deed, DEEDS, reckon, type Deed, type Tally } from './deeds';
+import { Photo } from './photo';
 import { Hud, row } from './hud';
 import { Input } from './input';
 import { dressed, family, portrait } from './likeness';
@@ -237,7 +238,7 @@ function herald(n: number) {
 function passed() { const n = old, won = !!match?.won; stop(); if (n === 1 && won) { herald(2); return; } old = 0; store.set('begun', '1'); fate = won ? 'Your father killed the tarkhan before Herat, and died of it eleven days later. He had not yet paid for the horses.' : `Your father was carried off the field before Herat, in the year 588${n === 2 ? ', after the second man' : ''}, and died of it eleven days later. He had not yet paid for the horses.`; $('menu').hidden = true; book.found(fate); }
 function labels(result = false) {
   const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : aside ? 'Back to the book' : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; const hush = paused || aside; $('menu').classList.toggle('over', aside); $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
-  $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : lining ? 'Turn your back on him, and end the line' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toLine', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
+  $('snap').hidden = !paused; $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : lining ? 'Turn your back on him, and end the line' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toLine', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
 }
 const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
 $('road').addEventListener('click', () => { sound.start(); if (aside) { reopen(); return; } if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
@@ -251,8 +252,13 @@ function advise() { const m = match!; m.me.gifts.luck = Math.max(m.me.gifts.luck
 /** The lesson's last page: one hungry levy, gently. */
 const first = (): Plan => ({ mode: 'fight', place: 'yard', gap: 4.4, opening: 'A levy at the gate', men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword', gifts: { skin: 1.2, clot: 1.3 } }, { name: 'the levy', kit: 'levy', weapon: 'spathion', bot: 'novice', might: 0.9 }] });
 addEventListener('blur', () => { if (playing) input.onPause(); }); addEventListener('gamepaddisconnected', () => { if (playing && input.pad.live) { input.onPause(); note('The gamepad has gone quiet.', 5000); } });
+/** Time stands still and the camera goes free. From the pause it goes back to the pause; from a fight, to the fight. */
+let snapping = false; const photo = new Photo(canvas, view.camera, $('lens'), input.pad, () => { if (snapping) { snapping = false; input.capture(); resume(); } else openMenu(false); }, (t) => note(t, 2600));
+function picture(live: boolean) { if (!match || match.demo || match.plan.still || photo.on || (!playing && !paused)) return; snapping = live; stop(); paused = true; $('menu').hidden = true; photo.open(match.me.rig.parts.chest!.p); }
+$('snap').addEventListener('click', () => picture(false));
 input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
+  if (photo.on) return; if (k === 'KeyP' && playing) { picture(true); return; }
   if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); else reopen(); } return; } const m = match;
   if (coach && !coach.over && (k === 'Backspace' || (input.pad.live && k.startsWith('Digit')))) { coach.skip(); return; }
   if (lesson && !lesson.over) { if (k === 'Backspace' || (input.pad.live && k.startsWith('Digit'))) { lesson.skip(); return; } }
@@ -319,13 +325,13 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; score(dt); input.poll(); if (!playing) { const open = book.open ? $('book') : $('menu').hidden ? null : document.querySelector<HTMLElement>(`#menu section[data-page=${page}]`); if (open) input.pad.menu(open, () => (book.open ? undefined : page !== 'title' ? turn('title') : paused ? resume() : reopen()), now); }
   if (!match || busy || ((book.open || aside) && !(standing && match.plan.still))) { sound.hush(); return; } const m = match; time += dt;
   if (paused) m.still(); else m.frame(dt); if (m.over && playing) jot(); if (playing && lesson) lesson.frame(dt); if (playing && !paused && coach) coach.frame(dt); if (playing && !paused && tips && (!coach || coach.over)) tips.frame(dt);
-  if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
-  if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.world, m.scene[0], time, dt, m.scene[1]); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); if (m.hold) { eye.descend(dt); const i = m.me.intent; if (!eye.arriving || Math.abs(i.moveX) + Math.abs(i.moveZ) > 0.3 || i.attack || i.guard || i.dodge || m.over) landed(); } hud.update(m.world, input, view.camera, false, dt); }
-  if (m.over && !m.demo) hud.update(m.world, input, view.camera, true, dt);
+  if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled && !photo.on) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
+  if (photo.on) photo.frame(dt); else if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.world, m.scene[0], time, dt, m.scene[1]); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); if (m.hold) { eye.descend(dt); const i = m.me.intent; if (!eye.arriving || Math.abs(i.moveX) + Math.abs(i.moveZ) > 0.3 || i.attack || i.guard || i.dodge || m.over) landed(); } hud.update(m.world, input, view.camera, false, dt); }
+  if (m.over && !m.demo && !photo.on) hud.update(m.world, input, view.camera, true, dt);
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
   view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood
-  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } view.adapt(dt * 1000, opt.cap ? 1000 / opt.cap : 0); shown(m); view.render(); // in this order: changing resolution wipes the picture, so draw after it
+  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } if (!photo.on) view.adapt(dt * 1000, opt.cap ? 1000 / opt.cap : 0); shown(m); view.render(); photo.drawn(); // in this order: changing resolution wipes the picture, so draw after it
 }
 
 const CREDITS: [string, string][] = [
@@ -348,7 +354,7 @@ async function boot() {
   try {
     await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); road.focus({ preventScroll: true });
     // Small window into the running game, for automated checks.
-    Object.assign(window, { duel: { get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get lesson() { return lesson; }, get saga() { return saga; }, set saga(s) { saga = s; }, set facing(p: Plan | null) { facing = p; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend, stage: saga?.stage }) } });
+    Object.assign(window, { duel: { photo, picture, get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get lesson() { return lesson; }, get saga() { return saga; }, set saga(s) { saga = s; }, set facing(p: Plan | null) { facing = p; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend, stage: saga?.stage }) } });
   } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }
 }
 void boot();

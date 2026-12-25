@@ -11,6 +11,7 @@
 <body>
 <div id="stage"></div>
 <div id="card" aria-live="polite"></div>
+<p id="lens" hidden><span><b>Drag</b> look round</span> <span><b>W A S D</b> move</span> <span><b>Q E</b> down, up</span> <span><b>Wheel</b> nearer</span> <span><b>Z X</b> tilt</span> <span><b>H</b> hide these words</span> <span><b>Enter</b> keep the picture</span> <span><b>Esc</b> back</span></p>
 <div id="hud" hidden>
   <div id="hurt"></div>
   <svg id="aim" viewBox="-60 -60 120 120" aria-hidden="true">
@@ -46,6 +47,7 @@
     <nav id="home">
       <button id="road" type="button" disabled>Loading</button>
       <p id="house" hidden></p>
+      <button id="snap" class="quiet" type="button" hidden>Take a picture</button>
       <button id="again" class="quiet" type="button" hidden>Fight again</button>
       <button id="toHouses" class="quiet" type="button">Your houses</button>
       <button id="learn" class="quiet" type="button">Learn to fight</button>

@@ -49,6 +49,7 @@ export class Pad {
     // Pages are walked with the cross, A and B, wherever the fight keeps its buttons.
     this.pages = [0, 1, 4, 5, 12, 13, 14, 15].filter((i) => b[i] && !this.was[i]); this.was = b;
   }
+  /** Has this button just gone down? Only for those that walk pages. */ tapped(n: number) { return this.pages.includes(n); }
   private clear() { this.live = this.cut = this.guard = this.thrust = false; this.lx = this.ly = this.rx = this.ry = 0; this.held.clear(); this.was = []; }
   shake(k: number, ms: number) { if (!this.live || !this.rumble) return; try { for (const q of navigator.getGamepads()) (q as unknown as { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } })?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) })?.catch?.(() => {}); } catch { /* no motor */ } }
   /** Walk through a page of buttons with the stick or the cross. */

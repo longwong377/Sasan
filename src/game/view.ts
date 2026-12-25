@@ -142,7 +142,7 @@ export class View {
   /** Men on foot who come between the eye and the hero, all but the one he fights, are left out of the picture. */
   private clear(dt: number) {
     const w = this.world!, me = w.fighters[0], c = this.camera.position, ex = me.pos.x - c.x, ez = me.pos.z - c.z, len = Math.max(0.5, Math.hypot(ex, ez)), on = hero.value.w > 0;
-    for (const f of this.shown) { if (f.f === me) continue; const q = f.f, x = q.pos.x - c.x, z = q.pos.z - c.z, up = (q.rig.parts.chest?.p.y ?? 0) > 0.8; f.veil.value = f.aside.step(on && q.alive && up && q !== me.foe && !q.mount, Math.hypot(x, z), (x * ex + z * ez) / len, Math.abs(x * ez - z * ex) / len, len, dt); }
+    for (const f of this.shown) { if (f.f === me) continue; const q = f.f, x = q.pos.x - c.x, z = q.pos.z - c.z, up = (q.rig.parts.chest?.p.y ?? 0) > 0.8; f.veil.value = f.aside.step(on && q.alive && up && q !== me.foe && !q.mount, Math.hypot(x, z), (x * ex + z * ez) / len, Math.abs(x * ez - z * ex) / len, len, dt || 1 / 60); }
   }
   sync(a: number, dt: number) {
     if (dt > 0) this.lately = Math.max(0.008, dt); if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
