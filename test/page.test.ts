@@ -43,6 +43,6 @@ describe('what belongs to a machine stays on it', () => {
     for (const k of ['saga', 'keys', 'size', 'flash', 'gore', 'mark']) expect(HERE.has(k), k).toBe(false); expect(cloud.m.get('saga')).toBe('{}'); expect(here.m.has('saga')).toBe(false); for (const k of HERE) if (k !== 'auto') expect(SETTINGS.some((q) => q.id === k), k).toBe(true);
   });
 });
-it('the danger mark is an arc with three teeth pointing inward', () => {
-  const p = [...toothed(-1, 0, 70, 0.6).matchAll(/(-?\d+\.\d) (-?\d+\.\d)/g)].map((m) => Math.hypot(+m[1], +m[2])); const far = p.filter((r) => r > 69), tips = p.filter((r) => r < 56); expect(far.length).toBe(2); expect(tips.length).toBe(3); expect(Math.min(...tips)).toBeGreaterThan(40); /* the guard arc is drawn at 34 */
+it('the danger mark is an arc with one point aimed inward', () => {
+  const p = [...toothed(-1, 0, 70, 0.6).matchAll(/(-?\d+\.\d) (-?\d+\.\d)/g)].map((m) => Math.hypot(+m[1], +m[2])); const far = p.filter((r) => r > 69), tips = p.filter((r) => r < 56); expect(far.length).toBe(2); expect(tips.length).toBe(1); expect(Math.min(...tips)).toBeGreaterThan(40); /* the guard arc is drawn at 34 */
 });

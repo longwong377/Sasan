@@ -8,7 +8,7 @@ import { BodyMark } from './body';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** An arc with three teeth on its inner edge, pointing the way the blow will travel. Nothing else in the game has that outline, so it is known by its shape before its colour. */
-export const toothed = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x), p = (q: number, R: number) => `${(Math.cos(a + q) * R).toFixed(1)} ${(Math.sin(a + q) * R).toFixed(1)}`; return `M${p(-w, r)}A${r} ${r} 0 0 1 ${p(w, r)}L${[[0.36, 6], [0.24, 15], [0.11, 6], [0, 21], [-0.11, 6], [-0.24, 15], [-0.36, 6]].map(([q, d]) => p(q, r - d)).join('L')}Z`; };
+export const toothed = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x), p = (q: number, R: number) => `${(Math.cos(a + q) * R).toFixed(1)} ${(Math.sin(a + q) * R).toFixed(1)}`; return `M${p(-w, r)}A${r} ${r} 0 0 1 ${p(w, r)}L${[[0.30, 4.5], [0.10, 6.5], [0, 17], [-0.10, 6.5], [-0.30, 4.5]].map(([q, d]) => p(q, r - d)).join('L')}Z`; };
 /** Four points closing in: a thrust. */
 const points = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => `M${x * 40} ${y * 40}L${x * 55} ${y * 48}L${x * 48} ${y * 55}Z`).join('');
 const arcPath = (x: number, y: number, r: number, w: number) => { const a = Math.atan2(-y, x); return `M${Math.cos(a - w) * r} ${Math.sin(a - w) * r}A${r} ${r} 0 0 1 ${Math.cos(a + w) * r} ${Math.sin(a + w) * r}`; };
@@ -121,7 +121,7 @@ export class Hud {
       else { const { x, y } = input.dir, s = 24, tx = x * s, ty = -y * s, a = Math.atan2(ty, tx), h = (o: number) => `${tx - Math.cos(a + o) * 11} ${ty - Math.sin(a + o) * 11}`; arrow = `M${-tx} ${-ty}L${tx} ${ty}M${h(0.6)}L${tx} ${ty}L${h(-0.6)}`; }
     } else if (input.guarding) { const g = input.guard; arc = Math.hypot(g.x, g.y) > 0.25 ? arcPath(g.x, g.y, 34, 0.62) : 'M-7 0H7M0 -7V7'; }
     if (this.tell) {
-      const from = (f: Fighter) => (f.thrust ? points : toothed(f.dir.x, -f.dir.y, 70, 0.6)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
+      const from = (f: Fighter) => (f.thrust ? points : toothed(f.dir.x, -f.dir.y, 92, 0.46)), busy = (f: Fighter) => f.able && (f.phase === 'windup' || f.phase === 'release') && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 2.7;
       if (foe && busy(foe)) warn = from(foe);
       // Someone else about to strike: which way to turn the blade. Where he is, the points on the rim say.
       const o = me.threat; if (o && o !== foe && busy(o)) { if (!warn) warn = from(o); }
