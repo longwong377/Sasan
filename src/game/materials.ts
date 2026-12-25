@@ -81,7 +81,7 @@ function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: num
 }
 /** Tangent-space normal from a map that keeps x and y in red and green. */
 const bent = (t: any, k: any = 1) => t.xy.mul(2).sub(1).mul(k);
-const lift = (v: any) => vec3(v, max(float(1).sub(dot(v, v)), 0.05).sqrt());
+const lift = (v: any) => vec3(v, max(float(1).sub(dot(v, v)), 0.05).sqrt()), gentle = (v: any) => v.div(max(v.length().div(0.82), 1));
 const facing = (n: any) => (TBNViewMatrix as any).mul(n).normalize().mul(faceDirection);
 /** Direction to the eye, carried back into the modelling pose through the surface frame. */
 const eyeInBind = () => {
@@ -102,7 +102,7 @@ export function skinMaterial(name: string, stain: Stain, L: Looks) {
   const worn: any = mix(flush, vec3(pale).mul(vec3(1.10, 0.97, 0.84)), years.mul(0.24)).mul(crease.mul(0.55).oneMinus()), filth: any = smoothstep(0.50, 1.0, smear.add(nm.b.oneMinus().mul(0.22)).add(crease.mul(0.2)).add(uniform(L.dirt).mul(0.34)).sub(0.12)).mul(uniform(L.dirt)), soiled: any = mix(worn, worn.mul(vec3(0.42, 0.36, 0.30)).add(vec3(0.010, 0.0075, 0.005)), filth.mul(0.75));
   // Short hair shows the skin between; under a full beard or a head of hair the skin is as dark as the hair.
   const thin: any = float(1).sub(uniform(L.bald).mul(smoothstep(1.690, 1.735, P.y.add(patch.sub(0.5).mul(0.012)))).mul(smoothstep(0.085, 0.045, P.z)).mul(0.92));
-  const cut: any = max(max(hm.r.mul(0.90), beard.greaterThan(0.7).select(smoothstep(0.02, 0.42, hm.g).mul(0.97), hm.g.mul(beard.min(0.42).mul(1.45)))), scalp.greaterThan(0.9).select(smoothstep(0.02, 0.42, hm.b).mul(0.97), hm.b.mul(scalp).mul(thin))).clamp(0, 0.97), tinge: any = mix(hair.mul(1.35).mul(smoothstep(0.6, 0.97, cut).mul(0.55).oneMinus()).mul(max(hm.g, hm.b).mul(0.9).add(0.45)), soiled.mul(vec3(0.60, 0.62, 0.68)), cut.mul(0.95).oneMinus().mul(0.75)), fleshy = mix(soiled, tinge, cut);
+  const cut: any = max(max(smoothstep(0.02, 0.62, hm.r).mul(0.80), beard.greaterThan(0.7).select(smoothstep(0.02, 0.42, hm.g).mul(0.97), hm.g.mul(beard.min(0.42).mul(1.45)))), scalp.greaterThan(0.9).select(smoothstep(0.02, 0.42, hm.b).mul(0.97), hm.b.mul(scalp).mul(thin))).clamp(0, 0.97), tinge: any = mix(hair.mul(1.35).mul(smoothstep(0.6, 0.97, cut).mul(0.55).oneMinus()).mul(max(hm.g, hm.b).mul(0.9).add(0.45)), soiled.mul(vec3(0.60, 0.62, 0.68)), cut.mul(0.95).oneMinus().mul(0.75)), fleshy = mix(soiled, tinge, cut);
   // Old wounds, healed pale and shining, a little sunk.
   let scar: any = float(0); for (let i = 0; i < 2; i++) { const s = L.scars[i] ?? [0, -9, 0, 0, -9.1, 0, 0.001], A = uniform(new THREE.Vector3(s[0], s[1], s[2])), way = new THREE.Vector3(s[3] - s[0], s[4] - s[1], s[5] - s[2]), out = new THREE.Vector3(s[0] + s[3], 0, s[2] + s[5]).normalize(), D = uniform(way.clone().multiplyScalar(1 / way.lengthSq())), S = uniform(way.clone().cross(out).normalize().divideScalar(s[6])), O = uniform(out), q = P.sub(A), t: any = dot(q, D).toVar(), off = abs(dot(q, S).add(patch.sub(0.5).mul(1.6)).add(t.mul(9).sin().mul(0.5))), on = step(abs(dot(q, O)), 0.024).mul(smoothstep(0, 0.14, t)).mul(smoothstep(1, 0.80, t)); scar = max(scar, smoothstep(1.25, 0.35, off).mul(on)); } scar = scar.toVar();
   const healed: any = mix(fleshy, vec3(pale).mul(vec3(1.62, 1.08, 0.92)).add(vec3(0.02, 0.006, 0.004)), scar.mul(0.72));
@@ -110,7 +110,7 @@ export function skinMaterial(name: string, stain: Stain, L: Looks) {
   // Bruises spread purple under the skin.
   const bruise = smoothstep(0.12, 0.7, g.hurt.mul(g.n.mul(0.6).add(0.6))), skin = mix(g.c, g.c.mul(vec3(0.42, 0.24, 0.34)), bruise.mul(g.run.oneMinus()).mul(0.8)), last: any = mix(mix(skin, vec3(0.20, 0.012, 0.010), lip.mul(0.85).mul(wet)), w.xyz, open);
   m.colorNode = last; m.roughnessNode = mix(mix(g.r, float(0.22), lip.mul(wet)), float(0.2), open); m.metalnessNode = float(0); m.aoNode = nm.b.mul(crease.mul(0.45).oneMinus()); const sunk = scar.mul(-0.0006);
-  m.normalNode = lean(facing(lift(slope.mul(1.05).add(bent(close, 0.42).mul(cut.oneMinus())))), sunk); m.specularIntensityNode = float(0.72).mul(cut.mul(0.55).oneMinus()) as any;
+  m.normalNode = lean(facing(lift(gentle(slope).add(bent(close, 0.42).mul(cut.oneMinus())))), sunk); m.specularIntensityNode = float(0.72).mul(cut.mul(0.55).oneMinus()) as any;
   m.deepNode = last.mul(cut.mul(0.85).oneMinus()).mul(g.run.oneMinus()); m.thinNode = at(0.086, 1.652, 0.020, 0.024).add(at(0.0145, 1.611, -0.097, 0.007).mul(0.5)).mul(cut.oneMinus()).mul(0.8);
   return m;
 }

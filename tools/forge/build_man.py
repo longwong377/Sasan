@@ -13,6 +13,7 @@ def low(c, tris):
     v, f = c.mesh(); say('high', len(f)); x, y, z = v.T; arm = (v - W) @ HD.R; keep = np.full(len(v), .07)
     front = step(1.530, 1.548, y) * step(-.030, -.060, z) * step(1.705, 1.690, y); keep = np.maximum(keep, .22 * step(1.50, 1.54, y) + .32 * front); keep = np.maximum(keep, .33 * step(.015, -.02, arm[:, 1]) * (x > .45) + .06 * step(-.06, -.08, arm[:, 1]) * (x > .45))
     keep = np.maximum(keep, .97 * step(.0225, .0165, np.linalg.norm(v - face.EYE, axis=1))); keep = np.maximum(keep, .94 * np.exp(-(((v - [.012, 1.5785, -.088]) / [.022, .012, .022]) ** 2).sum(1) ** 1.5)); keep = np.maximum(keep, .84 * np.exp(-(((v - [.009, 1.612, -.102]) / [.015, .013, .020]) ** 2).sum(1) ** 1.5)); keep = np.maximum(keep, .58 * (x > .0755) * step(1.610, 1.616, y) * step(1.682, 1.677, y) * step(-.008, -.002, z) * step(.042, .036, z))
+    keep = np.maximum(keep, .80 * np.exp(-(((v - [.006, 1.5970, -.100]) / [.014, .012, .020]) ** 2).sum(1) ** 1.5)); keep = np.maximum(keep, .80 * np.exp(-(((v - [.006, 1.5610, -.092]) / [.020, .011, .020]) ** 2).sum(1) ** 1.5))
     v, f = M.decimate(v, f, tris, keep); from shell import snap_mid; v, f = snap_mid(v, f, .002); say('low', len(f)); return v, f
 def backs(p, n):
     """Which way the skin of a hand looks: over 0 toward the back of the finger or hand it belongs to."""

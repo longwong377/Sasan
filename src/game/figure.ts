@@ -37,6 +37,7 @@ export async function loadFigures(kits: Kit[]) {
   const need = new Set([...CUTS, ...kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id)))].filter((id) => id !== 'hair' && id !== 'beard'));
   await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); shapes.set(id, shape(p, p.meta.mesh as MeshInfo)); } }));
 }
+const STRANDS = ['hair', 'beard', 'brows', 'nape', 'whiskers'];
 const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'bunch', 'plait', 'full', 'trim', 'royal', 'tache', 'long'];
 /** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
 const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
@@ -70,7 +71,7 @@ function suited(id: string, over: string[], n: Nature) {
   for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3)); g.setIndex(b.index); return g;
 }
 
-const t1 = new V(), t2 = new V(), t3 = new V(), a1 = new V(), a2 = new V(), a3 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), mm = new M4(), ONE = new V(1, 1, 1), Yv = new V(0, 1, 0), Zv = new V(0, 0, 1);
+const t1 = new V(), t2 = new V(), t3 = new V(), a1 = new V(), a2 = new V(), a3 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), mm = new M4(), ONE = new V(1, 1, 1), Xv = new V(1, 0, 0), Yv = new V(0, 1, 0), Zv = new V(0, 0, 1);
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const vecs = () => Array.from({ length: 8 }, () => new V());
@@ -140,17 +141,17 @@ export class Skeleton {
     } else { q2.copy(F.q); q3.copy(F.q); }
     t1.set(0, DIM.foreArm / 2 - 0.16, 0).applyQuaternion(F.q).add(F.p); this.put('twist' + S, t1, q3);
     // The fist closes around the grip point at the end of the forearm.
-    t1.set(0, -DIM.foreArm / 2, 0).applyQuaternion(F.q).add(F.p); t2.set(0, -0.065, 0).applyQuaternion(q2); t1.sub(t2); this.put('hand' + S, t1, q2);
+    t1.set(0, -DIM.foreArm / 2, 0).applyQuaternion(F.q).add(F.p); t2.set(-s * 0.012, -0.068, 0).applyQuaternion(q2); t1.sub(t2); this.put('hand' + S, t1, q2);
     const g = this.grip[s > 0 ? 0 : 1], wrist = bind.at['hand' + S], R = bind.rot['hand' + S], inv = q4.copy(R).conjugate();
-    const chain = (names: string[], bends: number[]) => {
+    const chain = (names: string[], bends: number[], over?: number[]) => {
       let p0 = a1.copy(t1), qn = q1.copy(q2), from = a2.copy(wrist);
       names.forEach((n, i) => {
         const at = bind.at[n + S]; a3.copy(at).sub(from).applyQuaternion(inv).applyQuaternion(qn).add(p0); p0.copy(a3); from.copy(at);
-        qn.multiply(q3.setFromAxisAngle(Zv, -s * bends[i])); this.put(n + S, p0, qn);
+        qn.multiply(q3.setFromAxisAngle(Zv, -s * bends[i])); if (over) qn.multiply(q3.setFromAxisAngle(Xv, over[i])); this.put(n + S, p0, qn);
       });
     };
     for (const f of FINGERS) chain([f + '0', f + '1', f + '2'], [-0.12 + 1.12 * g, -0.30 + 1.25 * g, -0.22 + 0.72 * g]);
-    chain(['thumb0', 'thumb1'], [0.05 + 0.25 * g, 0.75 * g]);
+    chain(['thumb0', 'thumb1'], [0.05 + 0.42 * g, 0.50 * g], [-0.42 * g, -0.95 * g]);     // the thumb comes across over the fingers
   }
   /** Skirts of mail and cloth: eight flaps, each of two pieces, that swing from the hips and drape over the legs. */
   private hang(x: Partial<Record<PartName, Xf>>, dt: number) {
@@ -244,8 +245,13 @@ export class Figure {
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
   private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
     const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
+    if (STRANDS.includes(id)) m.onBeforeRender = this.thin;
     if (id !== 'cap' && !this.whole.has(id)) this.whole.set(id, g); to.layers.push({ id, mesh: m }); to.group.add(m); return m;
   }
+  /** Hair is stored so that any first part of it is a thinner head of hair: far away, and in shadows, that is enough. */
+  private readonly thin = (_r: unknown, _s: unknown, cam: THREE.Camera, g: THREE.BufferGeometry) => {
+    const n = g.index?.count ?? 0; if (!n) return; const d = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? t3.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.f.pos) * (cam as THREE.PerspectiveCamera).fov / 45 : 9, k = Math.max(0.4, Math.min(1, 1.25 - d / 14)); g.setDrawRange(0, Math.ceil(n / 3 * k) * 3);
+  };
   /** Which physical body stands for each part, piece by piece. */
   private sort() { for (const p of this.pieces.values()) p.parts = {}; for (const r of this.f.rig.list) { const p = this.pieces.get(r.chunk); if (p) p.parts[r.part!] = r; } }
   get head() { return this.pieces.get(0)!; }
