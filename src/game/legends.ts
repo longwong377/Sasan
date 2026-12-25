@@ -21,4 +21,18 @@ export const BOONS: Boon[] = [
   { id: 'zahhak', name: 'Zahhak’s bargain', tale: 'The cook asked one thing: to kiss the king on both shoulders. Two black snakes grew there.', way: 'When a man falls to you the snakes are fed, and for nine seconds your blows fall a third harder.', effect: () => 'Every blow lands a quarter harder and foes lose heart sooner. Your own wounds bleed half as fast again.', give: (g, n) => { g.edge *= 1 + 0.25 * n; g.crush *= 1 + 0.25 * n; g.dread *= 1.35; g.clot *= 0.55; }, max: 1, dark: true },
 ];
 export const boon = (id: string) => BOONS.find((b) => b.id === id)!;
+/** Two of them in one man do something that neither does alone. */
+export interface Duo { id: string; of: [string, string]; name: string; way: string }
+export const DUOS: Duo[] = [
+  { id: 'rostam+kaveh', of: ['rostam', 'kaveh'], name: 'The ox and the apron', way: 'Any weapon drawn right back goes through a guard, not only a mace.' },
+  { id: 'rakhsh+simurgh', of: ['rakhsh', 'simurgh'], name: 'The nest on the saddle', way: 'Every man who falls to you gives you back a little of the blood you have lost.' },
+  { id: 'babr+esfandiyar', of: ['babr', 'esfandiyar'], name: 'Nothing enters', way: 'Great blows on your guard cost you hardly any breath.' },
+  { id: 'mihr+fereydun', of: ['mihr', 'fereydun'], name: 'The oath at sunrise', way: 'Guard at the last instant, and the answer falls half as hard again.' },
+  { id: 'sohrab+rakhsh', of: ['sohrab', 'rakhsh'], name: 'The colt that was born that night', way: 'Cuts that follow from side to side give you breath.' },
+  { id: 'tahmuras+bahram', of: ['tahmuras', 'bahram'], name: 'The saddled boar', way: 'Your charge, your shove and your throw send a man a third further.' },
+  { id: 'zahhak+siyavash', of: ['zahhak', 'siyavash'], name: 'Snakes in the fire', way: 'When the snakes are fed they stay awake twice as long, and you are not tired at all.' },
+];
+export const duosOf = (have: Record<string, number>) => DUOS.filter((d) => d.of.every((k) => (have[k] ?? 0) > 0));
+/** What would wake if he dreamt of this one as well, and what might one day. */
+export const duoWith = (have: Record<string, number>, id: string) => ({ now: DUOS.filter((d) => d.of.includes(id) && !(have[id] > 0) && d.of.every((k) => k === id || (have[k] ?? 0) > 0)), later: DUOS.filter((d) => d.of.includes(id) && !d.of.some((k) => (have[k] ?? 0) > 0)) });
 

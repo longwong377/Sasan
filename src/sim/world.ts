@@ -609,7 +609,7 @@ export class World {
         if (o.phase === 'down') { // the boot, on a man who is down
           const h = o.rig.parts.head, c = o.rig.parts.chest, near = o.rig.has('head') && h.p.distanceTo(f.pos) < c.p.distanceTo(f.pos) + 0.1 ? h : c; this.fist(f, o, near, near.toLocal(tC.copy(near.p).setY(near.p.y + 0.1), new Vector3()), new Vector3(0, -1, 0), 34 * f.strength * f.might, 'Boot'); continue;
         }
-        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware || f.way('tahmuras') > 0), j = (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
+        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware || f.way('tahmuras') > 0), j = (f.way('tahmuras') > 0 && f.way('bahram') > 0 ? 1.35 : 1) * (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
         o.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.75 : 0.35))); o.rig.parts.pelvis.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.25 : 0.65)));
         if (f.heldBy === o) o.letGo();
         if (braced) { // set for it: whoever ran in is the one who staggers
