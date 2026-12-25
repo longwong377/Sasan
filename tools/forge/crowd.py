@@ -128,7 +128,7 @@ def store(P, a):
     return dict(span=span, lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, k[:, None]], 1)).astype('i1')), col=P.array(s(c)), mat=P.array(np.round(np.clip(x, 0, 1) * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()), uv=P.array(np.round((uv + 1) / 2 * 65535).astype('<u2')), joints=P.array(j.astype('u1')), weights=P.array(w.astype('u1')))
 # ---- men seen from a few steps away: they wear the same painted skin, folds and iron as the fighters themselves (see crowd.ts)
 CLOSE = dict(man=900, smock=1700, tunic=1100, quilted=1500, mail=1400, longcoat=1700, trousers=800, boots=800, cuirass=900, shoulders=320, vambraces=340, greaves=320, aventail=520, neckmail=320, turban=1100, mask=1000, belt=700, belt_war=760, scabbard=260, helm_persian=1300, helm_guard=1200, helm_roman=1300, helm_steppe=1000); FACE = 2600; HAND = 520
-ARMS = dict(sword=260, spathion=260, spear=200, mace=300, axe=300, lance=160, bow=260, shield=460, scutum=460, dagger=120)
+ARMS = dict(sword=260, spathion=260, spear=200, mace=300, axe=300, lance=160, bow=260, shield=1100, scutum=1100, dagger=120)
 OVER = ('mail', 'quilted', 'longcoat', 'cuirass'); FOLK = dict(arab='arab', turk='steppe', daylamite='hills', roman='roman', romansword='roman', bucellarius='roman')
 MANES = dict(iran=['locks', 'crop', 'locks'], roman=['crop'] * 3, steppe=['plait', 'knot', 'plait'], arab=['locks', 'crop', 'locks'], hills=['locks', 'crop', 'locks']); BEARDS = dict(iran=['full', 'trim', 'tache'], roman=['trim', 'full', 'trim'], steppe=['long', 'tache', 'trim'], arab=['full', 'trim', 'full'], hills=['full', 'trim', 'full'])
 def quat(axis, a): x = np.zeros(4); x[axis] = np.sin(a / 2); x[3] = np.cos(a / 2); return x
@@ -218,7 +218,8 @@ def rich(k, bones, bind, close):
     if 'beard' in WORN: hair.append(('g_' + BEARDS[folk][way % 3], 'beard'))
     for b, wid in enumerate([k['weapon'], k.get('shield')]):
         if not wid: continue
-        p = piece('w_' + wid); v, f, near = thin(p, p['f'], ARMS[wid] if close else ARMS[wid] // 3); v, f, near, uv, _ = repaint(p, v, f); n = len(v); j = np.zeros((n, 4), int); j[:, 0] = few + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(dict(code=6 if b else 1, layer='w_' + wid), v, f, p['n'][near], uv, None, j, w)
+        if close: parts.append(dict(code=6 if b else 1, layer='w_' + wid, held=few + b)); continue  # up close, the game gives him the very thing the fighters carry
+        p = piece('w_' + wid); v, f, near = thin(p, p['f'], ARMS[wid] if b else ARMS[wid] // 2); v, f, near, uv, _ = repaint(p, v, f); n = len(v); j = np.zeros((n, 4), int); j[:, 0] = few + b; w = np.zeros((n, 4)); w[:, 0] = 1; add(dict(code=6 if b else 1, layer='w_' + wid), v, f, p['n'][near], uv, None, j, w)
     return [np.concatenate(a) for a in A], parts, hair
 def mount():
     """The horse of the ranks, from close by."""

@@ -1017,7 +1017,7 @@ export class Fighter {
     blade.set(s * q.blade[0] + 0.07 * sway * Math.sin(this.time * 1.9 + this.id), q.blade[1] - 0.75 * tired + 0.05 * sway * Math.cos(this.time * 1.4), q.blade[2]).normalize();
     if (rest > 0) {
       // Nobody in reach: a sword hangs by the leg, a spear stands on its butt, a mace lies on the shoulder.
-      const d = this.weapon?.def, heavy = !!d && !d.canThrust, long = !!d && d.length > 1.5, e = smooth(0, 1, rest);
+      const d = this.weapon?.def, heavy = !!d && !d.canThrust, long = !!d && (d.length > 1.5 || d.id === 'spear'), e = smooth(0, 1, rest);
       hand.lerp(heavy ? tmpB.set(s * 0.27, 1.16, -0.2) : long ? tmpB.set(s * 0.33, 1.04, -0.14) : tmpB.set(s * 0.33, 0.86, -0.08), e); blade.lerp(heavy ? tmpB.set(s * 0.1, 0.55, 0.82) : long ? tmpB.set(s * 0.06, 0.985, -0.1) : tmpB.set(s * 0.2, -0.62, -0.75), e).normalize();
       if (this.auto && !long && d) { // now and then he turns the weapon over in his hand
         const u = (this.time * 0.17 + this.id * 0.29) % 1, k = smooth(0, 0.16, u); if (k < 1) { const a = k * Math.PI * 2, y = blade.y, z = blade.z, c = Math.cos(a), sn = Math.sin(a); blade.set(blade.x, y * c - z * sn, y * sn + z * c); hand.z -= 0.14 * Math.sin(Math.PI * k); hand.y += 0.1 * Math.sin(Math.PI * k); }

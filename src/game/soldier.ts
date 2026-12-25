@@ -7,7 +7,7 @@ import { mould, reveal, type Folk } from './faces';
 import type { Pack } from '../data/pack';
 
 /** One thing a man wears: what it is made of and where its picture lies. Codes: 0 skin, 1 a painted piece, 2 cloth, 3 iron sheets, 4 hair, 5 eyes, 6 a shield. */
-export interface Part { code: number; layer?: string; weave?: number; per?: number; tint?: number[]; tint2?: number[]; tint3?: number[]; trim?: number[]; pattern?: string; span?: number; rough?: number; metal?: number; dirt?: number }
+export interface Part { code: number; layer?: string; weave?: number; per?: number; tint?: number[]; tint2?: number[]; tint3?: number[]; trim?: number[]; pattern?: string; span?: number; rough?: number; metal?: number; dirt?: number; /** The bone of the hand that carries it whole. */ held?: number }
 export type Rich = MeshInfo & { parts: Part[]; hair: [string, string][] };
 /** What holds for everybody of a kind. */
 export interface Outfit { parts: Part[]; beard: boolean; hair: boolean; shield?: string; horse?: boolean; /** They came in what they had: no two dressed alike. */ motley?: boolean }
@@ -38,7 +38,8 @@ export async function tailor(id: string, p: Pack, m: Rich, bones: string[], clos
   const home = bones.map((b, i) => (i >= jaw ? HEAD : /^(index|middle|ring|little|thumb)/.test(b) ? fist[b.at(-1)!] : i));
   // Hair: as many locks as there is room for, each a little broader to make up for those left out.
   const locks = await Promise.all(m.hair.map(async ([name, what]) => { const q = await pack(name), h = shape(q, q.meta.mesh as MeshInfo), most = ({ mane: 4600, beard: 2400, nape: 1300 } as Record<string, number>)[what] * (close ? 1 : 0.26), n = Math.min(h.idx.length, Math.floor(most) * 3), wide = close ? 1.4 : 2.4, map = new Map<number, number>(), order: number[] = []; for (let i = 0; i < n; i++) { const v = h.idx[i] & ~1; if (!map.has(v)) { map.set(v, order.length); order.push(v, v + 1); } } return { h, order, wide, idx: Array.from({ length: n }, (_, i) => map.get(h.idx[i] & ~1)! + (h.idx[i] & 1)) }; }));
-  const n0 = m.count, n = n0 + locks.reduce((a, l) => a + l.order.length, 0), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), U = new Float32Array(n * 2), T = new Float32Array(n * 2), J = new Float32Array(n * 4), tone = new Uint8Array(n * 3), sort = new Uint8Array(n * 4), fit = new Uint8Array(n * 4), idx: number[] = Array.from(s.idx);
+  const arms = await Promise.all(m.parts.filter((q) => q.held !== undefined).map(async (q) => { const k = await pack(q.layer!); return { q, h: shape(k, k.meta.mesh as MeshInfo) }; }));
+  const n0 = m.count, n1 = n0 + locks.reduce((a, l) => a + l.order.length, 0), n = n1 + arms.reduce((a, l) => a + l.h.pos.length / 3, 0), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), U = new Float32Array(n * 2), T = new Float32Array(n * 2), J = new Float32Array(n * 4), tone = new Uint8Array(n * 3), sort = new Uint8Array(n * 4), fit = new Uint8Array(n * 4), idx: number[] = Array.from(s.idx);
   pos.set(s.pos); nrm.set(s.nrm); U.set(s.uv); T.set(s.tile!);
   for (let i = 0; i < n0; i++) {
     const q = m.parts[of[i * 4 + 3]], t = q.tint ?? [1, 1, 1]; J.set([js[i * 2], js[i * 2 + 1], ws[i] / 255, 0], i * 4); for (let k = 0; k < 3; k++) tone[i * 3 + k] = Math.round(Math.sqrt(Math.min(1, t[k])) * 255);
@@ -50,6 +51,7 @@ export async function tailor(id: string, p: Pack, m: Rich, bones: string[], clos
       U[o * 2] = h.uv[v * 2]; U[o * 2 + 1] = h.uv[v * 2 + 1]; let a = 0; for (let k = 1; k < 4; k++) if (h.weights![v * 4 + k] > h.weights![v * 4 + a]) a = k; let b = a ? 0 : 1; for (let k = 0; k < 4; k++) if (k !== a && h.weights![v * 4 + k] > h.weights![v * 4 + b]) b = k; const wa = h.weights![v * 4 + a], wb = h.weights![v * 4 + b]; J.set([home[h.joints![v * 4 + a]], home[h.joints![v * 4 + b]], wa / (wa + wb || 1), 0], o * 4); sort[o * 4] = 4;
     }); at += order.length;
   }
+  for (const { q, h } of arms) { const c = h.pos.length / 3; pos.set(h.pos, at * 3); nrm.set(h.nrm, at * 3); U.set(h.uv, at * 2); for (const i of h.idx) idx.push(i + at); for (let i = at; i < at + c; i++) { J[i * 4] = q.held!; J[i * 4 + 2] = 1; tone.fill(255, i * 3, i * 3 + 3); sort[i * 4] = q.code; sort[i * 4 + 1] = wear!.names.indexOf(q.layer!); } at += c; }
   const g = new THREE.BufferGeometry(), set = (k: string, a: THREE.TypedArray, c: number, norm = false) => g.setAttribute(k, new THREE.BufferAttribute(a, c, norm));
   // Two heads each man may lean toward: every mixture of them is somebody else.
   if (id === 'horse') { set('position', pos, 3); set('normal', nrm, 3); set('uv', U, 2); set('jw', J, 4); set('tone', tone, 3, true); set('sort', sort, 4); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1)); return g; }
