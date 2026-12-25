@@ -18,7 +18,7 @@ import { Blaze } from './blaze';
 import { loadTuskers, Tusker } from './tusker';
 import { Elephant } from '../sim/elephant';
 import { settled, nextTurn, setShare, sweep } from './assets';
-import { Place, type PlaceId, type Sky } from './place';
+import { OPEN, Place, type PlaceId, type Sky } from './place';
 
 const { Vector3: V } = THREE;
 import type { Quality } from './place';
@@ -69,7 +69,7 @@ export class View {
     f.setGrade({ bloom: L.bloom * 0.34, contrast: 0.95, rich: 1.26, low: t3.set(...(L.low ?? [0.95, 0.985, 1.05])), high: t2.set(...(L.high ?? [1.025, 1.0, 0.97])) }); const s = this.place.sun, spot = this.place.torch; if (spot) f.key.set(spot.x, spot.y, spot.z, 1); else { t1.copy(s.position).sub(s.target.position).normalize(); f.key.set(t1.x, t1.y, t1.z, 0); }
     const c = s.color, k = s.intensity * 0.055 * (0.5 + L.dusty); f.beam.value.set(c.r * k, c.g * k, c.b * k); f.cut();
   }
-  async init() { await this.renderer.init(); try { this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
+  async init() { await this.renderer.init(); const gl = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; try { if (gl && !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no room for bright light on this chip'); this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
   /** What the graphics chip calls itself, where the browser will say. */
   get chip() { try { const c = this.renderer.domElement, g = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; void c; if (!g) return ''; const e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); } catch { return ''; } }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
@@ -111,7 +111,7 @@ export class View {
   release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
   /** Set the ranks out on the field. */
   async muster(b: Battle, kits: Record<string, Kit>) {
-    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
+    const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.map((q) => q.plan.chief).filter((c) => c); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b); this.crowd.sun = OPEN.has(this.place.id) ? this.place.daylight : null; this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, kits[(s.chief && s.squad.plan.chief!.kit) || s.k.kit]); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };
     const ks = [...kinds.flatMap((k) => [kits[KINDS[k].kit], kits[KINDS[k].kit]]), ...chiefs.map((c) => kits[c!.kit ?? 'savar'])], ws = [...kinds.flatMap((k) => { const q = KINDS[k]; return [q.weapon, q.weapon, ...(q.shield ? [0, 1].map(() => q.shield + ':' + boardOf(q.shield!, kits[q.kit].board)) : []), ...(q.spare ?? [])]; }), ...chiefs.flatMap((c) => [c!.weapon ?? 'sasanian-sword', ...(c!.shield ? [c!.shield] : [])])]; return () => this.lay(ks, ws);
   }

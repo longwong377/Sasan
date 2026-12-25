@@ -126,11 +126,11 @@ export class Finish {
       return res;
     });
 
-    // --- light: shade and reflections laid over the scene, evened out only across one surface
+    // --- light: shade and reflections laid over the scene, evened out only across one surface; a thing too thin to have a sample of its own stays as it is
     M.light = paint('light', () => {
       const u: any = uv(), c: any = S(T.col, u).rgb.toVar(), d = depth(u).toVar(), q: any = S(T.data, u).toVar();
       If(d.lessThan(0.99999), () => {
-        const z = this.z(d).toVar(), sum: any = vec2(0).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size);
+        const z = this.z(d).toVar(), sum: any = vec2(0.0001).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size);
         for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const s: any = S(T.s, u.add(vec2(x, y).mul(px))), w = (exp(abs(s.z.sub(z)).mul(-22).div(z.negate().mul(0.35).add(1))) as any).mul(x && y ? 0.7 : 1); sum.addAssign(s.xy.mul(w)); W.addAssign(w); }
         const s: any = sum.div(W).toVar(), ao: any = pow(s.x, 1.35); c.mulAssign(mix(ao, 1, q.w.mul(0.86)).mul(mix(1, s.y, q.w)));
       });
@@ -139,7 +139,7 @@ export class Finish {
     M.lightMirror = paint('light', () => {
       const u: any = uv(), c: any = S(T.col, u).rgb.toVar(), d = depth(u).toVar(), q: any = S(T.data, u).toVar();
       If(d.lessThan(0.99999), () => {
-        const z = this.z(d).toVar(), sum: any = vec2(0).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size), R: any = vec4(0).toVar();
+        const z = this.z(d).toVar(), sum: any = vec2(0.0001).toVar(), W: any = float(0.0001).toVar(), px = vec2(2).div(this.size), R: any = vec4(0).toVar();
         for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { const o = u.add(vec2(x, y).mul(px)), s: any = S(T.s, o), w = (exp(abs(s.z.sub(z)).mul(-22).div(z.negate().mul(0.35).add(1))) as any).mul(x && y ? 0.7 : 1).toVar(), r: any = S(T.r, u.add(vec2(x, y).mul(px).mul(q.z.mul(4).add(0.35)))).toVar(); sum.addAssign(s.xy.mul(w)); W.addAssign(w); R.addAssign(vec4(r.rgb.mul(r.a), r.a).mul(w)); }
         const s: any = sum.div(W).toVar(), ao: any = pow(s.x, 1.35); c.mulAssign(mix(ao, 1, q.w.mul(0.86)).mul(mix(1, s.y, q.w)));
         const p = this.at(u, z), nv = clamp((dot(unwrap(q.xy), normalize(p.negate())) as any), 0, 1), m: any = S(T.vel, u).z, F = mix(float(0.035).add(pow(nv.oneMinus(), 5).mul(0.965)), float(0.55), m), k = R.a.div(W).mul(F).mul(smoothstep(0.46, 0.08, q.z).mul(0.5).add(0.5)); c.assign(mix(c, R.rgb.div(R.a.max(0.0001)), clamp(k, 0, 0.95)));

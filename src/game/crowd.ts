@@ -1,6 +1,6 @@
 // Draws the ranks: every man of a kind in one go, each replaying movements recorded from the real fighters.
 import * as THREE from 'three/webgpu';
-import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, mix, mx_noise_float, normalGeometry, output, positionGeometry, positionView, smoothstep, step, texture as tex, transformNormalToView, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, max as tslMax, mix, mx_noise_float, normalGeometry, output, positionGeometry, positionLocal, positionView, smoothstep, step, texture as tex, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { Battle, Soldier } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { CREW } from '../sim/elephant';
@@ -49,15 +49,15 @@ async function weaves() {
 
 /** One kind of man (or horse) at one level of detail. */
 class Rank {
-  readonly mesh: THREE.Mesh; readonly at: THREE.InstancedBufferAttribute; readonly pose: THREE.InstancedBufferAttribute; readonly hue: THREE.InstancedBufferAttribute; n = 0; private g: THREE.InstancedBufferGeometry;
+  readonly mesh: THREE.Mesh; readonly at: THREE.InstancedBufferAttribute; readonly pose: THREE.InstancedBufferAttribute; readonly hue: THREE.InstancedBufferAttribute; readonly was: THREE.InstancedBufferAttribute; n = 0; private g: THREE.InstancedBufferGeometry;
   constructor(base: THREE.BufferGeometry, rows: { t: THREE.DataTexture }, max: number, horse: boolean, shadow: boolean, shield?: string) {
     const g = (this.g = new THREE.InstancedBufferGeometry()); g.index = base.index; for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k]); g.instanceCount = 0;
-    this.at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.pose = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.hue = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); for (const a of [this.at, this.pose, this.hue]) a.setUsage(THREE.DynamicDrawUsage);
+    this.at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.pose = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.hue = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.was = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); for (const a of [this.at, this.pose, this.hue, this.was]) a.setUsage(THREE.DynamicDrawUsage);
     const m = new THREE.MeshStandardNodeMaterial(), A: any = instancedBufferAttribute(this.at, 'vec4'), F: any = instancedBufferAttribute(this.pose, 'vec4'), H: any = instancedBufferAttribute(this.hue, 'vec4'), jw: any = attribute('jw', 'vec4'), P: any = positionGeometry, N: any = normalGeometry;
     const at = (b: any, r: any, k: number): any => (tex(rows.t) as any).load(ivec2(b.mul(2).add(k).toInt(), r.toInt())), turn = (q: any, v: any): any => v.add(q.xyz.cross(q.xyz.cross(v).add(v.mul(q.w))).mul(2));
     const move = (r: any) => { const a = at(jw.x, r, 0).toVar(), b = at(jw.x, r, 1).toVar(), c = at(jw.y, r, 0).toVar(), d = at(jw.y, r, 1).toVar(); return { p: mix(turn(c, P.mul(d.w)).add(d.xyz), turn(a, P.mul(b.w)).add(b.xyz), jw.z).toVar(), n: mix(turn(c, N), turn(a, N), jw.z).toVar() }; };
     const x = move(F.x), y = move(F.y), p = mix(x.p, y.p, F.z), n = mix(x.n, y.n, F.z), cs = (A.w as any).cos(), sn = (A.w as any).sin(), spin = (v: any): any => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
-    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, A.y.floor().div(100), A.z)); const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y.fract(), 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); 
+    m.positionNode = spin(p.mul(H.w)).add(vec3(A.x, A.y.floor().div(100), A.z)); { const W: any = instancedBufferAttribute(this.was, 'vec4'), d: any = W.w.sub(A.w), c2 = d.cos(), s2 = d.sin(), q: any = positionLocal.sub(vec3(A.x, A.y.floor().div(100), A.z)); m.userData.was = vec3(q.x.mul(c2).add(q.z.mul(s2)), q.y, q.z.mul(c2).sub(q.x.mul(s2))).add(vec3(W.x, W.y.floor().div(100), W.z)); } const nn: any = varying(transformNormalToView(spin(n).div(n.length().max(0.02)) as never) as any, 'v_cn'); const pb: any = varying(P, 'v_pb'), Mt: any = varying(attribute('mat', 'vec2'), 'v_mat'), ghost: any = varying(A.y.fract(), 'v_ghost'), folds = vec3(mx_noise_float(pb.mul(vec3(17, 6, 17))), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(7)), mx_noise_float(pb.mul(vec3(17, 6, 17)).add(13))).mul(smoothstep(0.4, 0.1, Mt.x)).mul(horse ? 0.12 : 0.42); 
     const made: any = horse ? null : varying(attribute('weave', 'float'), 'v_weave'), knit: any = horse ? null : (tex(weave!, varying(uv() as any, 'v_suv') as any) as any).depth(made.sub(0.5).max(0).toInt()).toVar(), on: any = horse ? null : step(0.5, made);
     m.normalNode = nn.div(nn.length().max(0.05)).add(folds).add(horse ? vec3(0) : vec3(knit.y.sub(0.5), knit.z.sub(0.5), 0).mul(on).mul(1.5)).normalize();
     const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5);
@@ -67,46 +67,61 @@ class Rank {
     m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(stands().mul(smoothstep(0.7, 1.1, (positionView as any).length())).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true;
   }
-  put(x: number, y: number, z: number, yaw: number, a: number, b: number, k: number, gore: number, r: number, g: number, bl: number, size: number) { const i = this.n++ * 4; this.at.array.set([x, y, z, yaw], i); this.pose.array.set([a, b, k, gore], i); this.hue.array.set([r, g, bl, size], i); }
-  begin() { this.n = 0; } end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const a of [this.at, this.pose, this.hue]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
+  /** Where each man was drawn last time, for the finish: see finish.ts. */ private last = new Map<object, [number, number, number, number, number]>(); private turn = 0;
+  put(who: object, x: number, y: number, z: number, yaw: number, a: number, b: number, k: number, gore: number, r: number, g: number, bl: number, size: number) { const i = this.n++ * 4, l = this.last.get(who); this.at.array.set([x, y, z, yaw], i); if (l && l[4] === this.turn - 1) { this.was.array.set([l[0], l[1], l[2], l[3]], i); l[0] = x; l[1] = y; l[2] = z; l[3] = yaw; l[4] = this.turn; } else { this.was.array.set([x, y, z, yaw], i); this.last.set(who, [x, y, z, yaw, this.turn]); } this.pose.array.set([a, b, k, gore], i); this.hue.array.set([r, g, bl, size], i); }
+  begin() { this.n = 0; this.turn++; } end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const a of [this.at, this.pose, this.hue, this.was]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
   dispose() { this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 const step0 = (g: any) => smoothstep(0.0, 0.02, g);
 
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(), crews = new Map<object, object[]>(), CREW_OF = (e: object, k: number) => { let l = crews.get(e); if (!l) { l = [{}, {}, {}, {}]; if (crews.size > 40) crews.clear(); crews.set(e, l); } return l[k]; };
+/** Shadows of the men who stand beyond the reach of the real ones: a soft long shape on the ground, away from the sun. */
+class Casts {
+  readonly mesh: THREE.Mesh; private at: THREE.InstancedBufferAttribute; private n = 0; private g = new THREE.InstancedBufferGeometry(); private away: any = uniform(new THREE.Vector4(0, 0, 1, 0)); private from: any = uniform(new THREE.Vector3());
+  constructor(max: number) {
+    const q = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.g.index = q.index; this.g.setAttribute('position', q.attributes.position); this.at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.at.setUsage(THREE.DynamicDrawUsage);
+    const m = new THREE.MeshBasicNodeMaterial(), A: any = instancedBufferAttribute(this.at, 'vec4'), P: any = positionGeometry, d: any = vec3(this.away.x, 0, this.away.y), s: any = vec3(this.away.y.negate(), 0, this.away.x), L: any = A.w.mul(this.away.z), wide: any = A.z.mul(2.2);
+    m.positionNode = vec3(A.x, 0.035, A.y).add(d.mul(P.z.add(0.44).mul(L))).add(s.mul(P.x.mul(wide))); const U: any = varying(vec2(P.x.mul(2), P.z.add(0.44).div(0.94)), 'v_cast'), body: any = mix(float(0.42), float(0.62), smoothstep(0.1, 0.5, U.y)).mul(smoothstep(1.02, 0.75, U.y)), k = smoothstep(body, body.mul(0.35), abs(U.x)).mul(smoothstep(-0.05, 0.03, U.y)), far: any = varying(smoothstep(this.from.z.mul(0.72), this.from.z.mul(0.92), (tslMax as any)(abs(A.x.sub(this.from.x)), abs(A.y.sub(this.from.y)))), 'v_castf');
+    m.colorNode = vec3(0.012, 0.014, 0.022); m.opacityNode = k.mul(far).mul(this.away.w); m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; this.mesh = new THREE.Mesh(this.g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1;
+  }
+  begin(sun: THREE.Vector3, power: number, x: number, z: number, box: number) { this.n = 0; const l = Math.hypot(sun.x, sun.z) || 1; this.away.value.set(-sun.x / l, -sun.z / l, Math.min(4.5, l / Math.max(0.05, sun.y)), Math.min(1, power / 3) * 0.62); this.from.value.set(x, z, box); }
+  put(x: number, z: number, wide: number, tall: number) { this.at.array.set([x, z, wide, tall], this.n++ * 4); }
+  end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0 && this.away.value.w > 0.03; if (this.n) { this.at.clearUpdateRanges(); this.at.addUpdateRange(0, this.n * 4); this.at.needsUpdate = true; } }
+  dispose() { this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
 interface Show { clip: string; row: number; from: number; fade: number; hoof: number }
 export class Crowd {
-  readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private shows = new Map<Soldier, Show>(); private cloths: THREE.Color[]; detail = 26;
+  readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private casts: Casts; /** The sun of the place, and how far its real shadows reach. */ sun: { at: THREE.Vector3; power: number; box: number } | null = null; private shows = new Map<Soldier, Show>(); private cloths: THREE.Color[]; detail = 26;
   private dead = new Map<Soldier, { x: number; z: number }>();
   constructor(readonly b: Battle) {
     const kinds = new Map<string, number>(); for (const s of b.men) kinds.set(s.k.id, (kinds.get(s.k.id) ?? 0) + 1);
     if (b.beasts.length) kinds.set('bowman', (kinds.get('bowman') ?? 0) + b.beasts.length * 3);
     for (const [id, n] of kinds) { const g = geos.get(id)!, r: [Rank, Rank] = [new Rank(g.near, man!, n, false, true, g.shield), new Rank(g.far, man!, n, false, true, g.shield)]; this.ranks.set(id, r); this.group.add(r[0].mesh, r[1].mesh); if (KINDS[id].mount) this.horses ??= new Rank(mare!, beast!, b.men.filter((s) => s.k.mount).length, true, true); }
-    if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
+    this.casts = new Casts(b.men.length + 1); this.group.add(this.casts.mesh); if (this.horses) this.group.add(this.horses.mesh); this.cloths = [0xffffff, 0xe8dcc8, 0xd0c0b0, 0xfff0dc, 0xc8b8a4, 0xf0e4d8].map((c) => new THREE.Color(c));
   }
   sync(alpha: number, dt: number, eye: THREE.Vector3, cam?: THREE.PerspectiveCamera) {
     // Nobody is drawn who stands well outside the picture. A little slack keeps shadows and lances from popping.
     let cx = 0, cz = 0, wide = -2; if (cam) { cam.getWorldDirection(tmp); const l = Math.hypot(tmp.x, tmp.z); if (l > 0.3) { cx = tmp.x / l; cz = tmp.z / l; wide = Math.cos(Math.min(3, Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) + 0.14)); } }
     const unseen = (x: number, z: number) => { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d > 7 && (dx * cx + dz * cz) / d < wide - 2.5 / d; };
     const me = this.b.me.pos, ex = me.x - eye.x, ez = me.z - eye.z, el = Math.max(0.5, Math.hypot(ex, ez));
-    for (const [a, b] of this.ranks.values()) { a.begin(); b.begin(); } this.horses?.begin(); const near2 = this.detail ** 2;
+    for (const [a, b] of this.ranks.values()) { a.begin(); b.begin(); } this.horses?.begin(); if (this.sun) this.casts.begin(this.sun.at, this.sun.power, me.x, me.z, this.sun.box); const near2 = this.detail ** 2;
     for (const s of this.b.men) {
       if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(s.k.id)!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = this.cloths[Math.floor(s.seed * 97) % this.cloths.length], size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
       // Anyone between the eye and the player thins out.
       const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el, veil = s.st === 'down' ? 0 : Math.max(0, Math.min(0.97, (1.25 - Math.hypot(x - eye.x, z - eye.z)) * 2.4), along > 0 && along < el - 0.45 && off < 0.5 ? Math.min(0.8, (0.5 - off) * 3) : 0);
-      if (s.still >= 0) { const c = this.dead.get(s)!; if (unseen(c.x, c.z)) continue; r.put(c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
+      if (s.still >= 0) { const c = this.dead.get(s)!; if (unseen(c.x, c.z)) continue; r.put(s, c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
       let c = clips.get(s.k.way + ':' + s.clip) ?? clips.get(s.k.way + ':idle')!; let v = this.shows.get(s); if (!v) this.shows.set(s, (v = { clip: s.clip, row: 0, from: c.row, fade: 1, hoof: 0 })); if (v.clip !== s.clip) { v.clip = s.clip; v.from = v.row; v.fade = 0; }
-      const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7); if (unseen(x, z)) continue;
-      if (!s.riderless) { if (v.fade < 1) r.put(x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
-      if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
+      const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7); if (unseen(x, z)) continue; if (this.sun && s.st !== 'down' && Math.max(Math.abs(x - me.x), Math.abs(z - me.z)) > this.sun.box * 0.72) this.casts.put(x, z, s.k.mount ? 0.95 : 0.55, s.k.mount ? 2.45 : 1.75);
+      if (!s.riderless) { if (v.fade < 1) r.put(s, x, veil, z, yaw, v.from, v.row, v.fade, wounds, h.r, h.g, h.b, size); else r.put(s, x, veil, z, yaw, ra, rb, k, wounds, h.r, h.g, h.b, size); }
+      if (this.horses && c.horse >= 0) { const o = COAT[this.b.coat(s)]; this.horses.put(s, x, veil, z, yaw, c.horse + a, c.horse + b, k, s.st === 'down' ? 0.5 : 0, o.r, o.g, o.b, 1); }
     }
     // The crews of the elephants ride along.
     for (const e of this.b.beasts) CREW.forEach((c, k) => {
       if (!e.crew[k] || e.dead) return; const B = e.bones[0], p = tmp.copy(c).applyQuaternion(B.q).add(B.p), far = (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2 > near2, r = this.ranks.get('bowman')![far ? 1 : 0], h = this.cloths[(e.id * 3 + k) % this.cloths.length]; let clip: Clip, t = 0;
       if (k === 2) { clip = clips.get('saddlebow:idle')!; p.y -= 1.61; t = e.time * clip.fps + e.id * 9; } else { const u = e.loose[k]; clip = clips.get(u < 1.3 || u > 2.5 ? 'bow:swing' : 'bow:idle')!; t = (u < 1.3 ? 1.3 - u : u > 2.5 ? Math.min(1.99, 1.3 + (3.4 - u)) : e.time) * clip.fps; }
-      const a = clip.loop ? Math.floor(t) % clip.n : Math.min(clip.n - 1, Math.floor(t)), b = clip.loop ? (a + 1) % clip.n : Math.min(clip.n - 1, a + 1); r.put(p.x, Math.max(0, Math.round(p.y * 100)), p.z, e.heading, clip.row + a, clip.row + b, t % 1, 0, h.r, h.g, h.b, 1);
+      const a = clip.loop ? Math.floor(t) % clip.n : Math.min(clip.n - 1, Math.floor(t)), b = clip.loop ? (a + 1) % clip.n : Math.min(clip.n - 1, a + 1); r.put(CREW_OF(e, k), p.x, Math.max(0, Math.round(p.y * 100)), p.z, e.heading, clip.row + a, clip.row + b, t % 1, 0, h.r, h.g, h.b, 1);
     });
-    for (const [a, b] of this.ranks.values()) { a.end(); b.end(); } this.horses?.end();
+    for (const [a, b] of this.ranks.values()) { a.end(); b.end(); } this.horses?.end(); if (this.sun) this.casts.end();
   }
   /** A real man is laid among the fallen: keep the very pose he lies in. */
   freeze(s: Soldier, fig: Figure) {
@@ -114,6 +129,6 @@ export class Crowd {
     for (let i = 0; i < B - 2; i++) { mm.multiplyMatrices(bones[i].matrixWorld, skel.boneInverses[i]).decompose(p, q, z); m.data.set([q.x, q.y, q.z, q.w, p.x - c.x, p.y, p.z - c.z, fig.without(i) ? 0 : 1], o + i * 8); } for (let i = B - 2; i < B; i++) m.data.set([0, 0, 0, 1, 0, -3, 0, 0], o + i * 8);
     m.t.needsUpdate = true; s.still = row; this.dead.set(s, { x: c.x, z: c.z });
   }
-  dispose() { for (const r of this.ranks.values()) for (const k of r) k.dispose(); this.horses?.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const r of this.ranks.values()) for (const k of r) k.dispose(); this.horses?.dispose(); this.casts.dispose(); this.group.removeFromParent(); }
 }
 const COAT = COATS.map((c) => new THREE.Color(c.body).multiplyScalar(1.15));
