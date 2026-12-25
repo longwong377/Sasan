@@ -171,4 +171,18 @@ def lay(names):
     A = [np.load(f'{RAW}/lay_{k}.npz') for k in LAY]
     for s, q in (('c', 82), ('n', 84)): Image.fromarray(np.concatenate([a[s] for a in A])).save(f'{M.OUT}/o_lay_{s}.webp', quality=q, method=5); print(s, os.path.getsize(f'{M.OUT}/o_lay_{s}.webp') // 1024, 'KB')
 
+# ---------------------------------------------------------------- two whole surfaces of their own: fine walls, and roofs
+def ashlar(n=1024):
+    """Squared limestone laid tight, as the emperor's masons did it: even courses, drafted edges, faces still showing the point."""
+    import masonry as Y
+    mm = 3600.; w = (cloud(n, 41, 4, 60, 2.4) * 3, cloud(n, 42, 4, 60, 2.4) * 3); d, i, k, U, V = Y.courses(n, mm, 143, [.52, .46, .55, .48, .52, .44, .50, .53], lambda r, h: r.uniform(560, 1150), w, 4, .015, (6, 16)); F = Y.face_of(n, i, k, U, V, d, 640, .8); chip = st(.9, 1.9, cloud(n, 144, 26, 240, 1.9) + .8 * st(-60, 0, d)) * 40 * st(-80, -5, d); d = d + chip + F['f'] * .5; on = st(3, -3, d); draft = st(-62, -48, d)
+    h = Y.lerp(-9 + cloud(n, 145, 60, 400, 1.3) * 1.5, pick(i, k, 146, -3.5, 3.5) + F['h'] * (1.5 - 1.1 * draft) - draft * 3.2 - 7 * (1 - st(0, -16, d)) ** 2, on); r = np.random.default_rng(150); c = (Y.LIMESTONE[r.integers(0, 7, k)] * r.uniform(.90, 1.10, (k, 1)) * 1.08)[i]; c = Y.weathered(n, c, F, 660, .5); c = mix(Y.lime(n, 151, (.42, .37, .29))[1], c, on); c = c * (1 - .34 * Y.drips(n, 152))[..., None]; return h, mm, c
+def tegula(n=1024):
+    """Roof: flat tiles with their joints under half-round ones, each lapping the one below; some slipped, some mended, lichen."""
+    mm = 2200.; x, y = grid(n); x = x + .0012 * cloud(n, 161, 3, 30, 2.); a, b = 5, 6; j = np.floor(y * b).astype(int) % b; u = x * a; i = np.floor(u).astype(int) % a; g = np.random.default_rng(162); sh = g.uniform(-.05, .05, (2, b, a)); f, g_ = cloud(n, 163, 90, None, .9), cloud(n, 164, 10, 160, 1.7); q = np.abs((u + .5) % 1 - .5); ic = np.floor(u + .5).astype(int) % a; cover = q < .175; vf = (y * b + sh[0][j, i]) % 1; vc = (y * b + .45 + sh[1][j, ic]) % 1; jc = np.floor(y * b + .45 + sh[1][j, ic]).astype(int) % b
+    h = np.where(cover, 30 + 52 * np.sqrt(np.maximum(1 - (q / .18) ** 2, 0)) + 13 * (1 - vc), 15 * (1 - vf) + 5 * (np.abs(((u) % 1) - .5) > .30)) + f * .5 + g_ * 1.2; tone = np.where(cover, g.uniform(.72, 1.18, (b, a))[jc, ic], g.uniform(.72, 1.15, (b, a))[j, i]); hue = np.where(cover, g.random((b, a))[jc, ic], g.random((b, a))[j, i]); c = mix(flat(n, (.40, .175, .095)), flat(n, (.43, .27, .165)), hue) * tone[..., None] * (1 + .08 * f + .10 * g_)[..., None]
+    c = mix(c, flat(n, (.17, .125, .095)), st(.1, 1.8, cloud(n, 165, 3, 90, 1.9)) * .65); c = mix(c, flat(n, (.36, .35, .25)), st(1.3, 1.8, cloud(n, 166, 30, 300, 1.4) + .7 * cloud(n, 167, 3, 12)) * .6); return h, mm, c
+def wide(names):
+    for k in names or ('ashlar', 'tegula'): h, mm, col = globals()[k](); ao = shade(h, mm); col = crisp(col, h, mm, .18) * (ao ** .8 * .55 + .45)[..., None]; print(k, M.save_image(f'o_{k}_c', col, 80, True) // 1024, M.save_image(f'o_{k}_n', np.concatenate([slopes(h, mm), np.clip(ao, .08, 1)[..., None]], -1), 80) // 1024, 'KB', flush=True)
+
 if __name__ == '__main__': a = sys.argv[1:] or ['kit']; globals()[a[0]](a[1:])
