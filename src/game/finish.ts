@@ -234,7 +234,7 @@ export class Finish {
         }
         const back = pow((dot(dir, toSun) as any).max(0), 6); c.assign(mix(c, mist.sky.mul(2.6).add(mist.sun.mul(back.mul(3).add(0.25)).mul(this.lampAt.w.mul(-0.8).add(1))).add(vec3(0.012, 0.014, 0.017)), max(min(sum, 1).mul(0.60), curtains(turn, rise).mul(smoothstep(7, 46, far)).mul(raining).mul(0.40)).mul(smoothstep(0.96, 0.6, abs(y)))));
       });
-      const open: any = (mix(float(1), clamp((float(EYE).sub(S(T.eye, vec2(0.5)).r) as any).mul(0.46).exp(), 0.88, 1.75), this.wideK) as any).toVar(), bite: any = this.contrast.mul(open.sub(1).clamp(0, 0.75).mul(-0.62).add(1)); // what is dark already is not pressed darker still
+      const open: any = (mix(float(1), clamp((float(EYE).sub(S(T.eye, vec2(0.5)).r) as any).mul(0.46).exp(), 0.88, 1.6), this.wideK) as any).toVar(), bite: any = this.contrast.mul(open.sub(1).clamp(0, 0.75).mul(-0.38).add(1)); // what is dark already is not pressed darker still
       const film: any = (sRGBTransferOETF(clamp((agxToneMapping as any)(c, this.exposure.mul(open)), vec3(0), vec3(1)) as any) as any).toVar(), grey: any = luminance(film).toVar();
       // Print: colour that AgX takes out is given back, darks and lights lean apart, and the corners fall off.
       const r1: any = mix(vec3(grey), film, this.rich.sub(this.fade)).toVar(), curve = r1.mul(r1.mul(r1.mul(-1.05).add(1.6)).add(0.45)).max(0), body: any = mix(r1, curve, bite), tone = mix(this.lowT, this.highT, smoothstep(0.08, 0.75, grey)), d = (u.sub(0.5) as any).length();
