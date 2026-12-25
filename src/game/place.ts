@@ -3,7 +3,9 @@ import * as THREE from 'three/webgpu';
 import {
   abs, attribute, cameraPosition, dot, float, instancedBufferAttribute, lights, max, mix, mx_noise_float, normalWorld, pmremTexture, positionGeometry, positionView, positionWorld, pow, reflectVector, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
+import { above, behind, breathe, haze } from './air';
 import { geometry, pack, shape, texture, type MeshInfo } from './assets';
+import { shadowed } from './finish';
 import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
@@ -16,6 +18,8 @@ export interface PlaceLook {
   name: string; exposure: number; fog: [number, number, number]; ground: GroundLook; dust: THREE.Color; dusty: number; mist: THREE.Color; trail: THREE.Color; /** How far the eye may go from the middle, across and along. */ reach: number | [number, number]; /** Wide ground: light and marks travel with the player. */ wide?: boolean; /** Tufts of grass: how many, their colours. */ grass?: { n: number; low: THREE.Color; high: THREE.Color; h: number }; lamps: Lamp[]; air: number; bloom: number;
   /** How much to lift the baked soft light and firelight. */
   soft: number; burn: number; fire: number;
+  /** Leans the baked light, and the colour of the darks and lights of the finished picture. */
+  cast?: [number, number, number]; low?: [number, number, number]; high?: [number, number, number];
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
@@ -31,7 +35,7 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
   temple: { name: 'The fire temple', exposure: 1.35, fog: [0x1a2433, 14, 120], ground: { soak: 1, snow: true }, dust: C(0.55, 0.62, 0.72), dusty: 0.3, mist: C(0.14, 0.01, 0.012), trail: C(0.7, 0.8, 1), reach: 11.6, lamps: [{ at: [0, 2.9, -16], tint: 0xff8a3a, power: 460, reach: 40, shadow: true }, { at: [7.6, 2.3, 12.2], tint: 0xff9a4c, power: 95, reach: 26 }], air: 1, bloom: 0.2, soft: 1.5, burn: 1.7, fire: 0.85 },
   vault: { name: 'The great vault of Ctesiphon', exposure: 1.05, fog: [0x8a7458, 24, 170], ground: { soak: 0.65 }, dust: C(0.4, 0.34, 0.26), dusty: 0.1, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.95, 0.85), reach: 11.6, lamps: [{ at: [5.5, 5.6, -9.5], tint: 0xffa656, power: 60, reach: 26 }], air: 0.8, bloom: 0.24, soft: 1.7, burn: 4.2, fire: 1.3 },
   plain: { name: 'The plain before Ctesiphon', exposure: 1.02, fog: [0xcbb08a, 45, 330], ground: { soak: 0.9 }, dust: C(0.46, 0.37, 0.25), dusty: 0.3, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 57, wide: true, grass: { n: 9000, low: C(0.24, 0.185, 0.095), high: C(0.60, 0.50, 0.28), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
-  town: { name: 'The burning town', exposure: 1.45, fog: [0x2c1710, 12, 95], ground: { soak: 0.7 }, dust: C(0.30, 0.20, 0.13), dusty: 0.34, mist: C(0.13, 0.008, 0.006), trail: C(1, 0.8, 0.6), reach: [7.6, 21], wide: true, lamps: [{ at: [-10.4, 3.4, -6], tint: 0xff7a2c, power: 420, reach: 34, shadow: true }, { at: [10.4, 2.6, 9], tint: 0xff8a3a, power: 240, reach: 28 }, { at: [0, 2.6, -24], tint: 0xffa050, power: 120, reach: 18 }], air: 1.6, bloom: 0.26, soft: 1.8, burn: 1.7, fire: 0.95 },
+  town: { name: 'The burning town', exposure: 1.45, fog: [0x2c1710, 12, 95], ground: { soak: 0.7 }, dust: C(0.30, 0.20, 0.13), dusty: 0.34, mist: C(0.13, 0.008, 0.006), trail: C(1, 0.8, 0.6), reach: [7.6, 21], wide: true, lamps: [{ at: [-10.4, 3.4, -6], tint: 0xff9a52, power: 420, reach: 34, shadow: true }, { at: [10.4, 2.6, 9], tint: 0xffa45e, power: 240, reach: 28 }, { at: [0, 2.6, -24], tint: 0xffa050, power: 120, reach: 18 }], air: 1.6, bloom: 0.26, soft: 1.8, burn: 1.5, fire: 0.95, cast: [0.55, 0.86, 1.3], low: [0.88, 0.99, 1.12], high: [1.03, 1, 0.95] },
   passage: { name: 'A pass in the Zagros', exposure: 1.05, fog: [0xa9a291, 26, 190], ground: { soak: 0.7 }, dust: C(0.40, 0.36, 0.30), dusty: 0.22, mist: C(0.19, 0.012, 0.01), trail: C(1, 0.97, 0.9), reach: [5.9, 27], wide: true, lamps: [], air: 0.7, bloom: 0.16, soft: 1.25, burn: 1, fire: 1.3 },
   bridge: { name: 'The great bridge at Shushtar', exposure: 1.02, fog: [0xc9a37a, 32, 260], ground: { soak: 0.4 }, dust: C(0.42, 0.35, 0.26), dusty: 0.1, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.93, 0.82), reach: [9, 27.5], wide: true, lamps: [], air: 0.4, bloom: 0.2, soft: 1.05, burn: 1, fire: 1.5 },
   garden: { name: 'The garden of the great house', exposure: 0.98, fog: [0xbccbd2, 30, 220], ground: { soak: 0.35 }, dust: C(0.42, 0.40, 0.34), dusty: 0.06, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 13, grass: { n: 11000, low: C(0.035, 0.075, 0.014), high: C(0.17, 0.30, 0.065), h: 0.17 }, lamps: [], air: 0.35, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.4 },
@@ -42,8 +46,10 @@ export type Sky = 'fog' | 'dust' | 'dusk' | 'night';
 interface Air { fog: [number, number, number]; /** Colour of the sun, and how much of it gets through. */ sun: number; share: number; /** Baked light. */ dim: [number, number, number]; env: number; /** The sky is hidden, or tinted like this. */ sky: [number, number, number] | null; exposure: number; snow?: boolean }
 const SKIES: Record<Sky, Air> = {
   fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: [0.95, 0.95, 0.95], env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0xa67d4c, 7, 82], sun: 0xffc387, share: 0.5, dim: [0.98, 0.70, 0.42], env: 0.8, sky: null, exposure: 1 },
-  dusk: { fog: [0x7e6a68, 34, 270], sun: 0xffae74, share: 0.72, dim: [0.47, 0.45, 0.54], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.27, dim: [0.13, 0.17, 0.25], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
+  dusk: { fog: [0x7e6a68, 34, 270], sun: 0xffbd86, share: 0.74, dim: [0.42, 0.46, 0.62], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x0c1522, 12, 120], sun: 0x8fb2ff, share: 0.27, dim: [0.13, 0.17, 0.25], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
 };
+/** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
+const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night']);
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
@@ -61,12 +67,14 @@ const viewTurn: any = uniform(new THREE.Matrix3()).onRenderUpdate(({ camera }: a
 
 export class Place {
   readonly group = new THREE.Group(); readonly sun: THREE.DirectionalLight; sky!: THREE.Texture; fog: THREE.Fog; private env: THREE.Texture | null = null; private lamps: THREE.Light[] = [];
-  private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
-  air: Air | null = null; private dim: any = uniform(new THREE.Vector3(1, 1, 1)); /** What the sky's light is multiplied by, for water to mirror. */ private tint: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
+  private flick: any = uniform(1); private right: any = uniform(new THREE.Vector3(1, 0, 0)); private glossy: { m: THREE.MeshStandardNodeMaterial; n: any; k: any }[] = []; /** Everything else gives back a little of the sky too, most at a low angle and where the sky can reach it. */ private matt: { m: THREE.MeshStandardNodeMaterial; open: any }[] = []; private fine = true; private meta!: Meta; private wait = 0; private mid: any = uniform(new THREE.Vector2()); private box = 12;
+  /** The lamp that throws the shadows, where a lamp does. */ get torch() { const l = this.lamps.find((q) => q.castShadow); return l ? l.position : null; }
+  /** This weather has a sky of its own here. */ own = false; air: Air | null = null; private dim: any = uniform(new THREE.Vector3(1, 1, 1)); private flakes: THREE.Mesh | null = null; private clear: { sun: THREE.Color; power: number } | null = null; back: THREE.Color | null = null;
   /** The White Palace stands behind the plain only when the plain is that of Ctesiphon. */
   capital(on: boolean) { if (this.id === 'plain') for (const m of this.group.children) if (m.name === 'white' || m.name === 'brick') m.visible = on; }
   weather(k?: Sky) {
-    const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; this.dim.value.set(...(a?.dim ?? [1, 1, 1])); if (a?.sky) this.tint.value.set(...a.sky); else this.tint.value.setScalar(a ? 0.7 : 1);
+    this.own = !!k && HOURS.has(`${this.id}_${k}`); this.sky = texture(`sky_${this.id}${this.own ? '_' + k : ''}`, true); this.sky.mapping = THREE.EquirectangularReflectionMapping;
+    const a = (this.air = k ? SKIES[k] : null), L = this.look, c = (this.clear ??= { sun: this.sun.color.clone(), power: this.sun.intensity }), f = a?.fog ?? L.fog; this.fog.color.set(f[0]); this.fog.near = f[1]; this.fog.far = f[2]; { const d = a?.dim ?? [1, 1, 1], c = L.cast ?? [1, 1, 1]; this.dim.value.set(d[0] * c[0], d[1] * c[1], d[2] * c[2]); }
     this.sun.color.copy(c.sun); if (a) this.sun.color.set(a.sun); this.sun.intensity = c.power * (a?.share ?? 1); this.back = a && a.sky === null ? this.fog.color : null; if (a?.snow && !this.flakes) { this.snowfall(1000); this.flakes = this.group.children.at(-1) as THREE.Mesh; } if (this.flakes) this.flakes.visible = !!a?.snow;
   }
   private constructor(readonly id: PlaceId, readonly look: PlaceLook) { this.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]); this.sun = new THREE.DirectionalLight(); }
@@ -74,7 +82,7 @@ export class Place {
   static async load(id: PlaceId, ground: GroundMap, q: Quality) {
     const p = new Place(id, PLACES[id]); ground.setup(p.look.wide ? 40 : 20); p.box = OPEN.has(id) ? 17 : 12; const k = await pack('p_' + id), M = (p.meta = k.meta as Meta), s = p.sun;
     p.sky = texture('sky_' + id, true); p.sky.mapping = THREE.EquirectangularReflectionMapping; s.color.setRGB(...M.light.tint); s.intensity = M.light.power; s.position.set(...M.light.from).normalize().multiplyScalar(46); s.castShadow = true;
-    Object.assign(s.shadow.camera, { left: -p.box, right: p.box, top: p.box, bottom: -p.box, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; p.group.add(s, s.target); p.setQuality(q);
+    Object.assign(s.shadow.camera, { left: -p.box, right: p.box, top: p.box, bottom: -p.box, near: 2, far: 76 }); s.shadow.bias = -0.0003; s.shadow.normalBias = 0.018; (s.shadow as unknown as { filterNode: unknown }).filterNode = shadowed; p.group.add(s, s.target); p.setQuality(q); p.fine = q !== 'low';
     for (const l of p.look.lamps) {
       const L = l.shadow ? new THREE.SpotLight(l.tint, l.power, l.reach, 0.95, 0.5, 2) : new THREE.PointLight(l.tint, l.power, l.reach, 2); L.position.set(...l.at); L.userData.power = l.power;
       if (l.shadow) { const S = L as THREE.SpotLight; S.target.position.set(0, 0.6, 0); S.castShadow = true; S.shadow.mapSize.set(1024, 1024); S.shadow.camera.near = 3; S.shadow.camera.far = 32; S.shadow.bias = -0.002; S.shadow.normalBias = 0.02; p.group.add(S.target); } p.lamps.push(L); p.group.add(L);
@@ -114,7 +122,7 @@ export class Place {
      (m as any).setupEnvironment = () => null;
     if (ground) marked(ground, o.gloss ? { soak: 0.1 } : this.look.ground, { color: col, normal: vec2(nm.x.mul(2).sub(1), nm.y.mul(-2).add(1)).mul(o.gloss ? 0.25 : 1), rough }, m);
     else { m.colorNode = col; m.roughnessNode = rough; m.metalnessNode = float(o.metal ?? 0); if (nm) m.normalNode = facing(lift(bent(nm))); }
-    if (o.metal || o.gloss) this.glossy.push({ m, n: col, k: o.metal ?? 0 }); if (o.glow) m.emissiveNode = v3(o.glow).mul(this.flick).mul(2.2); if (o.thin) m.side = THREE.DoubleSide; return m;
+    if (o.metal || o.gloss) this.glossy.push({ m, n: col, k: o.metal ?? 0 }); else if (!o.glow && this.fine) this.matt.push({ m, open: (tex(lm, L) as any).rgb.dot(vec3(0.3, 0.6, 0.1)).mul(K.top * PI * 1.5).min(1).mul(ao) }); if (o.glow) m.emissiveNode = v3(o.glow).mul(this.flick).mul(2.2); if (o.thin) m.side = THREE.DoubleSide; return m;
   }
   private leaves(g: THREE.BufferGeometry) {
     const m = new THREE.MeshStandardNodeMaterial(), t: any = tex(texture('t_leaf', true)), c: any = attribute('color', 'vec3'), L: any = uv(), blur: any = max((L.dFdx().mul(vec2(1024, 512)) as any).length(), (L.dFdy().mul(vec2(1024, 512)) as any).length()).max(1).log2(), alpha = t.a.mul(blur.mul(0.34).add(1)); /* far off the small pictures of the leaves are thin, so they are made up for */ m.colorNode = vec4(mix(mix(t.rgb.mul(vec3(0.54, 0.62, 0.40)), vec3(0.185, 0.150, 0.072).mul(t.g.mul(2.6).add(0.25)), step(c.b, c.r.mul(0.4)).mul(step(c.r.mul(0.6), c.g))), t.rgb.mul(mix(vec3(1, 1, 1), vec3(0.72, 0.05, 0.07), c.b.div(c.r.max(0.01)))), step(c.g, c.r.mul(0.4))).mul(c.r.mul(c.r)), alpha); m.alphaTest = 0.45; m.roughnessNode = float(1); m.side = THREE.DoubleSide; m.envMapIntensity = 0.75; m.normalNode = (viewTurn as any).mul(varying(attribute('normal', 'vec3'), 'v_leafn')).normalize(); m.alphaToCoverage = true;
@@ -190,8 +198,8 @@ export class Place {
   /** Moving water: ripples that bend the reflection, darker where you look straight down. */
   private river(o: Surf) {
     const m = new THREE.MeshStandardNodeMaterial(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge' || this.id === 'shore' || this.id === 'strait', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
-    const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = tex(this.sky, vec2((R.z as any).atan(R.x).div(2 * PI).add(0.5), R.y.max(0.01).asin().div(PI).add(0.5)));
-    m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.mul(this.tint).mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6).mul(this.dim) as any; return m;
+    const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = above(R);
+    m.colorNode = v3(o.flat!).mul(a.mul(0.25).add(1)); m.roughnessNode = float(0.3); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.min(vec3(6)).mul(F).mul(0.9); m.lightsNode = lights([this.sun] as any); (m as any).setupEnvironment = () => null; m.lightMapNode = vec3(0.5, 0.55, 0.6).mul(this.dim) as any; return m;
   }
   /** On wide ground the live shadows, the grass and the marks underfoot travel with whoever is watched. */
   follow(p: THREE.Vector3, ground: GroundMap) {
@@ -207,9 +215,9 @@ export class Place {
   }
   /** What polished things see: the place itself, from where the fight is. */
   reflections(r: THREE.WebGPURenderer) {
-    const home = this.group.parent, s = new THREE.Scene(); s.background = this.back ?? this.sky; s.fog = this.fog; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
+    const home = this.group.parent, s = new THREE.Scene(); breathe(this); if (this.back) s.background = this.back; else (s as unknown as { backgroundNode: unknown }).backgroundNode = behind; (s as unknown as { fogNode: unknown }).fogNode = haze; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
     this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
-    for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)).mul(this.dim); m.needsUpdate = true; } return this.env;
+    for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)).mul(this.dim); m.needsUpdate = true; } for (const { m, open } of this.matt) { const R: any = m.roughnessNode, v: any = cameraPosition.sub(positionWorld).normalize(), N: any = normalWorld, f = pow(float(1).sub(max(dot(N, v), 0)), 5).mul(max(float(1).sub(R), 0.04).sub(0.04)).add(0.04), see: any = pmremTexture(this.env!, reflectVector, R); m.emissiveNode = see.rgb.mul(f).mul(open).mul(this.dim); m.needsUpdate = true; } return this.env;
   }
   setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); }
   setShade(q: Quality) { const n = q === 'low' ? 768 : q === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } }

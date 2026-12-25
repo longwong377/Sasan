@@ -1,9 +1,10 @@
 // Draws the ranks: every man of a kind in one go, each replaying movements recorded from the real fighters.
 import * as THREE from 'three/webgpu';
-import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, mix, mx_noise_float, normalGeometry, output, positionGeometry, positionView, screenCoordinate, smoothstep, step, texture as tex, transformNormalToView, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, attribute, float, instancedBufferAttribute, ivec2, mix, mx_noise_float, normalGeometry, output, positionGeometry, positionView, smoothstep, step, texture as tex, transformNormalToView, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { Battle, Soldier } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import { CREW } from '../sim/elephant';
+import { grain as noise } from './finish';
 import { pack, picture, texture, type MeshInfo } from './assets';
 import type { Figure } from './figure';
 import { DARK, FRESH, stands, wet } from './materials';
@@ -62,7 +63,7 @@ class Rank {
     const T: any = varying(attribute('tone', 'vec3'), 'v_tone'), hh: any = varying(H, 'v_hh'), c = T.mul(T), speck = mx_noise_float(pb.mul(vec3(70, 95, 70))).mul(0.5).add(0.5);
     const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : c.mul(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x))), shade = horse ? speck.mul(0.2).add(0.85) : speck.mul(0.24).add(0.88).mul(mix(float(1), knit.x.mul(2), on)); void cloth; const suv: any = shield ? (varying(uv() as any, 'v_suv') as any).mul(2).sub(1) : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y)).mul(on.oneMinus())) : q);
     const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
-    const grain = screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715)).fract().mul(52.9829189).fract();
+    const grain = noise();
     m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(stands().mul(smoothstep(0.7, 1.1, (positionView as any).length())).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true;
   }

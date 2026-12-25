@@ -40,6 +40,17 @@ async function decode(b: Blob): Promise<ImageBitmap> {
 }
 /** A picture to be read point by point, the same way up as the rest. */ export const picture = (name: string) => file(name, '.webp').then(decode);
 /** Skies show every step, and a few surfaces carry a different thing in each colour: these stay as they are. */ const AS_IS = /^(sky_|d_|t_strands|t_mail_n|p_(?!yard|vault|temple)\w+_x)/;
+/** Skies hold real brightness, kept in the file as c / (1 + c): see tools/forge/sky.py. */
+let table: Uint32Array | null = null;
+/** A small float with `m` bits after the point, as the graphics card packs three to a word. */
+const tiny = (v: number, m: number, d: number) => { if (v < 2 ** -14) return Math.floor((v / 2 ** -14) * 2 ** m + d); const e = Math.floor(Math.log2(v)), f = Math.floor((v / 2 ** e - 1) * 2 ** m + d); return Math.min(((e + 15) << m) + f, (31 << m) - 1); };
+async function light(i: ImageBitmap) {
+  // Sixteen ways of rounding, spread like grain, so that the coarse steps of the small floats never show as bands.
+  if (!table) { table = new Uint32Array(16 * 256 * 3); for (let g = 0; g < 16; g++) for (let k = 0; k < 256; k++) { const s = Math.min(k, 254) / 255, l = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4, v = l / (1 - l), d = (g + 0.5) / 16, n = (g * 256 + k) * 3; table[n] = tiny(v, 6, d); table[n + 1] = tiny(v, 6, d) << 11; table[n + 2] = tiny(v, 5, d) << 22; } }
+  const w = i.width, h = i.height, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(i, 0, 0); const a = x.getImageData(0, 0, w, h).data, o = new Uint32Array(w * h); let r = 1;
+  for (let k = 0, q = 0; k < o.length; k++, q += 4) { r = (Math.imul(r, 1664525) + 1013904223) | 0; const g = ((r >>> 24) & 15) * 768; o[k] = table[g + a[q] * 3] | table[g + a[q + 1] * 3 + 1] | table[g + a[q + 2] * 3 + 2]; }
+  return { data: o, width: w, height: h };
+}
 let turn = 0; const LASTING = /^(t_|o_|man)/;
 /** A new bout begins: whatever nobody has asked for since the bout before last may go. */
 export function nextTurn() { turn++; }
@@ -52,9 +63,11 @@ export function texture(name: string, srgb = false, repeat = false): THREE.Textu
   if (!t) {
     const small = !AS_IS.test(name) && canSqueeze(), q: THREE.Texture = (t = small ? new THREE.CompressedTexture([], 4, 4, THREE.RGBA_BPTC_Format as THREE.CompressedPixelFormat) : new THREE.Texture()); q.flipY = false; q.userData.name = name;
     const w: Promise<unknown> = track(file(name, '.webp').then((b) => decode(b)).then(async (i) => {
+      if (name.startsWith('sky_')) { const h = await light(i); i.close(); if (q.userData.gone) return; q.image = h; q.needsUpdate = true; return; }
       const p = small ? await squeeze(i, srgb).catch(() => null) : null; if (q.userData.gone) { i.close(); return; }
       if (p) { i.close(); q.mipmaps = p as never; q.image = { width: p[0].width, height: p[0].height }; } else { if (small) { (q as { isCompressedTexture?: boolean }).isCompressedTexture = false; q.format = THREE.RGBAFormat; q.generateMipmaps = true; } q.image = i; } if (p) { q.minFilter = THREE.LinearMipmapLinearFilter; } q.needsUpdate = true;
     }));
+    if (name.startsWith('sky_')) { (q as { isDataTexture?: boolean }).isDataTexture = true; q.type = (THREE as unknown as { UnsignedInt101111Type: THREE.TextureDataType }).UnsignedInt101111Type; q.format = THREE.RGBFormat; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.image = { data: new Uint32Array(1), width: 1, height: 1 }; srgb = false; }
     waits.add(w); w.then(() => waits.delete(w), () => { textures.delete(key); setTimeout(() => waits.delete(w), 0); });
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;

@@ -1,7 +1,7 @@
 // Draws the world: the place, the fighters, their weapons, and everything that gets knocked loose.
 import * as THREE from 'three/webgpu';
-import { float, luminance, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec3, vec4, equirectUV, texture as textureNode } from 'three/tsl';
-import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
+import { breathe, haze, heavens } from './air';
+import { Finish } from './finish';
 import type { World } from '../sim/world';
 import type { Weapon } from '../sim/rig';
 import type { SimEvent } from '../sim/types';
@@ -23,6 +23,7 @@ import { Place, type PlaceId, type Sky } from './place';
 const { Vector3: V } = THREE;
 import type { Quality } from './place';
 export type { Quality };
+type Part = 'shade' | 'crowd' | 'glow' | 'skins' | 'corners' | 'mirror' | 'blur';
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
 
@@ -57,17 +58,18 @@ export class View {
   onSound: (kind: 'helmet' | 'splat', p: THREE.Vector3, k: number) => void = () => {};
 
   constructor(private host: HTMLElement, forceWebGL: boolean) {
-    const r = (this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; host.appendChild(r.domElement);
+    const r = (this.renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; host.appendChild(r.domElement);
     this.scene.add(this.actors, this.arrows.group, this.drops.mesh, this.sheets.mesh, this.motes.mesh, this.sparks.mesh); addEventListener('resize', () => this.resize());
   }
-  /** Film-like finish: glow from fire and bright steel, richer contrast, darker corners. Fading senses drain the colour. */
-  private pipe: THREE.RenderPipeline | null = null; private glow: any = null; readonly fade: any = uniform(0);
+  /** Everything between the scene and the screen: see finish.ts. If the graphics chip cannot manage it, the scene goes to the screen as it is. */
+  private film: Finish | null = null; readonly fade = { value: 0 };
   private finish() {
-    this.pipe?.dispose(); this.pipe = null; if (!(this.apart.glow === 'auto' ? this.quality !== 'low' : this.apart.glow === '1') || !this.place) return; const p = pass(this.scene, this.camera), c: any = p.getTextureNode('output'); this.glow = bloom(c, this.place.look.bloom, 0.55, 0.9);
-    const shown: any = renderOutput(c.add(this.glow), THREE.AgXToneMapping, THREE.SRGBColorSpace), grey: any = luminance(shown.rgb), rich = mix(vec3(grey), shown.rgb, float(1.24).sub((this.fade as any).mul(1.0))), curve = rich.mul(rich.mul(rich.mul(-1.05).add(1.6)).add(0.45)).max(0), d = screenUV.sub(0.5).length();
-    const out: any = mix(rich, curve, 0.62).mul(smoothstep(0.98, 0.32, d).mul(0.26).add(0.74)); this.pipe = new THREE.RenderPipeline(this.renderer); this.pipe.outputColorTransform = false; this.pipe.outputNode = vec4(out, 1) as any;
+    if (!this.film) return; const q = this.quality, f = this.film, own = (k: 'glow' | 'corners' | 'mirror', d: boolean) => (this.apart[k] === 'auto' ? d : this.apart[k] === '1'), L = this.place?.look;
+    f.o.glow = own('glow', q !== 'low'); f.o.shafts = f.o.glow; f.o.shade = own('corners', q !== 'low'); f.o.mirror = own('mirror', q === 'high') && f.o.shade; f.o.blur = this.apart.blur === 'auto' ? (q === 'low' ? 0 : 0.5) : +this.apart.blur; if (!L) return;
+    f.setGrade({ bloom: L.bloom * 0.34, contrast: 0.95, rich: 1.26, low: t3.set(...(L.low ?? [0.95, 0.985, 1.05])), high: t2.set(...(L.high ?? [1.025, 1.0, 0.97])) }); const s = this.place.sun, spot = this.place.torch; if (spot) f.key.set(spot.x, spot.y, spot.z, 1); else { t1.copy(s.position).sub(s.target.position).normalize(); f.key.set(t1.x, t1.y, t1.z, 0); }
+    const c = s.color, k = s.intensity * 0.055 * (0.5 + L.dusty); f.beam.value.set(c.r * k, c.g * k, c.b * k); f.cut();
   }
-  async init() { await this.renderer.init(); this.resize(); }
+  async init() { await this.renderer.init(); try { this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
   /** What the graphics chip calls itself, where the browser will say. */
   get chip() { try { const c = this.renderer.domElement, g = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; void c; if (!g) return ''; const e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); } catch { return ''; } }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
@@ -76,8 +78,8 @@ export class View {
   /** Go somewhere. Lights, air and reflections all come from the place. */
   async enter(id: PlaceId, sky?: Sky, away = false) {
     this.camera.far = id === 'strait' ? 640 : 260; this.camera.updateProjectionMatrix();
-    nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); next.setShade(this.level('shade')); await settled(); next.weather(sky); next.capital(!away);
-    if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; { const k = next.air?.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = k ? (textureNode(next.sky, equirectUV()) as any).rgb.mul(vec3(...k)) : null; } this.scene.fog = next.fog; this.setBright(this.bright);
+    nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); next.setShade(this.level('shade')); next.weather(sky); await settled(); next.capital(!away);
+    if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = next.back ? null : heavens; breathe(next); (this.scene as unknown as { fogNode: unknown }).fogNode = haze; this.setBright(this.bright);
     try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
   }
@@ -88,12 +90,12 @@ export class View {
   private blaze: Blaze | null = null; /** Set before a bout in which something may burn. */ burns = false;
   private fire: { mesh: THREE.Mesh; t: number; who: number } | null = null;
   /** Once more, with the crowd: everything that will be worn is shown once, so nothing has to be prepared mid-fight. */
-  async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } this.render(); this.stowAll(); }
+  async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } this.render(); this.stowAll(); }
   async populate(w: World, kits: Kit[]) {
     for (const f of this.shown) f.dispose(); for (const l of this.closet.values()) for (const f of l) f.dispose(); this.closet.clear(); for (const l of this.rack.values()) for (const a of l) a.arm.dispose(); this.rack.clear(); this.shown = []; this.crowd?.dispose(); this.crowd = null; this.kitOf = (i) => this.kits[i % this.kits.length]; for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
     for (const s of this.steeds) s.dispose(); this.steeds = []; this.known = 0;
     this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.sheets.clear(); this.meet(); this.blaze?.group.removeFromParent(); this.blaze = this.burns ? new Blaze(this.place, this.motes, (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = Math.sqrt(k / 9) * r * 0.75; this.ground.stamp(x + Math.sin(a) * d, z + Math.cos(a) * d, r * 0.45, 0.9, 1, 0, 0, 0, 0.9); } }) : null; if (this.blaze) this.actors.add(this.blaze.group); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null; sweep(this.place.id);
-    await settled(); this.sync(1, 0); try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
+    await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
   }
   /** Anyone or anything new in the world gets a picture. */
   private meet() {
@@ -120,10 +122,11 @@ export class View {
   lay(kits: Kit[], weapons: string[]) { const w = this.world!; for (const k of kits) { const f = new Figure(w.fighters[0], k), l = this.closet.get(k) ?? []; l.push(f); this.closet.set(k, l); this.actors.add(f.group); f.sync(1, 0); } for (const key of weapons) { const [id, b = ''] = key.split(':'), a = { arm: new Arm(id, b), trail: new Trail() }, at = id + ':' + b, l = this.rack.get(at) ?? []; l.push(a); this.rack.set(at, l); this.actors.add(a.arm.mesh); } }
   private stowAll() { for (const l of this.closet.values()) for (const f of l) f.group.removeFromParent(); for (const l of this.rack.values()) for (const a of l) a.arm.mesh.removeFromParent(); }
   /** How far the crowd is between two of its own steps. */ part = 1;
+  private ready() { const f = () => this.renderer.compileAsync(this.scene, this.camera); return this.film ? this.film.within(f) : f(); }
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
 
   sync(a: number, dt: number) {
-    if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
+    if (dt > 0) this.lately = Math.max(0.008, dt); if (!this.world) return; this.time += dt; this.place.follow(this.world.fighters[0].pos, this.ground); this.meet(); if (this.fire) { const F = this.fire, k = Math.min(1, (1.5 - F.t) * 6) * Math.min(1, F.t * 1.4); F.t -= dt; F.mesh.visible = F.t > 0; const p = this.world.fighters[F.who]?.rig.parts.pelvis.p; if (p) { F.mesh.position.set(p.x, 0, p.z); F.mesh.scale.set(0.7 + 0.5 * k, 0.05 + 1.25 * k, 0.7 + 0.5 * k); } }
     for (const f of this.shown) f.sync(a, dt); for (const s of this.steeds) s.sync(a, dt);
     this.arrows.sync(this.world.shafts, a); this.blaze?.sync(this.world, dt, this.camera); this.crowd?.sync(this.part, dt, this.camera.position, this.camera);
     for (const [w, { arm, trail }] of this.arms) {
@@ -210,15 +213,17 @@ export class View {
 
   resize() {
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    const cap = this.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * (this.quality === 'low' ? 0.8 : 1); this.renderer.setPixelRatio(this.fixed ? Math.min(devicePixelRatio, 2) * this.fixed : cap * this.scale); this.renderer.setSize(w, h);
+    // The scene may be drawn smaller than the screen; the finish brings it up to size again from several pictures.
+    const f = this.film, dpr = Math.min(devicePixelRatio, this.fixed || this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.25 : 1), out = f ? Math.min(dpr, 2560 / Math.max(w, 1)) : dpr * this.share_(); this.renderer.setPixelRatio(out); this.renderer.setSize(w, h); if (f) { f.o.scale = this.share_(); f.setSize(w * out, h * out); }
   }
-  private bright = 1; setBright(k: number) { this.bright = k; if (this.place) this.renderer.toneMappingExposure = this.place.look.exposure * (this.place.air?.exposure ?? 1) * k; }
+  private share_() { return this.fixed || { high: 1, medium: 0.77, low: 0.62 }[this.quality] * this.scale; } /** The size the scene itself is drawn at. */ get drawn(): [number, number] { const c = this.renderer.domElement, k = this.film ? this.share_() : 1; return [Math.round(c.width * k), Math.round(c.height * k)]; }
+  private bright = 1; setBright(k: number) { this.bright = k; if (this.place) { const x = (this.renderer.toneMappingExposure = this.place.look.exposure * (this.place.air?.exposure ?? 1) * k); this.film?.setGrade({ exposure: x }); } }
   /** Nothing left to give at this size: the caller may try a plainer picture. */ onSlow = () => {}; /** Room to spare for a good while. */ onEasy = () => {}; private wait = 600;
   /** Share of the screen's own sharpness, 0 to let the game choose, and pictures at a smaller size where memory is short. */
   private fixed = 0; setSharp(k: number) { this.fixed = k; this.scale = 1; this.resize(); }
   /** Single things set apart from the overall quality. */
-  private apart: Record<'shade' | 'crowd' | 'glow' | 'skins', string> = { shade: 'auto', crowd: 'auto', glow: 'auto', skins: 'auto' }; private level(k: 'shade' | 'crowd'): Quality { const v = this.apart[k]; return v === 'auto' ? this.quality : (v as Quality); }
-  setPart(k: 'shade' | 'crowd' | 'glow' | 'skins', v: string) { if (this.apart[k] === v) return; this.apart[k] = v; if (k === 'shade') this.place?.setShade(this.level('shade')); else if (k === 'glow') this.finish(); else if (k === 'skins') this.share(); else if (this.crowd) this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')]; }
+  private apart: Record<Part, string> = { shade: 'auto', crowd: 'auto', glow: 'auto', skins: 'auto', corners: 'auto', mirror: 'auto', blur: 'auto' }; private level(k: 'shade' | 'crowd'): Quality { const v = this.apart[k]; return v === 'auto' ? this.quality : (v as Quality); }
+  setPart(k: Part, v: string) { if (this.apart[k] === v) return; this.apart[k] = v; if (k === 'shade') this.place?.setShade(this.level('shade')); else if (k === 'glow' || k === 'corners' || k === 'mirror' || k === 'blur') this.finish(); else if (k === 'skins') this.share(); else if (this.crowd) this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')]; }
   private share() { setShare(this.apart.skins === 'auto' ? { high: 1, medium: 1, low: 0.5 }[this.quality] : +this.apart.skins); }
   setQuality(q: Quality) { const same = q === this.quality && !!this.place; this.quality = q; this.share(); if (same) return; this.scale = 1; this.place?.setQuality(q); this.place?.setShade(this.level('shade')); this.resize(); this.finish(); }
   /** A body has come down here. */
@@ -236,7 +241,8 @@ export class View {
     const down = () => { this.slow = this.fast = 0; this.wait = Math.min(20000, this.wait * 2); };
     if (this.fixed) { if (this.slow > 120) { down(); this.onSlow(); } } else if (this.slow > 45 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); down(); this.resize(); } else if (this.slow > 90) { down(); this.onSlow(); } else if (this.fast > this.wait * 3 && this.scale >= 1) { this.fast = 0; this.onEasy(); } else if (this.fast > this.wait && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); this.fast = 0; this.resize(); }
   }
-  render() { if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera); }
+  private lately = 1 / 60;
+  render() { if (this.film) { this.film.fade.value = this.fade.value; this.film.render(this.lately); } else this.renderer.render(this.scene, this.camera); }
 }
 const t1 = new V(), t2 = new V(), t3 = new V();
 export { gore };
