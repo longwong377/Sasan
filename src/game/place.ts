@@ -117,7 +117,7 @@ export class Place {
   private surface(o: Surf, lm: THREE.Texture, lx: THREE.Texture, ground: GroundMap | null) {
     if (o.water) return this.river(o);
     const m = new THREE.MeshStandardNodeMaterial(), T: any = varying(attribute('tile', 'vec2'), 'v_metre'), L: any = uv(), x: any = tex(lx, L), K = this.meta.lm; let nm: any = null, col: any, rough: any = float(o.rough), ao: any = float(1);
-    if (o.size) { col = (tex(texture(o.c!, true), T.div(vec2(...o.size))) as any).rgb; if (o.weave) { const w: any = tex(texture('t_linen_n', false, true), T.mul(9)); nm = w; col = col.mul(w.b.mul(0.7).add(0.42)); } }
+    if (o.size) { col = (tex(texture(o.c!, true), T.div(vec2(...o.size))) as any).rgb; if (o.weave) { const w: any = tex(texture('t_linen_n', false, true), T.mul(4)); nm = w; col = col.mul(w.b.mul(0.7).add(0.42)); } }
     else if (o.c) { const q = T.div(o.span!), t: any = tex(texture(o.c + '_c', true, true), q); nm = tex(texture(o.c + '_n', false, true), q); col = t.rgb.mul(v3(o.tint ?? [1, 1, 1]));
       if (OPEN.has(this.id) && o.c === 't_steppe') { // no two stretches alike: the same earth at other sizes and angles, and slow changes from dry to damp
         const w: any = positionWorld.xz, T2 = texture(o.c + '_c', true, true), avg: any = (tex(T2, q) as any).level(9).g.max(0.02), far = (a: number, c: number, s: number) => (tex(T2, vec2(w.x.mul(c).add(w.y.mul(s)), w.y.mul(c).sub(w.x.mul(s))).div(a)) as any).level(2).g.div(avg).sub(1), big = far(71, 0.83, 0.56), mid = far(19, 0.42, -0.91), k: any = big.mul(1.7).add(mid.mul(0.9)).clamp(-1, 1), dist = smoothstep(9, 45, (positionView as any).length());
@@ -128,7 +128,7 @@ export class Place {
         const cut = mix(wash.b, m2.b, 0.4), worn = mix(vec3(0.66, 0.70, 0.62), vec3(1.22, 1.15, 1.04), smoothstep(0.18, 0.72, cut)); col = col.mul(mix(vec3(1, 1, 1), worn, out)).mul(under.mul(0.5).oneMinus());
         col = mix(mix(col, r2.rgb.mul(v3(this.id === 'desert' ? [1.35, 1.12, 0.85] : [1.05, 0.98, 0.88])), steep.mul(0.9)), v3(this.id === 'valley' ? [0.074, 0.098, 0.036] : this.id === 'desert' ? [0.21, 0.165, 0.085] : [0.115, 0.108, 0.052]).mul(lit.mul(1.5).add(0.45)), scrub.mul(0.92));
       } }
-    else if (o.pattern) { const q = T.div(o.span!), t: any = tex(texture('t_roundel', false, true), q), c = o.tints!, w: any = tex(texture('t_linen_n', false, true), T.mul(24)); nm = w; col = mix(mix(v3(c[0]), v3(c[1]), t.r), v3(c[2]), t.g).mul(w.b.mul(0.5).add(0.5)); rough = rough.sub(t.r.mul(0.15)); }
+    else if (o.pattern) { const q = T.div(o.span!), t: any = tex(texture('t_roundel', false, true), q), c = o.tints!, w: any = tex(texture('t_linen_n', false, true), T.mul(9)); nm = w; col = mix(mix(v3(c[0]), v3(c[1]), t.r), v3(c[2]), t.g).mul(w.b.mul(0.5).add(0.5)); rough = rough.sub(t.r.mul(0.15)); }
     else col = v3(o.flat!);
     if (o.over) { // plaster fallen away from the masonry behind it, more so near the ground
       const q = T.div(o.overspan!), t: any = tex(texture(o.over + '_c', true, true), q), n2: any = tex(texture(o.over + '_n', false, true), q), lim = 0.80 - (o.bare ?? 0), v = x.b.add(smoothstep(1.3, 0, positionWorld.y).mul(0.12)).add(nm.b.sub(0.8).mul(0.22)).add(n2.b.sub(0.7).mul(0.10)), gone = smoothstep(lim, lim + 0.02, v), lip = smoothstep(lim - 0.045, lim, v).mul(gone.oneMinus());
