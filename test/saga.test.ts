@@ -1,3 +1,5 @@
+import { AWAY } from '../src/game/away';
+import { stay } from '../src/game/saga';
 import { describe, expect, it } from 'vitest';
 import { answer, arms, build, buy, can, choose, close, company, sceneById, said, evening, draw, dream, fell, FIRST_HARNESS, gifts, go, hold, HOUSES, KIT_PIECES, LAST, barred, leave, load, newSaga, onward, open, opponents, read, rest, rise, save, sceneOf, SCOUT, setOut, take, warOf, won, WORKS, type Report, type Saga } from '../src/game/saga';
 import { ACTS, LOST, SCENES, tale, TALES, word } from '../src/game/scenes';
@@ -109,5 +111,10 @@ describe('the calendar', () => {
     let same = 0, all = 0; for (let k = 0; k < 20; k++) { let old: string[] = []; for (let h = 0; h < 2; h++) { const ids = [...new Set(walk(500 + k * 3 + h, 'burzen', old).log.map((l) => l.id))].filter((i) => !turns.has(i.replace(/_?[a-z]$/, '')) && !turns.has(i) && TALES.some((t) => t.id === i)); if (h) { all += ids.length; same += ids.filter((i) => old.includes(i)).length; } old = [...old, ...ids]; } } expect(same / all).toBeLessThan(0.1);
   }, 30000);
   it('at the mill, the lord of Merv stands alone if Shahrak has done his part', () => { const s = newSaga(3); s.scene = 'end_stand'; s.stage = 'ready'; expect(sceneOf(s).men).toContain('levy'); s.flags.push('sha:mill'); expect(sceneOf(s).men).toEqual(['mahoe']); });
+  it('a day of the last war can be stayed away from: nobody dies, it is lost, and the road goes the other way', () => {
+    for (const id of Object.keys(AWAY)) { const s = newSaga(9); s.oath = 'king'; s.act = 3; s.stage = 'act'; setOut(s); s.fame = 40; s.men = { spearman: 9 }; const n = s.map.nodes.find((q) => q.kind === 'battle') ?? s.map.nodes[0]; s.map.at = n.id; s.scene = id; s.stage = 'ready'; const hero = s.hero.name, heirs = s.heirs;
+      stay(s); expect(s.stage).toBe('told'); expect(s.told).toBe(AWAY[id]); expect(s.flags).toContain('lost:' + id); expect(s.hero.name).toBe(hero); expect(s.heirs).toBe(heirs); expect(s.men.spearman).toBe(9); expect(s.fame).toBe(26); read(s); expect(s.stage).toBe('map'); }
+    const s = newSaga(9); s.act = 3; s.scene = 'uniform'; s.stage = 'ready'; stay(s); expect(s.stage).toBe('ready');
+  });
 });
 void onward;

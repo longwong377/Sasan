@@ -11,6 +11,7 @@ import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
 import { called, heal, killed, leads, type Rival, spared, story, words } from './rivals';
 import { LESSONS, lessonOf, type School, schoolOf } from '../sim/schools';
+import { AWAY, mayStay, SHAME } from './away';
 import { armyOf, FEED, bled, broken, fieldScene, type Front, lostTowns, march, muster, relieve, taxes } from './front';
 import { season, tilled } from './estate';
 import { aidOf, FALLEN, HELD, HELD_TALES, holds, INSTEAD, lastDay, LASTWAR, TOOLATE, TOOLATE_WEST } from './held';
@@ -18,6 +19,7 @@ import { enough, NEED, near, NEW_LAST, OTHERWISE, realm, standing, STANDS, TURNE
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { ALLIES, FOES, OWN, type Foe } from './people';
 import { ACTS, LOST, scene, SCENES, tale, TALES, type Deed, type Pick, type Row, type Scene, type Tale, type War, word } from './scenes';
+import type { Loss } from './days';
 
 export type Hurt = Partial<Record<PartName, number>>;
 export interface Horse { coat: number; bard: boolean; name: string }
@@ -324,11 +326,18 @@ export function fell(s: Saga, foes: Opponent[], rep: Report) {
   // The killer keeps what he took.
   if (s.stage === 'heir' && !rival && by && !by.gifts?.ward && sceneOf(s).row !== 'boss') s.rivals.unshift({ foe: by.mount ? 'karin' : by.id, name, weapon: w === 'bow' || w === 'lance' ? 'sasanian-sword' : w, from: s.hero.name, why: 'killer', hurt: heal(rep.theirs) });
 }
+/** He does not go. The day is lost without him, and nobody of his is dead, and the road turns all the same. */
+export function stay(s: Saga) {
+  if (!mayStay(s)) return; const id = s.scene!, L = LOST[id]; s.draw++; s.flags.push('lost:' + id, 'away:' + id); s.fame = Math.max(0, s.fame - SHAME); s.day = null; s.told = AWAY[id]; deed(s, L.get ?? {}); s.next = 'map'; s.stage = 'told'; aftermath(s, L);
+}
 /** A great day is fought once. It was lost, and the world goes on from there, and somebody has come to fetch him. */
 function beaten(s: Saga) {
-  const id = s.day!, L = LOST[id], here = s.map.nodes[s.map.at], cousin = /nephew|brother/.test(s.hero.kin + s.gone[s.gone.length - 1].kin); s.day = null; s.scene = id; s.next = 'map'; s.told = word(L.text, s).replaceAll('your brother', cousin ? 'your cousin' : 'your brother').replaceAll('Your brother', cousin ? 'Your cousin' : 'Your brother');
-  s.silver = Math.floor(s.silver * (L.purse ?? 1)); for (const k of Object.keys(s.men)) s.men[k] = Math.floor(s.men[k] * 0.6); deed(s, L.get ?? {}); s.next = 'map'; s.stage = 'told';
-  for (const [row, told, kinds] of L.roads ?? []) { /* Where it can be told from two places, a later house gets the one it has not stood in. */ const lot = [told].flat(), ref = lot.find((id) => !s.old.includes(id)) ?? from(lot, rngOf(s, 47)), all = s.map.nodes.filter((n) => n.row === row && n.row > (here?.row ?? -1)), some = all.filter((n) => (kinds ?? ['battle', 'fight']).includes(n.kind)); for (const n of some.length ? some : all.slice(0, 1)) { n.kind = 'battle'; n.ref = ref; } }
+  const id = s.day!, L = LOST[id], cousin = /nephew|brother/.test(s.hero.kin + s.gone[s.gone.length - 1].kin); s.day = null; s.scene = id; s.next = 'map'; s.told = word(L.text, s).replaceAll('your brother', cousin ? 'your cousin' : 'your brother').replaceAll('Your brother', cousin ? 'Your cousin' : 'Your brother');
+  s.silver = Math.floor(s.silver * (L.purse ?? 1)); for (const k of Object.keys(s.men)) s.men[k] = Math.floor(s.men[k] * 0.6); deed(s, L.get ?? {}); s.next = 'map'; s.stage = 'told'; aftermath(s, L);
+}
+/** Where a lost day sends the road. */
+function aftermath(s: Saga, L: Loss) {
+  const here = s.map.nodes[s.map.at]; for (const [row, told, kinds] of L.roads ?? []) { /* Where it can be told from two places, a later house gets the one it has not stood in. */ const lot = [told].flat(), ref = lot.find((id) => !s.old.includes(id)) ?? from(lot, rngOf(s, 47)), all = s.map.nodes.filter((n) => n.row === row && n.row > (here?.row ?? -1)), some = all.filter((n) => (kinds ?? ['battle', 'fight']).includes(n.kind)); for (const n of some.length ? some : all.slice(0, 1)) { n.kind = 'battle'; n.ref = ref; } }
   if (L.ends) { s.seen.push('twobridges'); s.flags.push('go:' + L.ends); const b = s.map.nodes.find((n) => n.kind === 'boss'); if (b) b.ref = L.ends; }
 }
 /** The next of the house takes up some of the dreams of the one before, and a little of his harness. */

@@ -3,6 +3,8 @@ import * as G from '../src/game/saga';
 import { ACTS, SCENES, TALES, tale } from '../src/game/scenes';
 import { THREADS } from '../src/game/cast';
 import { makeRng } from '../src/sim/rng';
+import { mayStay } from '../src/game/away';
+/** With AWAY=1 he never goes to a day that he may stay away from. */ const AWAY = !!process.env.AWAY;
 const N = +(process.argv[2] ?? 300), luck = +(process.argv[3] ?? 1), good = { won: true, yielded: false, spared: false, how: 'x', by: 0, wounds: {}, blood: 0.9, maimed: null, felled: 2, dead: [], sore: [] } as any;
 const c: Record<string, number> = {}, met: Record<string, number> = {}, first: Record<string, number> = {}, add = (k: string, n = 1) => { c[k] = (c[k] ?? 0) + n; };
 export function walk(seed: number, house: string, old: string[] = [], lore: any = null, doomed = false) {
@@ -11,6 +13,7 @@ export function walk(seed: number, house: string, old: string[] = [], lore: any 
     if (s.stage === 'act') G.setOut(s); else if (s.stage === 'close') G.close(s); else if (s.stage === 'map') G.go(s, any(G.open(s)));
     else if (s.stage === 'tale') { log.push({ id: s.scene!, act: s.act, year: G.yearOf(s) }); const t = tale(s.scene!); G.answer(s, any(t.picks.map((_, i) => i).filter((i) => G.can(s, t.picks[i])))); }
     else if (s.stage === 'told') G.read(s);
+    else if (s.stage === 'ready' && AWAY && mayStay(s)) G.stay(s);
     else if (s.stage === 'ready') { log.push({ id: s.scene!, act: s.act, year: G.yearOf(s) }); const foes = G.opponents(s), yes = g() < luck, r = { ...good, won: yes, yielded: g() < 0.4, spared: g() < 0.6 }; yes ? G.won(s, foes, r) : G.fell(s, foes, r); }
     else if (s.stage === 'spoils') G.take(s, any(s.goods).id); else if (s.stage === 'dream') G.dream(s, any(s.dreams)); else if (s.stage === 'market' || s.stage === 'home') { if (s.stage === 'home') G.rest(s); G.leave(s); }
     else if (s.stage === 'heir') G.rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice' && (G.LAST.forEach((i) => !G.barred(s, i) && add('open ' + i)), true)) G.choose(s, any(G.LAST.filter((i) => !G.barred(s, i)))); if (doomed) s.flags = s.flags.filter((f) => !f.startsWith('won:')); s = G.load(G.save(s))!;
