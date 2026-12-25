@@ -201,3 +201,6 @@ body.arriving::before,body.arriving::after{height:11vh}#hud{transition:opacity .
 
 .realm i{display:inline-block;width:.7em;height:.7em;margin-left:.22em;border:2px solid currentColor;rotate:45deg;opacity:.55}.realm i.on{background:#c8902e;border-color:#c8902e;opacity:1}.realm{white-space:nowrap}.standing .realm{margin-right:.75rem;font-weight:700}.fallen{font-weight:700}
 .atlas .legend{min-width:19rem}.atlas .top h2{min-width:0}
+
+/* The valley between two stories. */
+.valley>summary{cursor:pointer;font:400 1.35rem/1.2 var(--title);padding:.35rem 0}.valley .field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1.1rem;align-items:start;padding:.75rem 0;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}.valley h4{margin:0 0 .15rem;font:400 1.15rem/1.2 var(--title)}.valley ul{margin:.35rem 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:.15rem .9rem}.valley li::before{content:'◆ ';font-size:.6em;vertical-align:.2em;color:#a8742a}.valley .card{margin:0}@media(max-width:760px){.valley .field{grid-template-columns:minmax(0,1fr)}}

@@ -155,4 +155,7 @@ Bodies, armour, buildings, textures, paintings, lettering, music and sounds were
 
 ## Where the story leaves history on purpose
 
+- **The last war, if it is being won** (`held.ts`): a crossing at Anbar, a raid on the reed camp from which Kufa grew, a stand on the weir at Shushtar and a chosen field in 642 are invented battles at real places. The reed camp was real and housed families, and the story treats it so.
+- **Commanders on the Arab side are not named.** Two captains in the game used to carry the names of historical commanders (at Bahurasir and Nihavand), one of them revered as a Companion of the Prophet. They are nameless, invented men now. A Muslim reader should still go over these chapters before release.
+
 If the player wins enough of the great days, the empire survives. Everything after that turn is **invented**: the seven years’ truce, the fight at the wells of Hira in 644, the plot of the great houses in 648, the battle of 651, and the peace. In the real world al-Qadisiyya, Ctesiphon and Nihavand were lost, Rostam Farrokhzad was killed at the first, and Yazdgerd III was murdered near Merv in 651.

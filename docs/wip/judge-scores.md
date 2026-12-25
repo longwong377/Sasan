@@ -66,3 +66,11 @@ Named by both: no pain or weight when hit; hands and grips; crowd faces, clones,
 Atmosphere 6.5, style 7, characters 5, environments 6, composition 6. "Decent indie with a strong costume and ornament identity, about 6/10." Strongest 02 (captain on the carpet), weakest 04 (lower field).
 Buyer: 6 6.5 4.5 3.5 6 5 5 5 4 5 6.5; $20-25; wishlist "yes, narrowly".
 First faults: cloak rolls into a tube at the neck in a swing and the ribbon stands up like a horn; doll rows of the far army; stiff men and one shield design per side; hands not closed on lance; see-through ally; battle markers; green mounds and drum forts; wax faces.
+
+## Content and awards, first time asked (before the four new battles of the last war)
+
+**Content and value** (read and measured from the rules): amount 4.5, variety 5.5, replayability 5.5, depth 6 (provisional), long-term progression 4, value 5.5 at $15 and 2 at $60. One campaign about 1 h 40 min, 35 minutes of it fighting. Half of everything seen after about 6 hours, 80% after 15 to 17. "50 hours is not honest today." Fair price for the content alone $12 to 15.
+
+**Awards jury** (read, not played; sound and feel not scored): idea 8, mechanics 6.5, design 6.5, writing 8, history and care 7, art 6, emotion 6.5, ambition delivered 6. Would not shortlist it today; would argue for a longlist place in narrative or independent game.
+
+Both found that winning hid content and was told as defeat. Mended in `held.ts`.

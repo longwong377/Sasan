@@ -8,7 +8,7 @@
 
 **About this game**
 
-**The blade decides.** Move the mouse and your knight makes that cut. How fast, how heavy and at what angle it lands decides what happens: rings burst, plates tear, bones break. There are no health bars. A man stops when something he needs has been taken from him.
+**The blade decides.** Move the mouse and your knight makes that cut. How fast, how heavy and at what angle it lands decides what happens: rings burst, plates tear, bones break. Nobody has a number that runs down to nothing. A man stops when something he needs has been taken from him.
 
 **A house, not a hero.** From the revolt of Bahram Chobin to 651, the year in which the empire fell. Whether it does this time depends on you: win its great days and history turns. Choose your road across a painted map: duels, ambushes, meetings, markets, nights at home. Wounds come with you. If you die, someone of your blood goes after you, and the man who killed you is still out there with your weapon.
 
@@ -16,7 +16,7 @@
 
 **Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
 
-**Sixteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something for every house you begin afterwards.
+**Sixteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something behind, and every house you begin afterwards may take up one of them.
 
 **Mature content:** realistic wounds, dismemberment, executions, blood. Blood and dismemberment can be turned off.
 

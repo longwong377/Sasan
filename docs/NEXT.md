@@ -21,11 +21,23 @@ Written so that the work can be picked up from this repository alone.
 - Eyes grow used to light and dark (`finish.ts`), fights open with a fade. Photo mode: P in a fight, or "Take a picture" in the pause menu (`photo.ts`).
 - Battle lines sag and straggle instead of standing in a grid (`battle.ts place`).
 
-## Next, in order
-1. Judges, round 8, with pictures of real blows among them (`look.cjs`, `SIDE=`, `LATE=9`, third field `hit`). Then fix what they name.
-2. Measure the battles again (`tools/story.ts`).
-3. Desktop packages and store pictures are older than the game.
-4. Measure speed, loading time and memory on a real laptop. Nobody has.
+- The last war can be won day by day (`src/game/held.ts`): each great day that is held changes the next one, who is alive, and what is met on the road. The third day settles it.
+- Beards of fine strands, skin with sun and hollows, fists that close, a dry Iranian high pasture with a mudbrick village.
+
+## The road to fifty hours, from the content judge and the awards jury
+Do not write a number of hours anywhere until people have played it. Systems first; more pages of story only after them.
+1. **A lasting estate.** The valley outlives the house: villages, stables, armoury, marriages, feuds, thirty or more things to build that open meetings, troops and choices and are not percentages.
+2. **Weapon schools.** Six, with eight to ten techniques each, learned from masters met on the road, with counters; opponents use them too.
+3. **A war map.** Provinces, supply, armies that march and generals who react; battles made from ground, weather, aim and forces.
+4. **Three true house stories**, each with its own first part and ending.
+5. **Rivals who persist**: they carry the wound you gave them, rise, lead armies, marry in.
+6. **New behaviours and aims**: pike block, two-man team, war dogs, net-man, wrestler, a commander who rallies; storming, escort, night raid, crossing, retreat.
+7. **Dreams that change moves** and combine, and oaths that stack.
+8. Tournaments, weekly fixed campaigns, shared seeds. 9. Versus duels, last.
+From the jury also: staged moments in the round and not on the page; heirs who are people, daughters among them; more and better painted plates; each speaker his own voice; historians and a Muslim reader before release; Persian and Arabic.
+
+## Also open
+Pictures for the judges (round 10); battles measured again; desktop packages and store pictures older than the game; speed, loading and memory on a real laptop, which nobody has measured.
 
 ## Known faults
 - Dara: the wall could be any medieval wall. The men of a line share too few faces.

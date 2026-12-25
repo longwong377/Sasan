@@ -20,6 +20,7 @@ import { Music, type Theme } from './music';
 import { OPEN, type PlaceId } from './place';
 import { FOES as PEOPLE } from './people';
 import * as G from './saga';
+import { harvest, settle as outfit } from './estate';
 import type { Saga } from './saga';
 import { ACTS, SCENES } from './scenes';
 import { buttonIcon, buttonName, iconFor } from './pad';
@@ -139,12 +140,14 @@ function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
   void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: family(h?.name ?? 'first', s?.house ?? H.name, harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 const book = new Book($('book'), {
-  fight: face, changed: (s) => { saga = s; house.read = [...new Set([...(house.read ?? []), ...s.seen])]; if (s.stage === 'crowned' || s.stage === 'ended') house.lore = { house: s.house, hero: s.hero.name, end: s.end }; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); feats(ended(s)); keep(); }, found: (id, livery, gift, vow) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery, undefined, house.read ?? [], house.lore ?? null, vow ?? null); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); if (vow === 'last') saga.heirs = 0; if (vow === 'alone') saga.men = {}; keep(); book.show(saga, null); },
+  fight: face, changed: (s) => { saga = s; house.read = [...new Set([...(house.read ?? []), ...s.seen])]; if (s.stage === 'crowned' || s.stage === 'ended') house.lore = { house: s.house, hero: s.hero.name, end: s.end }; house.best = Math.max(house.best, s.act, s.stage === 'crowned' ? 4 : 0); reap(s); feats(ended(s)); keep(); }, land: () => keep(), found: (id, livery, gift, vow, weapon) => { saga = G.newSaga(Math.floor(Math.random() * 1e6), id, house.crowns ? Math.min(3, house.crowns) : 0, livery, undefined, house.read ?? [], house.lore ?? null, vow ?? null); house.runs++; if (house.runs > 1) saga.flags.push('veteran'); if (gift && house.deeds.includes(gift)) deed(gift)?.give(saga); outfit(saga, house.land?.[id], weapon); if (vow === 'last') saga.heirs = 0; if (vow === 'alone') saga.men = {}; keep(); book.show(saga, null); },
   close: () => { if (!over() && saga) { aside = true; asideAt = performance.now(); book.rest(true); openMenu(false); return; } book.hide(); if (over()) { saga = null; keep(); } if (match?.plan.still) void demo(); openMenu(false); }, page: () => { sound.page(); standing = $('book').classList.contains('half'); }, mirror: (l, s, id) => mirror(l, s, id),
 }, () => house);
 function face(ride: boolean) {
   if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); tips = new Tips(match!, input, $('lesson'), store.get('tips'), (l) => store.set('tips', l), () => sound.page()); }, () => {});
 }
+/** A story that has been told to its end, well or badly, leaves something in the barn. */
+function reap(s: Saga) { if ((s.stage !== 'crowned' && s.stage !== 'ended') || s.flags.includes('reaped')) return; s.flags.push('reaped'); const id = G.HOUSES.find((h) => h.name === s.house)?.id; if (!id) return; const l = ((house.land ??= {})[id] ??= { barn: 0, built: [] }); l.barn += harvest(s); }
 /** How far a house has come, and, once only, that it reached an ending. */
 function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0, saved: now && s.end === 'crown' ? 1 : 0, vows: now && s.vow ? 1 : 0 }; }
 /** Adds what was done to the totals of all houses. */
