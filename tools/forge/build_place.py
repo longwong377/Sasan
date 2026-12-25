@@ -3,7 +3,7 @@ Usage: build_place.py yard|temple|vault [size of the light picture] [samples]"""
 import os, sys, time
 import bpy, numpy as np
 from numba import njit, prange
-import build as B, mesh as M, lands, places, sky
+import build as B, dress as W, kit as K, mesh as M, lands, places, sky
 from noise import fbm
 RAW = os.environ.get('RAW', '/tmp'); T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 # Every surface: picture, metres it spans, tint, roughness, metal. `over`: what shows where the plaster has fallen.
@@ -40,7 +40,7 @@ def layout(P, D, I, margin):
 flip = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)      # our y-up to Blender's z-up
 class Light:
     """Renders light arriving at every point of the surface, with Blender's path tracer."""
-    def __init__(s, id, mats, Mt, P, N, uv, size, cards=()):
+    def __init__(s, id, mats, Mt, P, N, uv, size, cards=(), things=None):
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
         sc = s.sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_adaptive_sampling = False; sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 5; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; s.size = size
         F = np.arange(len(P) * 3).reshape(-1, 3); o = s.o = M._obj(flip(P).reshape(-1, 3), F); me = o.data; me.uv_layers.new(name='lm'); me.uv_layers[0].data.foreach_set('uv', uv.astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.normals_split_custom_set(flip(N).reshape(-1, 3).tolist()); s.im = bpy.data.images.new('lm', size, size, float_buffer=True)
@@ -49,6 +49,8 @@ class Light:
         me.polygons.foreach_set('material_index', Mt.astype(np.int32)); me.update()
         for C in cards:                                                  # leaves shade the ground but take no part in the picture
             k = M._obj(flip(C[0]), np.arange(len(C[0])).reshape(-1, 3)); a = bpy.data.materials.new('leaf'); a.use_nodes = True; k.data.materials.append(a); n = a.node_tree.nodes['Principled BSDF']; n.inputs['Base Color'].default_value = (.045, .075, .025, 1); n.inputs['Alpha'].default_value = .55
+        if things is not None:                                           # what stands about shades the ground and gives its colour to it
+            s.things = k = M._obj(flip(things[0]), things[2]); c = k.data.color_attributes.new('hue', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', np.concatenate([things[3], np.ones((len(things[3]), 1))], 1).astype(np.float32).ravel()); a = bpy.data.materials.new('things'); a.use_nodes = True; t = a.node_tree; t.nodes.clear(); d = t.nodes.new('ShaderNodeBsdfDiffuse'); u = t.nodes.new('ShaderNodeOutputMaterial'); q = t.nodes.new('ShaderNodeAttribute'); q.attribute_name = 'hue'; t.links.new(q.outputs[0], d.inputs[0]); t.links.new(d.outputs[0], u.inputs[0]); k.data.materials.append(a)
         W = 1024; I = sky.paint(id, W)[::-1]; e = bpy.data.images.new('sky', W, W // 2, float_buffer=True); e.colorspace_settings.name = 'Linear Rec.709' if 'Linear Rec.709' in [c.name for c in e.colorspace_settings.bl_rna.properties['name'].enum_items] else 'Non-Color'; e.pixels.foreach_set(np.concatenate([I, np.ones(I.shape[:2] + (1,))], -1).astype(np.float32).ravel()); w = sc.world = bpy.data.worlds.new('w'); w.use_nodes = True; t = w.node_tree; q = t.nodes.new('ShaderNodeTexEnvironment'); q.image = e; t.links.new(q.outputs[0], t.nodes['Background'].inputs[0]); s.bg = t.nodes['Background'].inputs[1]
         d, c, p = sky.LIGHT[id]; l = bpy.data.lights.new('sun', 'SUN'); l.energy = p; l.color = c; l.angle = .012; s.sun = bpy.data.objects.new('sun', l); sc.collection.objects.link(s.sun); from mathutils import Vector; s.sun.rotation_mode = 'QUATERNION'; s.sun.rotation_quaternion = Vector(flip(np.array(d, float))).to_track_quat('Z', 'Y'); s.fires = []
     def fire(s, p, r=.45): l = bpy.data.lights.new('f', 'POINT'); l.energy = 100.; l.shadow_soft_size = r; o = bpy.data.objects.new('f', l); o.location = flip(np.array(p, float)); s.sc.collection.objects.link(o); s.fires.append(o)
@@ -56,6 +58,19 @@ class Light:
         s.bg.default_value = 1. if sky_ else 0.; s.sun.hide_render = not sun
         for f in s.fires: f.hide_render = not fires
         s.sc.cycles.samples = spp; M._select(s.o); bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, margin=0, use_clear=True); a = np.empty(s.size * s.size * 4, np.float32); s.im.pixels.foreach_get(a); return a.reshape(s.size, s.size, 4)[::-1, :, :3].copy()
+    def points(s, things, spp, fires):
+        """The light on small things, point by point: taken a little in from every corner and just off the surface, then shared by the triangles that meet there. Returns soft, sun, fire."""
+        V, N, F = things[:3]; Z = things[6]; out = s._points(V, N, F, spp, fires)
+        if Z.any():                                                      # cloth and leaves have two sides: the brighter one counts
+            other = s._points(V, -N, F[Z][:, ::-1], spp, fires); w = np.unique(F[Z]); [np.maximum.at(a, w, b[w]) for a, b in zip(out, other)]
+        return out
+    def _points(s, V, N, F, spp, fires):
+        T, Q = V[F], N[F]; fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9); T = T * .84 + T.mean(1, keepdims=True) * .16 + fn[:, None] * .002; o = M._obj(flip(T).reshape(-1, 3), np.arange(len(F) * 3).reshape(-1, 3)); me = o.data; c = me.color_attributes.new('lit', 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = c; me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.normals_split_custom_set(flip(B.unit(Q * .8 + fn[:, None] * .2)).reshape(-1, 3).tolist()); a = bpy.data.materials.new('white'); a.use_nodes = True; t = a.node_tree; t.nodes.clear(); d = t.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (1, 1, 1, 1); u = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(d.outputs[0], u.inputs[0]); me.materials.append(a); [setattr(o, 'visible_' + k, False) for k in ('diffuse', 'glossy', 'shadow', 'transmission', 'volume_scatter')]; out = []; w = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).repeat(3) + 1e-9; sw = np.bincount(F.ravel(), w, len(V))
+        def take(sky_, sun, fire, passes, n):
+            s.bg.default_value = 1. if sky_ else 0.; s.sun.hide_render = not sun
+            for f in s.fires: f.hide_render = not fire
+            s.sc.cycles.samples = n; M._select(o); bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, target='VERTEX_COLORS', use_clear=True); x = np.empty(len(F) * 12, np.float32); me.color_attributes['lit'].data.foreach_get('color', x); x = x.reshape(-1, 4)[:, :3].astype(float); return np.stack([np.bincount(F.ravel(), w * x[:, i], len(V)) / np.maximum(sw, 1e-9) for i in range(3)], 1)
+        soft = take(True, False, False, {'DIRECT', 'INDIRECT'}, spp) + take(False, True, False, {'INDIRECT'}, spp); sun = take(False, True, False, {'DIRECT'}, 8); burn = take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if s.fires and fires else np.zeros_like(soft); bpy.data.objects.remove(o); return soft, sun, burn
 
 @njit(parallel=True, fastmath=True, cache=True)
 def _smooth(img, pos, nrm, ok, step_, sig, out):
@@ -80,14 +95,16 @@ def smooth(img, pos, nrm, ok, texel, rounds):
     for r in range(rounds): o = img.copy(); _smooth(img, pos, nrm, ok, 2 ** r, texel * 2 ** r * 2.6, o); img = o
     return img
 
-def shine(id, mats, Mt, P, N, uv, size, b, spp):
-    L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ())); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
-    soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id not in ('yard', 'plain', 'passage', 'bridge', 'garden', 'valley', 'shore', 'dara', 'desert') else np.zeros_like(soft); say('fires'); np.savez(f'{RAW}/bake_{id}_{size}.npz', soft=soft, sun=sun, burn=burn); return soft, sun, burn
+DAYLIT = ('yard', 'plain', 'passage', 'bridge', 'garden', 'valley', 'shore', 'dara', 'desert')
+def shine(id, mats, Mt, P, N, uv, size, b, spp, L):
+        soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id not in DAYLIT else np.zeros_like(soft); say('fires'); np.savez(f'{RAW}/bake_{id}_{size}.npz', soft=soft, sun=sun, burn=burn); return soft, sun, burn
 
 def go(id, size=1024, spp=32):
     if id == 'temple': MATS['ground'] = dict(c='t_snow', span=4., rough=.8, floor=1)
-    b = getattr(places if hasattr(places, id) else lands, id)(); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m == 'frond' or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
-    say('laid out')
+    b = getattr(places if hasattr(places, id) else lands, id)(); b.cards = getattr(b, 'cards', []); dr = W.dress(id, b); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m == 'frond' or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
+    say('laid out'); from mathutils.bvhtree import BVHTree; fl = np.isin(Mt, [i for i, m in enumerate(mats) if MATS[m].get('floor') or m in ('flags', 'rock', 'steppe2', 'scrub', 'cliff')]) & (N[:, :, 1].mean(1) > .3); fi = np.nonzero(fl)[0]; tree = BVHTree.FromPolygons(P[fl].reshape(-1, 3).tolist(), np.arange(fl.sum() * 3).reshape(-1, 3).tolist())
+    def hit(x, z): q = tree.ray_cast((x, 90., z), (0, -1, 0)); return q[0][1] if q[0] is not None else 0.
+    things = W.place(dr, hit) if dr else None; marks = W.floor(dr, hit) if dr else None; say('dressed with', len(dr.set) if dr else 0, 'things', len(things[2]) if things else 0, 'triangles,', len(marks[5]) if marks else 0, 'on the ground'); L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ()), things); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
     # corner data -> shared vertices, per surface
     pk = M.Pack(); pk.meta = dict(place=id, mats={}, fires=[list(map(float, f)) for f in getattr(b, 'fires', [])], light=dict(zip(('from', 'tint', 'power'), sky.LIGHT[id]))); whole = []
     for i, m in enumerate(mats):
@@ -98,7 +115,8 @@ def go(id, size=1024, spp=32):
     # light
     raw = f'{RAW}/bake_{id}_{size}.npz'
     if '--again' in sys.argv and os.path.exists(raw): z = np.load(raw); soft, sun, burn = z['soft'], z['sun'], z['burn']; say('light from last time')
-    else: soft, sun, burn = shine(id, mats, Mt, P, N, uv, size, b, spp)
+    else: soft, sun, burn = shine(id, mats, Mt, P, N, uv, size, b, spp, L)
+    lit = L.points(things, max(24, spp), id not in DAYLIT) if things else None; say('light on the things')
     q = M.Mesh.__new__(M.Mesh); k = np.cumsum([0] + [len(w.v) for w in whole[:-1]]); q.v, q.n, q.uv, q.t, q.w = [np.concatenate([getattr(w, a) for w in whole]) for a in ('v', 'n', 'uv', 't', 'w')]; q.f = np.concatenate([w.f + o for w, o in zip(whole, k)]); r, c, p, n, _, _ = M.texels(q, size, size); ok = np.zeros((size, size), bool); ok[r, c] = True; pos, nrm = np.zeros((size, size, 3)), np.zeros((size, size, 3)); pos[r, c], nrm[r, c] = p, n
     e1 = np.linalg.norm(q.v[q.f[:, 1]] - q.v[q.f[:, 0]], axis=1).sum() / max(1e-9, (np.linalg.norm(q.uv[q.f[:, 1]] - q.uv[q.f[:, 0]], axis=1) * size).sum()); say(f'{e1 * 100:.1f} cm per texel, {ok.mean() * 100:.0f}% used')
     d = np.array(sky.LIGHT[id][0], float); d /= np.linalg.norm(d); cs = (nrm * d).sum(-1); full = np.clip(cs, .02, 1) * sky.LIGHT[id][2] / np.pi * np.mean(sky.LIGHT[id][1]); mask = np.clip(sun.mean(-1) / full, 0, 1) * (cs > .02)
@@ -106,5 +124,17 @@ def go(id, size=1024, spp=32):
     if lf.any(): fl = ok & (nrm[..., 1] > .9) & (mask > .8); k = max(8, int(size * .008) + 1); day = np.median(soft[fl], 0) if fl.any() else np.median(soft[ok], 0); soft[-k:, :k] = day * .72; mask[-k:, :k] = 1. if fl.any() else 0.; burn[-k:, :k] = 0.; ok[-k:, :k] = True
     top = float(np.percentile(soft[ok], 99.7)); ftop = float(np.percentile(burn[ok].mean(-1), 99.5)) or 1.
     # second picture: sun, firelight, and where plaster has weathered
+    if dr:
+        E = np.array(sky.LIGHT[id][1]).mean() * sky.LIGHT[id][2] / np.pi; g = pk.meta['kit'] = {}; enc = lambda a: np.round(np.sqrt(np.clip(a, 0, 1)) * 255)
+        if things:
+            sn = np.clip(lit[1].mean(1) / (np.clip(things[1] @ d, .12, 1) * E), 0, 1); g['names'] = things[4]; g['at'] = pk.array(things[5].astype('<f4')); g['lit'] = pk.array(np.concatenate([enc(lit[0] / top), np.round(sn * 255)[:, None], enc(lit[2].mean(1) / ftop)[:, None]], 1).astype('u1'))
+            if dr.own.parts: g['own'] = K.store(pk, dr.whole)
+        if marks:
+            S = np.zeros((len(marks[0]), 5)); look = lambda I, u, v: I[np.clip(((1 - v) * size).astype(int), 0, size - 1), np.clip((u * size).astype(int), 0, size - 1)]; sd, bd, md = [M.dilate(x_ if x_.ndim == 3 else x_[..., None].repeat(3, 2), ok, 8) for x_ in (soft, burn, mask)]
+            for i, pt in enumerate(marks[0]):
+                q = tree.ray_cast((pt[0], 90., pt[2]), (0, -1, 0))
+                if q[0] is None: S[i, 3] = 255; continue
+                k_ = fi[q[2]]; T_ = P[k_][:, [0, 2]]; e = np.linalg.lstsq(np.concatenate([T_.T, np.ones((1, 3))]), np.array([pt[0], pt[2], 1.]), rcond=None)[0]; w = np.clip(e, 0, 1); w /= w.sum(); u, v = w @ uv[k_]; u, v = np.array([u]), np.array([v]); S[i, :3] = enc(look(sd, u, v)[0] / top); S[i, 3] = np.clip(look(md, u, v)[0, 0], 0, 1) * 255; S[i, 4] = enc(look(bd, u, v)[0].mean() / ftop)
+            g['marks'] = dict(pos=pk.array(marks[0].astype('<f4')), nrm=pk.array(np.round(np.concatenate([marks[1], np.zeros((len(marks[1]), 1))], 1) * 127).astype('i1')), tan=pk.array(np.round(np.concatenate([marks[2], np.ones((len(marks[2]), 1))], 1) * 127).astype('i1')), uv=pk.array(marks[3].astype('<f4')), lay=pk.array(np.round(marks[4]).astype('u1')), lit=pk.array(np.round(S).astype('u1')), idx=pk.array(marks[5].astype('<u4').ravel()), count=len(marks[0]))
     pk.meta['lm'] = dict(top=top, fire=ftop); A_ = M.dilate(np.clip(soft / top, 0, 1), ok, 8); old = np.zeros((size, size)); old[r, c] = .5 + .95 * fbm(p, .62, 5, 3); X = M.dilate(np.stack([mask, np.sqrt(np.clip(burn.mean(-1) / ftop, 0, 1)), np.clip(old, 0, 1)], -1), ok, 8); a = M.save_image(f'p_{id}_l', A_, 92, True) + M.save_image(f'p_{id}_x', X, 88); say('pictures', a // 1024, 'KB', 'mesh', pk.save('p_' + id) // 1024, 'KB', 'top', round(top, 3), round(ftop, 3))
 if __name__ == '__main__': go(sys.argv[1], *[int(a) for a in sys.argv[2:] if a.isdigit()])

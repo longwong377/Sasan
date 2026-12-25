@@ -4,7 +4,7 @@ import {
   abs, attribute, cameraPosition, dot, float, instancedBufferAttribute, lights, max, mix, mx_noise_float, normalWorld, pmremTexture, positionGeometry, positionView, positionWorld, pow, reflectVector, smoothstep, step, texture as tex, time, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { above, behind, breathe, haze } from './air';
-import { Stones, wreckage } from './dressing';
+import { furnish, Stones, wreckage, type KitMeta } from './dressing';
 import { toSun, lean, weathered, windward } from './weather';
 import { geometry, pack, shape, texture, type MeshInfo } from './assets';
 import { shadowed } from './finish';
@@ -57,7 +57,7 @@ const SKIES: Record<Sky, Air> = {
 };
 /** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
 const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
-interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
+interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; /** What people have left about. */ kit?: KitMeta; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
 /** Ground that keeps the marks of the fight. */
@@ -105,7 +105,9 @@ export class Place {
     }
     const lm = texture(`p_${id}_l`, true), lx = texture(`p_${id}_x`), still: any = lights([s] as any), all: any = lights([s, ...p.lamps] as any);
     for (const [name, o] of Object.entries(M.mats)) { const g = geometry(shape(k, o.mesh)), m = p.surface(o, lm, lx, o.floor ? ground : null); m.lightsNode = o.floor ? all : still; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = !o.floor && !o.glow; mesh.name = name; mesh.matrixAutoUpdate = false; p.group.add(mesh); }
-    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); p.group.add(wreckage(M.fires)); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = [new Stones(Math.round(st[0] * 3.2), p.look.wide ? 34 : 28, st[1], st[2] ?? 0), new Stones(Math.round(st[0] * 0.16), p.look.wide ? 60 : 30, st[1], st[2] ?? 0, true)]; p.group.add(...p.stones.map((q) => q.mesh)); } p.setQuality(q); return p;
+    if (M.leaf) p.leaves(geometry(shape(k, M.leaf))); p.burning = M.fires; if (M.fires.length) p.flames(id === 'town' ? M.fires.map(([x, y, z, s]) => (s === 1.5 ? [x + Math.sign(x) * 0.9, 0.05, z, 1.15] : s === 0.9 ? [x + Math.sign(x) * 1.6, 0.05, z, 0.8] : [x, y, z, s])) : M.fires); if (p.look.ground.snow) p.snowfall(); if (id === 'town') { p.ashfall(); p.alight(M.fires); p.group.add(wreckage(M.fires)); } if (p.look.grass) p.meadow(p.look.grass, ground); const st = STONES[id]; if (st) { p.stones = [new Stones(Math.round(st[0] * 3.2), p.look.wide ? 34 : 28, st[1], st[2] ?? 0), new Stones(Math.round(st[0] * 0.16), p.look.wide ? 60 : 30, st[1], st[2] ?? 0, true)]; p.group.add(...p.stones.map((q) => q.mesh)); }
+    if (M.kit) { const L = p.look, d = L.dust; p.group.add(...await furnish(k, M.kit, { top: M.lm.top, fire: M.lm.fire, soft: L.soft, burn: L.burn, dim: p.dim, flick: p.flick, mid: p.mid, near: L.wide ? p.box * 0.8 : 11, far: L.wide ? p.box * 0.62 : L.lamps.length ? 6.5 : 9.6, dust: [d.r * 0.75, d.g * 0.75, d.b * 0.75], snow: !!L.ground.snow, town: id === 'town', turn: viewTurn }, ground)); }
+    p.setQuality(q); return p;
   }
 
   private charred: THREE.DataTexture | null = null;
