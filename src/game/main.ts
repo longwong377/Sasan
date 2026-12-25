@@ -146,7 +146,7 @@ function face(ride: boolean) {
   if (busy || !saga || saga.stage !== 'ready') return; sound.start(); input.capture(); const q = G.sceneOf(saga), plan = planFor(saga, ride); facing = plan; veil(q.title); void play(plan).then(() => { book.hide(); if (!store.get('learned') && !plan.battle) advise(); tips = new Tips(match!, input, $('lesson'), store.get('tips'), (l) => store.set('tips', l), () => sound.page()); }, () => {});
 }
 /** How far a house has come, and, once only, that it reached an ending. */
-function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0, vows: now && s.vow ? 1 : 0 }; }
+function ended(s: Saga): Tally { const now = s.stage === 'crowned' && !s.flags.includes('counted'); if (now) { s.flags.push('counted'); house.crowns++; } return { part: Math.min(3, s.act), crowns: now ? 1 : 0, saved: now && s.end === 'crown' ? 1 : 0, vows: now && s.vow ? 1 : 0 }; }
 /** Adds what was done to the totals of all houses. */
 function feats(more: Tally): Deed[] { if (!house.tally || typeof house.tally !== 'object') house.tally = {}; if (!Array.isArray(house.deeds)) house.deeds = []; const got = reckon(house.tally, house.deeds, more); if (got.length) keep(); return got; }
 /** What a fight comes to is written down the moment it is decided, not when the page is turned: nobody dies and then has not. */
@@ -165,10 +165,13 @@ function settle() {
   stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3), deeds: got.map((d) => ({ name: d.name, gift: d.gift })) });
 }
 // ---- pages of the menu
-type Page = 'title' | 'fight' | 'war' | 'line' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
+type Page = 'title' | 'arena' | 'more' | 'fight' | 'war' | 'line' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
 let page: Page = 'title', from: HTMLElement | null = null;
+/** One page up: some pages lie behind another, and not behind the title. */
+const UP: Partial<Record<Page, Page>> = { fight: 'arena', war: 'arena', line: 'arena', hall: 'more', keys: 'more', sets: 'more', credits: 'more' };
+function back() { turn(paused || aside ? 'title' : UP[page] ?? 'title'); }
 function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') { helpNow(); padPage(); } if (p === 'houses') houses(); if (p === 'line') drawLine(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : p === 'line' && run?.stage === 'ready' ? '#goLine' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
-for (const [b, p] of [['toFight', 'fight'], ['toWar', 'war'], ['toLine', 'line'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => turn('title'));
+for (const [b, p] of [['toArena', 'arena'], ['toMore', 'more'], ['toFight', 'fight'], ['toWar', 'war'], ['toLine', 'line'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits'], ['pSets', 'sets'], ['pKeys', 'keys']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', back);
 /** Three stories side by side. */
 function houses() {
   aside = false; $('houses').replaceChildren(...SLOTS.map((k, i) => {
@@ -218,7 +221,7 @@ function leave() { if (lining) { lined(false); return; } if (old) { passed(); re
 /** Walking out in the middle. */
 function quit() { if (lining) { lined(true); return; } if (old) { old = 0; store.set('begun', '1'); stop(); $('menu').hidden = true; book.found(); return; } if (facing && saga && match) { const t = match.toll(); G.flee(saga, t.wounds, t.blood); keep(); facing = null; stop(); $('menu').hidden = true; book.show(saga, null); return; } stop(); openMenu(false); void demo(); }
 function openMenu(result: boolean) {
-  const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; $('lede').hidden = result || paused || aside; const r = $('result'); r.hidden = !result;
+  const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; const r = $('result'); r.hidden = !result;
   if (result && match) {
     const o = match.outcome(), h = document.createElement('h2'), p = document.createElement('p'), ol = document.createElement('ol');
     h.textContent = o.won ? (o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
@@ -238,7 +241,7 @@ function herald(n: number) {
 function passed() { const n = old, won = !!match?.won; stop(); if (n === 1 && won) { herald(2); return; } old = 0; store.set('begun', '1'); fate = won ? 'Your father killed the tarkhan before Herat, and died of it eleven days later. He had not yet paid for the horses.' : `Your father was carried off the field before Herat, in the year 588${n === 2 ? ', after the second man' : ''}, and died of it eleven days later. He had not yet paid for the horses.`; $('menu').hidden = true; book.found(fate); }
 function labels(result = false) {
   const s = saga; $('road').textContent = paused ? (facing ? 'Resume the fight' : lesson || match?.dummy ? 'Back to practice' : 'Resume') : aside ? 'Back to the book' : s ? 'Continue the story' : 'Begin the story'; const l = house.gone[house.gone.length - 1]; const hush = paused || aside; $('menu').classList.toggle('over', aside); $('house').hidden = paused || !(s || l); $('house').textContent = s ? `${s.hero.name} of the House of ${s.house}, ${G.yearOf(s)}. ${ACTS[s.act].title}.` : l ? `Last to fall: ${l.name}${l.by ? `, to ${l.by}` : ''}.` : '';
-  $('snap').hidden = !paused; $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toCredits').hidden = hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : lining ? 'Turn your back on him, and end the line' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; for (const b of ['learn', 'drill', 'toFight', 'toLine', 'toWar', 'toHall']) $(b).hidden = hush; $('learn').classList.toggle('call', !store.get('learned') && !s);
+  $('snap').hidden = !paused; $('again').hidden = !((result || (paused && !facing)) && lastPlan); $('again').textContent = result ? 'Fight again' : 'Start over'; $('toHouses').hidden = $('toArena').hidden = $('toMore').hidden = hush; $('pSets').hidden = $('pKeys').hidden = !hush; $('quit').hidden = !hush; $('quit').textContent = aside ? 'To the title page' : lining ? 'Turn your back on him, and end the line' : facing ? 'Leave the fight, and be talked about' : old ? 'Go on to the story' : 'Leave'; $('learn').classList.toggle('call', !store.get('learned') && !s);
 }
 const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
 $('road').addEventListener('click', () => { sound.start(); if (aside) { reopen(); return; } if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
@@ -259,7 +262,7 @@ $('snap').addEventListener('click', () => picture(false));
 input.onPause = () => { if (playing && !match?.over) { paused = true; openMenu(false); } };
 input.onKey = (k) => {
   if (photo.on) return; if (k === 'KeyP' && playing) { picture(true); return; }
-  if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') turn('title'); else if (paused) resume(); else reopen(); } return; } const m = match;
+  if (!playing || !match) { if (k === 'Escape' && !$('menu').hidden) { if (page !== 'title') back(); else if (paused) resume(); else reopen(); } return; } const m = match;
   if (coach && !coach.over && (k === 'Backspace' || (input.pad.live && k.startsWith('Digit')))) { coach.skip(); return; }
   if (lesson && !lesson.over) { if (k === 'Backspace' || (input.pad.live && k.startsWith('Digit'))) { lesson.skip(); return; } }
   else if (m.dummy) { if (MODE_KEYS[k]) { m.dummy.choose(MODE_KEYS[k]); redraw(); return; } if (k === 'KeyT') { m.pace = PACES[(PACES.indexOf(m.pace) + 1) % PACES.length]; redraw(); return; } if (k === 'KeyB') { m.tiring = !m.tiring; m.me.tireless = !m.tiring; redraw(); return; } if (k === 'Backspace') { void play(m.plan); return; } }
@@ -303,7 +306,7 @@ view.onSound = (kind, p, k) => { if (playing) { if (kind === 'helmet') sound.arm
 /** How bad things are for you, 0 to 1. */
 function heat(m: Match) { const f = m.me; let h = 0; for (const o of m.world.enemies(f)) if (o.able) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); h += d < 3 ? 0.42 : d < 5 ? 0.22 : 0.08; if (o.phase === 'windup' || o.phase === 'release') h += 0.14; } return Math.min(1, h + (1 - f.blood) * 0.5 + (1 - Math.min(1, f.vit.wits)) * 0.4); }
 function score(dt: number) {
-  const m = match; if (book.open || aside) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${saga?.act ?? 0}` as Theme); }
+  const m = match; if (book.open || aside) { const st = saga?.stage; music.set(st === 'dream' ? 'dream' : st === 'heir' || st === 'ended' ? 'lost' : st === 'crowned' ? 'won' : 'book', `part${[0, 1, 2, 3, 0][saga?.act ?? 0]}` as Theme); }
   else if (!playing || !m || m.demo) music.set('title'); else if (m.dummy) music.set('off'); else music.set(m.over ? (m.won ? 'won' : 'lost') : 'fight', tuneOf(m)); music.hush = paused && playing; music.frame(playing && m && !m.over ? heat(m) : 0, dt);
 }
 /** The tune a fight is fought to. */
@@ -355,6 +358,6 @@ async function boot() {
     await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); road.focus({ preventScroll: true });
     // Small window into the running game, for automated checks.
     Object.assign(window, { duel: { photo, picture, get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get lesson() { return lesson; }, get saga() { return saga; }, set saga(s) { saga = s; }, set facing(p: Plan | null) { facing = p; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend, stage: saga?.stage }) } });
-  } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }
+  } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').hidden = false; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }
 }
 void boot();

@@ -152,3 +152,7 @@ Everything about how the men fight is a **guess**. No Sasanian fencing manual su
 | Jolt Physics (JoltPhysics.js 1.1.2, built again from its source with SIMD switched on; see `src/vendor/README.md`) | MIT |
 
 Bodies, armour, buildings, textures, paintings, lettering, music and sounds were all made for this game by the scripts in `tools/forge` and the code in `src`. Those scripts use Blender's Python module, NumPy, SciPy, Numba, scikit-image, Shapely, fontTools and Pillow as tools; none of their content ships with the game. No outside model, texture, recording or animation is used.
+
+## Where the story leaves history on purpose
+
+If the player wins enough of the great days, the empire survives. Everything after that turn is **invented**: the seven years’ truce, the fight at the wells of Hira in 644, the plot of the great houses in 648, the battle of 651, and the peace. In the real world al-Qadisiyya, Ctesiphon and Nihavand were lost, Rostam Farrokhzad was killed at the first, and Yazdgerd III was murdered near Merv in 651.

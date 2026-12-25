@@ -42,26 +42,36 @@
 <main id="menu" data-page="title">
   <section class="panel" data-page="title">
     <img class="mark" src="assets/mark.svg" alt="" width="208" height="106"><h1>Mard ō Mard</h1>
-    <p id="lede">Man against man. Persia, 590 to 651. One small house, four parts of a war, and the end of an empire.</p>
+    <p id="lede" hidden></p>
     <div id="result" hidden></div>
     <nav id="home">
       <button id="road" type="button" disabled>Loading</button>
       <p id="house" hidden></p>
-      <button id="snap" class="quiet" type="button" hidden>Take a picture</button>
       <button id="again" class="quiet" type="button" hidden>Fight again</button>
       <button id="toHouses" class="quiet" type="button">Your houses</button>
-      <button id="learn" class="quiet" type="button">Learn to fight</button>
-      <button id="drill" class="quiet" type="button">Practise on a dummy</button>
-      <button id="toFight" class="quiet" type="button">A single fight</button>
-      <button id="toLine" class="quiet" type="button">Man against man</button>
-      <button id="toWar" class="quiet" type="button">A battle</button>
-      <button id="toHall" class="quiet" type="button">The family chronicle</button>
-      <button id="toSets" class="quiet" type="button">Settings</button>
-      <button id="toKeys" class="quiet" type="button">Controls</button>
-      <button id="toCredits" class="quiet" type="button">Credits</button>
+      <button id="toArena" class="quiet" type="button">Quick fight</button>
+      <button id="toMore" class="quiet" type="button">Options</button>
+      <button id="snap" class="quiet" type="button" hidden>Take a picture</button>
+      <button id="pSets" class="quiet" type="button" hidden>Settings</button>
+      <button id="pKeys" class="quiet" type="button" hidden>Controls</button>
       <button id="quit" class="quiet" type="button" hidden>Leave the fight</button>
       <button id="leave" class="quiet" type="button" hidden>Quit to desktop</button>
     </nav>
+  </section>
+  <section class="panel list" data-page="arena"><h2 tabindex="-1">Quick fight</h2>
+    <button id="toFight" class="quiet" type="button">A single fight<small>Choose the man and the weapons</small></button>
+    <button id="toLine" class="quiet" type="button">Man against man<small>One after another, until you fall</small></button>
+    <button id="toWar" class="quiet" type="button">A battle<small>Whole lines of men on both sides</small></button>
+    <button id="learn" class="quiet" type="button">Learn to fight<small>Cuts, guards and answers, step by step</small></button>
+    <button id="drill" class="quiet" type="button">Practice dummy<small>He does not hit back</small></button>
+    <button class="quiet back" type="button">Back</button>
+  </section>
+  <section class="panel list" data-page="more"><h2 tabindex="-1">Options</h2>
+    <button id="toSets" class="quiet" type="button">Settings</button>
+    <button id="toKeys" class="quiet" type="button">Controls</button>
+    <button id="toHall" class="quiet" type="button">The family chronicle</button>
+    <button id="toCredits" class="quiet" type="button">Credits</button>
+    <button class="quiet back" type="button">Back</button>
   </section>
   <section class="panel wide" data-page="fight"><h2 tabindex="-1">A single fight</h2>
     <div class="halves"><fieldset><legend>The man you face</legend><div class="row grid" id="foes"></div></fieldset>

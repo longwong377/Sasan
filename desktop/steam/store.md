@@ -4,13 +4,13 @@
 
 **Short description** (Steam allows about 300 characters)
 
-> A sword weighs what a sword weighs. Lead a minor Persian house through the last sixty years of the Sasanian Empire: duels, battles and hard choices, fought with physical weapons that cut, glance and bind exactly where they land. When you fall, your heir takes up the name.
+> A sword weighs what a sword weighs. The Sasanian Empire has sixty years left. Lead a minor Persian house and save it, or go down with it: duels, battles and hard choices, fought with physical weapons that cut, glance and bind exactly where they land. When you fall, your heir takes up the name.
 
 **About this game**
 
 **The blade decides.** Move the mouse and your knight makes that cut. How fast, how heavy and at what angle it lands decides what happens: rings burst, plates tear, bones break. There are no health bars. A man stops when something he needs has been taken from him.
 
-**A house, not a hero.** Four parts, from the revolt of Bahram Chobin to the death of the last king in 651. Choose your road across a painted map: duels, ambushes, meetings, markets, nights at home. Wounds come with you. If you die, someone of your blood goes after you, and the man who killed you is still out there with your weapon.
+**A house, not a hero.** From the revolt of Bahram Chobin to 651, the year in which the empire fell. Whether it does this time depends on you: win its great days and history turns. Choose your road across a painted map: duels, ambushes, meetings, markets, nights at home. Wounds come with you. If you die, someone of your blood goes after you, and the man who killed you is still out there with your weapon.
 
 **Stand in the line.** Bring your own spearmen, bowmen and riders. Give orders from inside the fight. Meet charging horsemen, siege fire and war elephants.
 

@@ -5,7 +5,7 @@ import { THREADS } from '../src/game/cast';
 import { makeRng } from '../src/sim/rng';
 const N = +(process.argv[2] ?? 300), luck = +(process.argv[3] ?? 1), good = { won: true, yielded: false, spared: false, how: 'x', by: 0, wounds: {}, blood: 0.9, maimed: null, felled: 2, dead: [], sore: [] } as any;
 const c: Record<string, number> = {}, met: Record<string, number> = {}, first: Record<string, number> = {}, add = (k: string, n = 1) => { c[k] = (c[k] ?? 0) + n; };
-export function walk(seed: number, house: string, old: string[] = [], lore: any = null) {
+export function walk(seed: number, house: string, old: string[] = [], lore: any = null, doomed = false) {
   let s = G.newSaga(seed, house, 0, undefined as any, undefined as any, old, lore); const g = makeRng(seed + 99), any = <T>(a: T[]) => a[Math.floor(g() * a.length)], log: { id: string; act: number; year: number }[] = [];
   for (let k = 0; k < 900 && s.stage !== 'crowned' && s.stage !== 'ended'; k++) {
     if (s.stage === 'act') G.setOut(s); else if (s.stage === 'close') G.close(s); else if (s.stage === 'map') G.go(s, any(G.open(s)));
@@ -13,7 +13,7 @@ export function walk(seed: number, house: string, old: string[] = [], lore: any 
     else if (s.stage === 'told') G.read(s);
     else if (s.stage === 'ready') { log.push({ id: s.scene!, act: s.act, year: G.yearOf(s) }); const foes = G.opponents(s), yes = g() < luck, r = { ...good, won: yes, yielded: g() < 0.4, spared: g() < 0.6 }; yes ? G.won(s, foes, r) : G.fell(s, foes, r); }
     else if (s.stage === 'spoils') G.take(s, any(s.goods).id); else if (s.stage === 'dream') G.dream(s, any(s.dreams)); else if (s.stage === 'market' || s.stage === 'home') { if (s.stage === 'home') G.rest(s); G.leave(s); }
-    else if (s.stage === 'heir') G.rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice' && (G.LAST.forEach((i) => !G.barred(s, i) && add('open ' + i)), true)) G.choose(s, any(G.LAST.filter((i) => !G.barred(s, i)))); s = G.load(G.save(s))!;
+    else if (s.stage === 'heir') G.rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice' && (G.LAST.forEach((i) => !G.barred(s, i) && add('open ' + i)), true)) G.choose(s, any(G.LAST.filter((i) => !G.barred(s, i)))); if (doomed) s.flags = s.flags.filter((f) => !f.startsWith('won:')); s = G.load(G.save(s))!;
   }
   return { s, log };
 }

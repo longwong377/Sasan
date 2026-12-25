@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-- **The story**: one house, four parts, from the revolt of 591 to the death of the last king in 651. Pick your road across a painted map: duels, battles with your own men, meetings, markets, home. Wounds come with you. If you die, someone of your house goes after you.
+- **The story**: one house, from the revolt of 591 to 651, the year the empire fell. It need not: win enough of its great days and history turns, into a fifth part and an ending where it stands. Pick your road across a painted map: duels, battles with your own men, meetings, markets, home. Wounds come with you. If you die, someone of your house goes after you.
 - **Learn to fight**: eleven short steps, then a gentle fight.
 - **A single fight**, **A battle**, **Practise on a dummy**: no story, nothing kept.
 

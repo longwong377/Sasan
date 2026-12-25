@@ -1,4 +1,5 @@
 // Six people whose lives run alongside the house for sixty years, and what they make of it. Every scene here asks what was done in the one before.
+import { OTHERWISE, STANDS } from './turn';
 import { AGAIN, KIN, KIN_THREADS } from './kin';
 import type { Saga } from './saga';
 import type { Tale } from './scenes';
@@ -58,7 +59,7 @@ export const CAST: Life[] = [
     [() => true, 'Mahan is still looking for the last verse. He says it is on the tip of his tongue. He has been saying so since the reign before last.']] },
 ];
 export const lifeOf = (id: string) => CAST.find((c) => c.id === id)!;
-export const fateOf = (s: Saga, id: string) => lifeOf(id).fates.find(([f]) => f(s))![1];
+export const fateOf = (s: Saga, id: string) => (STANDS.includes(s.end ?? '') && OTHERWISE[id]?.find(([f]) => f(s))?.[1]) || lifeOf(id).fates.find(([f]) => f(s))![1];
 /** Those the house has really met. */
 export const known = (s: Saga) => CAST.filter((c) => s.seen.some((q) => q.startsWith(c.id + ':')));
 
@@ -185,7 +186,7 @@ export function verse(s: Saga, part: number): string[] {
   const f = (...q: string[]) => has(s, ...q), dead = s.gone.filter((g) => !g.alive), n = dead[dead.length - 1]?.name;
   const L: [boolean, string][][] = [
     [[f('sha:leg'), 'He set the leg of the man who came to ruin him,'], [f('sha:read'), 'He read the letter sitting on the man who bore it,'], [true, 'There were two letters, and one lamp to read them by,']],
-    [[part === 0 && f('aza:karin'), 'and gave his sister to a house with better horses.'], [part === 0, s.oath === 'king' ? 'and put his seal beside a king who had no army.' : 'and put his seal beside a man who had no right to it.'], [part === 1 && f('sal:warned'), 'and there were ashes on the plain, and no one in them.'], [part === 1 && f('sal:rode'), 'and there are white stones in a row beside the water.'], [part === 1 && f('ser:family'), 'and five went through the lines at night, and one was waving.'], [part === 1, 'and twenty years went by, and no one said what they were for.'], [part === 2 && f('yazdgerd'), 'and in the oven sat a king, and made no sound.'], [part === 2 && f('sold'), 'and in his purse there was a price, and it was silver.'], [part === 2, 'and six kings came, and six kings went, and he was standing.'], [true, 'and out of the south, singing, came the last of all our guests.']],
+    [[part === 0 && f('aza:karin'), 'and gave his sister to a house with better horses.'], [part === 0, s.oath === 'king' ? 'and put his seal beside a king who had no army.' : 'and put his seal beside a man who had no right to it.'], [part === 1 && f('sal:warned'), 'and there were ashes on the plain, and no one in them.'], [part === 1 && f('sal:rode'), 'and there are white stones in a row beside the water.'], [part === 1 && f('ser:family'), 'and five went through the lines at night, and one was waving.'], [part === 1, 'and twenty years went by, and no one said what they were for.'], [part === 2 && f('yazdgerd'), 'and in the oven sat a king, and made no sound.'], [part === 2 && f('sold'), 'and in his purse there was a price, and it was silver.'], [part === 2, 'and six kings came, and six kings went, and he was standing.'], [has(s, 'tide'), 'and out of the south they came, and he was in the doorway.'], [true, 'and out of the south, singing, came the last of all our guests.']],
     [[dead.length > 2, `Say their names slowly, for the list is long: ${dead.slice(-3).map((g) => g.name).join(', ')}.`], [!!n, `Leave four beats empty now for ${n}, who laughed.`], [s.dread > 3, 'Mothers have a story of him, and it is not this one.'], [s.works.length > 2, 'And still the roof went on, and still the well was dug.'], [true, 'And no one of the house had died of it, not yet.']],
   ];
   return L.map((o) => o.find(([ok]) => ok)![1]);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answer, arms, build, buy, can, choose, close, company, sceneById, said, evening, draw, dream, fell, FIRST_HARNESS, gifts, go, hold, HOUSES, KIT_PIECES, LAST, barred, leave, load, newSaga, onward, open, opponents, read, rest, rise, save, sceneOf, SCOUT, setOut, take, warOf, won, WORKS, type Report, type Saga } from '../src/game/saga';
 import { ACTS, LOST, SCENES, tale, TALES, word } from '../src/game/scenes';
+import { NEED, realm, TURNED } from '../src/game/turn';
 import { CAST, fateOf, THREADS, verse } from '../src/game/cast';
 import { ALLIES, FOES } from '../src/game/people';
 import { BOONS } from '../src/game/legends';
@@ -14,7 +15,7 @@ import { makeRng } from '../src/sim/rng';
 
 const good: Report = { won: true, yielded: false, spared: false, how: 'x', by: 0, wounds: { chest: 0.3 }, blood: 0.8, maimed: null, felled: 2, dead: [], sore: [] };
 /** Plays a whole campaign by the rules alone. `luck` is the chance of winning each fight. */
-function play(seed: number, house: string, luck: number, stop?: (s: Saga) => boolean) {
+function play(seed: number, house: string, luck: number, stop?: (s: Saga) => boolean, doomed = false) {
   let s = newSaga(seed, house); const g = makeRng(seed + 99), any = <T>(a: T[]) => a[Math.floor(g() * a.length)]; const trail: string[] = [];
   for (let k = 0; k < 600; k++) {
     trail.push(s.stage); if (s.stage === 'crowned' || s.stage === 'ended' || stop?.(s)) break; const was = save(s);
@@ -24,24 +25,32 @@ function play(seed: number, house: string, luck: number, stop?: (s: Saga) => boo
     else if (s.stage === 'ready') { const foes = opponents(s), w = warOf(s); said(s, 'before'); evening(s); const yes = g() < luck, q = sceneOf(s); expect(foes.length > 0 || !!w).toBe(true); expect(GROUNDS[q.place]).toBeTruthy(); const rep: Report = { ...good, won: yes, yielded: g() < 0.4, spared: g() < 0.6, maimed: yes && g() < 0.05 ? 'his right hand' : null, dead: company(s).filter(() => g() < 0.2).map((f) => f.id), left: w?.own.map((o) => Math.floor(w.squads[o.i].n * g())) }; if (yes) won(s, foes, rep); else fell(s, foes, rep); }
     else if (s.stage === 'spoils') take(s, any(s.goods).id); else if (s.stage === 'dream') dream(s, any(s.dreams));
     else if (s.stage === 'market') { for (const q of [...s.goods]) if (g() < 0.5) buy(s, q.id); leave(s); } else if (s.stage === 'home') { rest(s); for (const w of Object.keys(WORKS)) build(s, w); leave(s); }
-    else if (s.stage === 'heir') rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice') { const o = LAST.filter((i) => !barred(s, i)); expect(o).toContain('end_stand'); choose(s, any(o)); }
-    expect(save(s)).not.toBe(was); expect(s.silver).toBeGreaterThanOrEqual(0); for (const n of Object.values(s.men)) expect(n).toBeGreaterThan(0); expect(s.friends.length).toBeLessThan(5); s = load(save(s))!; expect(s).toBeTruthy();
+    else if (s.stage === 'heir') rise(s, s.dreams.slice(0, 1)); else if (s.stage === 'choice') { const o = LAST.filter((i) => !barred(s, i)); expect(o).toContain(s.act === 4 ? 'end_crown' : 'end_stand'); choose(s, any(o)); }
+    expect(save(s)).not.toBe(was); expect(s.silver).toBeGreaterThanOrEqual(0); for (const n of Object.values(s.men)) expect(n).toBeGreaterThan(0); expect(s.friends.length).toBeLessThan(5); s = load(save(s))!; expect(s).toBeTruthy(); if (doomed) s.flags = s.flags.filter((f) => !f.startsWith('won:'));
   }
   return { s, trail };
 }
 describe('the people in it', () => {
   it('come back in every part, and every life has an ending', () => {
     let met = 0, runs = 0; for (let k = 0; k < 60; k++) { const { s } = play(k, 'burzen', 1); if (s.stage !== 'crowned') continue; runs++; met += s.seen.filter((q) => THREADS.some((t) => t.id === q)).length; for (const c of CAST) expect(fateOf(s, c.id).length).toBeGreaterThan(40); expect(new Set(s.seen.filter((q) => THREADS.some((t) => t.id === q))).size).toBe(s.seen.filter((q) => THREADS.some((t) => t.id === q)).length); }
-    expect(met / runs).toBeGreaterThan(12);
+    expect(met / runs).toBeGreaterThan(8);
     for (const oath of ['king', 'rebel'] as const) for (const t of THREADS) { const s = newSaga(5); s.oath = oath; s.act = t.part; expect(word(t.text, s).length).toBeGreaterThan(80); for (const p of t.picks) { expect(word(p.say, s).length).toBeGreaterThan(2); expect(word(p.then, s).length).toBeGreaterThan(10); } }
   });
   it('do not forgive everything', () => { const s = newSaga(3); s.oath = 'king'; s.stage = 'tale'; s.scene = 'deserters'; s.friends = [{ id: 'sergios', foe: 'roman', name: 'Sergios', line: '', sore: 0, hard: 2 }]; draw(s); s.map.at = 0; answer(s, 2); expect(s.friends).toHaveLength(0); expect(s.told).toContain('saint'); });
 });
 describe('the long game', () => {
-  it('always reaches an end, whatever is chosen, for a winner', () => { const ends = new Set<string>(); let fights = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, HOUSES[k % 3].id, 1); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.end) ends.add(s.end); fights += s.fights; } expect([...ends].sort()).toEqual(['east', 'hills', 'sell', 'stand', 'terms']); expect(fights / 120).toBeGreaterThan(12); expect(fights / 120).toBeLessThan(30); });
+  it('always reaches an end, whatever is chosen, for a winner', () => { const ends = new Set<string>(); let fights = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, HOUSES[k % 3].id, 1); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.end) ends.add(s.end); fights += s.fights; } expect([...ends].sort()).toEqual(['crown', 'throne']); expect(fights / 120).toBeGreaterThan(12); expect(fights / 120).toBeLessThan(30); });
+  it('the empire stands for a house that wins its great days, and falls for one that does not, in every way it can', () => {
+    const ends: Record<string, number> = {}; for (let k = 0; k < 400; k++) { const { s } = play(k, HOUSES[k % 3].id, 0.82); if (s.end) ends[s.end] = (ends[s.end] ?? 0) + 1; if (s.stage === 'crowned') { expect(['crown', 'throne'].includes(s.end!)).toBe(s.flags.includes('tide')); if (s.flags.includes('tide')) expect(realm(s)).toBeGreaterThanOrEqual(NEED); } }
+    const lost = new Set<string>(); for (let k = 0; k < 120; k++) { const { s } = play(k, HOUSES[k % 3].id, 1, undefined, true); if (s.end) lost.add(s.end); } expect([...lost].sort()).toEqual(['east', 'hills', 'sell', 'stand', 'terms']); const saved = ends.crown + ends.throne, all = Object.values(ends).reduce((a, b) => a + b, 0); expect(saved / all).toBeGreaterThan(0.1); expect(saved / all).toBeLessThan(0.9);
+  }, 60000);
+  it('it can turn on any of the last three great days, and the last battle may be tried again by an heir', () => {
+    for (const id of Object.keys(TURNED)) { const s = newSaga(9); s.oath = 'king'; s.act = 3; s.flags = ['won:a', 'won:b', 'won:c', 'won:d', 'won:e', 'won:f', 'won:g']; draw(s); const n = s.map.nodes.find((q) => ACTS[3].fixed![q.row]?.includes(id))!; n.ref = id; s.map.at = n.id; s.map.path = [n.id]; s.scene = id; s.stage = 'ready'; won(s, opponents(s), good); expect(s.told).toContain(TURNED[id][0].slice(0, 30)); take(s, 'r'); if ((s.stage as string) === 'dream') dream(s, s.dreams[0]); expect(s.stage, id).toBe('close'); expect(word(sceneById(s.boss!).closing, s)).toBe(TURNED[id][1]); close(s); expect(s.act).toBe(4); setOut(s); expect(s.map.nodes.some((q) => q.ref === 'wells')).toBe(true); expect(s.men.guard).toBe(5); }
+    const { s } = play(2, 'burzen', 1, (q) => q.stage === 'choice'); choose(s, 'end_crown'); s.heirs = 1; fell(s, [], { ...good, won: false, byKind: 'arab' }); rise(s, []); expect(s.stage).toBe('choice'); choose(s, 'end_crown'); won(s, [], good); expect(s.end).toBe('crown');
+  });
   it('and for someone who loses a good deal', () => { let won = 0; for (let k = 0; k < 120; k++) { const { s } = play(k, 'burzen', 0.8); expect(s.stage === 'crowned' || s.stage === 'ended').toBe(true); if (s.stage === 'crowned') won++; else expect(s.gone.length).toBeGreaterThan(0); } expect(won).toBeGreaterThan(5); expect(won).toBeLessThan(115); });
   it('every place on the map can be reached, and paths do not cross', () => {
-    for (let seed = 0; seed < 80; seed++) for (let act = 0; act < 4; act++) { const s = newSaga(seed); s.oath = seed % 2 ? 'king' : 'rebel'; s.act = act; draw(s); const N = s.map.nodes; for (const n of N) { if (n.row < ACTS[act].rows.length) expect(n.to.length).toBeGreaterThan(0); if (n.row) expect(N.some((m) => m.to.includes(n.id))).toBe(true); }
+    for (let seed = 0; seed < 80; seed++) for (let act = 0; act < ACTS.length; act++) { const s = newSaga(seed); s.oath = seed % 2 ? 'king' : 'rebel'; s.act = act; draw(s); const N = s.map.nodes; for (const n of N) { if (n.row < ACTS[act].rows.length) expect(n.to.length).toBeGreaterThan(0); if (n.row) expect(N.some((m) => m.to.includes(n.id))).toBe(true); }
       for (const a of N) for (const b of N) if (a.row === b.row && a.id < b.id) expect(Math.max(...a.to, -1)).toBeLessThanOrEqual(Math.min(...b.to, 99)); }
   });
   it('a killer waits on the road with the sword he took, and beating him brings it home', () => {
@@ -62,15 +71,15 @@ describe('the calendar', () => {
   it('keeps its order, its fixed days and its people, and never deals the same thing twice', () => {
     const days = ACTS.flatMap((a) => (a.hinge ?? []).map((h) => h[0])) as string[], great = ACTS.flatMap((a) => Object.values(a.fixed ?? {}));
     for (let k = 0; k < 90; k++) {
-      const { s, log } = walk(k + 1, HOUSES[k % 3].id), ids = log.map((l) => l.id).filter((i) => i !== 'rival'); expect(s.stage).toBe('crowned');
+      const doomed = k % 3 !== 1, { s, log } = walk(k + 1, HOUSES[k % 3].id, [], null, doomed), ids = log.map((l) => l.id).filter((i) => i !== 'rival'); expect(s.stage).toBe('crowned');
       expect(ids.filter((i, n) => ids.indexOf(i) !== n)).toEqual([]); for (let i = 1; i < log.length; i++) expect(log[i].year, log[i].id).toBeGreaterThanOrEqual(log[i - 1].year);
-      for (const g of great) expect(ids.filter((i) => g.includes(i) || (g.includes('boar') && i === 'boarguard'))).toHaveLength(1); for (const d of days) if (d !== 'shahrak:4') expect(ids.some((i) => i === d || (d.includes(':') && i.startsWith(d))), d).toBe(true);
+      for (const g of doomed ? great.filter((q) => !q.includes('wells') && !q.includes('lords')) : great.filter((q) => !['qadisiyya', 'madain', 'nihavand'].some((d) => q.includes(d)))) expect(ids.filter((i) => g.includes(i) || (g.includes('boar') && i === 'boarguard'))).toHaveLength(1); for (const d of days) if (d !== 'shahrak:4') expect(ids.some((i) => i === d || (d.includes(':') && i.startsWith(d))), d).toBe(true);
       for (const [a, b] of [['constantinople', 'nineveh'], ['rostam', 'qadisiyya'], ['qadisiyya', 'madain'], ['madain', 'nihavand']]) if (ids.includes(b)) { expect(ids).toContain(a); expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b)); }
     }
   }, 30000);
   it('a great day that is lost is told, is not fought again, and sends the road another way', () => {
     for (const [id, L] of Object.entries(LOST)) {
-      const act = ACTS.findIndex((a) => Object.values(a.fixed ?? {}).flat().includes(id)), a = act >= 0 ? act : id.startsWith('blarathon') ? 0 : id.startsWith('n') ? 1 : 2, s = newSaga(9); s.oath = id === 'blarathonr' ? 'rebel' : 'king'; s.act = a; draw(s); const row = Object.entries(ACTS[a].fixed ?? {}).find(([, v]) => v.includes(id))?.[0], n = s.map.nodes.find((q) => (row !== undefined ? q.row === +row : id === 'boarguard' ? q.row === 3 : q.kind === 'boss'))!;
+      const act = ACTS.findIndex((a) => Object.values(a.fixed ?? {}).flat().includes(id)), a = act >= 0 ? act : id.startsWith('blarathon') ? 0 : id.startsWith('n') ? 1 : 2, s: Saga = newSaga(9); s.oath = id === 'blarathonr' ? 'rebel' : 'king'; s.act = a; draw(s); const row = Object.entries(ACTS[a].fixed ?? {}).find(([, v]) => v.includes(id))?.[0], n = s.map.nodes.find((q) => (row !== undefined ? q.row === +row : id === 'boarguard' ? q.row === 3 : q.kind === 'boss'))!;
       n.ref = id; s.map.at = n.id; s.map.path = [n.id]; s.scene = id; s.stage = 'ready'; s.silver = 100; s.men = { spearman: 10 }; const dead = s.hero.name; fell(s, opponents(s), { ...good, won: false, byKind: 'spearman', dead: [], left: undefined }); expect(s.stage).toBe('heir'); rise(s, []); expect(s.hero.name).not.toBe(dead); expect(s.stage, id).toBe('told'); expect(s.told.length).toBeGreaterThan(200); expect(s.flags).toContain('lost:' + id); expect(s.men.spearman).toBeLessThan(10);
       for (const [r, ref] of L.roads ?? []) expect(s.map.nodes.some((q) => q.row === r && q.ref === ref), ref).toBe(true); read(s); if (n.kind === 'boss') { expect(s.stage).toBe('close'); expect(word(sceneById(s.boss!).closing, s).length).toBeGreaterThan(40); } else expect(['map', 'tale']).toContain(s.stage);
     }
