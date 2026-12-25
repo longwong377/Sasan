@@ -105,7 +105,7 @@ def at_yard(d):
             a = (i + .5 * (q % 2)) / 17 * 6.2832; K.block(d.own, K.brickc(g), (x + 1.02 * np.sin(a), .02 + q * .098, z + 1.02 * np.cos(a)), (.36, .09, .31 + .05 * (q == 2)), a + g.normal(0, .03), .012, .02, int(g.integers(1 << 20)))
     M('leaves', x - .3, z + .4, 3.8, 3.4); M('leaves', 7.4, 3.6, 2.6); P('jug', 8.95, 3.1, 40, y=.32); P('bowls', 9.1, 1.95, 0, .7, y=.32); P('basket', 9.6, 4.2, 0)
     # rebates behind the doors, so that no daylight stands in the cracks
-    for p, q in [((0, 0, 13.0), (0, 4.2, 13.0)), ((0, .45, -20.6), (0, 3.4, -20.6))] + [((s * 16.45, 0, z_), (s * 16.45, 2.6, z_)) for s in (-1, 1) for z_ in (-4.6, 4.6)]: K.bar(d.own, K.tint('timber', .6), p, q, .12, .04)
+    for p, q in [((0, 0, 13.0), (0, 4.2, 13.0)), ((0, .45, -20.6), (0, 3.4, -20.6))] + [((s * 16.45, 0, z_), (s * 16.45, 2.6, z_)) for s in (-1, 1) for z_ in (-4.6, 4.6)]: K.bar(d.own, K.tint('timber', .6, .6, .6), p, q, .12, .04)
     # north-west: the kitchen
     P('oven', -9.9, -10.9, 60); P('logs', -11.35, -8.2, 90); P('quern', -9.2, -9.7, 20); P('basket', -8.7, -11.3, 0); P('jar', -8.0, -11.55, 40, .95); P('jar2', -7.45, -11.75, 10, 1, None, (-7, 6)); P('jug', -9.35, -10.2, 200); P('bowls', -8.95, -10.05, 0); P('basket3', -10.95, -9.6, 30); P('stool', -9.0, -9.05, 0); P('brush', -11.2, -6.4, 80); M('ash', -9.55, -10.1, 1.9); M('litter', -10.7, -7.8, 2.4, 3.2); M('litter', -9.0, -10.7, 2.2)
     # north-east: stores
