@@ -51,7 +51,7 @@ def grow(H, p, way, length, width, lift, segs, seed, curl=0., wave=0., part=LOCK
     clump 0..1: how far tips draw together, flock at a time. coil (radius, turns, from): ends that curl up. dark: shade at the skin and at the tip."""
     rng = np.random.default_rng(seed); k = len(p); n = H.n(p); pts = [p - n * .0010]; q = p.copy(); L = np.broadcast_to(length, (k,)); ph = rng.random(k) * 6.28; nn = [n]; f = None; lift = np.broadcast_to(lift, (k,)); side0 = None
     for i in range(1, segs + 1):
-        t = i / segs; d = _norm(way(q, n, t)); f = d if f is None else _norm(f * .45 + d * .75); q = q + f * (L / segs)[:, None]; dd = H.d(q); want = lift * np.minimum(1, t * 2.4); q = q + H.n(q) * (np.maximum(want - dd, 0) - np.maximum(dd - want, 0) * .85 * step(1.655, 1.695, q[:, 1]))[:, None]; n = H.n(q);     # over the skull hair lies on what is under it
+        t = i / segs; d = _norm(way(q, n, t)); f = d if f is None else _norm(f * .45 + d * .75); q = q + f * (L / segs)[:, None]; dd = H.d(q); want = lift * np.minimum(1, t * 2.4); q = q + H.n(q) * (np.maximum(want - dd, 0) - np.maximum(dd - want, 0) * .85 * (H.hug if hasattr(H, 'hug') else step(1.655, 1.695, q[:, 1])))[:, None]; n = H.n(q);     # over the skull hair lies on what is under it
         pts.append(q.copy()); nn.append(n)
     P = np.stack(pts, 1); N = np.stack(nn, 1); tt = np.linspace(0, 1, segs + 1)
     if clump and k > flock:                                     # neighbours fall in with one of their own

@@ -52,7 +52,7 @@ export class Battle {
   }
   /** Where the i-th man of a squad belongs. */
   private place(q: Squad, i: number): [number, number] {
-    const m = q.k.mount, dx = m ? 2.1 : q.k.way === 'bow' ? 1.5 : 1.02, dz = m ? 3.4 : 1.35, n = Math.max(1, Math.min(q.wide, q.men.length || q.size)), row = Math.floor(i / n), col = i % n - (n - 1) / 2 + (row % 2) * 0.35, x = col * dx, z = row * dz + (m ? Math.abs(col) * 0.7 : 0) + (q.with ? (Math.abs(col) < 1 ? dz : 0) : 0), c = Math.cos(q.yaw), s = Math.sin(q.yaw);
+    const m = q.k.mount, dx = m ? 2.1 : q.k.way === 'bow' ? 1.5 : 1.02, dz = m ? 3.4 : 1.35, n = Math.max(1, Math.min(q.wide, q.men.length || q.size)), row = Math.floor(i / n), col = i % n - (n - 1) / 2 + (row % 2) * 0.35, /* nobody stands quite where he was told, and the line sags between its best men */ luck = (k: number) => { const h = Math.sin((i + 1) * 12.9898 + q.size * 3.7 + k * 78.233) * 43758.5453; return h - Math.floor(h) - 0.5; }, x = col * dx + (m ? 0 : luck(1) * 0.42), z = row * dz + (m ? 0 : luck(2) * 0.55 + 0.24 * Math.sin(col * 0.8 + q.size)) + (m ? Math.abs(col) * 0.7 : 0) + (q.with ? (Math.abs(col) < 1 ? dz : 0) : 0), c = Math.cos(q.yaw), s = Math.sin(q.yaw);
     return [q.x + x * c + z * s, q.z - x * s + z * c];
   }
   /** Seconds since the player was last anywhere near the fighting. A line without its captain does not hold for ever. */ idle = 0; private near0 = 99;

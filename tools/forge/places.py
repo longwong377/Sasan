@@ -110,6 +110,7 @@ def chunk(b, P, r, seed, mat='rubble'):
 def ruin(b, fr, x0, x1, h, depth=.85, mat='rubble', seed=1, rough=.5, dens=.9):
     """A wall broken off at the top, stone by stone. h: height at each of a few evenly spaced places."""
     g = np.random.default_rng(seed); W = []; stony = mat in ('rubble', 'patchy')
+    if not stony: from lands import crown; X = np.linspace(x0, x1, max(2, int((x1 - x0) / .4)) + 1); M_ = (X[1:] + X[:-1]) / 2; crown(b, mat, fr, X, np.interp(M_, np.linspace(x0, x1, len(h)), h) * (1 + rough * .35 * np.sin(M_ * 1.7 + seed)), depth, .2, (), seed, dens); return
     while sum(W) < x1 - x0: W.append(g.choice([.24, .36, .5, .8, 1.25], p=[.22, .28, .24, .16, .10]))
     X = x0 + np.concatenate([[0], np.cumsum(W)]) / sum(W) * (x1 - x0); n = len(W); M_ = (X[:-1] + X[1:]) / 2; H = np.interp(M_, np.linspace(x0, x1, len(h)), h) + g.uniform(-rough, rough, n) * .42 + .22 * rough * np.sin(M_ * 1.7 + seed); H = np.maximum(np.round(H / .17) * .17 + g.uniform(-.03, .03, n), .19); P = [(x0, 0)]
     for i in range(n): s = g.uniform(-.05, .05); P += [(X[i] + (.04 * g.random() if i else 0), H[i] + s), (X[i + 1] - (.04 * g.random() + .004 if i < n - 1 else 0), H[i] - s)]

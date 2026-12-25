@@ -1,6 +1,8 @@
 // Draws a horse: body, saddle gear and armour share one set of bones, worked out by the simulation.
 import * as THREE from 'three/webgpu';
-import { float, max, mix, mx_noise_float, smoothstep, texture as tex, uniformArray, uniform, vec3, abs, dot } from 'three/tsl';
+import { attribute, float, fract, max, mix, modelViewMatrix, mx_noise_float, normalLocal, positionView, screenCoordinate, smoothstep, tangentLocal, texture as tex, uniformArray, uniform, varying, vec2, vec3, vec4, abs } from 'three/tsl';
+import { HairMaterial } from './skinlight';
+import { tick } from './finish';
 import { AT, BONES, type Horse } from '../sim/horse';
 import { geometry, pack, shape, texture } from './assets';
 import { Trappings } from './trappings';
@@ -9,22 +11,32 @@ import { bent, bindPos, clearView, DARK, facing, FRESH, hardMaterial, lift, wet 
 const { Matrix4: M4, Vector3: V, Quaternion: Q } = THREE;
 /** Bay, chestnut, grey, black, dun: body colour, colour of legs and mane, and how glossy. */
 export const COATS = [
-  { name: 'bay', body: 0x5a321b, points: 0x15100d, gloss: 0.5 }, { name: 'chestnut', body: 0x6f3a1f, points: 0x572a16, gloss: 0.5 },
+  { name: 'bay', body: 0x4a2c1b, points: 0x15100d, gloss: 0.5 }, { name: 'chestnut', body: 0x613820, points: 0x4d2917, gloss: 0.5 },
   { name: 'grey', body: 0xb9b4aa, points: 0x55524e, gloss: 0.55 }, { name: 'black', body: 0x2b211c, points: 0x14100e, gloss: 0.5 }, { name: 'dun', body: 0xa98652, points: 0x231910, gloss: 0.5 },
 ];
 const geos = new Map<string, THREE.BufferGeometry>();
-export async function loadHorses(bard = true) { await Promise.all(['h_body', 'h_tack', ...(bard ? ['h_bard'] : [])].filter((n) => !geos.has(n)).map(async (n) => { const p = await pack(n); geos.set(n, geometry(shape(p, p.meta.mesh))); })); }
+export async function loadHorses(bard = true) { await Promise.all(['h_body', 'h_tail', 'h_mane', 'h_tack', ...(bard ? ['h_bard'] : [])].filter((n) => !geos.has(n)).map(async (n) => { const p = await pack(n); geos.set(n, geometry(shape(p, p.meta.mesh))); })); }
 
 function coatMaterial(coat: number, wounds: any, sweat: any) {
   const m = new THREE.MeshPhysicalNodeMaterial(), C = COATS[coat % COATS.length], c: any = tex(texture('h_body_c')), nm: any = tex(texture('h_body_n')), k = (h: number) => { const q = new THREE.Color(h); return vec3(q.r, q.g, q.b); };
-  const hair: any = mx_noise_float((bindPos as any).mul(vec3(260, 60, 60))).mul(0.10).add(mx_noise_float((bindPos as any).mul(7)).mul(0.10)).add(1), hoof = smoothstep(0.3, 0.45, c.b).mul(smoothstep(0.68, 0.6, c.b)), nose = smoothstep(0.62, 0.7, c.b).mul(smoothstep(0.92, 0.85, c.b)), eye = smoothstep(0.86, 0.95, c.b);
+  /* Short hair lies back along the body and down the legs; muscle rolls under it and turns it, so the light breaks up. */ const B: any = bindPos, low = smoothstep(0.95, 0.70, B.y), lay: any = mix(vec3(B.x.mul(210), B.y.mul(210).add(B.z.mul(60)), B.z.mul(26)), vec3(B.x.mul(230), B.y.mul(30), B.z.mul(230)), low), near: any = smoothstep(7, 2.5, (positionView as any).length()), strand: any = mx_noise_float(lay).toVar(), strand2: any = mx_noise_float(lay.mul(2.3).add(5)).toVar(), roll: any = mx_noise_float(B.mul(vec3(6, 6, 3.2))).toVar(), whorl: any = mx_noise_float(B.mul(vec3(19, 19, 9))).toVar(),
+    /* darker along the back, paler under the belly, inside the thigh and round the muzzle, as wild things are */ back: any = smoothstep(0.95, 1.55, B.y.add(roll.mul(0.12))), under: any = smoothstep(1.08, 0.86, B.y.add(roll.mul(0.10))).mul(low.oneMinus()), hair: any = strand.mul(0.16).add(strand2.mul(0.12)).mul(near).add(roll.mul(0.16)).add(whorl.mul(0.10)).add(1).mul(mix(float(1.10), float(0.74), back)).mul(under.mul(0.35).add(1)), hoof = smoothstep(0.3, 0.45, c.b).mul(smoothstep(0.68, 0.6, c.b)), nose = smoothstep(0.62, 0.7, c.b).mul(smoothstep(0.92, 0.85, c.b)), eye = smoothstep(0.86, 0.95, c.b);
   let base: any = mix(k(C.body), k(C.points), c.g).mul(c.r.mul(1.1).add(0.12)).mul(hair); if (C.name === 'grey') base = base.mul(mix(float(1), float(0.72), smoothstep(0.05, 0.5, mx_noise_float((bindPos as any).mul(14))).mul(smoothstep(1.55, 0.9, (bindPos as any).y)))); // dapples
+  base = base.mul(vec3(1).add(vec3(0.10, 0.0, -0.10).mul(roll.add(whorl.mul(0.5))))); /* the road, to the knee */ base = mix(base, vec3(0.125, 0.092, 0.062), smoothstep(0.62, 0.04, B.y.add(whorl.mul(0.22))).mul(0.42).add(smoothstep(0.25, 0.6, roll.add(whorl.mul(0.6))).mul(0.10)));
   base = mix(mix(mix(base, vec3(0.10, 0.075, 0.05), hoof), vec3(0.03, 0.018, 0.016), nose), vec3(0.012, 0.007, 0.005), eye);
   let red: any = float(0); for (let i = 0; i < 6; i++) { const w: any = wounds.element(i), d = (bindPos as any).sub(w.xyz), run = d.y.negate().max(0), side = vec3(d.x, d.y.max(0), d.z).length(); red = max(red, smoothstep(w.w, w.w.mul(0.35), side.add(run.mul(0.12)).add(mx_noise_float((bindPos as any).mul(vec3(38, 9, 38))).mul(0.03)))); }
   red = red.mul(wet).toVar(); const damp = (sweat as any).mul(0.35).mul(smoothstep(0.2, 0.7, nm.b));
   m.colorNode = mix(base.mul(damp.mul(0.5).oneMinus()), mix(FRESH, DARK, 0.6), red.mul(0.9)) as any; m.roughnessNode = mix(mix(mix(float(C.gloss + 0.18), float(0.86), c.g.mul(0.5)).sub(damp.mul(0.22)), float(0.05), eye), float(0.14), red) as any; m.userData.fur = true; m.metalnessNode = float(0) as any; m.aoNode = nm.b;
   m.sheenNode = k(C.body).mul(0.22) as any; m.sheenRoughnessNode = float(0.4) as any; m.clearcoatNode = eye as any; m.clearcoatRoughnessNode = float(0.03) as any; m.specularIntensityNode = float(0.6) as any;
-  m.normalNode = facing(lift(bent(nm))); void abs; void dot; return m;
+  m.normalNode = facing(lift(bent(nm, 1.35).add(vec2(strand.add(strand2.mul(0.7)).mul(0.20).mul(near).add(whorl.mul(0.12)), strand2.sub(strand.mul(0.5)).mul(0.12).mul(near).add(roll.mul(0.12)))).mul(eye.oneMinus()))); void abs; return m;
+}
+/** Mane, forelock, tail and the feather over the hooves: painted strands, as the men's hair is (materials.ts), coarser, bleached at the tips by a summer outdoors. */
+function maneMaterial(coat: number) {
+  const m = new HairMaterial(), C = COATS[coat % COATS.length], at: any = varying(attribute('uv', 'vec2'), 'v_huv'), t: any = tex(texture('t_strands'), at), kind: any = varying(attribute('color', 'vec3'), 'v_kind'), blur: any = max((at as any).dFdx().mul(vec2(1024, 512)).length(), (at as any).dFdy().mul(vec2(1024, 512)).length()).max(1).log2(), q = new THREE.Color(C.points), dark: any = vec3(q.r, q.g, q.b), sun = new THREE.Color(C.body);
+  const N: any = (varying((modelViewMatrix as any).mul(vec4(normalLocal, 0)).xyz, 'v_hn') as any).normalize(), T: any = (varying((modelViewMatrix as any).mul(vec4(tangentLocal as any, 0)).xyz, 'v_ht') as any).normalize(), slant: any = t.g.sub(0.5).mul(0.5);
+  const base: any = mix(dark.mul(1.5).add(vec3(0.007, 0.005, 0.004)), mix(dark, vec3(sun.r, sun.g, sun.b), 0.55).mul(1.3), kind.z.pow(1.6).mul(kind.y).mul(0.75)).mul(kind.y.mul(0.5).add(0.75)).mul(t.g.mul(1.3).add(0.32)).mul(kind.x.pow(1.35).mul(0.86).add(0.14));
+  m.colorNode = base; m.roughnessNode = float(0.58); m.metalnessNode = float(0); m.normalNode = N.add(T.mul(slant)).normalize(); m.specularIntensityNode = kind.x.mul(0.35) as any; m.aoNode = kind.x.mul(0.8).add(0.2); m.strandNode = N.mul(slant.mul(0.42)).add(T).normalize(); m.softNode = N; m.bodyNode = base; m.glossNode = kind.x.mul(kind.x).mul(t.g.mul(0.9).add(0.1)); m.userData.fur = true;
+  const cast: any = fract((screenCoordinate.xy.floor() as any).dot(vec2(0.75487766, 0.56984029)).add((tick as any).mul(0.61803399))); m.opacityNode = t.r.mul(blur.mul(0.14).add(1.05)); m.alphaTestNode = cast.mul(0.74).add(0.10) as any; m.side = THREE.DoubleSide; m.shadowSide = THREE.DoubleSide; return m;
 }
 const one = new V(1, 1, 1), t = new V(), q0 = new V(), q1 = new V(), q2 = new V(), away = new V(); const SEG = 14;
 /** The reins: a red strap from each end of the bit, round the neck, to the hand that holds them; let go, they lie on the withers. */
@@ -49,7 +61,7 @@ export class Steed {
   private reins: Reins | null = null; private hung: Trappings | null = null; /** How exactly to work the cloth, as with the men. */ care = 2;
   constructor(readonly h: Horse, cloth = 0xffffff) {
     if (h.look.tack) { this.reins = new Reins(); this.group.add(this.reins.mesh); this.hung = new Trappings(geos.get('h_tack')!); this.group.add(this.hung.group); }
-    this.add('h_body', coatMaterial(h.look.coat, uniformArray(this.wounds as any), this.sweat)); if (h.look.tack) this.add('h_tack', hardMaterial('h_tack', null, cloth, -1, THREE.DoubleSide)); if (h.look.bard) this.add('h_bard', hardMaterial('h_bard', null, 0xffffff, -1, THREE.DoubleSide));
+    this.add('h_body', coatMaterial(h.look.coat, uniformArray(this.wounds as any), this.sweat)); { const hair = maneMaterial(h.look.coat); this.add('h_tail', hair); if (!h.look.bard) this.add('h_mane', hair); } if (h.look.tack) this.add('h_tack', hardMaterial('h_tack', null, cloth, -1, THREE.DoubleSide)); if (h.look.bard) this.add('h_bard', hardMaterial('h_bard', null, 0xffffff, -1, THREE.DoubleSide));
   }
   private add(name: string, mat: THREE.NodeMaterial) { clearView(mat, 0.9, 1.5); const m = new THREE.SkinnedMesh(geos.get(name)!, mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.mats.push(mat); this.group.add(m); return m; }
   /** Open a wound at a point in the world. */
