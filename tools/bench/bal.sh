@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/507616518355/scratchpad; bash $S/ct/bg.sh K1 > $S/ct/K1.log 2>&1; cd /home/user/Sasan; timeout 1500 npx tsx tools/story.ts 6 swordsman > $S/story6.txt 2>&1; echo done > $S/bal_done.txt

@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/507616518355/scratchpad; cd /home/user/Sasan/tools/forge; rm -f $S/crowd.done; nice -n 8 $S/venv/bin/python -W ignore crowd.py > $S/crowd.log 2>&1; echo "exit $?" > $S/crowd.done; cat $S/crowd.log | tail -45
