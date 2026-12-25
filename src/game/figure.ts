@@ -274,7 +274,7 @@ export class Figure {
       else { const plate = this.worn.includes('shoulders') ? 0.026 : 0; limb(X.upperArmR, DIM.upperArm, 0.084 + plate, 0.074 + plate); limb(X.upperArmL, DIM.upperArm, 0.084 + plate, 0.074 + plate); limb(X.foreArmR, DIM.foreArm, 0.070, 0.056); limb(X.foreArmL, DIM.foreArm, 0.070, 0.056); limb(X.thighR, DIM.thigh, 0.130, 0.120); limb(X.thighL, DIM.thigh, 0.130, 0.120); limb(X.shinR, DIM.shin, 0.130, 0.085); limb(X.shinL, DIM.shin, 0.130, 0.085); }
       if (this.slung && !top) { const b = this.head.body.bones; t1.set(0, 0, 0); t2.set(0, 0, 0); for (const k of HIP) { const m = b[sewn + k].matrixWorld, o = bind.at['net' + k]; t1.add(t3.set(-0.235, 0.90, 0.03).sub(o).applyMatrix4(m)); t2.add(t3.set(-0.279, 0.382, 0.478).sub(o).applyMatrix4(m)); } R.add(t1.multiplyScalar(0.25), t2.multiplyScalar(0.25), 0.052, 0.056); }
       if (this.f.mount) { t1.set(0, 0.02, -0.55).applyQuaternion(this.hx.q).add(this.hx.p); t2.set(0, 0.02, 0.62).applyQuaternion(this.hx.q).add(this.hx.p); R.add(t1, t2, 0.36, 0.36); } R.end();
-      s.net.under = top || X.pelvis.p.y < 0.62 ? null : this.head.body.hem; s.net.over = 0.014 + (this.head.body.hem.stuff.off ?? 0) * 1.6; s.run(X[s.cut.on(0)], dt, go, this.care);
+      s.net.under = top || X.pelvis.p.y < 0.62 ? null : this.head.body.hem; s.net.lee = this.f.mount ? (top ? 0.4 : 0.16) : top ? 1 : 0.7; s.net.over = 0.014 + (this.head.body.hem.stuff.off ?? 0) * 1.6; s.run(X[s.cut.on(0)], dt, go, this.care);
     }
   }
   private lerp(r: Rigid, a: number, o: Xf) { o.p.lerpVectors(r.prevP, r.p, a); o.q.slerpQuaternions(r.prevQ, r.q, a); }

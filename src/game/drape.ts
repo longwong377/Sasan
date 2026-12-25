@@ -64,6 +64,7 @@ export class Net {
   }
   /** Let time pass: `go` is how fast the wearer moves, `care` how exactly to work (1 far away, 4 close). */
   private owed = 0; private odd = false;
+  /** How much of the wind reaches it: a rider's cloak hangs in the still air behind his back. */ lee = 1;
   /** Which way is up for the man in a coat. */ readonly up = new THREE.Vector3(0, 1, 0);
   run(dt: number, go: THREE.Vector3, care: number) {
     /* Far away the cloth is worked out every other picture, and between them only carried along with what holds it. */
@@ -72,7 +73,7 @@ export class Net {
     const { N, p, v, q, a, b, len, ease, k, held, pin, pinWas, rods, stuff } = this, sub = Math.max(1, Math.min(care > 2 ? 4 : care > 1 ? 2 : 1, Math.ceil(dt / (care > 2 ? 0.0085 : 0.017)))), h = Math.min(dt, 0.034) / sub, turns = care > 2 ? 5 : care > 1 ? 3 : 2;
     if (h <= 0) return; const nr = this.nrm, calm = Math.exp(-stuff.calm * h), F = this.F1.length ? this.F1 : this.F0; for (let x = 0; x < N; x++) { nr[x * 3] = F[x * 9 + 3]; nr[x * 3 + 1] = F[x * 9 + 4]; nr[x * 3 + 2] = F[x * 9 + 5]; }
     // Wind, here and now. A patch takes it across its face, more as the square of its speed.
-    const W = draught(p[0], p[2], gale), drag = 0.6 / stuff.weight;
+    const W = draught(p[0], p[2], gale), drag = 0.6 * this.lee / stuff.weight;
     for (let s = 1; s <= sub; s++) {
       const t = s / sub;
       for (let x = 0; x < N; x++) {
