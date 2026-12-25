@@ -142,9 +142,9 @@ export class Horse {
   // ---------------------------------------------------------------- hurt
   /** A blow of so many joules; `keen` is how well it cuts. Returns the harm done. */
   hit(where: Where, joules: number, keen: number, by: number, pos: Vector3): number {
-    if (this.dead) return 0; const iron = this.barded && (where === 'front' || where === 'head'), j = Math.max(0, joules - (iron ? 95 : 12)); let harm = 0;
-    if (typeof where === 'number') { harm = j / 95; this.legs[where] = Math.min(1, this.legs[where] + harm); this.bleeding += 0.004 * keen * Math.min(1, harm); }
-    else { harm = (j / (where === 'head' ? 210 : 420)) * (0.7 + 0.5 * keen); this.life -= harm; this.bleeding += 0.028 * keen * Math.min(1, harm * 1.5); }
+    if (this.dead) return 0; const iron = this.barded && (where === 'front' || where === 'head'), j = Math.max(0, joules - (iron ? 95 : 12)); let harm = 0; const mine = this.rider === 0;
+    if (typeof where === 'number') { harm = Math.min(j / 95, mine ? 0.55 : 2); this.legs[where] = Math.min(1, this.legs[where] + harm); this.bleeding += 0.004 * keen * Math.min(1, harm); }
+    else { harm = (j / (where === 'head' ? 210 : 420)) * (0.7 + 0.5 * keen); /* a horse under a good rider is hardly ever killed by one blow: he feels it coming and she turns */ harm = Math.min(harm, mine ? 0.42 : where === 'head' ? 2 : 0.85); this.life -= harm; this.bleeding += 0.028 * keen * Math.min(1, harm * 1.5); }
     this.emit({ type: 'beast', horse: this.id, by, pos: { x: pos.x, y: pos.y, z: pos.z }, harm, stopped: iron && j < 20, dead: false });
     if (this.life <= 0 || (typeof where === 'number' && this.legs[where] >= 1)) this.die(); else if (harm > 0.03) this.startle(0.25 + harm); return harm;
   }

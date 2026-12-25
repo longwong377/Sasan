@@ -294,7 +294,7 @@ export class Fighter {
     if (this.steady || this.pinned > 0) return; if (this.mount) amount *= 0.6;
     this.balance -= (amount / this.gifts.poise) * (this.air > 0 ? 1.6 : 1) * (1 - 0.25 * this.crouch) * (1 - 0.15 * this.load);
     if (this.safe) { this.balance = Math.max(0.15, this.balance); return; }
-    if (this.balance < 0 && this.able) { if (this.mount && this.reeled <= 0 && (this.balance > -1 || !this.auto) && this.blood > 0.35) { this.reeled = 9; this.balance = 0.32; this.stun(0.55); this.emit({ type: 'reel', who: this.id }); } else this.fall(); }
+    if (this.balance < 0.1 && this.mount && !this.auto && this.reeled > 7.6) this.balance = 0.1; /* and the second lance, a moment after the first, finds him already lying on the mane */ if (this.balance < 0 && this.able) { if (this.mount && this.reeled <= 0 && (this.balance > -1 || !this.auto) && this.blood > 0.35) { this.reeled = 9; this.balance = 0.32; this.stun(0.55); this.emit({ type: 'reel', who: this.id }); } else this.fall(); }
   }
   /** A rider who has been all but knocked out of the saddle holds on by the mane, once. */ reeled = 0;
   fall() {
