@@ -5,6 +5,8 @@ import { ANATOMY, regionOf, type RegionName } from '../sim/anatomy';
 import type { Fighter } from '../sim/fighter';
 import type { SimEvent, Vec } from '../sim/types';
 import { geometry, pack, shape, type MeshInfo, type Shape } from './assets';
+import { uniform } from 'three/tsl';
+import { Aside } from './aside';
 import { clearView, capMaterial, hardMaterial, shellMaterial, hairMaterial, insideMaterial, skinMaterial, Stain, type ShellLook } from './materials';
 import { boneParts, capFor, divide, type Plane } from './cut';
 import { loadFlesh } from './flesh';
@@ -229,7 +231,7 @@ export class Figure {
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' || n.looks.whiskers === 'royal' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
     const at = { chest: bind.at.chest, head: bind.at.head }, hang = (id: string, cut: Parameters<typeof cloakSheet>[0], look: ShellLook) => { const m = this.mats.get(id) ?? shellMaterial('g_' + id, this.stain, look, seen.length + 1); this.mats.set(id, m); const s = cloakSheet(cut, m, at); this.sheets.push(s); this.group.add(s.mesh); };
     if (kit.cloak) { hang('cloak', cloakCut(), kit.cloak); const m = new THREE.MeshStandardNodeMaterial({ color: 0xc79a4a, metalness: 1, roughness: 0.36 }); this.mats.set('clasp', m); this.brooch = new THREE.Mesh((pins ??= clasps()), m); this.brooch.matrixAutoUpdate = false; this.brooch.frustumCulled = false; this.brooch.castShadow = this.brooch.receiveShadow = true; this.group.add(this.brooch); } this.pad = has('cuirass') || has('longcoat') ? 0.030 : has('mail') || has('quilted') ? 0.016 : 0.004; if (kit.ribbons) for (const c of ribbonCut()) hang('ribbon', c, kit.ribbons);
-    for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05);
+    for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05, this.veil);
     this.sort();
   }
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(this.kit && stuffOf(this.kit)), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
@@ -239,6 +241,7 @@ export class Figure {
     if (id !== 'cap' && !this.whole.has(id)) this.whole.set(id, g); to.layers.push({ id, mesh: m }); to.group.add(m); return m;
   }
   /** Hair is stored so that any first part of it is a thinner head of hair: far away, and in shadows, that is enough. */
+  /** 1 while he stands in the way of the picture and is left out of it. */ readonly veil: any = uniform(0); readonly aside = new Aside();
   private readonly thin = (_r: unknown, _s: unknown, cam: THREE.Camera, g: THREE.BufferGeometry) => {
     const n = g.index?.count ?? 0; if (!n) return; const d = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? t3.setFromMatrixPosition(cam.matrixWorld).distanceTo(this.f.pos) * (cam as THREE.PerspectiveCamera).fov / 45 : 9, k = Math.max(0.4, Math.min(1, 1.25 - d / 14)); g.setDrawRange(0, Math.ceil(n / 3 * k) * 3);
   };

@@ -7,7 +7,8 @@ import { CREW } from '../sim/elephant';
 import { grain as noise } from './finish';
 import { pack, picture, texture, type MeshInfo } from './assets';
 import type { Figure } from './figure';
-import { DARK, FRESH, stands, wet } from './materials';
+import { Aside } from './aside';
+import { DARK, FRESH, wet } from './materials';
 import { COATS } from './steed';
 import { variant, variants } from './kits';
 
@@ -70,7 +71,7 @@ class Rank {
     const cloth = Mt.x.lessThan(0.25), tint: any = horse ? mix(mix(hh.xyz, hh.xyz.mul(0.22), T.x), mix(vec3(0.20, 0.022, 0.016), vec3(0.42, 0.27, 0.09), smoothstep(0.03, 0.02, (abs(pb.z.sub(0.04)) as any).sub(0.36).abs()).add(smoothstep(0.03, 0.02, pb.y.sub(1.03).abs())).min(1)), smoothstep(0.40, 0.39, abs(pb.z.sub(0.04))).mul(smoothstep(1.0, 1.01, pb.y))) : ((): any => { /* skin from pale to brown, hair from black through brown to grey */ const lum = c.dot(vec3(0.3, 0.59, 0.11)), hairy = smoothstep(0.085, 0.045, lum), own = mix(mix(vec3(1.06, 1.0, 0.94), vec3(0.62, 0.52, 0.43), kin.x), mix(vec3(0.75, 0.72, 0.72), mix(vec3(2.2, 1.7, 1.2), vec3(7.5, 7.7, 7.6), smoothstep(0.80, 0.98, kin.y)), smoothstep(0.35, 0.80, kin.y)), hairy).mul(mix(float(1), (mx_noise_float(pb.mul(vec3(310, 26, 310))) as any).mul(0.85).add(0.95), hairy)); return c.mul(mix(mix(vec3(1), hh.xyz, smoothstep(0.35, 0.1, Mt.x)), own, kin.z.mul(smoothstep(0.35, 0.1, Mt.x)))); })(), shade = horse ? speck.mul(0.2).add(0.85) : speck.mul(0.24).add(0.88).mul(mix(float(1), knit.x.mul(2).mul(lived.z.sub(0.5).mul(1.5).add(1)), on)); void cloth; const suv: any = shield ? (varying(uv() as any, 'v_suv') as any).mul(2).sub(1) : null, face = (q: any) => (shield ? mix(q, (tex(texture(`w_${shield}_c`, true), suv) as any).rgb, step(0, suv.x).mul(step(0, suv.y)).mul(on.oneMinus())) : q);
     const gore: any = varying(F.w, 'v_gore'), red = smoothstep(0.12, 0.3, gore.mul(0.8).add(mx_noise_float(pb.mul(vec3(9, 6, 9)).add(hh.x.mul(40))).mul(0.6)).sub(0.42)).mul(step0(gore)).mul(wet);
     const grain = noise();
-    m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(stands().mul(smoothstep(0.7, 1.1, (positionView as any).length())).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
+    m.colorNode = Fn(() => { If(ghost.greaterThan(grain).or(smoothstep(0.7, 1.1, (positionView as any).length()).lessThan(grain.mul(0.98).add(0.01))), () => { Discard(); }); return mix(face(tint.mul(shade)), mix(FRESH, DARK, 0.6), red.mul(0.85)); })() as any; m.roughnessNode = mix(Mt.y.max(0.34), float(0.3), red) as any; m.metalnessNode = Mt.x.mul(red.oneMinus()); m.side = THREE.DoubleSide; m.outputNode = vec4((output as any).rgb.clamp(0, 2.2), 1); void vec2;
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.userData.held = true;
   }
   /** Where each man was drawn last time, for the finish: see finish.ts. */ private last = new Map<object, [number, number, number, number, number]>(); private turn = 0;
@@ -97,7 +98,7 @@ class Casts {
 }
 interface Show { clip: string; row: number; from: number; fade: number; hoof: number }
 export class Crowd {
-  readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private casts: Casts; /** The sun of the place, and how far its real shadows reach. */ sun: { at: THREE.Vector3; power: number; box: number } | null = null; private shows = new Map<Soldier, Show>(); detail = 26;
+  readonly group = new THREE.Group(); private ranks = new Map<string, [Rank, Rank]>(); private horses: Rank | null = null; private casts: Casts; /** The sun of the place, and how far its real shadows reach. */ sun: { at: THREE.Vector3; power: number; box: number } | null = null; private shows = new Map<Soldier, Show>(); private asides = new Map<Soldier, Aside>(); detail = 26;
   private fallen: { id: string; who: object; x: number; z: number; yaw: number; c: Clip; hue: number }[] = []; private dead = new Map<Soldier, { x: number; z: number }>();
   constructor(readonly b: Battle, edge: { x: number; z: number }) {
     const kinds = new Map<string, number>(); const count = (id: string, n = 1) => kinds.set(id, (kinds.get(id) ?? 0) + n); for (const s of b.men) count(manOf(s.k.id, s.seed));
@@ -116,7 +117,7 @@ export class Crowd {
     for (const s of this.b.men) {
       if (s.st === 'gone' || (s.f && s.still < 0)) continue; const x = s.px + (s.x - s.px) * alpha, z = s.pz + (s.z - s.pz) * alpha, yaw = s.pyaw + Math.atan2(Math.sin(s.yaw - s.pyaw), Math.cos(s.yaw - s.pyaw)) * alpha, R = this.ranks.get(manOf(s.k.id, s.seed))!, far = (x - eye.x) ** 2 + (z - eye.z) ** 2 > near2, r = R[far ? 1 : 0], h = dyeOf(s.k.id, s.seed), size = 0.96 + 0.08 * ((s.seed * 13) % 1), wounds = s.st === 'down' ? 0.75 : s.hp < s.k.hp ? 0.45 : 0;
       // Anyone between the eye and the player thins out.
-      const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el, veil = s.st === 'down' ? 0 : Math.max(0, Math.min(0.97, (1.25 - Math.hypot(x - eye.x, z - eye.z)) * 2.4), along > 0 && along < el - 0.45 && off < 0.5 ? Math.min(0.8, (0.5 - off) * 3) : 0);
+      const along = ((x - eye.x) * ex + (z - eye.z) * ez) / el, off = Math.abs((x - eye.x) * ez - (z - eye.z) * ex) / el; let as = this.asides.get(s); if (!as) this.asides.set(s, (as = new Aside())); const veil = Math.min(0.999, as.step(s.st !== 'down', Math.hypot(x - eye.x, z - eye.z), along, off, el, dt));
       if (s.still >= 0) { const c = this.dead.get(s)!; if (unseen(c.x, c.z)) continue; r.put(s, c.x, 0, c.z, 0, s.still, s.still, 0, 1, h.r, h.g, h.b, 1); continue; }
       let c = clips.get(s.k.way + ':' + s.clip) ?? clips.get(s.k.way + ':idle')!; let v = this.shows.get(s); if (!v) this.shows.set(s, (v = { clip: s.clip, row: 0, from: c.row, fade: 1, hoof: 0 })); if (v.clip !== s.clip) { v.clip = s.clip; v.from = v.row; v.fade = 0; }
       const pace = c.speed > 0 ? Math.max(0.5, s.v / c.speed) : 1; if (c.loop) v.hoof += dt * pace; let t = (c.loop ? v.hoof + s.seed * 3 : s.at) * c.fps, a: number, b: number, k: number; if (c.loop) { t %= c.n; a = Math.floor(t); b = (a + 1) % c.n; } else { t = Math.min(t, c.n - 1); a = Math.floor(t); b = Math.min(c.n - 1, a + 1); } k = t - a; const ra = c.row + a, rb = c.row + b; v.row = k > 0.5 ? rb : ra; v.fade = Math.min(1, v.fade + dt * 7); if (unseen(x, z)) continue; if (this.sun && s.st !== 'down' && Math.max(Math.abs(x - me.x), Math.abs(z - me.z)) > this.sun.box * 0.72) this.casts.put(x, z, s.k.mount ? 0.95 : 0.55, s.k.mount ? 2.45 : 1.75);

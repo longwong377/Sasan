@@ -1,0 +1,6 @@
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
+ for (const pl of process.argv.slice(2)) { const p = await b.newPage({ viewport: { width: 480, height: 270 } }); p.on('pageerror', (e) => console.log('PAGE', e.message.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 600)); });
+  await p.goto(`http://localhost:5199/stage.html?webgl&w=480&h=270&place=${pl}&t=0.2&eye=0,2,6&at=0,1,-4`); await p.waitForFunction('window.ready', null, { timeout: 280000 });
+  const r = await p.evaluate(async () => { const f = view.film, o = []; for (let i = 0; i < 3; i++) { view.render(); await new Promise((r) => requestAnimationFrame(r)); } const h = await f.lightness(), e = (h >> 10) & 31; o.push((h & 32768 ? -1 : 1) * 2 ** (e - 15) * (1 + (h & 1023) / 1024), f.exposure.value, f.lag.value); return o; }); console.log(pl, 'L', r[0], 'exposure', r[1], 'lag', r[2], 'gain', Math.min(1.55, Math.max(0.86, Math.exp((Math.log(0.15) - r[0]) * 0.42))).toFixed(2)); await p.screenshot({ path: `${process.env.OUT}/${pl}.jpg`, type: 'jpeg' }); await p.close(); }
+ await b.close(); })();

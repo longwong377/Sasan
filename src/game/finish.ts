@@ -63,6 +63,7 @@ const sheet = (name: string, o: object = half) => { const t = new THREE.RenderTa
 const paint = (name: string, f: () => any) => { const m = new THREE.NodeMaterial(); m.name = name; m.fragmentNode = (Fn as any)(f)(); m.depthTest = m.depthWrite = false; m.fog = false; return m; };
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const M4 = THREE.Matrix4;
+/** The lightness (as a logarithm) at which the eye is at rest. */ const EYE = Math.log(0.15);
 
 export class Finish {
   o: Finishes = { shade: true, mirror: true, air: true, glow: true, shafts: true, blur: 0.5, scale: 1, focus: 0.6 };
@@ -76,6 +77,7 @@ export class Finish {
   // What the passes need to know of the lens.
   private size: any = uniform(new THREE.Vector2()); private out: any = uniform(new THREE.Vector2()); private jit: any = uniform(new THREE.Vector2()); private P: any = uniform(new THREE.Vector4()); private range: any = uniform(new THREE.Vector2()); private keyV: any = uniform(new THREE.Vector4()); private back: any = uniform(new M4()); private reset: any = uniform(1); private shutter: any = uniform(0); private sunAt: any = uniform(new THREE.Vector3());
   private exposure: any = uniform(1); private contrast: any = uniform(1); private rich: any = uniform(1); private lowT: any = uniform(new THREE.Vector3(1, 1, 1)); private highT: any = uniform(new THREE.Vector3(1, 1, 1)); private glowK: any = uniform(0.05);
+  /** The eye opens in the shade and narrows in the glare, a little and not at once: one point that remembers how light the picture has been. */ private e = [sheet('eye a'), sheet('eye b')]; private lag: any = uniform(1); readonly wideK: any = uniform(1);
   private T: Record<string, any> = {}; private M: Record<string, THREE.NodeMaterial> = {}; private lastVP = new M4(); private lastEye = new THREE.Vector3(); private lastDir = new THREE.Vector3(); private flat = new M4(); private known = '';
   constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) { this.build(); }
 
@@ -89,7 +91,7 @@ export class Finish {
   private seen(p: any): any { const c = vec2(this.P.x.mul(p.x).add(this.P.z.mul(p.z)), this.P.y.mul(p.y).add(this.P.w.mul(p.z))).div(p.z.negate()); return vec2(c.x.mul(0.5).add(0.5), c.y.mul(-0.5).add(0.5)); }
 
   private build() {
-    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.cast = tex(this.blank); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.air = tex(this.a.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
+    this.sheets(); const T = this.T, g = this.g; T.col = tex(g.textures[0]); T.data = tex(g.textures[1]); T.vel = tex(g.textures[2]); T.dep = tex(g.depthTexture!); T.cast = tex(this.blank); T.s = tex(this.s.texture); T.r = tex(this.r.texture); T.l = tex(this.l.texture); T.air = tex(this.a.texture); T.old = tex(this.h[0].texture); T.now = tex(this.h[1].texture); T.eyeOld = tex(this.e[0].texture); T.eye = tex(this.e[1].texture); T.tiles = tex(this.tiles.texture); T.rays = tex(this.rays.texture); T.d = this.down.map((d) => tex(d.texture)); T.u = this.up.map((d) => tex(d.texture));
     const M = this.M, S = (t: any, u: any): any => t.sample(u).level(0), depth = (u: any): any => S(T.dep, u).r;
 
     // --- shade: ground-truth style occlusion in two slices, and a short march towards the light
@@ -198,6 +200,12 @@ export class Finish {
     // --- shafts: the sun seen past whatever stands before it
     M.rays = paint('rays', () => { const u: any = uv(), to = this.sunAt.xy.sub(u).toVar(), ig = grain(), s: any = float(0).toVar(); for (let k = 0; k < 16; k++) { const q = u.add(to.mul(ig.add(k).div(16).mul(0.85))), w = 1 - k / 20, r = this.sunAt.xy.sub(q).mul(vec2(this.size.x.div(this.size.y), 1)); s.addAssign(step(0.99999, depth(q)).mul(exp((dot(r, r) as any).mul(-14)).add(0.02)).mul(w).mul(step(0, q.x)).mul(step(q.x, 1)).mul(step(0, q.y)).mul(step(q.y, 1))); } const e: any = to.mul(vec2(this.size.x.div(this.size.y), 1)); return vec4(vec3(s.div(16).mul(this.sunAt.z).mul(exp((dot(e, e) as any).mul(-1.5)))), 1); });
 
+    // --- eye: how light the picture is, most of all the ground and the men in the middle of it
+    M.eye = paint('eye', () => {
+      const sum: any = float(0).toVar(); let W = 0, i = 0;
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++, i++) { const u = (x + 0.5 + 0.7 * (halton(i + 1, 2) - 0.5)) / 8, v = (y + 0.5 + 0.7 * (halton(i + 1, 3) - 0.5)) / 6, w = Math.exp(-(((u - 0.5) / 0.42) ** 2)) * (v < 0.36 ? 0.12 : 1); W += w; sum.addAssign(((luminance(S(T.now, vec2(u, v)).rgb) as any).mul(this.exposure).add(0.002) as any).log().mul(w)); }
+      return vec4(mix(S(T.eyeOld, vec2(0.5)).r, sum.div(W), this.lag), 0, 0, 1);
+    });
     // --- last: blur, film, grade
     const last = (glow: boolean, blur: boolean, rays: boolean) => paint('last', () => {
       const u: any = uv(), px = vec2(1).div(this.out), c: any = S(T.now, u).rgb.toVar(), ig: any = grain().toVar();
@@ -226,9 +234,10 @@ export class Finish {
         }
         const back = pow((dot(dir, toSun) as any).max(0), 6); c.assign(mix(c, mist.sky.mul(2.6).add(mist.sun.mul(back.mul(3).add(0.25)).mul(this.lampAt.w.mul(-0.8).add(1))).add(vec3(0.012, 0.014, 0.017)), max(min(sum, 1).mul(0.60), curtains(turn, rise).mul(smoothstep(7, 46, far)).mul(raining).mul(0.40)).mul(smoothstep(0.96, 0.6, abs(y)))));
       });
-      const film: any = (sRGBTransferOETF(clamp((agxToneMapping as any)(c, this.exposure), vec3(0), vec3(1)) as any) as any).toVar(), grey: any = luminance(film).toVar();
+      const open: any = (mix(float(1), clamp((float(EYE).sub(S(T.eye, vec2(0.5)).r) as any).mul(0.46).exp(), 0.88, 1.75), this.wideK) as any).toVar(), bite: any = this.contrast.mul(open.sub(1).clamp(0, 0.75).mul(-0.62).add(1)); // what is dark already is not pressed darker still
+      const film: any = (sRGBTransferOETF(clamp((agxToneMapping as any)(c, this.exposure.mul(open)), vec3(0), vec3(1)) as any) as any).toVar(), grey: any = luminance(film).toVar();
       // Print: colour that AgX takes out is given back, darks and lights lean apart, and the corners fall off.
-      const r1: any = mix(vec3(grey), film, this.rich.sub(this.fade)).toVar(), curve = r1.mul(r1.mul(r1.mul(-1.05).add(1.6)).add(0.45)).max(0), body: any = mix(r1, curve, this.contrast), tone = mix(this.lowT, this.highT, smoothstep(0.08, 0.75, grey)), d = (u.sub(0.5) as any).length();
+      const r1: any = mix(vec3(grey), film, this.rich.sub(this.fade)).toVar(), curve = r1.mul(r1.mul(r1.mul(-1.05).add(1.6)).add(0.45)).max(0), body: any = mix(r1, curve, bite), tone = mix(this.lowT, this.highT, smoothstep(0.08, 0.75, grey)), d = (u.sub(0.5) as any).length();
       return vec4(clamp((body as any).mul(tone).mul(smoothstep(1.0, 0.30, d).mul(0.24).add(0.76)).add(ig.sub(0.5).mul(mix(0.018, 0.008, grey))), vec3(0), vec3(1)), 1);
     });
     for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) M[`last${a}${b}${c}`] = last(!!a, !!b, !!c);
@@ -247,6 +256,7 @@ export class Finish {
     const k = this.o.scale, iw = Math.max(16, Math.round(this.w * k)), ih = Math.max(16, Math.round(this.hh * k)), key = [this.w, this.hh, iw, ih].join(); if (key === this.known) return; const same = this.known.startsWith(`${this.w},${this.hh},`); this.known = key; this.iw = iw; this.ih = ih; this.g.setSize(iw, ih); this.l.setSize(iw, ih); this.s.setSize(iw >> 1, ih >> 1); this.r.setSize(iw >> 1, ih >> 1); this.a.setSize(iw >> 1, ih >> 1); this.tiles.setSize(Math.max(1, Math.round(iw / 24)), Math.max(1, Math.round(ih / 24))); this.rays.setSize(iw >> 2, ih >> 2); this.size.value.set(iw, ih); this.out.value.set(this.w, this.hh);
     if (!same) { for (const h of this.h) h.setSize(this.w, this.hh); let a = this.w, b = this.hh; this.down.forEach((d, i) => { if (i) this.T['dpx' + i].value.set(1 / a, 1 / b); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); d.setSize(a, b); }); a = this.w; b = this.hh; this.up.forEach((d, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); d.setSize(a, b); this.T['upx' + i].value.set(1 / Math.max(1, a >> 1), 1 / Math.max(1, b >> 1)); }); this.fresh = true; }
   }
+  /** For tuning: what the eye sees now. */ async lightness() { return (await this.renderer.readRenderTargetPixelsAsync(this.e[this.k], 0, 0, 1, 1))[0]; }
   /** Runs `f` with the scene's sheets as the page to draw on, so that shaders are prepared for them. */
   async within(f: () => Promise<unknown>) { const r = this.renderer; this.begin(); try { r.setRenderTarget(this.g); r.setMRT(SHEETS); await f(); } finally { r.setMRT(null); r.setRenderTarget(null); this.end(); } }
   private kept: [THREE.ToneMapping, string] = [THREE.NoToneMapping, '']; private begin() { const r = this.renderer; this.kept = [r.toneMapping, r.outputColorSpace]; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; } private end() { const r = this.renderer; r.toneMapping = this.kept[0]; r.outputColorSpace = this.kept[1]; }
@@ -267,12 +277,12 @@ export class Finish {
       r.setRenderTarget(this.g); r.setMRT(SHEETS); r.render(this.scene, c); r.setMRT(null);
       const S_ = this.caster?.castShadow ? this.caster.shadow : null, D_ = S_?.map?.depthTexture as THREE.DepthTexture | undefined; T.cast.value = D_ && D_.compareFunction ? D_ : this.blank; this.cast.value = T.cast.value === this.blank ? 0 : 1; if (S_) this.casts.value.copy(S_.matrix);
       if (o.shade) this.pass(M.shade, this.s); const mir = o.mirror && o.shade, veil = o.air && mist.thick.value > 0.0005; if (mir) this.pass(M.mirror, this.r); if (veil) this.pass(M.air, this.a); this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 1 : 0}`], this.l);
-      this.k ^= 1; T.old.value = this.h[this.k ^ 1].texture; T.now.value = this.h[this.k].texture; this.pass(M.steady, this.h[this.k]);
+      this.k ^= 1; T.old.value = this.h[this.k ^ 1].texture; T.now.value = this.h[this.k].texture; this.pass(M.steady, this.h[this.k]); this.lag.value = this.reset.value ? 1 : 1 - Math.exp(-Math.min(0.1, dt || 1 / 60) * 1.6); T.eyeOld.value = this.e[this.k ^ 1].texture; T.eye.value = this.e[this.k].texture; this.pass(M.eye, this.e[this.k]);
       if (o.glow) { this.down.forEach((d, i) => this.pass(M['down' + i], d)); for (let i = this.up.length - 1; i >= 0; i--) this.pass(M['up' + i], this.up[i]); }
       const blur = o.blur > 0.01 && this.shutter.value > 0; if (blur) this.pass(M.tiles, this.tiles); if (rays) this.pass(M.rays, this.rays);
       this.pass(M[`last${o.glow ? 1 : 0}${blur ? 1 : 0}${rays ? 1 : 0}`], null);
     } finally { r.setMRT(null); r.setRenderTarget(null); this.end(); c.projectionMatrix.copy(this.flat); c.projectionMatrixInverse.copy(inv); this.made = true; this.fresh = false; }
   }
-  dispose() { for (const t of [this.g, this.s, this.r, this.a, this.l, ...this.h, this.tiles, this.rays, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.M)) m.dispose(); }
+  dispose() { for (const t of [this.g, this.s, this.r, this.a, this.l, ...this.h, this.tiles, this.rays, ...this.e, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.M)) m.dispose(); }
 }
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new M4(), t4 = new M4(), t5 = new M4();

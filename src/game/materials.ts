@@ -15,8 +15,8 @@ export const hero: any = uniform(new THREE.Vector4());
 /** 1 where a surface may stay, near 0 where it stands between the eye and the hero. */
 export const stands = (): any => { const l: any = (hero.xyz as any).length().max(0.01), dir = hero.xyz.div(l), p: any = positionView, t = p.dot(dir), off = p.sub(dir.mul(t)).length(); return max(max(smoothstep(0.26, 0.55, off), smoothstep(l.sub(hero.w), l.sub(hero.w).add(0.25), t)), step(hero.w, 0.001)).mul(0.84).add(0.16); };
 /** Melts whatever is so near the eye that it would only block the view, or hides the man you are playing. `from`..`to` metres. */
-export function clearView<T extends THREE.NodeMaterial>(m: T, from: number, to: number): T {
-  const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029)).add((tick as any).mul(0.61803399))) as any); m.maskNode = min(smoothstep(from, to, d), stands()).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
+export function clearView<T extends THREE.NodeMaterial>(m: T, from: number, to: number, veil: any = null): T {
+  const d: any = (positionView as any).length(), h: any = screenCoordinate.xy.floor(), dots: any = (fract((h as any).dot(vec2(0.75487766, 0.56984029)).add((tick as any).mul(0.61803399))) as any); m.maskNode = min(smoothstep(from, to, d), veil ? min(stands(), float(1).sub(veil)) : stands()).greaterThan(dots.mul(0.98).add(0.01)) as any; m.maskShadowNode = bool(true) as any; return m;
 }
 import { BOX } from './box';
 import { Gashes, groove, inside, slit } from './flesh';
