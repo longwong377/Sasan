@@ -57,10 +57,10 @@ const WAY: { title: string; need: number; text: (i: Input) => string }[] = [
   { title: 'The point', need: 1, text: (i) => (i.pad.live ? `Hold ${of(i, 'thrust')} and let go. A thrust goes through mail that a cut slides off.` : `Hold ${of(i, 'cut')}, push the mouse up, let go. A thrust goes through mail that a cut slides off.`) },
 ];
 /** Things worth knowing, said once each, at the moment they would help. */
-interface Tip { id: string; when: (me: Fighter, m: Match) => boolean; title: string; text: (i: Input) => string; /** Done, so it can go. */ till?: (me: Fighter) => boolean }
+interface Tip { id: string; when: (me: Fighter, m: Match) => boolean; title: string; text: (i: Input) => string; /** Done, so it can go. */ till?: (me: Fighter) => boolean; /** The moment has passed: take it down, and say it again another time. */ past?: (me: Fighter) => boolean }
 const near = (me: Fighter, m: Match, r: number) => m.world.enemies(me).filter((o) => o.able && Math.hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z) < r);
 const TIPS: Tip[] = [
-  { id: 'finish', when: (me) => !!me.prey, title: 'He is finished', text: (i) => `Press ${i.label('KeyE')}. A man whose red bar is under the line can be ended the next time he reels.`, till: (me) => !!me.fin },
+  { id: 'finish', when: (me) => !!me.prey, title: 'He is finished', text: (i) => `Press ${i.label('KeyE')}. A man whose red bar is under the line can be ended the next time he reels.`, till: (me) => !!me.fin, past: (me) => !me.prey && !me.fin },
   { id: 'bind', when: (me) => me.vit.flow > 0.012 && me.linen > 0 && !me.mount, title: 'You are bleeding', text: (i) => `Get out of his reach, hold ${i.label('KeyB')} and stand still. It takes two or three seconds.`, till: (me) => me.vit.flow < 0.006 },
   { id: 'breath', when: (me) => me.stamina < 0.28, title: 'Out of breath', text: () => 'The pale bar beside your figure is your breath. Tired arms strike slower and guard worse. Step back, lower the weapon and it comes back.', till: (me) => me.stamina > 0.7 },
   { id: 'many', when: (me, m) => !m.battle && near(me, m, 5).length > 1, title: 'More than one', text: (i) => `Step round them until they stand in a line, and only the first can reach you. ${i.label('Tab')} changes the man you face.` },
@@ -71,14 +71,14 @@ const TIPS: Tip[] = [
   { id: 'heavy', when: (me) => !!me.foe && me.foe.able && me.foe.guarding && me.foe.shield !== null, title: 'A shield', text: (i) => `Cut low or at the side he does not cover, or break the boards. ${i.label('KeyF')} close in still works.` },
 ];
 export class Tips {
-  private now: Tip | null = null; private t = 0; private rest = 5; private seen: Set<string>;
+  private now: Tip | null = null; private t = 0; private late = 0; private rest = 5; private seen: Set<string>;
   constructor(private m: Match, private input: Input, private box: HTMLElement, seen: string | null, private told: (l: string) => void, private good: () => void) { this.seen = new Set((seen ?? '').split(',')); }
   close() { if (this.now) { this.now = null; this.box.hidden = true; this.box.classList.remove('coach'); } }
   frame(dt: number) {
     const m = this.m, me = m.me; if (m.over || !me.able) { this.close(); return; } this.t += dt;
-    if (this.now) { if (this.t > 8 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 8) this.good(); this.close(); this.rest = 7; } return; }
+    if (this.now) { this.late = this.now.past?.(me) ? this.late + dt : 0; if (this.late > 0.5) { this.seen.delete(this.now.id); this.close(); this.rest = 1.5; return; } if (this.t > 8 || (this.t > 2.5 && this.now.till?.(me))) { if (this.t < 8) this.good(); this.close(); this.rest = 7; } return; }
     if ((this.rest -= dt) > 0 || (me.foe && me.foe.phase === 'windup')) return; const tip = TIPS.find((q) => !this.seen.has(q.id) && q.when(me, m)); if (!tip) { this.rest = 0.3; return; }
-    this.now = tip; this.t = 0; this.seen.add(tip.id); this.told([...this.seen].filter(Boolean).join(',')); this.box.classList.add('coach'); this.box.hidden = false; this.box.replaceChildren(el('div', 'now', el('b', '', tip.title)), el('p', '', tip.text(this.input)));
+    this.now = tip; this.t = this.late = 0; this.seen.add(tip.id); this.told([...this.seen].filter(Boolean).join(',')); this.box.classList.add('coach'); this.box.hidden = false; this.box.replaceChildren(el('div', 'now', el('b', '', tip.title)), el('p', '', tip.text(this.input)));
   }
 }
 export class Lesson {

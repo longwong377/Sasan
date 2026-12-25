@@ -35,7 +35,7 @@ const SKY: Record<Sky, Partial<Mood>> = {
   dusk: { clouds: 0.5, mist: 0.022, contrast: 1.36, rich: 0.98, low: [0.86, 0.96, 1.15], high: [1.05, 1.0, 0.93] },
   night: { clouds: 0.55, mist: 0.010, hue: [1.1, 1.02, 0.86], sand: 0, contrast: 1.35, rich: 0.98, low: [0.92, 0.99, 1.08], high: [1.05, 1.0, 0.94], birds: 0 },
   fog: { clouds: 0, mist: 0.05, lie: 6, wind: 1.5, sand: 0, birds: 0.4, rich: 0.92, pyres: 0 }, dust: { clouds: 0, mist: 0.075, lie: 6, wind: 13, rich: 1.0, low: [0.94, 0.96, 1.02], high: [1.04, 1.0, 0.92], sand: 1, litter: 0.7, leaf: [0.24, 0.16, 0.07], birds: 0, contrast: 1.45, pyres: 0 },
-  storm: { clouds: 0.88, cover: 0.62, mist: 0.024, wind: 10, sand: 0.2, rain: 1, storm: 1, litter: 0.7, contrast: 1.45, rich: 1.12, low: [0.86, 0.97, 1.14], high: [1.08, 1.0, 0.88], birds: 0.5 },
+  storm: { clouds: 0.88, cover: 0.62, mist: 0.024, wind: 10, sand: 0.2, rain: 1, storm: 1, litter: 0.7, contrast: 1.45, rich: 1.08, low: [0.95, 0.985, 1.05], high: [1.08, 1.0, 0.88], birds: 0.5 },
   mist: { clouds: 0.3, mist: 0.034, lie: 1.5, hue: [0.94, 1.02, 1.10], wind: 1.2, sand: 0, birds: 0.5, pyres: 0, contrast: 1.45, rich: 1.14, low: [0.92, 0.99, 1.10], high: [1.08, 1.01, 0.92] },
 };
 

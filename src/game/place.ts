@@ -53,7 +53,7 @@ const SKIES: Record<Sky, Air> = {
   fog: { fog: [0x8f999f, 4, 54], sun: 0xd8e4f0, share: 0.035, dim: [0.95, 0.95, 0.95], env: 0.8, sky: null, exposure: 1.08, snow: true }, dust: { fog: [0x85664a, 9, 95], sun: 0xffc48c, share: 0.42, dim: [0.60, 0.50, 0.40], env: 0.7, sky: null, exposure: 1 },
   dusk: { fog: [0x6f6872, 34, 270], sun: 0xffc596, share: 0.66, dim: [0.27, 0.34, 0.50], env: 0.5, sky: [0.80, 0.52, 0.42], exposure: 1.14 }, night: { fog: [0x10151d, 12, 120], sun: 0xb4c8ec, share: 0.30, dim: [0.135, 0.165, 0.22], env: 0.26, sky: [0.030, 0.046, 0.088], exposure: 1.6 },
   // The last sun comes in low under the cloud: slate above, gold below. Then the rain.
-  storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.57, 0.61, 0.66], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.25 }, mist: { fog: [0x98a4ac, 26, 330], sun: 0xffeccb, share: 0.72, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
+  storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.62, 0.62, 0.625], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.25 }, mist: { fog: [0x98a4ac, 26, 330], sun: 0xffeccb, share: 0.72, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
 };
 /** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
 const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);

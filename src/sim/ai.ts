@@ -98,7 +98,7 @@ export class Swordsman implements Mind {
   private planT = 0;
   private after = 0; private friends = 0; private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
-  private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
+  private storm = 0; private stormAt = 0; private marks: ReturnType<typeof openings> | null = null; private marked = ''; private duck: { until: number; low: boolean; lean: number; jump: boolean } | null = null; private begs = -1;
   /** Moves he is known for: which one he is about, how far he has got, and when he may try again. */
   private art: { kind: Art; n: number; t: number; dx: number; held?: boolean } | null = null; private artT = 0; private ready = false; private manner: NonNullable<Style['manner']> = 'fencer';
   /** How often this man has come with his hands, so that nobody falls for it for ever. */
@@ -223,8 +223,8 @@ export class Swordsman implements Mind {
     if (coming && see.swing !== this.threat && me.phase !== 'release') {
       this.threat = see.swing;
       // A line used again and again is a line expected.
-      const L = see.thrust ? 2 : see.dx > 0 ? 1 : 0; for (let k = 0; k < 3; k++) this.lines[k] *= 0.75; this.lines[L]++;
-      /* Nobody watches as hard as in the first moments. */ const reads = this.keen || this.rng() < Math.min(0.98, (s.read + (this.t < 5 && s.read > 0.4 ? 0.22 : 0) + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6)) * (0.85 + 0.15 * me.stamina));
+      const L = see.thrust ? 2 : see.dx > 0 ? 1 : 0; for (let k = 0; k < 3; k++) this.lines[k] *= 0.75; this.lines[L]++; /* A man who swings without stopping to look is the easiest of all to read. */ this.storm = this.storm * Math.exp(-(this.t - this.stormAt) / 2.6) + 1; this.stormAt = this.t; const blind = Math.min(1, Math.max(0, this.storm - 2.1));
+      /* Nobody watches as hard as in the first moments. */ const reads = this.keen || this.rng() < Math.min(0.98, (s.read + (this.t < 5 && s.read > 0.4 ? 0.22 : 0) + 0.14 * s.wary * Math.max(0, this.lines[L] - 1.6) + 0.42 * blind) * (0.85 + 0.15 * me.stamina));
       const wild = this.rng();
       if (reads && !see.thrust && this.rng() < s.slip && me.phase !== 'windup' && foe.air <= 0) {
         // Flat and high: go under it. Low: jump it. Steep: lean away.
@@ -238,7 +238,7 @@ export class Swordsman implements Mind {
       else this.answer.gx = NaN;
     }
     // A parry is felt in the hand at once; there is no waiting to see it.
-    if (me.riposteT > 0 && !this.felt) { this.felt = true; this.goes = this.rng() < s.riposte; }
+    if (me.riposteT > 0 && !this.felt) { this.felt = true; this.goes = this.rng() < s.riposte + 0.5 * Math.min(1, Math.max(0, this.storm * Math.exp(-(this.t - this.stormAt) / 2.6) - 2.1)); }
     if (me.riposteT <= 0) this.felt = false;
     if (this.felt && this.goes && me.phase === 'ready' && d < reach + 0.35 && !this.plan) { this.answer = null; this.choose(see, false); this.plan!.commit = true; }
     if (this.plan?.commit) this.answer = null;
