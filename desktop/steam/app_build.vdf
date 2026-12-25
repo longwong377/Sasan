@@ -1,8 +1,14 @@
+// NOT READY TO UPLOAD. Every PUT_... below is a placeholder: Steam gives the real numbers when the owner creates the app.
+// One upload for both systems. Paths are read from the folder this file is in.
 "AppBuild"
 {
-  "AppID" "0"
-  "Desc" "Sasan"
-  "ContentRoot" "../out/Sasan-win32-x64/"
+  "AppID" "PUT_APP_ID_HERE"
+  "Desc" "Sasan 0.9.0"
+  "ContentRoot" "../out/"
   "BuildOutput" "../out/steam/"
-  "Depots" { "0" { "FileMapping" { "LocalPath" "*" "DepotPath" "." "recursive" "1" } } }
+  "Depots"
+  {
+    "PUT_WINDOWS_DEPOT_ID_HERE" "depot_windows.vdf"
+    "PUT_LINUX_DEPOT_ID_HERE" "depot_linux.vdf"
+  }
 }

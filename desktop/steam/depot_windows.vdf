@@ -1,0 +1,12 @@
+// Placeholder number: see app_build.vdf. In Steamworks, set this depot's operating system to Windows.
+"DepotBuild"
+{
+  "DepotID" "PUT_WINDOWS_DEPOT_ID_HERE"
+  "ContentRoot" "../out/Sasan-win32-x64/"
+  "FileMapping"
+  {
+    "LocalPath" "*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+}
