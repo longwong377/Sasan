@@ -232,7 +232,7 @@ export class Figure {
   constructor(public f: Fighter, readonly kit: Kit) {
     const seen = kit.pieces.filter((p) => !p.under), ids = (this.worn = seen.map((p) => p.id)), main = this.piece(0), who = kit.person, has = (id: string) => ids.includes(id);
     const n = (this.nature = reveal({ folk: kit.folk, skin: kit.skin, beard: has('beard') ? 1 : kit.shaved ? 0.12 : 0.42, scalp: has('hair') ? 1 : 0.5, ...who, seed: who?.seed ?? faces++ * 7919 })), fit = (id: string, over: string[]) => { const g = suited(id, over, n); this.shaped.push(g); return g; };
-    n.looks.mien = this.face.now; this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
+    n.looks.mien = this.face.now; this.face.habit = n.looks.gaze; this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
     const strands = hairMaterial(this.stain, n.looks), file = (id: string) => (id === 'hair' ? n.looks.mane : id === 'beard' ? n.looks.whiskers : cutOf(kit, id));
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
     this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));

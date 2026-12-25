@@ -120,14 +120,14 @@ def combed(back, fall=.35, parting=0., sweep=1.):
 def forward(q, n, t):
     """Cut short and brushed from the crown to the brow, as soldiers of the Roman army wear it."""
     c = np.array([0, 1.762, .050]); d = q - c; d[:, 1] *= .6; d[:, 2] -= .012; d = d - n * (d * n).sum(1, keepdims=True); d = _norm(d); d[:, 0] += .25 * np.sin(q[:, 0] * 260) * (q[:, 2] < -.03); return d + n * .22 * (1 - t) ** 2
-def hair(H, length, lift, curl, wave, back=1.0, width=.0150, off=0., seed=51, k=(150, 330, 60, 130), clump=.45, segs=7, coil=None, under=.030, way=None):
+def hair(H, length, lift, curl, wave, back=1.0, width=.0150, off=0., seed=51, k=(150, 330, 60, 190), clump=.45, segs=7, coil=None, under=.030, way=None):
     way = way or combed(back); r = np.random.default_rng(seed + 1); out = []
     def size(p): x, y, z = p.T; a = np.arctan2(np.abs(x), -(z - .005)); return np.where(a < .9, length[0], np.where(a < 1.7, length[1], length[2])) + np.maximum(y - 1.66, 0) * length[3]
     edge = lambda p: .45 + .55 * step(.0, .020, p[:, 1] - line(np.arctan2(np.abs(p[:, 0]), -(p[:, 2] - .005))) - off); front = lambda p: 1 - .15 * step(-.02, -.08, p[:, 2])
     p = H.roots(k[0], lambda q: scalp(q, off + .004), seed, .0118); out.append(grow(H, p, way, np.minimum(size(p), under) * r.uniform(.8, 1.2, len(p)), .0170 * r.uniform(.8, 1.25, len(p)) * edge(p), .0036 * r.uniform(.7, 1.2, len(p)), 3, seed + 2, part=LOCK, dark=(.34, .52), twist=.15, taper=.8))
     p = H.roots(k[1], lambda q: scalp(q, off + .002), seed + 5, .0080); out.append(grow(H, p, way, size(p) * r.uniform(.78, 1.14, len(p)), width * r.uniform(.70, 1.25, len(p)) * edge(p), np.maximum(lift * r.uniform(.30, 1.0, len(p)) * front(p), .0034), segs, seed + 3, curl, wave, LOCK + LOOSE, clump, 5, coil, dark=(.46, 1.), taper=.6))
     p = H.roots(k[2], lambda q: scalp(q, off), seed + 6, .014); out.append(grow(H, p, way, size(p) * r.uniform(.6, 1.15, len(p)), .0110 * r.uniform(.7, 1.3, len(p)), lift * r.uniform(.9, 1.45, len(p)), max(3, segs - 2), seed + 4, curl * 1.6 + .0014, wave * 1.6, THIN + STRAY, dark=(.6, 1.), twist=.9, taper=.9))
-    p = H.roots(k[3], lambda q: ((s := scalp(q, off - .003, .012)) > .03) * (s < .85) * (q[:, 2] < .03) * (q[:, 1] > 1.63), seed + 7, .0046); out.append(grow(H, p, way, np.minimum(size(p), .026) * r.uniform(.5, 1.1, len(p)), .0060 * r.uniform(.7, 1.2, len(p)), .0014, 2, seed + 8, part=THIN + THIN + STRAY, dark=(.6, .9), twist=.3, taper=.8))    # soft hairs along the brow and temples
+    p = H.roots(k[3], lambda q: ((s := scalp(q, off - .003, .012)) > .03) * (s < .97) * (q[:, 2] < .03) * (q[:, 1] > 1.63), seed + 7, .0046); out.append(grow(H, p, way, np.minimum(size(p), .046) * r.uniform(.35, 1.1, len(p)), .0072 * r.uniform(.7, 1.2, len(p)), .0030, 3, seed + 8, part=THIN + THIN + STRAY, dark=(.6, .9), twist=.3, taper=.8))    # soft hairs along the brow and temples
     return out
 def brows(H):
     """Eyebrows, hair by hair, and lashes that go with the lids."""
@@ -137,8 +137,8 @@ def brows(H):
         def way(q, n, t): x = np.abs(q[:, 0]); up = np.interp(x, [.008, .014, .026, .055], [1.7, .85, .16, -.42]) - .55 * (q[:, 1] - eyebrow(x)) / .005 * (x > .012); out = np.stack([s, up, .35 * np.ones(len(q))], 1); return out - n * (out * n).sum(1, keepdims=True) + n * .20 * (1 - t)
         return way
     o = []
-    for k, w, apart, wide, part, d in ((170, .0038, .0017, .0030, THIN, (.45, .8)), (130, .0044, .0019, .0036, THIN + STRAY, (.6, 1.))):
-        p = H.roots(k, where(w), 61 + k, apart, (-.062, 1.655, -.105), (.062, 1.695, -.040)); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); o.append(grow(H, p, lay(s), np.interp(x, [.008, .02, .055], [.0068, .0100, .0075]) * r.uniform(.75, 1.2, len(p)), wide * r.uniform(.8, 1.2, len(p)), .0007 * r.uniform(.4, 1.6, len(p)), 2, 63 + k, part=part, dark=d, twist=.35))
+    for k, w, apart, wide, part, d in ((150, .0036, .0018, .0036, LOOSE, (.55, .9)), (120, .0040, .0020, .0036, THIN, (.7, 1.))):
+        p = H.roots(k, where(w), 61 + k, apart, (-.062, 1.655, -.105), (.062, 1.695, -.040)); s = np.where(p[:, 0] >= 0, 1., -1.); x = np.abs(p[:, 0]); o.append(grow(H, p, lay(s), np.interp(x, [.008, .02, .055], [.0068, .0100, .0075]) * r.uniform(.75, 1.2, len(p)), wide * r.uniform(.8, 1.2, len(p)), .0014 * r.uniform(.7, 1.4, len(p)), 2, 63 + k, part=part, dark=d, twist=.35))
     E = face.EYE
     for up, k, L in ((1, 26, .0072), (0, 13, .0036)):
         x = np.linspace(.0200, .0462, k); u, w = face.lids(x); h = (u + .0004 if up else w - .0003); d = np.stack([(x - E[0]) * .9, h, -np.sqrt(np.maximum(.0141 ** 2 - (x - E[0]) ** 2 - h ** 2, 1e-7))], 1); p = E + d; N = _norm(d)

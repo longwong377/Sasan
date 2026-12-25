@@ -95,6 +95,10 @@ The coasts, rivers and mountains are placed by latitude and longitude, drawn fro
 | Daylamite javelin and axe | His kit | Two-pointed javelins and battle axes are listed for them ([article](https://en.wikipedia.org/wiki/Daylamites)). Ours has one point | Weak |
 | All weights | Around 1 kg | No reliable original weights found | Guess |
 | Hephthalite and Roman kit | Long scale coat; mail and lamellar | Composites | Guess |
+| Curled beard, hair bunched beside the neck | Persian nobles | After the general look of kings on Sasanian silver and rock reliefs. That ordinary nobles and guardsmen wore it is our guess, as is the way the curls are rolled | Guess |
+| Plaits, crown knot, long moustache | Steppe riders | Plaits are shown on Turks in wall paintings of the time in Sogdiana; the exact styles are ours | Guess |
+| Short fringe, trimmed beard | Romans | In the manner of late Roman portraits | Guess |
+| Faces, colouring and scars | Everyone | Invented. No likeness of any real person, and no claim about how a people looked | Guess |
 
 ## Places
 
