@@ -74,3 +74,10 @@ First faults: cloak rolls into a tube at the neck in a swing and the ribbon stan
 **Awards jury** (read, not played; sound and feel not scored): idea 8, mechanics 6.5, design 6.5, writing 8, history and care 7, art 6, emotion 6.5, ambition delivered 6. Would not shortlist it today; would argue for a longlist place in narrative or independent game.
 
 Both found that winning hid content and was told as defeat. Mended in `held.ts`.
+
+## Round 10, content judge and awards jury (after the lasting valley, rivals, schools and war map; before the fixes below)
+**Content and value** (read, and simulated by the rules): amount 5, variety 5.5, replayability 6, depth 6.5 (provisional), long-term progression 5.5, value 7 at $12, 6 at $15, 5 at $20, 2 at $60. One campaign about 1 h 55 min. Typical player 6 to 8 worthwhile hours, devoted 20 to 25. "50 hours is not honest." Fair price $15.
+**Awards jury**: idea 8.5, mechanics 7.5, game design 7, writing 8.5, history and living cultures 7, art direction 7, emotional impact 7.5, ambition delivered 7. Would shortlist for narrative, "lower half"; not for game of the year, art or design.
+
+Mended since: the war map was missing from the whole first part; one scene had the name of another and hid it; armies arrived in the same step in which they set out; riding out cost nothing; generals did not react; only two kinds of rival could lead men; the map's links could not be read and its names lay on each other; the saved ending cost nothing; two enemy leaders resembled revered people; five weak lines.
+Not mended: winning still hides the falling story, and nobody can choose it; sparing is nearly always better than killing; the best scenes are read and not staged; every playable heir is a man; no historian, Muslim or Zoroastrian reader has seen it; no Persian or Arabic.

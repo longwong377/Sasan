@@ -8,9 +8,11 @@ import type { Saga } from './saga';
 import type { Scene, War } from './scenes';
 
 export type Side = 'rebel' | 'roman' | 'turk' | 'arab';
-export interface Army { id: number; side: Side; captain: string; /** How many. */ n: number; /** Where it is, or where it is going. */ at: string; /** Steps until it is there; at 0 it sits before the walls. */ off: number }
-export interface Front { /** How long each town can still hold out. A town that is not here has fallen. */ towns: Record<string, number>; armies: Army[]; /** Those still to come, by the step on which they cross the border. */ due: number[]; step: number; next: number; news: string[]; /** Beaten in the field. */ beaten: number }
+export interface Army { id: number; side: Side; captain: string; /** How many. */ n: number; /** Where it is, or where it is going. */ at: string; /** Steps until it is there; at 0 it sits before the walls. */ off: number; /** Led by a man who has killed one of the house. */ foe?: boolean; /** He has left the walls to look for you: steps until he finds your valley instead. */ hunts?: number }
+export interface Front { /** How long each town can still hold out. A town that is not here has fallen. */ towns: Record<string, number>; armies: Army[]; /** Those still to come, by the step on which they cross the border. */ due: number[]; step: number; next: number; news: string[]; /** Beaten in the field. */ beaten: number; /** How many of those the other generals have heard about. */ heard?: number }
 const Q = (team: 0 | 1, kind: string, n: number, x: number, z: number, more: Partial<SquadPlan> = {}): SquadPlan => ({ team, kind, n, x, z, ...more });
+/** Whose men a man would be found among. */
+export const sideOf = (foe: string): Side => (['arab', 'mubariz', 'rider', 'amir'].includes(foe) ? 'arab' : ['roman', 'scholarios', 'bucellarius', 'emperor'].includes(foe) ? 'roman' : ['turk', 'hephthalite', 'tarkhan'].includes(foe) ? 'turk' : 'rebel');
 const from = <T,>(a: readonly T[], g: Rng): T => a[Math.floor(g() * a.length)];
 /** How long a town with nobody near it holds out. */
 const WALLS: Record<string, number> = { Ctesiphon: 5, Istakhr: 4, Shushtar: 4, Nisibis: 4, Hamadan: 3, Merv: 4 };
@@ -24,7 +26,7 @@ const GATES: Record<number, [Side, string[]][]> = {
 /** Invented, all of them: nobody here bears the name of a commander of those wars. */
 const CAPTAINS: Record<Side, string[]> = { rebel: ['Zadesprat', 'Mihr-Adur', 'Shahran the Lame', 'Bozorg of Rayy', 'Yalan', 'Varaz-Mihr'], roman: ['Theodore the Thracian', 'Markianos', 'Leontios of Side', 'George of the Taurus', 'Anastasios the younger', 'Paulos of Melitene'], turk: ['Bagha Tarkhan', 'Chorpan', 'Inal', 'Arslan the Grey', 'Kul-chor', 'Alp Boyla'], arab: ['Ghurab', 'Kulayb of the wells', 'Mutlaq', 'Musafir', 'Sakhr the tall', 'Layth of the salt road'] };
 const PEOPLE: Record<Side, string> = { rebel: 'rebels', roman: 'Romans', turk: 'Turks', arab: 'men of the desert' };
-const PLACES: Record<string, Scene['place'][]> = { Ctesiphon: ['plain', 'shore'], Nineveh: ['plain', 'bridge'], Hira: ['desert'], Jalula: ['desert', 'passage'], Shushtar: ['shore', 'bridge'], Hamadan: ['valley', 'passage'], Nahavand: ['passage', 'valley'], Rayy: ['valley', 'plain'], Ganzak: ['valley', 'passage'], Istakhr: ['valley', 'plain'], Gor: ['valley', 'plain'], Isfahan: ['town', 'plain'], Kerman: ['desert'], Nisibis: ['dara', 'plain'], Merv: ['plain', 'town'], Nishapur: ['valley'] };
+const PLACES: Record<string, Scene['place'][]> = { Ctesiphon: ['plain', 'shore'], Nineveh: ['plain', 'bridge'], Hira: ['desert'], Jalula: ['desert', 'passage'], Shushtar: ['shore', 'bridge'], Hamadan: ['valley', 'passage'], Nihavand: ['passage', 'valley'], Rayy: ['valley', 'plain'], Ganzak: ['valley', 'passage'], Istakhr: ['valley', 'plain'], Gor: ['valley', 'plain'], Isfahan: ['town', 'plain'], Kerman: ['desert'], Nisibis: ['dara', 'plain'], Merv: ['plain', 'town'], Nishapur: ['valley'] };
 const where = (act: number, t: string) => townsOf(act).find((q) => q[0] === t) ?? townsOf(act)[0];
 /** The nearest town that still stands, for somebody who has just taken the last one. */
 function onwards(f: Front, act: number, t: string, not: string[]): string | null { const [, x, y] = where(act, t), l = townsOf(act).filter(([n]) => f.towns[n] > 0 && n !== t).sort((a, b) => (not.includes(a[0]) ? 1 : 0) - (not.includes(b[0]) ? 1 : 0) || Math.hypot((a[1] - x) * 1.5, a[2] - y) - Math.hypot((b[1] - x) * 1.5, b[2] - y)); return l[0]?.[0] ?? null; }
@@ -33,7 +35,7 @@ function onwards(f: Front, act: number, t: string, not: string[]): string | null
 export function muster(s: Saga) {
   const g = makeRng(s.seed * 13 + s.act * 101 + 5), was = s.front, gone = new Set(was ? townsOf(s.act).map(([n]) => n).filter((n) => was.towns[n] === undefined && was.step >= 0 && was.known?.includes(n)) : []), towns: Record<string, number> = {};
   for (const [n] of townsOf(s.act)) if (!gone.has(n)) towns[n] = WALLS[n] ?? 2; const rows = 6 + Math.min(2, s.act), many = 2 + (s.act > 0 ? 1 : 0) + (s.act >= 3 ? 1 : 0) + (s.cycle > 1 ? 1 : 0);
-  s.front = { towns, armies: [], due: Array.from({ length: many }, (_, i) => 1 + Math.floor(((i + g() * 0.6) * rows) / many)), step: 0, next: 1, news: [], beaten: was?.beaten ?? 0, known: townsOf(s.act).map(([n]) => n) };
+  s.front = { towns, armies: [], due: Array.from({ length: many }, (_, i) => 1 + Math.floor(((i + g() * 0.6) * rows) / many)), step: 0, next: 1, news: [], beaten: was?.beaten ?? 0, heard: was?.beaten ?? 0, known: townsOf(s.act).map(([n]) => n) };
 }
 export interface Front { /** Every town there was when this part began. */ known?: string[] }
 export const lostTowns = (s: Saga): string[] => (s.front?.known ?? []).filter((n) => s.front!.towns[n] === undefined);
@@ -41,20 +43,27 @@ export const heldTowns = (s: Saga): number => Object.keys(s.front?.towns ?? {}).
 /** One step on the road is a season for everybody else. */
 export function march(s: Saga) {
   const f = s.front; if (!f) return; f.step++; f.news = []; const g = makeRng(s.seed * 17 + s.act * 211 + f.step * 7), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
-  while (f.due.length && f.due[0] <= f.step) { f.due.shift(); const [side, ways] = from(GATES[s.act] ?? GATES[3], g), open = ways.filter((w) => f.towns[w] && !f.armies.some((a) => a.at === w)), at = open.length ? from(open, g) : onwards(f, s.act, ways[0], f.armies.map((a) => a.at)); if (!at) break; const used = f.armies.map((a) => a.captain), names = CAPTAINS[side].filter((n) => !used.includes(n)); const a: Army = { id: f.next++, side, captain: from(names.length ? names : CAPTAINS[side], g), n: 30 + 4 * s.act + Math.floor(g() * 10), at, off: 1 }; f.armies.push(a); f.news.push(`${cap(PEOPLE[side])} under ${a.captain} are on the road to ${at}.`); }
+  const r = s.rivals[0], mine = r && r.why === 'killer' ? sideOf(r.foe) : null;
+  /* Somebody else has to lead the men of a man who has met you on another road. */ for (const a of f.armies) if (a.foe && a.captain !== r?.name) { a.foe = false; a.captain = from(CAPTAINS[a.side].filter((n) => !f.armies.some((b) => b.captain === n)), g); }
+  /* They hear what became of the last one who stood in front of you, and one of them comes to see for himself. */
+  if (f.beaten > (f.heard ?? 0)) { f.heard = f.beaten; const l = f.armies.filter((a) => !a.off && !a.hunts); if (l.length && g() < 0.65) { const a = l.sort((p, q) => q.n - p.n)[0]; a.hunts = 3; f.news.push(`${a.captain} has left the walls of ${a.at}. He is looking for you.`); } }
+  while (f.due.length && f.due[0] <= f.step) { f.due.shift(); const [side, ways] = from(GATES[s.act] ?? GATES[3], g), open = ways.filter((w) => f.towns[w] && !f.armies.some((a) => a.at === w)), at = open.length ? from(open, g) : onwards(f, s.act, ways[0], f.armies.map((a) => a.at)); if (!at) break; const used = f.armies.map((a) => a.captain), names = CAPTAINS[side].filter((n) => !used.includes(n)); const a: Army = { id: f.next++, side, captain: from(names.length ? names : CAPTAINS[side], g), n: 30 + 4 * s.act + Math.floor(g() * 10), at, off: 2 }; if (mine === side && !f.armies.some((b) => b.foe) && g() < 0.6) { a.captain = r!.name; a.foe = true; a.n += 3; } f.armies.push(a); f.news.push(`${cap(PEOPLE[side])} under ${a.captain} are on the road to ${at}.`); }
   for (const a of f.armies) {
+    if (a.hunts) { if (--a.hunts) continue; delete a.hunts; const took = Math.round(s.silver * 0.25), men = Math.min(3, s.men.spearman ?? 0); s.silver -= took; if (men) { s.men.spearman -= men; if (!s.men.spearman) delete s.men.spearman; } a.n = Math.max(18, a.n - 3); f.news.push(`${a.captain} did not find you, and found your valley. ${took ? `${took} silver is gone` : 'There was no silver to take'}${men ? `, and ${men} of your men` : ''}. He has gone back to ${a.at}.`); continue; }
     if (a.off > 0) { a.off--; if (!a.off) f.news.push(f.towns[a.at] ? `${a.captain} is before the walls of ${a.at}.` : `${a.captain} is at ${a.at}.`); continue; }
     if (f.towns[a.at] === undefined) { const to = onwards(f, s.act, a.at, f.armies.map((b) => b.at)); if (to) { a.at = to; a.off = 2; f.news.push(`${a.captain} is moving on ${to}.`); } continue; }
     f.towns[a.at]--; a.n = Math.max(18, a.n - 2); if (f.towns[a.at] <= 0) { delete f.towns[a.at]; f.news.push(`${a.at} has fallen to ${a.captain}.`); }
   }
 }
 export const FARM = 30, SENT = 6;
+/** What it costs to feed your people on a march across country. */
+export const FEED = (s: Saga): number => Math.min(s.silver, 10 + Object.values(s.men).reduce((a, n) => a + n, 0));
 /** Send somebody, or something, to a town that is waiting. */
 export function relieve(s: Saga, town: string, how: 'men' | 'silver'): boolean {
-  const f = s.front; if (!f || !f.towns[town] || f.towns[town] > 7) return false; if (how === 'men') { if ((s.men.spearman ?? 0) < SENT) return false; s.men.spearman -= SENT; if (!s.men.spearman) delete s.men.spearman; f.towns[town] += 3; } else { if (s.silver < FARM) return false; s.silver -= FARM; f.towns[town] += 2; } return true;
+  const f = s.front; if (!f || !f.towns[town] || f.towns[town] > 7) return false; if (how === 'men') { if ((s.men.spearman ?? 0) < SENT) return false; s.men.spearman -= SENT; if (!s.men.spearman) delete s.men.spearman; f.towns[town] += 3; } else { if (s.silver < FARM) return false; s.silver -= FARM; f.towns[town] += 3; } return true;
 }
 /** What the country sends to a new part of the story. */
-export const taxes = (s: Saga): number => 3 * heldTowns(s);
+export const taxes = (s: Saga): number => 5 * heldTowns(s);
 export const armyOf = (s: Saga, id: string | null | undefined): Army | undefined => (id?.startsWith('field:') ? s.front?.armies.find((a) => a.id === +id.slice(6)) : undefined);
 /** It has been met in the field. */
 export function broken(s: Saga, id: string) { const f = s.front, a = armyOf(s, id); if (!f || !a) return; f.armies = f.armies.filter((q) => q !== a); f.beaten++; if (f.towns[a.at] !== undefined) f.towns[a.at] = Math.max(f.towns[a.at], WALLS[a.at] ?? 2); else if (f.known?.includes(a.at)) { f.towns[a.at] = 1; f.news = [`${a.at} has opened its gates to you.`]; } }
@@ -71,16 +80,16 @@ const OPEN: Record<Shape, string[]> = {
   camp: ['There are fires, and a smell of onions. %c has put his tents too far apart. It is the kind of thing that one does when one has been winning.', 'Their sentries are looking at %. It does not seem to have struck any of them that there might be something to look at in the other direction.', 'It is the hour when everyone is looking for his boots.'],
   through: ['%c has shut the road. There are a thousand people behind his line with a wall round them and nine days’ flour, and you have brought the flour.', 'There is one way into %, and it has men standing in it. The carts are behind you. The drivers have been paid as far as here.', 'They light a lamp on the gate at % every evening, to show that they are still there. Last night it was a very small one.'],
   rear: ['An army is a long thing. The front of this one is already half way to %, and singing. The end of it is here, with the carts, and it is not singing at all.', '%c rides at the front. His baggage, his pay chest and his second-best tent are at the back, and so, since this morning, are you.', 'You let them go by for the whole of an hour. You count carts. Then there is a gap.'],
-  captain: ['%c has sent a present of melons to the people of %, with a list of the houses that he will burn. He can be seen from here. He has a chair.', 'They would go home if it were not for him. You have it from three of them, one after the other, and you did not even have to ask the third one.', 'It is said that %c has never been touched. He says so himself. He has had it embroidered.'],
+  captain: ['%c has sent a present of melons to the people of %, with a list of the houses that he will burn. He can be seen from here. He has a chair.', 'They would go home if it were not for him. You have it from three of them, one after the other, and you did not even have to ask the third one.', '%c fought before you were born, and has not lost yet. His men will tell you so for nothing. Take him out of the middle of them, and see what they say then.'],
 };
 const TWIST: Partial<Record<Scene['sky'] & string, string>> = { storm: 'It has rained since the middle of the night.', mist: 'You hear them long before there is anything to be seen.', dust: 'The wind has got up, and there is a good deal of the desert in it.', dusk: 'There is about an hour of light left.', night: 'There is no moon.' };
 const AFTER = ['The gate of % stays shut for some time afterwards. Then it opens a little, and a child looks out, and is pulled back in, and then it opens the whole way.', 'They bring you out what they have, which is a cheese. It has been kept for an occasion. It is cut into two hundred pieces, by somebody with a very good eye.', 'You find his papers. There is a list in them of the towns that he meant to take, in a neat hand, and beside % he had written: easy.', 'Those who ran are still running. You can see the dust of it from the wall. The people of % have come up to look, and have brought cushions.', 'You dig all that day and part of the next. The people of % dig with you. Nobody tells them which ones to bury first, and they do not ask.', '% rings whatever it has got to ring. Mostly it is pans.', 'By evening somebody has already made a song about it. You are taller in it. %c is as well.', 'A clerk comes out and asks you to sign for the town, since you are the first person of any rank that he has seen since the spring. You sign.'];
 
 export function fieldScene(s: Saga, id: string): Scene {
   const a = armyOf(s, id) ?? { id: 0, side: 'arab' as Side, captain: 'Musafir', n: 30, at: 'Hira', off: 0 }, g = makeRng(s.seed * 23 + a.id * 331 + s.act * 17), place = from(PLACES[a.at] ?? ['plain'], g), narrow = place === 'passage' || place === 'bridge' || place === 'town', fallen = s.front?.towns[a.at] === undefined;
-  const shapes: Shape[] = a.off > 0 ? (narrow ? ['meeting', 'rear'] : ['meeting', 'rear', 'captain']) : narrow ? ['walls', 'through', 'captain'] : ['walls', 'camp', 'through', 'captain'], shape = from(shapes, g), sky = from<Scene['sky']>(place === 'desert' ? ['dust', 'dusk', undefined, 'night'] : place === 'town' ? ['night', 'dusk'] : [undefined, 'storm', 'mist', 'dusk', undefined], g);
+  const shapes: Shape[] = a.off > 0 ? (narrow ? ['meeting', 'rear'] : ['meeting', 'rear', 'captain']) : narrow ? ['walls', 'through', 'captain'] : ['walls', 'camp', 'through', 'captain'], drawn = from(shapes, g), shape: Shape = a.foe ? 'captain' : drawn, sky = from<Scene['sky']>(place === 'desert' ? ['dust', 'dusk', undefined, 'night'] : place === 'town' ? ['night', 'dusk'] : [undefined, 'storm', 'mist', 'dusk', undefined], g);
   const put = (t: string) => t.replaceAll('%c', a.captain).replaceAll('%', a.at), title = put(TITLES[shape]), text = `${put(from(OPEN[shape], g))}${sky && TWIST[sky] ? ` ${TWIST[sky]}` : ''}${fallen ? ` ${a.at} is theirs now, and they have hung washing on the wall.` : ''}`;
-  return { id, acts: [], row: 'battle', title, place, sky, text, pay: 50 + a.n, fame: 6 + (shape === 'captain' ? 2 : 0), after: put(from(AFTER, g)), war: () => fieldWar(s, a, shape, narrow) };
+  return { id, acts: [], row: 'battle', title, place, sky, text, pay: 25 + a.n, fame: 6 + (shape === 'captain' ? 2 : 0), after: put(from(AFTER, g)), war: () => fieldWar(s, a, shape, narrow) };
 }
 /** So many of them for so many of you: a fresh army is a little more than a match for a town and whoever came with you, a tired one a little less. */
 function even(w: War, n: number): War {
@@ -88,7 +97,7 @@ function even(w: War, n: number): War {
 }
 const fieldWar = (s: Saga, a: Army, shape: Shape, narrow: boolean): War => even(lay(s, a, shape, narrow), a.n);
 function lay(s: Saga, a: Army, shape: Shape, narrow: boolean): War {
-  const n = a.n, w = narrow ? { wide: 6 } : {}, k = a.side, [kit, weapon, shield] = KIT[k], chief = { name: a.captain, kit, weapon, shield, bot: 'swordsman' as const, might: 1.04 + 0.015 * s.act, gifts: { skin: 1.35, poise: 1.3 } }, near = narrow ? 9 : undefined;
+  const n = a.n, w = narrow ? { wide: 6 } : {}, k = a.side, [kit, plain, shield] = KIT[k], weapon = a.foe ? s.rivals[0]?.weapon ?? plain : plain, chief = { name: a.captain, kit, weapon, shield: weapon === 'spear' || weapon === 'bow' ? undefined : shield, bot: 'swordsman' as const, might: 1.04 + 0.015 * s.act, gifts: { skin: 1.35, poise: 1.3 } }, near = narrow ? 9 : undefined;
   const hold = s.front?.towns[a.at] ?? 0, big = narrow ? 0.62 : 1, m = (q: number) => Math.max(4, Math.round(n * q * big)), turks = k === 'turk', foot = turks ? 'rebel' : FOOT[k], town = narrow ? 7 + hold : 12 + 2 * hold;
   const z0 = narrow ? 12 : 18, own = [Q(0, 'spearman', town, 0, z0 + 3, w), ...(narrow ? [Q(0, 'guard', 5, 0, z0 + 7, w)] : [Q(0, 'bowman', 8, 0, z0 + 12), Q(0, 'savar', 6, 22, z0 + 6)])], zf = narrow ? -9 : -12, zb = narrow ? -17 : -22;
   const horse = (q: number, more: Partial<SquadPlan>) => (narrow ? Q(1, SWORD[k], m(q), 0, zb, { ...w, ...more }) : Q(1, HORSE[k], m(q * 0.75), 22, zb, more)), base = { from: { x: 0, z: z0, ...(narrow ? { wide: 5 } : {}) }, near };
@@ -103,4 +112,4 @@ function lay(s: Saga, a: Army, shape: Shape, narrow: boolean): War {
 }
 export const LOOKS: Record<Side, string> = { rebel: 'Rebels', roman: 'Romans', turk: 'Turks', arab: 'Men of the desert' };
 /** In words, how long a town has. */
-export const urgent = (s: Saga, a: Army): string => { const h = s.front?.towns[a.at]; return h === undefined ? `holds ${a.at}` : a.off ? `on the road to ${a.at}` : h === 1 ? `before ${a.at}, which cannot hold much longer` : `before ${a.at}, which can hold for ${['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][Math.min(8, h)]} more steps of your road`; };
+export const urgent = (s: Saga, a: Army): string => { if (a.hunts) return a.hunts > 1 ? 'looking for you, and not far off' : 'a day from your valley'; const h = s.front?.towns[a.at]; return h === undefined ? `holds ${a.at}` : a.off ? `on the road to ${a.at}` : h === 1 ? `before ${a.at}, which cannot hold much longer` : `before ${a.at}, which can hold for ${['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][Math.min(8, h)]} more steps of your road`; };

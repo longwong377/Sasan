@@ -11,7 +11,7 @@ import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
 import { called, heal, killed, leads, type Rival, spared, story, words } from './rivals';
 import { LESSONS, lessonOf, type School, schoolOf } from '../sim/schools';
-import { armyOf, bled, broken, fieldScene, type Front, lostTowns, march, muster, relieve, taxes } from './front';
+import { armyOf, FEED, bled, broken, fieldScene, type Front, lostTowns, march, muster, relieve, taxes } from './front';
 import { season, tilled } from './estate';
 import { aidOf, FALLEN, HELD, HELD_TALES, holds, INSTEAD, lastDay, LASTWAR, TOOLATE, TOOLATE_WEST } from './held';
 import { enough, NEED, near, NEW_LAST, OTHERWISE, realm, standing, STANDS, TURNED, turned, general } from './turn';
@@ -150,7 +150,7 @@ export function setOut(s: Saga) {
   draw(s); muster(s); s.stage = 'map';
 }
 /** He leaves the road to go and meet an army. It takes as long as another stretch of the road would have. */
-export function ride(s: Saga, army: number) { const id = 'field:' + army; if (s.stage !== 'map' || !armyOf(s, id)) return; const f = s.front!, was = { ...f.towns }, a = armyOf(s, id)!, at = a.at, off = a.off, n = a.n; march(s); a.at = at; a.off = off; a.n = n; if (was[at] !== undefined) f.towns[at] = was[at]; f.news = f.news.filter((t) => !t.includes(a.captain)); s.draw++; s.side = id; s.scene = id; s.stage = 'ready'; }
+export function ride(s: Saga, army: number) { const id = 'field:' + army; if (s.stage !== 'map' || !armyOf(s, id)) return; const f = s.front!, was = { ...f.towns }, a = armyOf(s, id)!, at = a.at, off = a.off, n = a.n; s.silver -= FEED(s); delete a.hunts; march(s); delete a.hunts; a.at = at; a.off = off; a.n = n; if (was[at] !== undefined) f.towns[at] = was[at]; f.news = f.news.filter((t) => !t.includes(a.captain)); s.draw++; s.side = id; s.scene = id; s.stage = 'ready'; }
 export const SCOUT = (n: Node, s: Saga): { title: string; text: string } => n.ref === 'last' ? { title: s.act === 4 ? 'The last day' : 'The end of the road', text: 'How it ends is up to you.' } : n.kind === 'event' ? { title: tale(n.ref).title, text: gist(tale(n.ref)) } : n.kind === 'market' ? { title: 'A market town', text: 'Armour, horses, and men for hire.' } : n.kind === 'home' ? { title: 'Home', text: 'Rest, and see to the house.' } : n.kind === 'dream' ? { title: 'An old shrine', text: 'Sleep here, and dream.' } : n.ref === 'rival' && s.rivals[0] ? { title: s.rivals[0].name, text: s.rivals[0].why === 'killer' ? `${cap(called(s.rivals[0]))}: he killed ${s.rivals[0].from}.` : 'You let him live. He has been thinking about it.' } : { title: scene(n.ref).title, text: LOST[n.ref] && !turned(s) ? near(s) ? 'A great day. Win it, and the empire will stand.' : 'A great day. The empire leans on it.' : n.kind === 'duel' ? 'One man.' : n.kind === 'fight' ? `${['', 'One man', 'Two men', 'Three men', 'Four men'][scene(n.ref).men?.length ?? 3]} at once.` : n.kind === 'battle' ? 'A battle.' : 'The last fight of this part.' };
 /** What might come of a meeting, in a few words. */
 function gist(t: Tale): string {
@@ -264,7 +264,7 @@ function own(s: Saga, q: Good) {
 const foal = (s: Saga): Horse => { const g = rngOf(s, 77); return { coat: Math.floor(g() * 5), bard: false, name: from(MARES, g) }; };
 export function take(s: Saga, id: string) {
   const q = s.goods.find((k) => k.id === id); if (!q || s.stage !== 'spoils') return; own(s, q); if (q.kind === 'rest') { mend(s.hero, 0.08, 1); if (!Object.keys(s.hero.hurt).length) s.fame++; } else mend(s.hero, 0.5, 0.45);
-  bound(s); s.goods = []; s.teach = []; s.told = ''; sleep(s);
+  bound(s); s.goods = []; s.teach = []; s.told = ''; /* Not every day in the field is followed by a dream. */ if (s.scene?.startsWith('field:') && (s.front?.beaten ?? 0) % 2 === 0) onward(s); else sleep(s);
 }
 /** Night: figures from the old book come and offer. */
 export function sleep(s: Saga) {
@@ -357,7 +357,7 @@ function deed(s: Saga, d: Deed) {
   if (d.ally) { const a = shuffle(ALLIES.filter((q) => !OWN.includes(q.id) && !s.friends.some((f) => f.id === q.id) && !s.seen.includes('ally:' + q.id)), g)[0]; if (a && s.friends.length < 3) { s.friends.push({ ...a, sore: 0 }); s.seen.push('ally:' + a.id); s.told += ` ${a.name} rides with you now.`; } else { s.men.spearman = (s.men.spearman ?? 0) + 3; s.told += ' Three spearmen come with the message.'; } } if (d.foe) s.rivals.push({ foe: d.foe, name: from(FOES[d.foe].names, g), weapon: FOES[d.foe].weapon, from: '', why: 'spared' }); if (d.dream) s.next = 'dream';
 }
 /** The page has been read. */
-export function read(s: Saga) { if (s.stage !== 'told') return; if (s.next === 'dream') { sleep(s); return; } if (s.next === 'ready' && s.side) { s.scene = s.side; s.stage = 'ready'; s.told = ''; return; } if (s.next === 'act') { draw(s); s.stage = 'map'; s.scene = null; s.told = ''; return; } onward(s); rivals(s); }
+export function read(s: Saga) { if (s.stage !== 'told') return; if (s.next === 'dream') { sleep(s); return; } if (s.next === 'ready' && s.side) { s.scene = s.side; s.stage = 'ready'; s.told = ''; return; } if (s.next === 'act') { draw(s); muster(s); s.stage = 'map'; s.scene = null; s.told = ''; return; } onward(s); rivals(s); }
 /** Somebody who has been thinking about you turns up on the road ahead. */
 function rivals(s: Saga) {
   // Somebody who was waiting further on may have been met, or died, somewhere else.
