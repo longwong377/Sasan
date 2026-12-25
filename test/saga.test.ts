@@ -82,11 +82,17 @@ describe('the calendar', () => {
       for (const [a, b] of [['constantinople', 'nineveh'], ['rostam', 'qadisiyya'], ['qadisiyya', 'madain'], ['madain', 'nihavand']]) if (ids.includes(b)) { expect(ids).toContain(a); expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b)); }
     }
   }, 30000);
+  it('the capital itself is fought for in the first telling, and the bridge below it in the next', () => {
+    for (const [old, want] of [[[], 'madain'], [['madain'], 'bahurasir']] as [string[], string][]) {
+      const s: Saga = newSaga(9, undefined, 0, undefined, undefined, old); s.oath = 'king'; s.act = 3; draw(s); const n = s.map.nodes.find((q) => ['qadisiyya', 'armath'].includes(q.ref))!; s.map.at = n.id; s.map.path = [n.id]; s.scene = n.ref; s.stage = 'ready';
+      fell(s, opponents(s), { ...good, won: false, dead: [], left: undefined }); expect(s.map.nodes.filter((q) => q.row === n.row + 2).map((q) => q.ref)).toEqual([want]);
+    }
+  });
   it('a great day that is lost is told, is not fought again, and sends the road another way', () => {
     for (const [id, L] of Object.entries(LOST)) {
       const act = ACTS.findIndex((a) => Object.values(a.fixed ?? {}).flat().includes(id)), a = act >= 0 ? act : id.startsWith('blarathon') ? 0 : LASTWAR.flat().includes(id) ? 3 : id.startsWith('n') ? 1 : 2, s: Saga = newSaga(9); s.oath = id === 'blarathonr' ? 'rebel' : 'king'; s.act = a; draw(s); const row = Object.entries(ACTS[a].fixed ?? {}).find(([, v]) => v.includes(id) || LASTWAR.some((l) => l.includes(id) && v.some((q) => l.includes(q))))?.[0], n = s.map.nodes.find((q) => (row !== undefined ? q.row === +row : id === 'boarguard' ? q.row === 3 : q.kind === 'boss'))!;
       n.ref = id; s.map.at = n.id; s.map.path = [n.id]; s.scene = id; s.stage = 'ready'; s.silver = 100; s.men = { spearman: 10 }; const dead = s.hero.name; fell(s, opponents(s), { ...good, won: false, byKind: 'spearman', dead: [], left: undefined }); expect(s.stage).toBe('heir'); rise(s, []); expect(s.hero.name).not.toBe(dead); expect(s.stage, id).toBe('told'); expect(s.told.length).toBeGreaterThan(200); expect(s.flags).toContain('lost:' + id); expect(s.men.spearman).toBeLessThan(10);
-      for (const [r, ref] of L.roads ?? []) expect(s.map.nodes.some((q) => q.row === r && q.ref === ref), ref).toBe(true); read(s); if (n.kind === 'boss') { expect(s.stage).toBe('close'); expect(word(sceneById(s.boss!).closing, s).length).toBeGreaterThan(40); } else expect(['map', 'tale']).toContain(s.stage);
+      for (const [r, ref] of L.roads ?? []) expect(s.map.nodes.some((q) => q.row === r && [ref].flat().includes(q.ref)), String(ref)).toBe(true); read(s); if (n.kind === 'boss') { expect(s.stage).toBe('close'); expect(word(sceneById(s.boss!).closing, s).length).toBeGreaterThan(40); } else expect(['map', 'tale']).toContain(s.stage);
     }
   });
   it('what a house has been decides how it can end', () => { const s = newSaga(3); s.act = 3; s.flags = ['terms', 'east']; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_terms', 'end_east']); s.dread = 8; expect(LAST.filter((i) => !barred(s, i))).toEqual(['end_stand', 'end_east', 'end_sell']); s.flags.push('sold'); expect(barred(s, 'end_east')).toBeTruthy(); });

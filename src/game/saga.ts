@@ -328,7 +328,7 @@ export function fell(s: Saga, foes: Opponent[], rep: Report) {
 function beaten(s: Saga) {
   const id = s.day!, L = LOST[id], here = s.map.nodes[s.map.at], cousin = /nephew|brother/.test(s.hero.kin + s.gone[s.gone.length - 1].kin); s.day = null; s.scene = id; s.next = 'map'; s.told = word(L.text, s).replaceAll('your brother', cousin ? 'your cousin' : 'your brother').replaceAll('Your brother', cousin ? 'Your cousin' : 'Your brother');
   s.silver = Math.floor(s.silver * (L.purse ?? 1)); for (const k of Object.keys(s.men)) s.men[k] = Math.floor(s.men[k] * 0.6); deed(s, L.get ?? {}); s.next = 'map'; s.stage = 'told';
-  for (const [row, ref, kinds] of L.roads ?? []) { const all = s.map.nodes.filter((n) => n.row === row && n.row > (here?.row ?? -1)), some = all.filter((n) => (kinds ?? ['battle', 'fight']).includes(n.kind)); for (const n of some.length ? some : all.slice(0, 1)) { n.kind = 'battle'; n.ref = ref; } }
+  for (const [row, told, kinds] of L.roads ?? []) { /* Where it can be told from two places, a later house gets the one it has not stood in. */ const lot = [told].flat(), ref = lot.find((id) => !s.old.includes(id)) ?? from(lot, rngOf(s, 47)), all = s.map.nodes.filter((n) => n.row === row && n.row > (here?.row ?? -1)), some = all.filter((n) => (kinds ?? ['battle', 'fight']).includes(n.kind)); for (const n of some.length ? some : all.slice(0, 1)) { n.kind = 'battle'; n.ref = ref; } }
   if (L.ends) { s.seen.push('twobridges'); s.flags.push('go:' + L.ends); const b = s.map.nodes.find((n) => n.kind === 'boss'); if (b) b.ref = L.ends; }
 }
 /** The next of the house takes up some of the dreams of the one before, and a little of his harness. */
