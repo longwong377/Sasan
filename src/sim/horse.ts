@@ -76,7 +76,7 @@ export class Horse {
     if (this.bleeding > 0) { this.life -= this.bleeding * dt; if (this.life <= 0) { this.die(); return; } }
     this.nudge.x *= 1 - 6 * dt; this.nudge.z *= 1 - 6 * dt; this.tossed += (this.toss - this.tossed) * Math.min(1, dt * 7); this.reared = this.rear > 0 ? Math.sin(Math.PI * smooth(0, 1.25, 1.25 - this.rear)) : this.reared * (1 - 6 * dt);
     this.fear = Math.max(0, this.fear - 0.25 * dt); this.toss = Math.max(0, this.toss - 1.4 * dt); this.rear = Math.max(0, this.rear - dt);
-    const lame = Math.max(...this.legs), hurt = (1 - 0.55 * lame) * (0.6 + 0.4 * this.life), go = this.rear > 0 ? 0 : this.rider < 0 && this.fear > 0.05 ? 0.6 : this.reins.go;
+    const lame = Math.max(...this.legs), hurt = (1 - 0.55 * lame) * (0.6 + 0.4 * this.life), go = this.rear > 0 ? 0 : this.rider < 0 && this.fear > 0.05 && !this.harnessed ? 0.6 : this.reins.go;
     const want = (go < 0 ? 1.4 * go : go * this.k.top * (0.62 + 0.38 * smooth(0, 0.3, this.wind))) * hurt, fast = Math.abs(this.speed);
     this.wind = clamp(this.wind + dt * (fast > 7 ? -0.034 : fast > 5 ? -0.012 : 0.07), 0, 1);
     this.speed += clamp(want - this.speed, -(this.speed > 0 ? 6.5 : 2) * dt, (this.k.push - 0.12 * fast) * dt);
@@ -148,7 +148,7 @@ export class Horse {
     this.emit({ type: 'beast', horse: this.id, by, pos: { x: pos.x, y: pos.y, z: pos.z }, harm, stopped: iron && j < 20, dead: false });
     if (this.life <= 0 || (typeof where === 'number' && this.legs[where] >= 1)) this.die(); else if (harm > 0.03) this.startle(0.25 + harm); return harm;
   }
-  /** Taken out of the world. */ away = false;
+  /** Taken out of the world. */ away = false; /** Between the shafts of a cart: nobody rides it, and it cannot bolt. */ harnessed = false;
   owns(r: Rigid) { return r === this.body || this.limp.includes(r); }
   remove() {
     if (this.away) return; this.away = true; for (const c of this.joints) this.ctx.system.RemoveConstraint(c); this.joints.length = 0; const bi = this.ctx.bi;

@@ -31,7 +31,7 @@ describe('what a battle is about', () => {
     const { b, run, go } = await field({ goal: { kind: 'free', at: [[0, 8]] }, then: [{ goal: { kind: 'break' }, say: 'x' }], squads: [FAR, { team: 0, kind: 'spearman', n: 9, x: 0, z: 0, freed: 0 }] }); expect(b.count(0)).toBe(0); expect(b.strength(0)).toBe(0); run(14, go); expect(b.stage).toBe(1); expect(b.count(0)).toBe(9);
   }, 60000);
   it('a cart goes along its road beside its guard, waits without him, and arrives', async () => {
-    const { b, run, go, to } = await field({ goal: { kind: 'escort', path: [[0, 12], [0, 0], [6, -8]] }, squads: [FAR] }, 2, 13); run(8, go); const c = b.aim!.cart!, a = c.gone; expect(a).toBeGreaterThan(3); expect(Math.hypot(c.horse!.p.x - c.x, c.horse!.p.z - c.z)).toBeLessThan(4.2);
+    const { w, b, run, go, to } = await field({ goal: { kind: 'escort', path: [[0, 12], [0, 0], [6, -8]] }, squads: [FAR] }, 2, 13); run(8, go); const c = b.aim!.cart!, a = c.gone; expect(a).toBeGreaterThan(3); expect(Math.hypot(c.horse!.p.x - c.x, c.horse!.p.z - c.z)).toBeLessThan(4.2); /* and nobody rides off on the horse between the shafts */ expect(w.steed({ pos: c.horse!.p } as never)).toBeNull();
     run(9, () => to(20, 26)); const h = c.gone; run(3, () => to(20, 26)); expect(c.gone - h).toBeLessThan(0.3); run(50, go); expect(b.won).toBe(true);
   }, 90000);
   it('a retreat is over when the men are back, not when their captain is', async () => {

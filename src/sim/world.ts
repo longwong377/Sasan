@@ -161,7 +161,7 @@ export class World {
   private untied = new Map<Horse, number>();
   dismount(f: Fighter, thrown: boolean) { const h = f.mount; if (!h) return; f.alight(thrown); h.rider = -1; h.reins.go = h.reins.turn = 0; this.untied.set(h, 0.55); if (thrown) h.startle(0.5); this.events.push({ type: 'mount', who: f.id, up: false, thrown }); }
   /** The nearest empty saddle within reach. */
-  steed(f: Fighter, reach = 1.9) { let best: Horse | null = null, bd = reach; for (const h of this.stable) { if (h.dead || h.rider >= 0 || h instanceof Elephant) continue; const d = Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z); if (d < bd) { bd = d; best = h; } } return best; }
+  steed(f: Fighter, reach = 1.9) { let best: Horse | null = null, bd = reach; for (const h of this.stable) { if (h.dead || h.rider >= 0 || h.harnessed || h instanceof Elephant) continue; const d = Math.hypot(h.p.x - f.pos.x, h.p.z - f.pos.z); if (d < bd) { bd = d; best = h; } } return best; }
   private herd() {
     for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
     for (const f of this.here) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
