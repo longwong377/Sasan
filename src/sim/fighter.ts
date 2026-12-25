@@ -1149,10 +1149,11 @@ export class Fighter {
     const target = w ? tmp1.copy(w.p).lerp(hand, 0.35) : tmp1.copy(hand);
     const elbow = tmp2.set(this.side * (this.phase === 'windup' || this.phase === 'release' ? 0.75 : 0.32), -0.9, 0.35); if (w?.def.bow && this.phase === 'windup') elbow.set(this.side * 0.9, -0.3, 0);
     if (hand.y > sh.y + 0.05) elbow.set(this.side * 1, 0.1, 0.1);
+    if (this.armDamage() >= 1 && !this.weapon) { target.set(this.side * 0.07, -(DIM.upperArm + DIM.foreArm) * 0.97, -0.05).applyQuaternion(this.frameQ).add(sh); elbow.set(this.side * 0.4, 0, 1); } /* a broken arm hangs */
     twoBone(sh, target, DIM.upperArm, DIM.foreArm, elbow.applyQuaternion(this.frameQ), false, qa, qb);
     const numb = this.flinch && this.flinch.k > 0.25 ? this.flinch : null, dead = (d: number) => (numb && (numb.part === (d > 0 ? 'upperArmR' : 'upperArmL') || numb.part === (d > 0 ? 'foreArmR' : 'foreArmL')) ? 1 - 0.85 * (1 - smooth(0.5, 1, numb.t / numb.dur)) * Math.min(1, numb.k * 1.4) : 1);
     const at = tone * (this.armDamage() >= 1 ? 0.12 : 1) * (this.phase === 'stunned' && this.rise < 0 ? 0.55 : 1) * dead(this.side), quick = this.phase === 'punch' ? 1.6 : 1;
-    if (this.rig.has(this.weaponUpper)) drive(up, qa, 30, 0.45, 900 * at * quick * dt, 0);
+    if (this.rig.has(this.weaponUpper)) drive(up, qa, 30, 0.45, 900 * (this.armDamage() >= 1 ? 0.35 * tone : at) * quick * dt, 0);
     if (this.rig.has(this.weaponFore)) drive(fore, qb, 30, 0.45, 1000 * at * quick * dt, 0);
 
     // Off arm: balance, shoving, clutching, begging.
@@ -1187,10 +1188,10 @@ export class Fighter {
     if (this.shield) { this.carry(o, oh, dt, tone); return; }
     this.toWorld(oh);
     if (this.holding) this.holding.rig.parts.chest.toWorld(oh.set(0.05, 0.12, -0.13), oh);
-    const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p);
-    twoBone(osh, oh, DIM.upperArm, DIM.foreArm, (w?.def.bow && this.phase === 'windup' ? tmp2.set(o * 0.9, 0.35, 0.6) : tmp2.set(o * 0.35, -0.9, 0.35)).applyQuaternion(this.frameQ), false, qa, qb);
+    const osh = h6.set(o * DIM.shoulderX, DIM.shoulderY - DIM.chestY, 0).applyQuaternion(chest.q).add(chest.p), broken = this.armDamage(o) >= 1; if (broken) oh.set(o * 0.07, -(DIM.upperArm + DIM.foreArm) * 0.97, -0.05).applyQuaternion(this.frameQ).add(osh);
+    twoBone(osh, oh, DIM.upperArm, DIM.foreArm, (broken ? tmp2.set(o * 0.4, 0, 1) : w?.def.bow && this.phase === 'windup' ? tmp2.set(o * 0.9, 0.35, 0.6) : tmp2.set(o * 0.35, -0.9, 0.35)).applyQuaternion(this.frameQ), false, qa, qb);
     const ot = tone * (this.armDamage(o) >= 1 ? 0.12 : 1) * dead(o);
-    if (oUp.chunk === 0) drive(oUp, qa, 20, 0.4, 600 * ot * dt, 0);
+    if (oUp.chunk === 0) drive(oUp, qa, 20, 0.4, 600 * (this.armDamage(o) >= 1 ? 0.35 * tone : ot) * dt, 0);
     if (oFore.chunk === 0) drive(oFore, qb, 20, 0.4, 700 * ot * dt, 0);
   }
 
