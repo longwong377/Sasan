@@ -32,7 +32,7 @@ export function planFor(s: Saga, ride: boolean): Plan {
   const men: Man[] = [{ name: 'you', kit: '', dress: family(h.name, s.house, h.harness, s.livery), ...kitOut(s, up), gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
   const plain = new Set(['levy', 'bully', 'captain', 'arab', 'rebel']);
   const faces = apart(foes);
-  foes.forEach((f, i) => men.push({ dress: dressed(f.id, faces[i]), name: foes.length === 1 && plain.has(f.id) ? `the ${f.title.split(' ')[0]}` : f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, gifts: f.gifts, might: f.might, bot: f.bot, style: f.style, pots: f.pots, team: 1, mount: f.mount && { ...f.mount }, ...(many ? { x: (i - (foes.length - 1) / 2) * 2.3, z: -2.6 - 0.5 * (i % 2), yaw: Math.PI } : {}) }));
+  foes.forEach((f, i) => men.push({ dress: dressed(f.id, faces[i]), name: foes.length === 1 && plain.has(f.id) ? `the ${f.title.split(' ')[0]}` : f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, gifts: f.gifts, might: f.might, hurt: f.hurt, bot: f.bot, style: f.style, pots: f.pots, team: 1, mount: f.mount && { ...f.mount }, ...(many ? { x: (i - (foes.length - 1) / 2) * 2.3, z: -2.6 - 0.5 * (i % 2), yaw: Math.PI } : {}) }));
   mates.forEach((m, k) => { const f = FOES[m.foe]; men.push({ dress: dressed(m.foe, likeOf(m.foe, m.name)), name: m.name, kit: f.kit, weapon: f.weapon === 'lance' ? 'sasanian-sword' : f.weapon, spare: f.spare, shield: f.shield, bot: f.bot === 'knight' || f.bot === 'horsebow' ? 'swordsman' : f.bot, might: f.might, style: f.style, team: 0, x: k ? -1.7 : 1.7, z: 3.2, yaw: 0 }); });
   if (w) { const me = men[0], n = w.from.wide ?? 99; me.x = w.from.x; me.z = w.from.z; me.yaw = 0; mates.forEach((_, k) => { const m = men[1 + foes.length + k]; m.x = w.from.x + (k ? -1 : 1) * (n < 9 ? 1.5 : 2.2); m.z = w.from.z + 1.2; }); }
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
@@ -45,7 +45,7 @@ export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | nul
   const foes = G.opponents(s).length, mates = G.company(s), w = G.warOf(s), me = world.fighters[0], man = (k: number) => world.fighters[1 + foes + k], down = (i: number) => !world.fighters[i].alive;
   const felled = (battle?.felled ?? 0) + (battle ? 0 : Array.from({ length: foes }, (_, i) => i + 1).filter(down).length), ride = !!plan.men[0].mount, horse = ride ? world.horses[0] : null;
   return {
-    won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled,
+    won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled, theirs: foes ? { ...world.fighters[Math.max(1, Math.min(foes, o.by))]?.wounds } : undefined,
     dead: mates.filter((_, k) => !man(k).alive).map((m) => m.id), sore: mates.filter((_, k) => man(k).alive && !man(k).able).map((m) => m.id), left: w && battle ? w.own.map((q) => battle.left(q.i)) : undefined,
     lostHorse: ride && !!s.hero.horse && !!horse?.dead, pots: me.pots, linen: me.linen,
   };

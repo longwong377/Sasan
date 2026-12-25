@@ -1,9 +1,10 @@
 // The valley outlives the people in it. Every time the story of a house has been told to its end, whatever that end was, there is a harvest, and something can be made of the land before it is told again.
 // What is built is not a percentage: each thing opens something that was shut before, a meeting, a choice, a kind of man, another way to set out.
+import type { Rival } from './rivals';
 import type { Saga } from './saga';
 import type { Scene, Tale } from './scenes';
 
-export interface Land { /** Harvests in the barn, not yet spent. */ barn: number; built: string[] }
+export interface Land { /** Harvests in the barn, not yet spent. */ barn: number; built: string[]; /** Somebody who killed one of them, and was never paid back. */ owed?: Rival }
 export interface Plot { id: string; name: string; text: string; cost: number; /** What a house begins with because of it. */ give?: (s: Saga) => void; /** And what comes with every new part of the story. */ each?: (s: Saga) => void }
 export interface Field { id: string; name: string; about: string; plots: Plot[] }
 const men = (s: Saga, k: string, n: number) => { if (s.vow !== 'alone') s.men[k] = (s.men[k] ?? 0) + n; }, wear = (s: Saga, ...p: string[]) => { s.hero.harness = [...new Set([...s.hero.harness, ...p])]; }, work = (s: Saga, id: string) => { if (!s.works.includes(id)) s.works.push(id); };
@@ -50,7 +51,7 @@ export function raise(l: Land, id: string): boolean { const p = ready(l).find((q
 /** What a story that has been told to its end leaves in the barn. */
 export function harvest(s: Saga): number { return 2 + s.act + s.flags.filter((f) => f.startsWith('won:')).length + Math.min(4, Math.floor(s.fame / 60)) + (s.end ? 2 : 0) + (s.flags.includes('tide') ? 2 : 0) + (s.vow && s.end ? 2 : 0); }
 /** The house rides out from what has been built. */
-export function settle(s: Saga, l: Land | undefined, weapon?: string) { s.land = [...(l?.built ?? [])]; for (const id of s.land) plot(id)?.give?.(s); if (weapon && tilled(s, 'rack')) s.hero.weapon = weapon; }
+export function settle(s: Saga, l: Land | undefined, weapon?: string) { s.land = [...(l?.built ?? [])]; if (l?.owed) s.rivals.push({ ...l.owed }); for (const id of s.land) plot(id)?.give?.(s); if (weapon && tilled(s, 'rack')) s.hero.weapon = weapon; }
 export function season(s: Saga) { for (const id of s.land ?? []) plot(id)?.each?.(s); }
 
 export const LAND_SCENES: Scene[] = [
