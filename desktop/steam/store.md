@@ -16,7 +16,7 @@
 
 **Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
 
-**Fifteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something for every house you begin afterwards.
+**Sixteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something for every house you begin afterwards.
 
 **Mature content:** realistic wounds, dismemberment, executions, blood. Blood and dismemberment can be turned off.
 
