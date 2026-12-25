@@ -111,6 +111,7 @@ The coasts, rivers and mountains are placed by latitude and longitude, drawn fro
 |---|---|---|---|
 | Vault of Ctesiphon | 25.5 m wide, 35 m high, 44 m deep | About 26 m across and 37 m high; the hall about 24 by 48 m ([article](https://en.wikipedia.org/wiki/Taq_Kasra)). Slightly smaller here | Weak |
 | Garden carpet | On its floor | A royal carpet about 27 m square showed a garden with water channels ([article](https://en.wikipedia.org/wiki/Baharestan_Carpet)). Ours is 21 by 15 m and the drawing is invented | Weak |
+| What grows on the carpet | Forty-eight beds, watercourses with fish and duck, a border of pearl roundels | The cross of water and the planted beds follow the garden carpets that survive, which are a thousand years younger. The pearl roundels, birds and winged horse are taken from Sasanian silk and stucco. Putting them together, and knotting them in wool instead of jewels, is our guess | Guess |
 | Picture of Antioch | On the wall | Al-Buhturi's ode describes a picture of Persians fighting Romans at Antioch ([article](https://lasem.semnan.ac.ir/article_1272.html)). Whether it was mosaic or paint is unsettled. Ours is invented | Checked for the picture |
 | Starry ceiling, hanging crown, royal banner | Same hall | Later authors speak of a hanging crown and a jewelled banner. All three designs are invented | Guess |
 | Fire temple | Dome on four arches, open to the snow | **Read it as a ruin.** The square with four arches is right, but there is [no archaeological evidence](https://www.iranicaonline.org/articles/cahartaq/cahartaq-i-in-pre-islamic-iran/) that it ever stood open; walls or corridors enclosed it. Ours has lost them. A fire burning in it is a story, not a claim | Checked |
@@ -118,6 +119,13 @@ The coasts, rivers and mountains are placed by latitude and longitude, drawn fro
 | Constantinople across the water | Sea wall, the Great Church, two columns, the Hippodrome, the aqueduct | All of them stood in 626 and keep their order along the shore ([sea walls](https://en.wikipedia.org/wiki/Walls_of_Constantinople#Sea_Walls), [Hagia Sophia](https://en.wikipedia.org/wiki/Hagia_Sophia), [column of Justinian](https://en.wikipedia.org/wiki/Column_of_Justinian), [aqueduct](https://en.wikipedia.org/wiki/Aqueduct_of_Valens)). The strait is drawn far too narrow and the houses are invented. Links not read again for this | Weak |
 | Mountain pass, burning town, great house, garden, open field | Built from general features | No single site | Guess |
 | Family house | Courtyard, vaulted hall, painted stucco | Built from general features of the period, not from one site | Guess |
+| Things people own | Jars, baskets, sacks, a clay bread oven, a hand mill, an upright loom, carts, ladders, troughs, wells, scaffolding | Common tools of the region that hardly changed for centuries. No single find is copied. Which stands where is invented | Guess |
+| Rich men's things | Couches on turned legs, silver ewers and dishes, bronze lampstands, an upright harp | Shapes follow Sasanian silver and the harps carved at Taq-e Bostan. The lampstands are a general late antique type | Weak |
+| Siege works | Baskets filled with earth, screens on legs, heaps of round shot, half-finished banks | Late Roman and Persian armies dug, screened and threw stones. The look of each piece is a guess | Guess |
+| Tower on the plain | A worn brick tower far off | The brick core at Aqar Quf near Baghdad was already about two thousand years old. We moved it to where it can be seen | Partly a guess |
+| Castle by the mill | A house-castle with walls like rows of half-columns | Such houses stand at Merv. Many scholars date them to the seventh century or later, so ours may be too early | Weak |
+| Dara behind its wall | Tiled houses, a great church, a domed granary | A church and storehouses are recorded. How the streets looked is invented | Guess |
+| Broken bridge upstream | Piers of an older bridge in the river | Invented, to show how such bridges end | Guess |
 
 No pointed arches, tilework or later Persian armour are used in the waking world on purpose.
 

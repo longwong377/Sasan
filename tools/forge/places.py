@@ -15,7 +15,7 @@ def band(b, fr, mat, x0, x1, y, h, w=.05):
     b.plate(mat, fr, rect(x0, x1, y, y + h), w=w, off=(0, -y)); b.plate('plaster', fr, rect(x0, x1, y, y + h), depth=w, w=w, front=False)
 def archivolt(b, fr, path, mat='rose', h=.42, w=.07, gap=.03):
     p = np.asarray(path); b.sweep(mat, p, [(gap, w), (gap + h, w)], fr, smooth=50.); b.sweep('plaster', p, [(gap, 0), (gap, w)], fr, smooth=50.); b.sweep('plaster', p, [(gap + h, w), (gap + h, w + .04), (gap + h + .07, w + .04), (gap + h + .07, 0)], fr, smooth=30.)
-def jar(b, x, z, s=1., mat='clay', turn=0.): b.lathe(mat, np.array([(.0, 0), (.15, 0), (.17, .03), (.30, .25), (.36, .48), (.33, .70), (.22, .86), (.135, .93), (.13, 1.0), (.17, 1.04), (.165, 1.07), (.12, 1.06), (.11, .98), (.0, .96)]) * s, (x, 0, z), 18, dens=.6)
+def jar(b, x, z, s=1., mat='clay', turn=0.): b.__dict__.setdefault('wants', []).append(('jar' if s > .75 else 'jar2', x, z, (x * 97 + z * 41) % 360, s if s > .75 else s * 1.05))
 def brazier(b, x, z, y=0., s=1.):
     """Bronze fire bowl on three lion-footed legs."""
     b.lathe('bronze', np.array([(.0, .80), (.10, .80), (.26, .88), (.33, 1.0), (.36, 1.02), (.355, 1.05), (.30, 1.04), (.20, .95), (.0, .92)]) * s, (x, y, z), 18, dens=.5)
@@ -23,9 +23,10 @@ def brazier(b, x, z, y=0., s=1.):
         q = np.array([(.10, .84), (.17, .55), (.15, .25), (.24, .0)]) * s; d = A(np.sin(a), 0, np.cos(a)); u = A(np.cos(a), 0, -np.sin(a)); P = [x_ * d + A(x, y + h, z) for x_, h in q]
         for f, g in ((u * .018, d * .018), (d * .018, -u * .018), (-u * .018, -d * .018), (-d * .018, u * .018)): b.sheet('bronze', [[p + f - g for p in P], [p + f + g for p in P]], flip=True, dens=.4)
     b.lathe('ember', np.array([(.0, .985), (.12, .985), (.24, .96), (.30, .97)])[::-1] * s, (x, y, z), 12, dens=.3)
-def door(b, fr, x, w, h, mat='wood', deep=.0):
+def door(b, fr, x, w, h, mat='wood', deep=.0, seam=True):
     """Two plank leaves with iron straps, in a frame."""
     for q in (-1, 1): b.plate(mat, fr, rect(x + min(0, q * w / 2) + .01, x + max(0, q * w / 2) - .01, 0, h), depth=.08, w=deep, off=(q * .37, 0))
+    if seam: b.plate(mat, fr, rect(x - .05, x + .05, 0, h), w=deep - .05, dens=.2)      # a rebate, so that no daylight stands in the crack
     for y in (.45, h * .5, h - .5): b.plate('iron', fr, rect(x - w / 2 + .05, x + w / 2 - .05, y, y + .09), depth=.02, w=deep + .02)
     for q in (-1, 1): ring_ = [(x + q * .16 + .07 * np.cos(t), 1.15 + .07 * np.sin(t)) for t in np.linspace(0, 6.283, 13)]; b.sweep('iron', ring_, [(-.012, .02), (0, .035), (.012, .02)], fr); 
 def spear(b, p, d, L, up=A(0, 1, 0), r=.014, head=True):
@@ -39,7 +40,7 @@ def shield(b, p, n, r=.42, mat='shield'):
 def rug(b, x0, x1, z0, z1, y, mat='rug', fringe=True): b.plate(mat, Frame((0, y, 0), '+y'), rect(x0, x1, -z1, -z0), depth=.02, off=(-x0, z1), dens=1.2)
 def cypress(b, x, z, H=8., r=.85, seed=1, y0=0., bole=1.):
     """Flame-shaped evergreen: dark core and hundreds of leaf sprays."""
-    g = np.random.default_rng(seed); b.lathe('bark', [(.17 * H / 8, -.3), (.13 * H / 8, .4), (.11 * H / 8, bole + .4), (.03, H * .6)], (x, y0, z), 8, dens=.3); prof = lambda t: r * np.sin(np.pi * np.clip(t, 0, 1) ** .62) ** .85 * (1 - .25 * t) + .02
+    g = np.random.default_rng(seed); b.lathe('bark', [(.46 * H / 8, -.12), (.27 * H / 8, .06), (.17 * H / 8, .30), (.125 * H / 8, .7), (.11 * H / 8, bole + .5), (.03, H * .6)], (x, y0, z), 9, smooth=60., dens=.3); a_ = np.linspace(0, 6.283, 15); b.sheet('mound', [np.stack([x + R_ * H / 8 * (1 + .15 * np.sin(3 * a_ + seed) + .08 * np.sin(5 * a_)) * np.sin(a_), np.full(15, y0 + h_), z + R_ * H / 8 * (1 + .15 * np.sin(3 * a_ + seed) + .08 * np.sin(5 * a_)) * np.cos(a_)], 1) for R_, h_ in ((1.5, -.10), (1.0, .03), (.6, .12), (.32, .20))], smooth=70., dens=.3); [b.sheet('bark', [[A(x, y0, z) + (A(np.sin(q), 0, np.cos(q)) * (.12 + L * k) + A(0, .22 * (1 - k) ** 2 + .05 - .10 * k, 0) + A(np.cos(q), 0, -np.sin(q)) * e_ * .07 * (1.1 - k) + A(0, .06 * (1.1 - k) * (e_ == 0), 0)) * H / 8 for e_ in (1, 0, -1)] for k in np.linspace(0, 1, 5)], smooth=70., flip=True, dens=.2) for q, L in ((g.uniform(0, 1) + i * 1.05, g.uniform(.5, .95)) for i in range(6))]; prof = lambda t: r * np.sin(np.pi * np.clip(t, 0, 1) ** .62) ** .85 * (1 - .25 * t) + .02
     n = int(H * 105); t = (np.arange(n) + g.random(n)) / n; a = np.arange(n) * 2.39996 + g.random(n) * .5; R = prof(t) * (1 - .42 * g.random(n) ** 1.6); y = .45 + y0 + (bole - 1.) + t * (H - .5 - (bole - 1.)); d = np.stack([np.sin(a), np.zeros(n), np.cos(a)], 1); P, N, U = [], [], []
     for i in range(n):
         o = d[i] * R[i] + A(x, y[i], z); s = g.uniform(.26, .46) * (1 - .30 * t[i]); up = A(0, 1, 0) * .94 + d[i] * .30 + g.normal(0, .08, 3); up /= np.linalg.norm(up); tw = a[i] + g.uniform(-.7, .7); u = A(np.cos(tw), 0, -np.sin(tw)); Q = [o - u * s * .45 - up * s * .5, o + u * s * .45 - up * s * .5, o + u * s * .45 + up * s * .8, o - u * s * .45 + up * s * .8]; k = g.integers(0, 2); P += [Q[0], Q[1], Q[2], Q[0], Q[2], Q[3]]; N += [d[i] * .8 + A(0, .45, 0)] * 6; U += [(k / 4, 0), (k / 4 + .25, 0), (k / 4 + .25, 1), (k / 4, 0), (k / 4 + .25, 1), (k / 4, 1)]
@@ -62,7 +63,7 @@ def yard():
         for i in range(7): b.column('plaster', s * (3.73 + 1.38 * i), -W, 4.75, 7.0, .115, half=0., base=.2) if i else None
     band(b, f, 'palm', -13.4, 13.4, 8.15, .64); cornice(b, f, -13.4, 13.4, 8.82, .22, .3); cornice(b, f, -13.4, -4.6, 4.66, .12, .14); cornice(b, f, 4.6, 13.4, 4.66, .12, .14); b.merlons('plaster', f, -13.4, 13.4, 9.12, 1.05, 1.0, .40, .42)
     # inside the hall: vault, floor, back wall
-    z0, z1 = -W - .42, -W - 7.6; c = big[::-1]; P = np.stack([np.stack([c[:, 0], c[:, 1], np.full(len(c), z)], 1) for z in np.linspace(z0, z1, 6)]); b.sheet('plaster', P, smooth=50., dens=.8, flip=False); k = Frame((0, 0, z1)); dr = arch(1.7, 2.1, .85, 16, base=.45); b.plate('plaster', k, rect(-3.2, 3.2, 0, 7.4), [dr], .5, dens=.8); archivolt(b, k, dr, 'rose', .28, .05); d2 = Frame((0, .45, z1 - .4)); door(b, d2, 0, 1.7, 2.95)
+    z0, z1 = -W - .42, -W - 7.6; c = big[::-1]; P = np.stack([np.stack([c[:, 0], c[:, 1], np.full(len(c), z)], 1) for z in np.linspace(z0, z1, 6)]); b.sheet('plaster', P, smooth=50., dens=.8, flip=False); k = Frame((0, 0, z1)); dr = arch(1.7, 2.1, .85, 16, base=.45); b.plate('plaster', k, rect(-3.2, 3.2, 0, 7.4), [dr], .5, dens=.8); archivolt(b, k, dr, 'rose', .28, .05); d2 = Frame((0, .45, z1 - .4)); door(b, d2, 0, 1.7, 2.95, seam=False)
     for s in (-1, 1): b.plate('wings', k, rect(s * 2.15 - .6, s * 2.15 + .6, 2.0, 3.2), w=.05, off=(-(s * 2.15 - .6), -2.0)); 
     band(b, k, 'vine', -3.2, 3.2, 3.95, .62, .04)
     for i in range(3): b.box('flags', (-3.2, 3.2), (0, .15 * (i + 1)), (z1, -W + .75 - .32 * i), '-y,-z', bevel=.015)
@@ -75,11 +76,11 @@ def yard():
         for i in range(6): z = -11.5 + 4.6 * i; b.column('plaster', s * (W + .31), z, .045, 2.75, .40, n=20) if 0 < i < 5 else b.box('plaster', sorted((s * (W - .02), s * (W + .64))), (0, 2.75), (z - .62, z + .62), '-y')
         band(b, f, 'vine', -W, W, 4.5, .62); cornice(b, f, -W, W, 5.2, .18, .26); b.merlons('plaster', f, -W, W, 5.46, .95, .85, .38, .4)
         g = Frame((s * (W + 3.6), 0, 0), face); doors = [arch(1.3, 1.95, .65, 12, x=-4.6), arch(1.3, 1.95, .65, 12, x=4.6)]; b.plate('mud', g, rect(-W - 4, W + 4, 0, 4.4), doors, .3, dens=.6)
-        for q in (-4.6, 4.6): door(b, Frame((s * (W + 3.85), 0, 0), face), q, 1.3, 2.6)
+        for q in (-4.6, 4.6): door(b, Frame((s * (W + 3.85), 0, 0), face), q, 1.3, 2.6, seam=False)
         b.plate('flags', Frame((0, .045, 0), '+y'), rect(*sorted((s * W, s * (W + 3.6))), -W - .5, W + .5), dens=.6); X = sorted((s * (W + .6), s * (W + 3.6))); b.sheet('wood', np.array([[(X[0], 4.4, -W), (X[1], 4.4, -W)], [(X[0], 4.4, W), (X[1], 4.4, W)]]), dens=.3)
         for i in range(17): z = -12 + 1.5 * i; b.box('wood', X, (4.18, 4.40), (z - .09, z + .09), '+y,-x,+x', dens=.3)
     # ---- south: the gate
-    f = Frame((0, 0, W), '-z'); gate = arch(3.4, 2.5, 1.7, 24); side = [arch(1.3, 2.1, .65, 12, base=.6, x=s * (4.6 + 3.3 * i)) for s in (-1, 1) for i in range(3)]; b.plate('plaster', f, rect(-13.4, 13.4, 0, 6.2), [gate] + side, .55); b.plate('mud', Frame((0, 0, W + .5), '-z'), rect(-13.4, 13.4, 0, 6.2), dens=.6); door(b, Frame((0, 0, W + .4), '-z'), 0, 3.4, 4.2)
+    f = Frame((0, 0, W), '-z'); gate = arch(3.4, 2.5, 1.7, 24); side = [arch(1.3, 2.1, .65, 12, base=.6, x=s * (4.6 + 3.3 * i)) for s in (-1, 1) for i in range(3)]; b.plate('plaster', f, rect(-13.4, 13.4, 0, 6.2), [gate] + side, .55); b.plate('mud', Frame((0, 0, W + .5), '-z'), rect(-13.4, 13.4, 0, 6.2), dens=.6); door(b, Frame((0, 0, W + .4), '-z'), 0, 3.4, 4.2, seam=False)
     archivolt(b, f, gate, 'rose', .42, .08); band(b, f, 'palm', -13.4, 13.4, 5.0, .64); cornice(b, f, -13.4, 13.4, 5.66, .2, .28); b.merlons('plaster', f, -13.4, 13.4, 5.94, 1.05, .95, .4, .42)
     for s in (-1, 1): b.column('plaster', s * 2.75, W, .045, 4.98, .26, half=np.pi); b.plate('wings', f, rect(s * 6.25 - .6, s * 6.25 + .6, 3.3, 4.5), w=.04, off=(-(s * 6.25 - .6), -3.3)); brazier(b, s * 3.4, W - .9, .045)
     # ---- things people left here
@@ -174,13 +175,33 @@ def temple():
 def curtain(b, fr, x0, x1, y0, y1, folds, mat='veil', amp=.09, gather=0., n=8):
     """Hanging cloth in deep folds. gather: how far the foot is pulled toward x0."""
     u = np.linspace(0, 1, folds * n + 1); v = np.linspace(0, 1, 9)[:, None]; pull = 1 - gather * np.sin(np.clip(1.35 * (1 - v), 0, 1) * np.pi / 2) ** 2; X = x0 + (x1 - x0) * u[None] * pull; w = amp * np.sin(u * folds * 2 * np.pi)[None] * (1.25 - .5 * v) + .03 * np.sin(u * folds * 6.7 + 1)[None]; Y = np.broadcast_to(y0 + (y1 - y0) * v, X.shape); U = np.broadcast_to(u[None] * abs(x1 - x0) * 1.7, X.shape); b.sheet(mat, fr.at(X, Y, w), np.stack([U, Y], -1), flip=x1 < x0, smooth=70., dens=.8)
+def spring(b, W=10.5, D=7.5):
+    """The great carpet, laid by forty men and never quite flat: rucks at the corner where the door draught lifts it, one corner kicked over, a rolled edge."""
+    seg = lambda x, z, a, c: np.hypot(x - (a[0] + np.clip(((x - a[0]) * (c[0] - a[0]) + (z - a[1]) * (c[1] - a[1])) / ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2), 0, 1) * (c[0] - a[0])), z - (a[1] + np.clip(((x - a[0]) * (c[0] - a[0]) + (z - a[1]) * (c[1] - a[1])) / ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2), 0, 1) * (c[1] - a[1])))
+    rucks = (((8.0, -7.7), (10.7, -5.4), .095, .17), ((9.0, -7.8), (10.8, -6.3), .065, .14), ((7.7, -6.5), (9.6, -4.8), .04, .18), ((-4.8, 7.8), (-3.6, 6.1), .06, .15), ((-3.9, 7.8), (-3.2, 6.7), .04, .13), ((9.3, 4.0), (10.8, 4.5), .065, .15), ((9.7, 3.2), (10.8, 3.5), .04, .13), ((-10.8, -3.0), (-9.4, -2.6), .06, .15))
+    def rise(X, Z): Y = np.zeros_like(X); [Y.__iadd__(h * np.exp(-(seg(X, Z, a, c) / w) ** 2)) for a, c, h, w in rucks]; return Y
+    patch = [(7.0, 10.5, -7.5, -4.0, .062), (-5.4, -2.6, 5.4, 7.5, .07), (8.8, 10.5, 2.4, 5.2, .07), (-10.5, -8.8, -3.8, -2.0, .08), (-10.5, -8.9, 5.9, 7.5, .075)]; xs = sorted({-W, W, *[q for p in patch for q in p[:2]], -6.8, 0., 3.5}); zs = sorted({-D, D, *[q for p in patch for q in p[2:4]], 0.})
+    def lay(X, Z, Y, flip=False): b.sheet('carpet', np.stack([X, Y, Z], -1), np.stack([X + W, D - Z], -1), flip=flip, smooth=60., dens=2.2)
+    for x0, x1 in zip(xs, xs[1:]):
+        for z0, z1 in zip(zs, zs[1:]):
+            if any(p[0] <= x0 and x1 <= p[1] and p[2] <= z0 and z1 <= p[3] for p in patch): continue
+            X, Z = np.meshgrid((x0, x1), (z1, z0)); lay(X, Z, X * 0)
+    for i, (x0, x1, z0, z1, e) in enumerate(patch):
+        X, Z = np.meshgrid(np.linspace(x0, x1, int((x1 - x0) / e) + 1), np.linspace(z1, z0, int((z1 - z0) / e) + 1))
+        if i < 4:                                                        # the ruck dies away before the edge of its patch, unless that is the edge of the carpet
+            f = np.ones_like(X)
+            for v, a, inner in ((X, x0, x0 > -W), (-X, -x1, x1 < W), (Z, z0, z0 > -D), (-Z, -z1, z1 < D)): f = f * (np.clip((v - a) / .45, 0, 1) if inner else 1)
+            lay(X, Z, rise(X, Z) * f)
+        else:                                                            # turned over along a slanting line; the back shows the pattern too, as knotted work does
+            d = np.clip(((-X - 9.55) + (Z - 6.62)) / 1.414, 0, None); r = .055; th = np.minimum(d / r, np.pi); back = np.maximum(d - np.pi * r, 0); al = r * np.sin(th) - back; up = r * (1 - np.cos(th)) + .012 * (back > 0); k = 1 / 1.414; X2, Z2 = X + (d - al) * k, Z - (d - al) * k; P = np.stack([X2, up, Z2], -1); uv = np.stack([X + W, D - Z], -1); b.sheet('carpet', P, uv, smooth=70., dens=2.); b.sheet('carpetback', P - A(0, .004, 0), uv, flip=True, smooth=70., dens=2.)
+    for q, (o, face, L) in enumerate((((0, 0, D), '+z', W), ((0, 0, -D), '-z', W), ((W, 0, 0), '+x', D), ((-W, 0, 0), '-x', D))): b.plate('selvage', Frame(o, face), rect(-L, L, -.014, .0), dens=.2)
 def lamp(b, x, z, y, top):
     """Gold bowl on a long chain."""
     b.lathe('gold', np.array([(.0, -.30), (.05, -.27), (.09, -.20), (.24, -.10), (.30, .02), (.29, .05), (.24, .03), (.0, -.05)]), (x, y, z), 16, dens=.5); [b.box('gold', (x + sx * .2 - .008, x + sx * .2 + .008), (y, y + .75), (z - .008, z + .008), dens=.2) for sx in (-1, 1)]; b.box('gold', (x - .21, x + .21), (y + .74, y + .77), (z - .012, z + .012), dens=.2); b.box('gold', (x - .016, x + .016), (y + .77, top), (z - .016, z + .016), dens=.1)
 def vault():
     """The throne hall of Ctesiphon at its true size: 25.5 m across, 35 m high, 44 m deep, open to the south."""
     b = Build(); b.cards = []; H, zf, zb = 12.75, 14., -30.; up = 9.; curve = arch(2 * H, up, 26., 44); f0 = Frame((0, -.014, 0), '+y'); half = lambda y: H * np.sqrt(max(0, 1 - (max(y - up, 0) / 26.) ** 2))
-    b.plate('floor', f0, rect(-H, H, -zf, -zb), [rect(-10.5, 10.5, -7.5, 7.5)], dens=1.5); b.plate('carpet', Frame((0, 0, 0), '+y'), rect(-10.5, 10.5, -7.5, 7.5), depth=.014, off=(10.5, 7.5), dens=2.2)
+    b.plate('floor', f0, rect(-H, H, -zf, -zb), [rect(-10.5, 10.5, -7.5, 7.5)], dens=1.5); spring(b)
     # ---- side walls
     for s, face in ((-1, '+x'), (1, '-x')):
         f = Frame((s * H, 0, 0), face); U = lambda z: -z if s < 0 else z; lo, hi = sorted((U(zf), U(zb))); dz = (-24.6, -11., 11.4); doors = [arch(2.3, 2.5, 1.0, 18, x=U(z)) for z in dz]; b.plate('slab', f, np.concatenate([[(lo, 4.35), (hi, 4.35), (hi, 0)], *[d[::-1] for d in sorted(doors, key=lambda d: -d[0, 0])], [(lo, 0)]]), depth=.9, dens=1.1)
