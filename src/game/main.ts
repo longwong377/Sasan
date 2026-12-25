@@ -93,7 +93,7 @@ function begin(plan: Plan) {
   });
   queue = run.catch(() => { if (mine === asked) busy = false; }); return run;
 }
-let seenNumbers = -1; const redraw = () => { if (match?.dummy) drawDrills($('drills'), match.dummy, match.pace, match.tiring); };
+let tried = ''; let seenNumbers = -1; const redraw = () => { if (match?.dummy) drawDrills($('drills'), match.dummy, match.pace, match.tiring, lesson ? [] : house.book ?? [], match.done, match.me.weapon?.def); };
 const DEMOS: Plan[] = [
   { mode: 'demo', place: 'yard', men: [{ name: 'the Persian', kit: 'savar', weapon: 'sasanian-sword', bot: 'swordsman' }, { name: 'the Roman', kit: 'boukellarios', weapon: 'spathion', shield: 'scutum', bot: 'swordsman' }], gap: 3 },
   { mode: 'demo', place: 'temple', men: [{ name: 'the Persian', kit: 'savar', weapon: 'mace', bot: 'swordsman' }, { name: 'the Hephthalite', kit: 'hephthalite', weapon: 'sasanian-sword', bot: 'swordsman' }], gap: 3 },
@@ -106,7 +106,7 @@ function duel(): Plan {
   const id = chosen('foe'), f = PEOPLE[id], ride = !!f.mount, me = US(), name = TITLE[id].replace(/^The /, 'the ').replace(/,.*/, '');
   return { mode: 'fight', place: PLACES[id] ?? 'yard', gap: 4.4, opening: `${cap(name)}. ${ride ? 'Watch the point of his lance' : 'Watch his weapon hand'}`, men: [{ ...me, ...(ride ? { weapon: 'lance', shield: undefined, spare: [me.weapon === 'bow' ? 'sasanian-sword' : me.weapon], mount: { coat: 0, bard: true }, x: 0, z: 26, yaw: 0 } : {}) }, { name, dress: dressed(id), kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, might: f.might, gifts: f.gifts, style: f.style, pots: f.pots, bot: f.bot, mount: f.mount, ...(ride ? { x: 2, z: -26, yaw: Math.PI } : {}) }] };
 }
-const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [US(), { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
+const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'Nobody can be hurt here', men: [{ ...US(), gifts: { way: Object.fromEntries((house.book ?? []).map((l) => [l, 1])) } }, { name: 'the dummy', kit: 'boukellarios', weapon: 'spathion' }] });
 const lessonPlan = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.4, men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword' }, { name: 'the dummy', kit: 'levy', weapon: 'spathion' }] });
 const war = (): Plan => { const { s } = single(chosen('war'), fierce, seed, chosen('weapon'), chosen('off')); return planFor(s, $<HTMLInputElement>('mounted').checked && OPEN.has(G.sceneOf(s).place)); };
 function play(plan: Plan): Promise<void> {
@@ -334,6 +334,7 @@ function frame(now: number) {
   if (m.plan.still) eye.mirror(m.world, time, dt); else if (m.settled && !photo.on) { if (m.demo) { void demo(); return; } if (playing) { leave(); return; } }
   if (photo.on) photo.frame(dt); else if (m.plan.still) { /* a portrait */ } else if (m.demo) eye.menu(m.world, time, dt); else if (m.over) { if (eye.watching) eye.play(m.world, input, time, dt); else eye.after(m.world, m.scene[0], time, dt, m.scene[1]); if (eye.inside) view.hideHead(0, false); } else if (!paused) { eye.play(m.world, input, time, dt); if (m.hold) { eye.descend(dt); const i = m.me.intent; if (!eye.arriving || Math.abs(i.moveX) + Math.abs(i.moveZ) > 0.3 || i.attack || i.guard || i.dodge || m.over) landed(); } hud.update(m.world, input, view.camera, false, dt); }
   if (m.over && !m.demo && !photo.on) hud.update(m.world, input, view.camera, true, dt);
+  if (m.dummy && !lesson) { let k = m.me.weapon?.def.id ?? ''; for (const [id, n] of m.done) k += id + n; if (k !== tried) { tried = k; redraw(); } }
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
   view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood

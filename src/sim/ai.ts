@@ -8,6 +8,7 @@ import { HZ } from './world';
 import { STUFF } from './armor';
 import { layersAt } from './strike';
 import type { PartName } from './rig';
+import { lessonOf, schoolOf, suits } from './schools';
 import { Vector3 } from 'three';
 
 export interface Skill {
@@ -94,7 +95,7 @@ export class Swordsman implements Mind {
   private past: Seen[] = [];
   private head = 0;
   private readonly delay: number;
-  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number; /** Thrown as fast as he can, without setting himself. */ snap?: boolean } | null = null;
+  private cool = 1; private plan: { dx: number; dy: number; thrust: boolean; hold: number; feint: boolean; commit: boolean; y: number; /** Thrown as fast as he can, without setting himself. */ snap?: boolean; /** Ways to begin it that a school teaches: from a crouch, out of a step aside, going back, at a run. */ low?: boolean; slip?: boolean; back?: boolean; run?: boolean } | null = null;
   private planT = 0;
   private after = 0; private friends = 0; private fond = 0; private boards = 0; private threat = -1; private answer: { gx: number; gy: number; dodge: boolean; none: boolean; until: number } | null = null;
   private circle = 1; private circleT = 0; private want = 1.9; private t = 0; private kickCd = 0; private felt = false; private goes = false;
@@ -120,7 +121,7 @@ export class Swordsman implements Mind {
   private noise(a: number) { return (this.rng() + this.rng() - 1) * a; }
 
   think(me: Fighter, foe: Fighter, loose: Weapon[], all: Fighter[] = []): Intent {
-    const dt = 1 / HZ, s = this.skill;
+    const dt = 1 / HZ, s = this.skill; this.self = me; this.other = foe;
     if (!this.ready) this.settle(me); this.t += dt; this.cool -= dt; this.kickCd -= dt; this.artT -= dt;
     this.past[this.head % this.delay] = {
       phase: foe.phase, t: foe.phaseT, dx: foe.dir.x, dy: foe.dir.y, thrust: foe.thrust, guard: foe.guarding, gx: foe.gx, gy: foe.gy,
@@ -257,6 +258,12 @@ export class Swordsman implements Mind {
       }
     }
 
+    // --- what he was taught to do with his hands and feet, at the only moments when it serves
+    if (me.gifts.way && !this.plan && me.phase === 'ready' && this.kickCd <= 0 && d < 1.3 && !me.lameLegs && !foe.mount) {
+      const his = see.phase === 'windup' && see.t > 0.08, w = this.rng(), keen = 0.02 + 0.05 * s.punish;
+      if ((his && this.knows('hand_heel') && w < keen) || (see.guard && this.knows('hand_boot') && w < keen * 0.35)) { this.kickCd = 2; this.answer = null; i.kick = true; return i; }
+      if ((me.riposteT > 0 && this.knows('hand_door') && w < keen) || (see.phase === 'recover' && this.knows('hand_back') && w < keen) || (see.guard && this.knows('axe_haft') && w < keen * 0.35)) { this.kickCd = 2; this.answer = null; i.shove = true; return i; }
+    }
     // --- riposte and punishment
     if (!this.plan && me.phase === 'ready') {
       const open = (see.phase === 'recover' && see.t < 0.14) || see.phase === 'stunned';
@@ -293,7 +300,10 @@ export class Swordsman implements Mind {
 
     // --- carry out the attack
     if (this.plan) {
-      const p = this.plan; this.planT += dt;
+      const p = this.plan; this.planT += dt; if (p.low) i.crouch = true;
+      if (me.phase === 'ready' && p.slip) { p.slip = false; i.dodge = true; i.moveX = this.circle; i.moveZ = 0; return i; }
+      if (me.phase === 'ready' && p.run) { if (d > reach + 0.15 && this.planT < 1.6) { i.moveZ = 1; i.moveX = 0; i.run = true; i.dirX = p.dx; i.dirY = p.dy; return i; } p.run = false; i.moveZ = 1; i.run = true; }
+      if (p.back && me.phase === 'ready') i.moveZ = -0.7;
       i.dirX = p.dx; i.dirY = p.dy;
       if (me.phase === 'windup') {
         if (p.feint && me.phaseT > me.windupTime * 0.62) {
@@ -377,7 +387,22 @@ export class Swordsman implements Mind {
     if (!poke && mark.y < 0.8 && Math.abs(best[0]) < 0.5) best = this.rng() < 0.5 ? [-1, 0] : [1, 0];
     const thrust = poke;
     this.plan = { y: mark.y, dx: best[0], dy: best[1], thrust, hold: this.rng() < 0.25 ? this.rng() * 0.35 : 0, feint: feint && !thrust, commit: false };
-    this.planT = 0;
+    this.planT = 0; this.school(see);
+  }
+  private self: Fighter | null = null; private other: Fighter | null = null;
+  /** He has had this lesson, and has the right thing in his hand for it. */
+  private knows(id: string) { const me = this.self, l = lessonOf(id); return !!me && !!l && me.way(id) > 0 && suits(l, schoolOf(me.weapon?.def)); }
+  /** A man who was taught something brings the moment about in which it counts. The better he is, the more often. */
+  private school(see: Seen) {
+    const me = this.self, foe = this.other, p = this.plan; if (!me?.gifts.way || !foe || !p || me.mount || !me.weapon) return; if (this.rng() > 0.25 + 0.45 * this.skill.eye) return;
+    const d = gap(me, foe), reach = 0.52 + me.weapon.def.length, shut = see.guard || !!foe.shield, side = this.rng() < 0.5 ? -1 : 1, cut = (dx: number, dy: number, y = p.y) => { p.thrust = false; p.dx = dx; p.dy = dy; p.y = y; }, point = () => { if (me.weapon!.def.canThrust) p.thrust = true; p.feint = false; };
+    if (me.riposteT > 0) { if (this.knows('sword_slide')) point(); else if (this.knows('spear_butt')) cut(side, 0); return; }
+    const lot: (() => void)[] = [], may = (id: string, on: boolean, f: () => void) => { if (on && this.knows(id)) lot.push(f); }, calm = see.phase === 'ready', far = d > reach + 0.6;
+    may('mace_boards', shut && calm, () => { cut(side, -0.3, 1.3); p.hold = 0.45; }); may('mace_roof', shut, () => cut(0, -1, 1.6)); may('axe_beard', shut, () => cut(side * 0.8, 0.5, 1.2)); may('spear_keep', shut, point);
+    may('axe_run', shut && far && !me.lameLegs, () => { cut(side, -0.3); p.run = true; }); may('spear_gate', shut && far && !me.lameLegs, () => { point(); p.run = true; }); may('spear_eyes', shut && calm, () => { cut(side, -0.3); p.feint = true; });
+    may('sword_lie', calm, () => { cut(side, -0.3); p.feint = true; p.hold = 0; }); may('sword_half', !shut && calm, () => { point(); p.hold = 0.45; }); may('sword_slip', d < reach + 0.4 && !me.lameLegs && me.stamina > 0.5, () => { p.slip = true; });
+    may('mace_helm', !shut, () => cut(side * 0.75, -0.65, 1.62)); may('mace_knee', !shut, () => { cut(side, 0.1, 0.5); p.low = true; }); may('axe_rim', true, () => { p.low = true; }); may('axe_wood', !shut, () => cut(side, 0, 0.55)); may('spear_reap', !shut, () => cut(side, 0.1, 0.4)); may('spear_road', d < reach, () => { point(); p.back = true; });
+    if (lot.length) lot[Math.floor(this.rng() * lot.length)]();
   }
 }
 

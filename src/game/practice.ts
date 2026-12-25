@@ -1,6 +1,8 @@
 // The practice panel: which drill is running, and the last swing on each side in numbers.
 import type { Dummy, Drill } from '../sim/dummy';
 import type { SwingReport } from '../sim/measure';
+import { LESSONS, schoolOf, SCHOOLS, suits } from '../sim/schools';
+import type { WeaponDef } from '../sim/weapons';
 import { PART_WORDS } from './words';
 
 const el = (tag: string, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -8,12 +10,21 @@ export const PACES = [1, 0.5, 0.25];
 const MODES: [string, Drill, string][] = [['1', 'stand', 'Stands still, sword down'], ['2', 'guard', 'Holds a guard'], ['3', 'attack', 'Attacks one line'], ['4', 'mixed', 'Attacks from anywhere']];
 export const MODE_KEYS = Object.fromEntries(MODES.map(([k, d]) => ['Digit' + k, d])) as Record<string, Drill>;
 
-export function drawDrills(box: HTMLElement, d: Dummy, pace: number, tiring: boolean) {
+export function drawDrills(box: HTMLElement, d: Dummy, pace: number, tiring: boolean, book: string[] = [], done: ReadonlyMap<string, number> = new Map(), def?: WeaponDef) {
   const line = (k: string, t: string, cls = '') => { const p = el('p', '', cls); p.append(el('b', k), el('span', t)); return p; };
   box.replaceChildren(
     ...MODES.map(([k, id, t]) => line(k, d.drill === id && d.label ? `${t}: ${d.label}. Press again to change` : t, d.drill === id ? 'on' : '')),
-    line('T', `Speed ${Math.round(pace * 100)}%`, 'keys2'), line('B', tiring ? 'You tire as in a real fight' : 'You never tire'), line('\u232b', 'Backspace: start over, clean slate'),
+    line('T', `Speed ${Math.round(pace * 100)}%`, 'keys2'), line('B', tiring ? 'You tire as in a real fight' : 'You never tire'), line('\u232b', 'Backspace: start over, clean slate'), ...taught(book, done, def),
   );
+}
+
+/** What the family has written down, as far as it goes with the weapon in your hand, and how often it has worked since you came out here. */
+function taught(book: string[], done: ReadonlyMap<string, number>, def?: WeaponDef): HTMLElement[] {
+  const s = schoolOf(def), all = LESSONS.filter((l) => book.includes(l.id) && l.school !== 'saddle' && suits(l, s)); if (!book.length) return [el('p', 'Lessons that your family learns in the story can be tried here.', 'plainly')];
+  const box = el('div', '', 'book'); box.append(el('h3', s ? `${SCHOOLS[s].name}, and the hands` : 'The hands'));
+  if (!all.length) box.append(el('p', 'Nothing in the family book goes with this weapon yet.', 'plainly'));
+  for (const l of all) { const n = done.get(l.id) ?? 0, d = el('div', '', n ? 'did' : ''); d.append(el('b', l.name), el('i', n ? (n === 1 ? 'once' : `${n} times`) : ''), el('span', l.how)); box.append(d); }
+  return [box];
 }
 
 /** Where a cut comes from, as the person facing it or making it would say. */
