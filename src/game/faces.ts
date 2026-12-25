@@ -6,8 +6,8 @@ import type { Fighter } from '../sim/fighter';
 export type Folk = 'iran' | 'roman' | 'steppe' | 'arab' | 'hills';
 /** What sets a man apart. Anything left out is drawn from the seed. */
 export interface Person { seed: number; folk?: Folk; /** 0 = twenty, 1 = seventy. */ age?: number; build?: number; skin?: number; hair?: number; eyes?: number; /** 0 shaved, 0.4 stubble, 1 grown. */ beard?: number; scalp?: number; genes?: Partial<Record<Gene, number>>; mane?: Mane; whiskers?: Beard }
-export type Mane = 'locks' | 'crop' | 'knot'; export type Beard = 'full' | 'trim' | 'tache';
-export interface Looks { mane: Mane; whiskers: Beard; skin: THREE.Color; hair: THREE.Color; eyes: THREE.Color; beard: number; scalp: number; age: number }
+export type Mane = 'locks' | 'crop' | 'knot' | 'bunch' | 'plait'; export type Beard = 'full' | 'trim' | 'tache' | 'long' | 'royal';
+export interface Looks { mane: Mane; whiskers: Beard; skin: THREE.Color; hair: THREE.Color; eyes: THREE.Color; beard: number; scalp: number; age: number; /** Share of white hairs. */ grey: number; /** How much blood shows, 0.6 sallow to 1.5 red. */ ruddy: number; dirt: number; sweat: number; /** Healed cuts: from, to, half width, in the modelling pose. */ scars: number[][]; /** What the face is doing now, so that the skin can fold with it. */ mien?: Mien }
 
 type Brush = [x: number, y: number, z: number, rx: number, ry: number, rz: number, dx: number, dy: number, dz: number];
 /** A soft push at one spot, mirrored on the other side. `mid` ones sit on the middle line. */
@@ -42,8 +42,8 @@ const pick = <T,>(l: T[], r: number) => l[Math.min(l.length - 1, Math.floor(r * 
 export function reveal(p: Person) {
   const r = dice(p.seed), T = TEND[p.folk ?? 'iran'], bell = () => (r() + r() + r() - 1.5) * 1.5, genes = {} as Record<Gene, number>; for (const n of NAMES) genes[n] = Math.max(-2, Math.min(2, (T.genes[n] ?? 0) + bell())); Object.assign(genes, p.genes);
   const lean = LEAN.map(() => bell() * 0.8), age = p.age ?? Math.min(0.95, 0.12 + 0.62 * r() ** 1.4), build = p.build ?? Math.max(-0.8, Math.min(1.1, bell() * 0.7)); genes.cheekFull += build * 0.7 - age * 0.5; genes.neck += build * 0.8; genes.earLong += age;
-  const hair = new THREE.Color(p.hair ?? pick(T.hair, r())), grey = Math.max(0, (age - 0.52 + 0.16 * bell()) / 0.36); hair.lerp(new THREE.Color(0x8a867e), p.hair === undefined ? Math.min(0.92, grey) : 0);
-  const folk = p.folk ?? 'iran', looks: Looks = { mane: p.mane ?? pick(MANES[folk], r()), whiskers: p.whiskers ?? pick(WHISKERS[folk], r()), skin: new THREE.Color(p.skin ?? pick(T.skin, r())), hair, eyes: new THREE.Color(p.eyes ?? pick(T.eyes, r())), beard: p.beard ?? 1, scalp: p.scalp ?? 1, age };
+  const hair = new THREE.Color(p.hair ?? pick(T.hair, r())), grey = Math.max(0, (age - 0.52 + 0.16 * bell()) / 0.36); 
+  const folk = p.folk ?? 'iran', looks: Looks = { mane: p.mane ?? pick(MANES[folk], r()), whiskers: p.whiskers ?? pick(WHISKERS[folk], r()), skin: new THREE.Color(p.skin ?? pick(T.skin, r())), hair, eyes: new THREE.Color(p.eyes ?? pick(T.eyes, r())), beard: p.beard ?? 1, scalp: p.scalp ?? 1, age, grey: Math.min(1, grey) * (p.hair === undefined ? 1 : 0.35), ruddy: 1, dirt: 0.5, sweat: 0.5, scars: [] };
   return { genes, lean, build, looks };
 }
 export type Nature = ReturnType<typeof reveal>;
@@ -73,11 +73,11 @@ export function mould(pos: Float32Array, nrm: Float32Array, n: Nature, limbs: { 
 
 /** What a face can do. All 0 = at rest, mouth closed, eyes open. */
 export interface Mien { jaw: number; wide: number; up: number; sneer: number; brow: number; pain: number; frown: number; shut: number; squint: number; cheek: number; gx: number; gy: number }
-const REST: Mien = { jaw: 0, wide: 0, up: 0, sneer: 0, brow: 0, pain: 0, frown: 0, shut: 0.17, squint: 0, cheek: 0, gx: 0, gy: 0 };
+const REST: Mien = { jaw: 0, wide: 0, up: 0, sneer: 0, brow: 0, pain: 0, frown: 0, shut: 0.10, squint: 0, cheek: 0, gx: 0, gy: 0 };
 const KEYS = Object.keys(REST) as (keyof Mien)[];
 export const MOODS: Record<string, Partial<Mien>> = {
-  calm: {}, stern: { frown: 0.95, squint: 0.75, brow: -0.5, up: -0.35, cheek: 0.2, shut: 0.22 }, strain: { frown: 1.2, squint: 1, brow: -0.7, sneer: 0.9, wide: 0.9, jaw: 0.24, cheek: 0.5, up: -0.1 }, shout: { jaw: 1.15, wide: 0.35, frown: 1.1, brow: -0.4, sneer: 0.9, squint: 0.55, cheek: 0.5 },
-  pain: { jaw: 0.6, wide: 0.9, frown: 0.8, pain: 1, shut: 0.75, squint: 1, sneer: 0.6, cheek: 0.9, up: -0.5 }, fear: { brow: 1, pain: 0.8, shut: -0.12, jaw: 0.3, up: -0.4 }, spent: { jaw: 0.42, pain: 0.5, shut: 0.3, brow: 0.2, up: -0.2 }, out: { jaw: 0.22, shut: 1 }, dead: { jaw: 0.34, shut: 0.42, gy: 0.22, gx: 0.12, up: -0.25 }, glad: { up: 0.9, wide: 0.6, cheek: 0.7, squint: 0.4 },
+  calm: {}, stern: { frown: 0.85, squint: 0.45, brow: -0.35, up: -0.30, cheek: 0.2, shut: 0.12 }, strain: { frown: 1.2, squint: 1, brow: -0.7, sneer: 0.9, wide: 0.9, jaw: 0.24, cheek: 0.5, up: -0.1 }, shout: { jaw: 1.15, wide: 0.35, frown: 1.1, brow: -0.4, sneer: 0.9, squint: 0.55, cheek: 0.5 },
+  pain: { jaw: 0.6, wide: 0.9, frown: 0.8, pain: 1, shut: 0.75, squint: 1, sneer: 0.6, cheek: 0.9, up: -0.5 }, fear: { brow: 1, pain: 0.8, shut: -0.22, jaw: 0.3, up: -0.4 }, spent: { jaw: 0.42, pain: 0.5, shut: 0.3, brow: 0.2, up: -0.2 }, out: { jaw: 0.22, shut: 1 }, dead: { jaw: 0.34, shut: 0.42, gy: 0.22, gx: 0.12, up: -0.25 }, glad: { up: 0.9, wide: 0.6, cheek: 0.7, squint: 0.4 },
 };
 /** Keeps a face alive: breath, blinks, glances, and whatever has just happened to its owner. */
 export class Face {
@@ -104,6 +104,6 @@ export function pose(m: Mien, head: { p: THREE.Vector3; q: THREE.Quaternion }, a
   for (const s of [1, -1]) {
     const S = s > 0 ? 'R' : 'L'; set('corn' + S, s * (0.0052 * m.wide - 0.0035 * j * (1 - m.wide)), 0.0054 * m.up - drop, 0.0040 * m.wide); set('cheek' + S, s * 0.0010 * m.cheek, 0.0042 * m.cheek, -0.0018 * m.cheek);
     set('brow' + S, -s * 0.0026 * m.frown, 0.0060 * m.brow - 0.0046 * m.frown * (1 - m.pain), -0.0014 * m.frown, 0, 0, -s * 0.27 * (m.pain - 0.6 * m.frown * (1 - m.pain)));
-    set('lid' + S, 0, 0, 0.0002, -0.70 * Math.max(-0.3, m.shut) - 0.20 * m.squint * (1 - m.shut) + 0.35 * m.gy); set('low' + S, 0, 0, 0.0002, 0.07 * m.shut + 0.20 * m.squint); set('eye' + S, 0, 0, 0, m.gy, m.gx - s * 0.02);
+    set('lid' + S, 0, 0, 0.0002, -0.80 * Math.max(-0.3, m.shut) - 0.20 * m.squint * (1 - m.shut) + 0.35 * m.gy); set('low' + S, 0, 0, 0.0002, 0.12 * m.shut + 0.20 * m.squint); set('eye' + S, 0, 0, 0, m.gy, m.gx - s * 0.02);
   }
 }

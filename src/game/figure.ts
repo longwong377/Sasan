@@ -55,6 +55,8 @@ function geo(id: string, over: string[]) {
     const part = owners[s.joints[i * 4 + b]][0][0], reg: RegionName = regionOf(part), M = into[part]; p.fromArray(s.pos, i * 3).applyMatrix4(M); d.fromArray(s.nrm, i * 3).transformDirection(M);
     for (let r = 0; r < 7; r++) { for (const o of over) { const k = tuck(id, o); if (k > hid[i] && ANATOMY.covered(o, reg, p.x, p.y, p.z) >= 0) hid[i] = k; } p.addScaledVector(d, 0.009); }
   }
+  // A face is never pressed in by what hangs beside it or in front of the nose.
+  if (id === 'man' && !over.includes('mask')) for (let i = 0; i < n; i++) { const y = s.pos[i * 3 + 1], z = s.pos[i * 3 + 2]; if (y > 1.535 && z < 0) hid[i] *= Math.max(smooth(1.684, 1.700, y), smooth(-0.030, 0, z)); }
   // Ease the change so the edge of a sleeve leaves no step. Points doubled at texture seams move together.
   const at = new Map<string, number>(), same = new Int32Array(n); for (let i = 0; i < n; i++) { const k = `${Math.round(s.pos[i * 3] * 1e4)},${Math.round(s.pos[i * 3 + 1] * 1e4)},${Math.round(s.pos[i * 3 + 2] * 1e4)}`; const f = at.get(k); if (f === undefined) { at.set(k, i); same[i] = i; } else same[i] = f; }
   let h = hid; for (let r = 0; r < 3; r++) { const sum = new Float32Array(n), cnt = new Float32Array(n); for (let t = 0; t < s.idx.length; t += 3) for (let a = 0; a < 3; a++) { const i = same[s.idx[t + a]], j = same[s.idx[t + ((a + 1) % 3)]]; sum[i] += h[j]; cnt[i]++; sum[j] += h[i]; cnt[j]++; } const o = new Float32Array(n); for (let i = 0; i < n; i++) { const k = same[i]; o[i] = cnt[k] ? Math.min(h[k], (h[k] + sum[k]) / (1 + cnt[k])) : h[k]; } h = o; }
@@ -229,7 +231,7 @@ export class Figure {
   constructor(public f: Fighter, readonly kit: Kit) {
     const seen = kit.pieces.filter((p) => !p.under), ids = (this.worn = seen.map((p) => p.id)), main = this.piece(0), who = kit.person, has = (id: string) => ids.includes(id);
     const n = (this.nature = reveal({ folk: kit.folk, skin: kit.skin, beard: has('beard') ? 1 : kit.shaved ? 0.12 : 0.42, scalp: has('hair') ? 1 : 0.5, ...who, seed: who?.seed ?? faces++ * 7919 })), fit = (id: string, over: string[]) => { const g = suited(id, over, n); this.shaped.push(g); return g; };
-    this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
+    n.looks.mien = this.face.now; this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
     const strands = hairMaterial(this.stain, n.looks), file = (id: string) => (id === 'hair' ? n.looks.mane : id === 'beard' ? n.looks.whiskers : cutOf(kit, id));
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
     this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));
