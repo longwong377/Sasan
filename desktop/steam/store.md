@@ -14,7 +14,7 @@
 
 **Two worlds.** The waking world follows what is known of Sasanian arms, halls and dress, and a file in the game says plainly what is known and what is guessed. Dreams, maps and meetings are painted in the manner of the illustrated Books of Kings.
 
-**Fifteen deeds.** Things done once, in any fight that counts, leave something for every house you begin afterwards.
+**Fifteen deeds.** Win without a wound, win five battles, reach an ending. Each deed you do leaves something for every house you begin afterwards.
 
 **Mature content:** realistic wounds, dismemberment, executions, blood. Blood and dismemberment can be turned off.
 
@@ -22,7 +22,7 @@
 
 **How AI was used** (Steam asks for this text and shows it on the page)
 
-> The code, models, textures, pictures, words, music and sounds of this game were written or generated ahead of release by an AI system working under one person's direction, using scripts made for this game. No AI runs while you play: some sounds and surfaces are worked out on your machine by ordinary code when the game starts. And no outside art, recordings or animations were used.
+> The code, models, textures, pictures, words, music and sounds of this game were written or generated ahead of release by an AI system working under one person's direction, using scripts made for this game. No AI runs while you play. Some sounds and surfaces are worked out on your machine by ordinary code when the game starts. No outside art, recordings or animations were used.
 
 **System requirements** (to be confirmed on real machines before the page goes up; so far the game has only been measured on a machine without a graphics card)
 
