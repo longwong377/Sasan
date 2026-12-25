@@ -18,6 +18,9 @@ describe('the market says what would change', () => {
       expect(Number(cut.next), p).toBeGreaterThan(Number(cut.now)); expect(Number(stab.next), p).toBeGreaterThan(Number(stab.now)); expect(cut.up).toBe(1); expect(kg.up).toBe(-1); expect(parseFloat(kg.next)).toBeGreaterThan(parseFloat(kg.now));
     }
   });
+  it('the weight counts the helmet he chose, not the first one', () => {
+    const s = newSaga(3, 'burzen'), worn = () => parseFloat(changes(s, good('armour', 'cuirass'))[2].now), ridged = worn(); s.livery.helm = 'helm_guard'; expect(worn() - ridged).toBeCloseTo(0.3, 5);
+  });
   it('weapons and shields are set against the one in hand', () => {
     const s = newSaga(3, 'burzen'); s.hero.weapon = 'sasanian-sword'; s.hero.shield = null;
     for (const w of Object.keys(WEAPON_NAMES)) { const L = changes(s, good(w === 'shield' || w === 'scutum' ? 'shield' : 'weapon', w)); expect(L.length, w).toBeGreaterThan(0); for (const c of L) expect(`${c.now}${c.next}`).not.toMatch(/NaN|undefined/); }

@@ -6,7 +6,7 @@ import { layersAt } from '../sim/strike';
 import { WEAPONS, weaponStats } from '../sim/weapons';
 import { Vector3 } from 'three';
 import { heroKit } from './kits';
-import type { Good, Saga } from './saga';
+import type { Good, Livery, Saga } from './saga';
 import { dressings } from './saga';
 
 /** One line of the table. `up` says whether the change helps him: 1 better, -1 worse, 0 a matter of taste. */
@@ -20,15 +20,15 @@ const AT: Record<string, [string, PartName, Vector3, Vector3]> = {
 /** The bodies the figures are measured on may still be on their way when a saved story opens at a market. Nothing when they are here. */
 export const waiting = () => (ANATOMY ? null : loadAnatomy());
 /** How well the clothes he stands in stop a cut and a point at one place, by the same layers a real blow meets. 0 is bare skin; mail over a padded coat is about 43. */
-export function guards(harness: string[], piece: string): { cut: number; stab: number; weight: number } {
-  const a = new Armour(heroKit(harness).pieces.map((p) => p.id)), [, part, at, d] = AT[piece], L = ANATOMY ? layersAt(part, a, at, d.clone().normalize()) : [];
+export function guards(harness: string[], piece: string, livery: Livery): { cut: number; stab: number; weight: number } {
+  const a = new Armour(heroKit(harness, livery).pieces.map((p) => p.id)), [, part, at, d] = AT[piece], L = ANATOMY ? layersAt(part, a, at, d.clone().normalize()) : [];
   return { cut: Math.round(L.reduce((n, p) => n + STUFF[p.stuff].cut, 0) / 60), stab: Math.round(L.reduce((n, p) => n + STUFF[p.stuff].stab, 0) / 1.6), weight: a.weight };
 }
 const kg = (n: number) => `${n.toFixed(1)} kg`, cm = (m: number) => `${Math.round(m * 100)} cm`, sense = (d: number): Change['up'] => (d > 0 ? 1 : d < 0 ? -1 : 0);
 export function changes(s: Saga, q: Good): Change[] {
   const h = s.hero, out: Change[] = [];
   if (q.kind === 'armour' && q.what && AT[q.what]) {
-    const a = guards(h.harness, q.what), b = guards([...h.harness, q.what], q.what), where = AT[q.what][0];
+    const a = guards(h.harness, q.what, s.livery), b = guards([...h.harness, q.what], q.what, s.livery), where = AT[q.what][0];
     if (ANATOMY) out.push({ what: `${where}, against a cut`, now: String(a.cut), next: String(b.cut), up: sense(b.cut - a.cut) }, { what: `${where}, against a point`, now: String(a.stab), next: String(b.stab), up: sense(b.stab - a.stab) }); out.push({ what: 'Weight you wear', now: kg(a.weight), next: kg(b.weight), up: sense(a.weight - b.weight) });
   } else if (q.kind === 'weapon' && q.what && WEAPONS[q.what] && WEAPONS[h.weapon]) {
     const a = WEAPONS[h.weapon], b = WEAPONS[q.what], A = weaponStats(a), B = weaponStats(b), yes = (k: boolean) => (k ? 'yes' : 'no');

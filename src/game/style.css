@@ -138,7 +138,7 @@ dl{margin:0;display:grid;grid-template-columns:repeat(2,auto minmax(0,1fr));gap:
 .set.range .ctl{grid-template-columns:minmax(0,1fr) 3.75rem;gap:.75rem}.track{height:2.875rem;display:grid;align-items:center;position:relative;touch-action:none}.track::before{content:'';grid-area:1/1;height:4px;background:currentColor;opacity:.28}.track u{grid-area:1/1;height:4px;background:currentColor;position:relative}.track u::after{content:'';position:absolute;right:-.45rem;top:50%;width:.9rem;height:.9rem;background:currentColor;transform:translateY(-50%) rotate(45deg)}.set.range b{text-align:right;font-variant-numeric:tabular-nums}
 .sets>.quiet{margin-top:.875rem;justify-self:start;width:auto;padding:0 1.25rem;min-height:2.625rem;font-size:1rem}
 .spreadsets .about{padding:1rem 1.25rem 1.125rem;background:#1a1714e6;border-left:3px solid var(--brass);min-height:9rem}.spreadsets .about h3{font:400 1.5rem/1.1 var(--title);color:var(--brass);margin:0 0 .5rem}.spreadsets .about p{margin:0 0 .5rem;line-height:1.45}.spreadsets .about .now{color:var(--ink);font-weight:600}.spreadsets .about .was{color:var(--dim);font-size:.9375rem;margin:0}
-.lamps{display:flex;gap:.5rem;padding:1rem;background:#000;margin:.25rem 0 .625rem}.lamps i{flex:1;height:4.5rem;clip-path:path('M30 0C44 12 54 26 56 44L56 72L42 72L40 50L20 50L18 72L4 72L4 44C6 26 16 12 30 0Z');max-width:60px;margin:auto}.arcs{display:flex;gap:.5rem;margin:.25rem 0 .625rem}.arcs svg{width:6rem;height:7.5rem}.arcs path{stroke-linejoin:round}.arcs .rim{fill:none;stroke:#fffbea;stroke-width:6;filter:drop-shadow(0 0 2px #000)}.arcs .heart{fill:var(--warn,var(--madder))}.bold .arcs .rim{stroke-width:11}
+.lamps{display:flex;gap:.5rem;padding:1rem;background:#000;margin:.25rem 0 .625rem}.lamps i{flex:1;height:4.5rem;clip-path:path('M30 0C44 12 54 26 56 44L56 72L42 72L40 50L20 50L18 72L4 72L4 44C6 26 16 12 30 0Z');max-width:60px;margin:auto}.arcs{display:flex;gap:.5rem;margin:.25rem 0 .625rem}.arcs svg{width:6rem;height:7.5rem}.arcs path{stroke-linejoin:round}.arcs .rim{fill:none;stroke:#fffbea;stroke-width:6;filter:drop-shadow(0 0 2px #000)}.arcs .heart{fill:var(--warn,var(--madder))}.bold .arcs .rim{stroke-width:9}
 @media(max-width:1000px){.spreadsets{grid-template-columns:minmax(0,1fr)}.spreadsets .about{order:-1;min-height:0}}
 #caps{position:absolute;left:50%;bottom:9.5rem;translate:-50%;list-style:none;margin:0;padding:0;display:grid;gap:.25rem;justify-items:center}#caps li{background:#000b;color:#fff;padding:.2rem .7rem;font-size:1.0625rem}
 #orders.wheel{display:grid;grid-template:'. c .' 'f . a' '. h .'/auto 5rem auto;bottom:12%;gap:.3rem;justify-items:center;align-items:center;font-size:1.2rem}#orders.wheel [data-o=charge]{grid-area:c}#orders.wheel [data-o=hold]{grid-area:h}#orders.wheel [data-o=follow]{grid-area:f}#orders.wheel [data-o=advance]{grid-area:a}
@@ -173,7 +173,7 @@ body.arriving::before,body.arriving::after{height:11vh}#hud{transition:opacity .
 #orders .on{background:radial-gradient(circle,#e0b15e 0 34%,#0000 42%) 50% 100%/.55rem .36rem repeat-x;color:#ffe9bd;font-weight:400}#orders .on b{color:var(--brass)}
 #quiver{font-size:1.2rem;left:9rem;right:auto;text-align:left;bottom:1.5rem;transition:opacity .6s}#mine{transition:opacity .8s}#mine.calm{opacity:.5}
 .tag b{font:400 1.12rem/1 var(--title)}.tag i{height:.22rem;outline:1px solid #e0b15e60;outline-offset:1px}
-.bold #task,.bold #prompt,.bold #orders span,.bold #field{background:#000c;-webkit-mask:none;mask:none}.bold #orders .on{background:var(--brass);color:#241703}.bold #orders .on b{color:#241703}
+.bold #task,.bold #prompt,.bold #orders span,.bold #field{background:#000c;-webkit-mask:none;mask:none}.bold #prompt{padding:.3rem .8rem}.bold #orders .on{background:var(--brass);color:#241703}.bold #orders .on b{color:#241703}
 
 .state .tube{fill:#120c08b0;stroke:#e0b15e90;stroke-width:.6}.state svg{height:7.4rem}#his svg{height:5.8rem}.bold .state .whole{fill-opacity:.9}.bold .state path{stroke-width:1.2}
 
@@ -183,7 +183,9 @@ body.arriving::before,body.arriving::after{height:11vh}#hud{transition:opacity .
 #book.atlas .page{max-width:178vh;margin:0 auto}
 /* The help in the first fight starts high enough to end above the lines at the lower left, however large the words are. */
 #lesson.coach{left:calc(var(--edge) + max(1.25rem,min(7vw,50vw - var(--edge) - 30rem)));top:max(5.1rem,min(22%,100vh - 32.5rem))}
-#lesson:not(.coach){width:max(18rem,min(35rem,100vw - 2*var(--edge) - 40rem))}#lesson:not(.coach,[hidden])~#prompt{bottom:15rem}#caps{bottom:10.6rem}
+:root{--lesson:max(18rem,min(35rem,100vw - 2*var(--edge) - 40rem))}#lesson:not(.coach){width:var(--lesson);bottom:max(7%,3.6rem)}#caps{bottom:10.6rem}
+/* The box of the lessons grows with its words, so nothing is set above it: the prompt goes below, the sounds in words to the right, and the lines at the left end before it begins. */
+#lesson:not(.coach,[hidden])~#prompt{bottom:.6rem}#hud:has(#lesson:not(.coach,[hidden])) #caps{left:auto;right:calc(1.6rem + var(--edge));translate:none;justify-items:end}#hud:has(#lesson:not(.coach,[hidden])) #log{width:min(23rem,50vw - var(--edge) - var(--lesson)/2 - 2.2rem)}
 #mine.well{opacity:0}#orders.still:not(.wheel) span:not(.on){display:none}
 /* The buttons of a gamepad, drawn. */
 .btn{height:1.5em;width:auto;vertical-align:-.38em;font-family:var(--body)}#prompt b.sign{display:inline-block;padding:.12rem .45rem}#padbinds .key b{display:flex;align-items:center;gap:.5rem;flex-direction:row-reverse;white-space:nowrap}#padbinds .sign{display:contents}#padkeys dt{white-space:nowrap}#padkeys{grid-template-columns:auto minmax(0,1fr)}

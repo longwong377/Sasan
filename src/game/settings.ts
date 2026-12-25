@@ -47,7 +47,7 @@ export const SETTINGS: Setting[] = [
   { id: 'tune', group: 'Sound', name: 'Music', kind: 'range', min: 0, max: 1, step: 0.05, first: '0.6', note: 'It grows with the danger.' },
   { id: 'caps', group: 'Reading', name: 'Sounds in words', kind: 'check', first: '0', note: 'Writes down what can be heard and not seen: a man behind you, an arrow, a horn, and from which side.' },
   { id: 'size', group: 'Reading', name: 'Size of words', kind: 'pick', items: [['1', 'Normal'], ['1.15', 'Large'], ['1.32', 'Largest']], first: '1', note: 'Everywhere: menus, the book, and the fight.' },
-  { id: 'mark', group: 'Reading', name: 'Colour of danger', kind: 'pick', items: [['#ff4326', 'Red'], ['#ffd23c', 'Yellow'], ['#4fb4ff', 'Blue'], ['#ff5cf0', 'Violet']], first: '#ff4326', note: 'For the marks that warn of a blow. They always have a pale rim, and teeth that point the way the blow will come.' },
+  { id: 'mark', group: 'Reading', name: 'Colour of danger', kind: 'pick', items: [['#ff4326', 'Red'], ['#ffd23c', 'Yellow'], ['#4fb4ff', 'Blue'], ['#ff5cf0', 'Violet']], first: '#ff4326', note: 'For the marks that warn of a blow. They always have a pale rim, and their points show the way the blow will travel.' },
   { id: 'bold', group: 'Reading', name: 'Bold marks and dark backing', kind: 'check', first: '0', note: 'Thicker guard and danger marks, in colours that differ in brightness.' },
 ];
 /** What belongs to this machine and its screen, not to the player: a story carried to a laptop must not bring the big computer's picture with it. */
@@ -64,7 +64,7 @@ export function buildSettings(box: HTMLElement, store: Store, apply: Record<stri
   const text = (s: Setting, v: string) => (s.kind === 'check' ? (v === '1' ? 'On' : 'Off') : s.kind === 'pick' ? s.items.find((i) => i[0] === v)?.[1] ?? '' : s.id === 'fov' ? (+v > 0 ? `+${v}` : v) : `${Math.round(+v * 100)}%`);
   const tell = (s: Setting) => { const v = now(s), pick = s.kind === 'pick' ? s.items.find((i) => i[0] === v) : null; about.replaceChildren(...[el('h3', '', s.name), pick?.[2] ? el('p', 'now', pick[2]) : null, s.note ? el('p', '', s.note) : null, own.extra(s.id, v) ? el('p', '', own.extra(s.id, v)) : null, s.id === 'bright' ? lamps(+v) : null, s.id === 'mark' || s.id === 'bold' ? arcs() : null, v !== s.first ? el('p', 'was', `At first: ${text(s, s.first)}.`) : null].filter((e): e is HTMLElement => !!e)); };
   /** The mark itself, as it is drawn in a fight, on dark and on pale. */
-  const arcs = (): HTMLElement => { const d = el('div', 'arcs'), p = toothed(-0.8, -0.6, 70, 0.6); d.setAttribute('aria-hidden', 'true'); d.innerHTML = ['#2b241d', '#c8b48c'].map((c) => `<svg viewBox="-80 -14 62 78" style="background:${c}"><path class="rim" d="${p}"/><path class="heart" d="${p}"/></svg>`).join(''); return d; };
+  const arcs = (): HTMLElement => { const d = el('div', 'arcs'), p = toothed(-0.8, -0.6, 70, 0.6); d.setAttribute('aria-hidden', 'true'); d.innerHTML = ['#2b241d', '#c8b48c'].map((c) => `<svg viewBox="-77 -4 62 78" style="background:${c}"><path class="rim" d="${p}"/><path class="heart" d="${p}"/></svg>`).join(''); return d; };
   /** Three helmets, from nearly black to nearly white. */
   const lamps = (k: number) => { const d = el('div', 'lamps'); d.style.filter = `brightness(${k})`; for (const c of ['#0b0a09', '#4d463d', '#e9e2d4']) { const i = el('i'); i.style.background = c; d.append(i); } return d; };
   const row = (s: Setting) => {
