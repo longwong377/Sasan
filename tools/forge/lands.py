@@ -413,10 +413,6 @@ def bridge():
     for i, (z, w, k) in enumerate(((-27, 5.6, 1.), (-13.5, 5.2, .72), (0, 5.4, .35), (14, 5.2, .55), (27, 5.6, .95))):   # an older bridge upstream, its arches gone but for the two at the ends
         x = -27 - 1.6 * np.sin(i); n = 12; t = np.linspace(0, 1, n); g3 = np.random.default_rng(i + 5); H = 9.8 * k + .5
         H = oldpier(b, x, z, w, H, .5 if k > .9 else 2.4, i + 2); [chunk(b, (x + g3.uniform(-2, 2), -9.3 + H, z + g3.uniform(-w / 2.4, w / 2.4)), g3.uniform(.25, .55), 700 + i * 20 + j) for j in range(5)]
-        if k > .9:                                                       # half an arch still reaching out over the water
-            q = -np.sign(z); t = np.linspace(0, 1.05, 10); ar = np.stack([t * 0, 5.1 + 3.6 * np.sin(t), q * (w / 2 + 3.9 - 3.9 * np.cos(t))], 1); top = np.stack([t * 0, np.full(10, 9.7) - .5 * t * t, ar[:, 2]], 1)
-            for sx in (-1, 1): P3 = np.array([ar, top]) + A(x + sx * 2.55, -9.5, z); b.sheet('ashlar', P3, np.stack([P3[..., 2], P3[..., 1]], -1), flip=(sx * q) < 0, dens=.35)
-            P3 = np.array([ar + A(-2.55, 0, 0), ar + A(2.55, 0, 0)]) + A(x, -9.5, z); b.sheet('ashlar', P3, flip=q < 0, dens=.3); P3 = np.array([top + A(-2.55, 0, 0), top + A(2.55, 0, 0)]) + A(x, -9.5, z); b.sheet('ashlar', P3, flip=q > 0, dens=.3); e3 = np.array([[ar[-1] + A(-2.55, 0, 0), ar[-1] + A(2.55, 0, 0)], [top[-1] + A(-2.55, 0, 0), top[-1] + A(2.55, 0, 0)]]) + A(x, -9.5, z); b.sheet('ashlar', e3, flip=q < 0, dens=.3)
     b.fires = [(s * 3.1, .92, q * 28.7, .7) for s in (-1, 1) for q in (-1, 1)] + [(s * (W + .24), 1.54, z, .62) for s in (-1, 1) for z in (-6.5, 7.5)]; return b
 
 def garden():

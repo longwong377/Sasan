@@ -239,6 +239,7 @@ export class Figure {
   private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(this.kit && stuffOf(this.kit)), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
   private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
     const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
+    /* a moustache alone would throw a black patch on the chin */ if (id === 'beard' && this.nature.looks.whiskers === 'tache') m.castShadow = false;
     if (STRANDS.includes(id)) m.onBeforeRender = this.thin;
     if (id !== 'cap' && !this.whole.has(id)) this.whole.set(id, g); to.layers.push({ id, mesh: m }); to.group.add(m); return m;
   }

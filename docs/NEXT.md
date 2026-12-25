@@ -14,16 +14,23 @@ Written so that the work can be picked up from this repository alone.
 - Cloaks carry a woven senmurv medallion and a figured hem (`materials.ts`, `badge` in a cloak's look).
 - Every fight can be opened in a real browser with `node tools/smoke.cjs all` (or `horses`, or scene names). **Run it before every release**: fights with horses, and battles with varied clothing, had stopped loading, and no other test saw it.
 
+- Mail is drawn as linked, riveted rings (`tiles.py mail`) and turns to a cold glitter where a pixel holds several (`materials.ts`, `ringed`). Cloth and leather use `Matte` (`skinlight.ts`): it reflects little, so nothing looks like clay.
+- Cloaks lie on the shoulders (`figure.ts stream`, the rods) and fall in folds (`materials.ts`, `hang`). A rider's cloak hangs in the lee of his back.
+- Horses have manes, tails and forelocks of real strands (`tools/forge/mane.py`), a coat with depth, road dust, and keep their distance (`battle.ts rump`).
+- Ruined walls break brick by brick (`lands.py crown`); old bridge piers (`oldpier`); boot tracks and drifts in snow (`ground.py snow`); water foams round piers.
+- Eyes grow used to light and dark (`finish.ts`), fights open with a fade. Photo mode: P in a fight, or "Take a picture" in the pause menu (`photo.ts`).
+- Battle lines sag and straggle instead of standing in a grid (`battle.ts place`).
+
 ## Next, in order
-1. Judges, round 7: scenes captain:5, shushtar:8, burning:5, dara:6:swordsman:storm, steppe:5:swordsman:mist, gate:5:swordsman:clear, whitehun:5, horsemen:7:swordsman:clear, lowerfield:11, night:4, end_stand:5. Then fix what they name.
-2. Measure the battles again: soldiers' armour now varies.
-3. Portraits and market pictures still show the old armour and faces.
-4. Desktop packages and store pictures are older than the game.
+1. Judges, round 8, with pictures of real blows among them (`look.cjs`, `SIDE=`, `LATE=9`, third field `hit`). Then fix what they name.
+2. Measure the battles again (`tools/story.ts`).
+3. Desktop packages and store pictures are older than the game.
+4. Measure speed, loading time and memory on a real laptop. Nobody has.
 
 ## Known faults
-- Dara: block-like men by the far camp. Yard: faint litter, one odd broken jar.
-- Moustaches read as one dark mass; hair tufts look like dabs up close; necks and feet were not resculpted.
-- Riders' cloaks at speed and cloth on the dead are not simulated.
+- Dara: the wall could be any medieval wall. The men of a line share too few faces.
+- Cloth on the dead is not simulated.
+- `tools/mini.cjs` needs the sky and weather switched off, or the painter cannot cut the figures out. Look at a sheet of the results before keeping them.
 
 ## Tools
 `tools/bench/` holds the scripts used to look at and measure the game. They were written for one machine: change the scratch folder (`S=`) at the top. `look.cjs` takes pictures of real scenes from the development server, `st.sh` makes a studio sheet of men, `vt.sh` runs each test file by itself, `gear.sh` and `crowdrun.sh` rebuild garments and soldiers, `prod2.cjs` plays the finished build, `cmp.py` lists what changed since the page was last updated.
