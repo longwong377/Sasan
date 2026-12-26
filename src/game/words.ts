@@ -21,6 +21,8 @@ export const hands = { key: (k: string) => k.replace(/^Key/, ''), strike: () => 
 /** who: how to name each fighter, by index. */
 export type Names = (i: number) => string;
 
+/** What people say of a man's forefathers, said of a man who has none. */
+export const lowly = (t: string, act: number) => { const f = (k: string) => (_: string, a: string) => `${a} ${k}`; let v = t.replace(/\b(your|Your|my|My) grandfather\b/g, f('old captain')); if (act < 1) v = v.replace(/\b(your|Your|My) father\b/g, f('captain')); return v; };
 /** What is said of a man, said of a woman. */
 export const hers = (t: string) => t.replace(/\b(his|him|he|himself|His|Him|He|Himself)\b/g, (w) => ({ his: 'her', him: 'her', he: 'she', himself: 'herself', His: 'Her', Him: 'Her', He: 'She', Himself: 'Herself' })[w]!);
 export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line | null {

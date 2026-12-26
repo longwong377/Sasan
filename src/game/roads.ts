@@ -1,5 +1,6 @@
 // The pages of the open country: the great map with the days going by on it, the town, and whoever is standing in the road.
 import { sightsOf } from './visit';
+import { FAMES, reached, rest as halted } from './fates';
 import * as G from './saga';
 import { POWERS, spot, TOWNS, townOf, type Ware, WARES, WORLD, ROADS, type Power } from './realms';
 import { FATES, rankOf, TITLES } from './conquest';
@@ -67,9 +68,14 @@ export function townPage(s: G.Saga, d: Desk): HTMLElement[] {
     el('h3', 'ask', 'In town'), el('div', 'cards two', card('The armourers', 'Weapons, mail, linen, horses.', '', act(() => G.shop(s))), card('Sleep for four days', 'In a bed. Your wounds close, and the world goes on without you.', `${W.REST} silver`, s.silver >= W.REST ? act(() => W.rest(s)) : null),
       sworn === 'far' || sworn === 'done' ? null : card('Swear to the King of Kings', 'His enemies would be yours, and his towns would be open to you, and what you took you would hold in his name. It cannot be taken back.', sworn === 'nobody' ? `You are ${TITLES[rankOf(s)][0]}. They do not swear in nobodies` : sworn === 'angry' ? 'They would sooner hang you' : '', sworn ? null : act(() => W.kneel(s))),
       r.child ? card('A child is coming', `In ${days(r.child - r.day)}, more or less.`, '', null) : card('A week at home', s.flags.includes('wed') ? 'Your wife is in town. There ought to be somebody who comes after you.' : 'There is somebody here whose uncle has asked to meet you. There ought to be somebody who comes after you.', rankOf(s) < 1 ? 'No uncle will hear of a nobody' : `${W.WED} silver`, W.canWed(s) ? act(() => W.wed(s)) : null), storm),
-    rule, trade), el('div', '', d.after, jobs(s), news(s), d.self(s))), go];
+    rule, trade, ways(s, d)), el('div', '', d.after, jobs(s), news(s), d.self(s))), go];
 }
-const open = { trade: false, sight: '' };
+const open = { trade: false, sight: '', ways: false };
+/** What he might be remembered for. He can stop at any that he has reached, or go on. */
+function ways(s: G.Saga, d: Desk): HTMLElement {
+  const got = reached(s), x = el('details', 'trade', el('summary', 'ask', got.length ? `What you will be remembered for: ${got.map((f) => f.name.toLowerCase()).join(', ')}` : 'What you might be remembered for'), el('div', 'cards two', ...FAMES.map((f) => { const [a, b] = f.at(s), done = a >= b, c = el('button', 'card spoil', el('b', '', f.name), el('span', 'about', f.about), el('span', 'price', done ? 'Stop here, and let it be told' : b === 1 ? 'Not yet' : `${a} of ${b}`)); c.disabled = !done; c.addEventListener('click', () => { if (c.dataset.sure) { halted(s, f.id); d.did(s); } else { c.dataset.sure = '1'; c.lastElementChild!.textContent = 'Once more, and the story ends here'; } }); return c; }))) as HTMLDetailsElement;
+  x.open = open.ways || (got.length > 0 && !s.flags.includes('reached')); if (got.length && !s.flags.includes('reached')) s.flags.push('reached'); x.addEventListener('toggle', () => { open.ways = x.open; }); return x;
+}
 
 export function meetPage(s: G.Saga, d: Desk): HTMLElement[] {
   halt(); const r = s.roam!, m = r.meet!, act = (f: () => void) => () => { f(); d.did(s); }, foe = W.hates(s, m.side) || m.kind === 'guard', toll = W.toll(s), odd = (p: number) => (p > 0.75 ? 'Very likely' : p > 0.5 ? 'Likely' : p > 0.28 ? 'It might go either way' : 'Not very likely');

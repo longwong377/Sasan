@@ -50,7 +50,9 @@ export function asleep(s: Saga): string {
 /** Whether the house did what it swore. */
 export const kept = (s: Saga): string => ({ mercy: 'Not one man who begged was ever killed by this house. It was sworn at the gate, and it was true at the end.', last: 'There were never any heirs. There was one life, and it went all the way.', sword: 'It is still the same weapon. The grip has been bound nine times.', bare: 'Helmet and mail, and nothing else. The armourers at the market never understood it.', alone: 'You rode by yourself from the first gate to the last. The horses you met on the way were good company.' } as Record<string, string>)[s.vow ?? ''] ?? (has(s, 'vow:broken') ? 'Something was sworn at the gate, once. It was not kept.' : '');
 /** How it ends, and what it was made of. */
+import { roadEnding } from './fates';
 export function ending(s: Saga): [string, string[]] {
+  if (s.end?.startsWith('road:')) return roadEnding(s);
   const h = s.hero.name, end = s.end ?? 'stand', L = (...t: (string | false | undefined)[]) => t.filter((q): q is string => !!q);
   const hard = s.dread >= 6, away = s.flags.filter((f) => f.startsWith('away:')).length, lost = s.flags.filter((f) => f.startsWith('lost:')).length - away;
   /** What the house was like goes with it, wherever it goes. */

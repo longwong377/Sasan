@@ -26,7 +26,7 @@ import { WEAPONS, weaponStats } from '../sim/weapons';
 import { weekIn, weekLine, weekOf, weekText, type Week } from './week';
 import { KINDS } from '../sim/ranks';
 import { groundOf } from '../sim/grounds';
-import { cap, PART_WORDS, type Line } from './words';
+import { cap, lowly, PART_WORDS, type Line } from './words';
 import { row } from './hud';
 import { hands } from './words';
 
@@ -86,16 +86,21 @@ export class Book {
   /** Laid aside, still on the table, while the menu is up. */
   rest(on: boolean) { halt(); this.open = !on; this.box.inert = on; if (!on) { this.hooks.page(); this.box.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }); } }
   hide() { halt(); this.open = false; this.box.inert = false; this.box.hidden = true; this.told = null; this.fresh = null; }
+  /** A nobody has no family for people to write to. Whatever is said of a father, in the first part, is said of the old captain who gave him the spear; and of a grandfather, for one part longer. */
+  private bare: G.Saga | null = null;
+  private humble(page: HTMLElement) {
+    const s = this.bare; this.bare = null; if (!s || s.house !== 'Nobody' || s.roam || s.act > 1) return; const w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode as Text, v = lowly(t.data, s.act); if (v !== t.data) t.data = v; }
+  }
   private lay(cls: string, ...kids: Kid[]) {
     this.open = true; this.box.hidden = false; this.box.className = cls; const page = el('article', 'page', ...kids);
     // The same page drawn again after a choice keeps its place: where it was scrolled to, and what was picked.
     const can = (e: Element) => [...e.querySelectorAll<HTMLElement>('button,input,select,summary')], old = this.box.querySelector('.page'), same = !!old && old.querySelector('h2')?.textContent === page.querySelector('h2')?.textContent, top = same ? this.box.scrollTop : 0, i = same ? can(old!).indexOf(document.activeElement as HTMLElement) : -1;
-    this.box.replaceChildren(page); this.box.scrollTop = top; this.hooks.page(); if (i >= 0) { const l = can(page), t = [l[i], l[i - 1], l[i + 1]].find((e) => e && !(e as HTMLButtonElement).disabled); t?.focus({ preventScroll: true }); }
+    this.box.replaceChildren(page); this.humble(page); this.box.scrollTop = top; this.hooks.page(); if (i >= 0) { const l = can(page), t = [l[i], l[i - 1], l[i + 1]].find((e) => e && !(e as HTMLButtonElement).disabled); t?.focus({ preventScroll: true }); }
     // Not at once, or the key that ended the bout would also turn the page.
     setTimeout(() => { if (this.open && page.isConnected && !page.contains(document.activeElement)) page.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true }); }, 200);
   }
   show(s: Saga, told: Told | null = this.told) {
-    this.told = told; this.fresh = null; const after = told ? this.after(told) : null, wide = s.stage === 'map' || s.stage === 'roam' ? 'atlas' : s.stage === 'home' ? 'half' : ''; if (s.stage === 'home') this.hooks.mirror(s.livery, s);
+    this.bare = s; this.told = told; this.fresh = null; const after = told ? this.after(told) : null, wide = s.stage === 'map' || s.stage === 'roam' ? 'atlas' : s.stage === 'home' ? 'half' : ''; if (s.stage === 'home') this.hooks.mirror(s.livery, s);
     const body = { close: () => this.close(s), act: () => this.act(s), map: () => this.map(s), ready: () => this.ready(s), tale: () => this.tale(s), told: () => this.toldPage(s), spoils: () => this.spoils(s), dream: () => this.dream(s), market: () => this.market(s), home: () => this.home(s), heir: () => this.heir(s), choice: () => this.choice(s), crowned: () => this.crowned(s), ended: () => this.ended(s), roam: () => roadPage(s, this.desk(s)), town: () => townPage(s, this.desk(s)), meet: () => meetPage(s, this.desk(s)) }[s.stage]();
     const own = s.stage === 'map' || s.stage === 'roam' || s.stage === 'town'; this.lay(wide, own ? null : after, ...body, own && s.stage !== 'town' ? null : this.foot(s));
   }
@@ -271,7 +276,7 @@ export class Book {
   private sung(s: Saga) { const w = weekOf(), best = weekIn(s) === w.n ? this.record().weeks?.[w.n] : 0; return best ? el('div', 'cards one', this.tell(w, best)) : null; }
   private crowned(s: Saga) {
     const [title, text] = ending(s), dead = s.gone.filter((g) => !g.alive);
-    return [this.head(title), el('div', 'story', el('div', 'plate', art('e_' + ({ hills: 'hillmen', sell: 'grave', crown: 'mahout', throne: 'queen', gate: 'letters', wall: 'naphtha' }[s.end ?? ''] ?? s.end ?? 'stand'))), el('div', 'ending', ...text.map((t) => el('p', '', t)), kept(s) ? el('p', '', kept(s)) : null, el('p', '', dead.length ? `It cost the family ${dead.map((g) => `${g.name} ${trait(g.trait).name}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Nobody of your house died for it. That will be remembered longer than the rest.'), ...this.fates(s), G.turned(s) ? null : el('p', 'fallen', `The empire fell. ${G.realm(s)} of its great days were won, and it needed ${G.NEED}, or all three of the last war. Another house may do better.`), el('p', 'tally', `${s.kills} fell to your house in ${s.fights} fights. Renown ${s.fame}. Score ${G.score(s)}.`), this.sung(s), this.reaped(s),
+    return [this.head(title), el('div', 'story', el('div', 'plate', art('e_' + ({ hills: 'hillmen', sell: 'grave', crown: 'mahout', throne: 'queen', gate: 'letters', wall: 'naphtha', 'road:rome': 'bishop', 'road:sands': 'envoy', 'road:crown': 'mahout', 'road:shield': 'stand', 'road:purse': 'scribe', 'road:seen': 'letters', 'road:dread': 'fallen' }[s.end ?? ''] ?? s.end ?? 'stand'))), el('div', 'ending', ...text.map((t) => el('p', '', t)), kept(s) ? el('p', '', kept(s)) : null, el('p', '', dead.length ? `It cost the family ${dead.map((g) => `${g.name} ${trait(g.trait).name}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Nobody of your house died for it. That will be remembered longer than the rest.'), ...this.fates(s), s.roam || G.turned(s) ? null : el('p', 'fallen', `The empire fell. ${G.realm(s)} of its great days were won, and it needed ${G.NEED}, or all three of the last war. Another house may do better.`), el('p', 'tally', `${s.kills} fell to your house in ${s.fights} fights. Renown ${s.fame}. Score ${G.score(s)}.`), this.sung(s), this.reaped(s),
       el('div', 'cards two', this.card('spoil', () => { this.found(); }, el('b', '', 'Found another house'), el('span', 'about', `Against harder men${s.cycle ? ', harder still' : ''}. Another road, another ending.`)), this.card('spoil', () => this.hooks.close(), el('b', '', 'Close the book'), el('span', 'about', 'The house is safe for now.')))))];
   }
   private ended(s: Saga) {
