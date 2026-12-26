@@ -3,7 +3,7 @@
 // layer is opened along the same line by the same blade.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, faceDirection, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool, min,
+  Fn, If, Discard, attribute, float, mix, normalView, normalGeometry, tangentGeometry, tangentLocal, normalLocal, modelViewMatrix, positionGeometry, positionViewDirection, smoothstep, step, texture as tex, texture3D, uniform, varying, vec2, vec3, vec4, TBNViewMatrix, dot, max, pow, abs, mx_noise_float, positionView, screenCoordinate, fract, bool, min,
   uv,
 } from 'three/tsl';
 import { texture } from './assets';
@@ -83,7 +83,8 @@ function gore(stain: Stain, base: any, rough: any, metal: any, opts: { soak: num
 /** Tangent-space normal from a map that keeps x and y in red and green. */
 const bent = (t: any, k: any = 1) => t.xy.mul(2).sub(1).mul(k);
 const lift = (v: any) => vec3(v, max(float(1).sub(dot(v, v)), 0.05).sqrt()), gentle = (v: any) => v.div(max(v.length().div(0.82), 1));
-const facing = (n: any) => (TBNViewMatrix as any).mul(n).normalize().mul(faceDirection);
+/** From the picture of a surface to the eye. (Three turns the frame round itself on the far side of a sheet; doing it here as well lit every lining from behind.) */
+const facing = (n: any) => (TBNViewMatrix as any).mul(n).normalize();
 /** Direction to the eye, carried back into the modelling pose through the surface frame. */
 const eyeInBind = () => {
   const V: any = positionViewDirection, W: any = varying((tangentGeometry as any).w, 'v_bw'), N: any = varying(normalGeometry, 'v_bn'), T: any = varying((tangentGeometry as any).xyz, 'v_bt'), B = N.cross(T).mul(W);

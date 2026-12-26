@@ -7,7 +7,7 @@ Updated as things land. "Hole" means it is not there, or not good enough.
 | Kill, spare or be stopped by nobody in a sacked city | In: men and women, adults only. Faces of the women are poor very close up |
 | Start as nobody | In (house `none`); he has an old captain and no father |
 | Rise to Eran-spahbed | In as seven names and men. Hole: commanding armies |
-| Take and rule foreign cities, Constantinople | In; Constantinople's last storm and sack are fought on its own square. Hole: ruling is thin; ladders and rams |
+| Take and rule foreign cities, Constantinople | In; Constantinople's last storm and sack are fought on its own square. Ladders or a ram, his choice, at every wall but Damascus; and he can stand on the wall of a besieged town and push the ladders off. Hole: ruling is thin |
 | Arabia | Hole: a few battles only |
 | A sandbox | In: 44 towns, 603 or 632. Seven endings (fates.ts) |
 | Monuments and sites as they stood, to walk about in | In: five and the throne hall (visit.ts), from the town page of the free campaign. Hole: Gor, Bishapur, Dara, Edessa and the rest are only words |

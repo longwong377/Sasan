@@ -208,3 +208,14 @@ Looked up on 26 December 2026; anything not named here was written from general 
 | The Augustaion, Constantinople | Brick column covered in metal plates, with Justinian in bronze on horseback on top. Estimates of its height differ by 20 m or more ([Wikipedia](https://en.wikipedia.org/wiki/Column_of_Justinian)). The Milion stood beside the square ([Wikipedia](https://en.wikipedia.org/wiki/Milion)) | The width of the square, the houses, the gate, the fountain, the rider's exact form. That Ctesiphon was on the Milion is a joke |
 
 The dress of the women in the streets (a long belted gown and a cloth over head and shoulders) follows the general look of Late Roman and Sasanian pictures; the exact cut is ours. Nobody in a sacked town in this game is a child.
+
+## Getting over a wall, and keeping others off it (walls.py, conquest.ts, roam.ts)
+
+Looked up on 26 December 2026.
+
+| Thing | What is known | What is guesswork |
+|---|---|---|
+| Ladders | At Edessa in 544 the Persians attacked with ladders at dawn, and then the great gate later the same day; both were beaten off ([siege](https://en.wikipedia.org/wiki/Siege_of_Edessa_(544))) | Three ladders side by side, how long a man takes to climb one, and that one can be pushed over by a single angry man |
+| The ram | We remember from Procopius that rams were brought against Amida in 502, but **did not find the passage when we looked** ([siege](https://en.wikipedia.org/wiki/Siege_of_Amida_(502%E2%80%93503))) | The whole machine: a shed on four wheels, raw hides on the roof, a tree on ropes, six or eight blows to a gate. Sheds like it are described in general by late Roman writers on war |
+| The wall | Procopius says that Dara's wall had a second roofed walk, and three levels in the towers ([Buildings II](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Procopius/Buildings/2*.html)). Mixed stone and brick is known from the inside of its towers ([Columbia](https://mcid.mcah.columbia.edu/node/87284)). Its height is given as about 20 m ([article](https://en.wikipedia.org/wiki/Dara_(Mesopotamia))) | Ours is a town of no name with a wall nine metres high, so that ladders make sense. The brick bands on its outside, the open walk and the gate are guesses |
+| Defending a town of your own | Towns changed hands by siege all through both wars | Every siege of this kind in the game, and everybody in it |

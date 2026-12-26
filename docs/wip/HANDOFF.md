@@ -44,3 +44,5 @@ Round 9 stills: atmosphere 6.5, style 7, characters 5, environments 6, compositi
 - `wonders.py` builds ctesiphon, tombs, grotto, lake, polis; `reliefs.py` presses the carvings from `data/poses.npz` (poses photographed by `tools/poses.cjs`); `visit.ts` is the walk (E looks, Esc leaves).
 - `goodwife` in kits.ts, `townswoman` in ranks.ts, `gown` and `veil` in wardrobe.py. `Piece.cut` swaps the garment and leaves what it covers as it was. Words turn to "her" through `hers()` in words.ts for anybody named "a woman ...".
 - After changing kinds or kits: `npx tsx tools/kinds.ts`, then `crowd.py <kind>`.
+- Sieges: `atWall()`, `ladders()`, `ram()` in conquest.ts, `outside()`, `defend()`, `onWall()` in roam.ts; goals `ram` and `topple` in aims.ts; climbers and the bowmen on towers in battle.ts (`climb`, `perches`); places `gate` and `rampart` in tools/forge/walls.py, on the numbers in grounds.ts; what moves is `works()` in view.ts. Tests: test/walls.test.ts.
+- Light: a sheet seen from behind is turned round by three itself. Never multiply by faceDirection again; wind the mesh the way its normals point instead.

@@ -10,7 +10,7 @@ import { arrowMesh, loadArrow } from './arrows';
 const FILES: Record<string, string> = { 'sasanian-sword': 'sword', spathion: 'spathion', mace: 'mace', oxmace: 'oxmace', axe: 'axe', spear: 'spear', dagger: 'dagger', shield: 'shield', scutum: 'scutum', bow: 'bow', lance: 'lance' };
 const geos = new Map<string, THREE.BufferGeometry>();
 export async function loadArms(ids: Iterable<string>) {
-  if ([...ids].includes('bow')) await loadArrow();
+  /* a bowman may come in later, or stand on a tower */ await loadArrow();
   await Promise.all([...new Set(ids)].filter((id) => !geos.has(id)).map(async (id) => { const p = await pack('w_' + FILES[id]); geos.set(id, geometry(shape(p, p.meta.mesh))); }));
 }
 /** Shields painted for one army or another; the plain one carries the rosette of the house. */

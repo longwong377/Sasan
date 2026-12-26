@@ -208,6 +208,7 @@ export class Sheet {
     } }
     for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const a = y * W + x, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d, a + C, b + C, c + C, b + C, d + C, c + C); }
     const rim = (a: number, b: number) => idx.push(a, b, a + C, b, b + C, a + C); for (let y = 0; y < H - 1; y++) { rim(y * W, y * W + W); rim(y * W + W * 2 - 1, y * W + W - 1); } for (let x = 0; x < W - 1; x++) { rim(x + 1, x); rim((H - 1) * W + x, (H - 1) * W + x + 1); }
+    { /* The cut is laid out in whatever order was easiest; the outside of the cloth has to be its front, or the light falls on the lining. */ const v = (i: number) => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); let k = 0; for (let i = 0; i < idx.length; i += 3) { const o = v(idx[i]), c = v(idx[i + 1]).sub(o).cross(v(idx[i + 2]).sub(o)); k += c.dot(new THREE.Vector3(nrm[idx[i] * 3], nrm[idx[i] * 3 + 1], nrm[idx[i] * 3 + 2])); } if (k < 0) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; }
     const g = new THREE.BufferGeometry(), set = (k: string, a: any, s: number) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); set('position', pos, 3); g.setAttribute('home', g.attributes.position); set('normal', nrm, 3); set('tangent', tan, 4); set('uv', uv, 2); set('tile', tile, 2); set('skinIndex', J, 4); set('skinWeight', K, 4); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1)); return g;
   }
   /** `by` says where the bone that holds it is now; the rods must have been laid already. */

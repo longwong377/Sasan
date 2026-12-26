@@ -6,7 +6,7 @@ import { KITS } from '../src/game/kits';
 import { orderOf, partOf, taskOf } from '../src/game/aimwords';
 import { LADDERS } from '../src/sim/grounds';
 import { atWall, stormScene, WAYS } from '../src/game/conquest';
-import { invade, newSaga, setOut, warOf } from '../src/game/saga';
+import { fell, invade, newSaga, roam as W, sceneOf, setOut, warOf, won } from '../src/game/saga';
 
 const wear = (k: string) => KITS[k].pieces.map((p) => p.id), open: World[] = []; afterEach(() => { for (const w of open.splice(0)) w.dispose(); });
 async function on(place: string, plan: BattlePlan, x: number, z: number) {
@@ -32,5 +32,10 @@ describe('getting in', () => {
   it('bowmen on the wall shoot, and are not counted', async () => { const { b, w, run } = await on('gate', { squads: [{ ...FAR, x: 40, z: 40 }, { team: 0, kind: 'spearman', n: 8, x: 0, z: -14 }], perches: [{ team: 1, kind: 'bowman', n: 6, x0: 10, x1: 20, z: -32, y: 9 }] }, 0, -10); let n = 0; run(12, () => { n += w.drain().filter((e) => e.type === 'loose').length; }); expect(n).toBeGreaterThan(2); expect(b.count(1)).toBe(3); }, 60000);
   it('the choice is his, at every wall but one, and both are written down', () => {
     const s = newSaga(5); s.oath = 'king'; s.act = 1; s.stage = 'act'; setOut(s); s.silver = 900; invade(s, 'Dara'); expect(atWall(s.siege)).toBe(true); expect(stormScene(s).place).toBe('rampart'); expect(warOf(s)!.goal.kind).toBe('take'); s.siege!.way = 'ram'; expect(stormScene(s).place).toBe('gate'); const w = warOf(s)!; expect(w.goal.kind).toBe('ram'); expect(orderOf(w.goal)).toMatch(/six|6/); expect(partOf('topple', 1)).toMatch(/One/); expect(Object.keys(WAYS).length).toBe(2); s.siege!.n = 1; expect(atWall(s.siege)).toBe(false); expect(atWall({ city: 'Damascus', n: 0 })).toBe(false); void taskOf;
+  });
+  it('an army outside can be met on the wall, and it matters how that ends', () => {
+    const besieged = () => { const s = newSaga(9, 'none'); W.setOut(s, 603); const r = s.roam!, own = r.towns[r.at!].own; r.hosts.push({ id: 900, kind: 'army', side: own === 'roman' ? 'persia' : 'roman', captain: 'Leontios', n: 30, at: r.at!, to: null, k: 0, goal: r.at!, sat: 3 }); return s; }, rep = (ok: boolean) => ({ won: ok, yielded: false, spared: false, how: 'x', by: 0, wounds: {}, blood: ok ? 0.9 : 0, maimed: null, felled: 4, dead: [], sore: [] }) as unknown as Parameters<typeof won>[2];
+    const s = besieged(), at = s.roam!.at!, own = s.roam!.towns[at].own; expect(W.outside(s)?.id).toBe(900); W.defend(s); expect(s.stage).toBe('ready'); expect(sceneOf(s).place).toBe('rampart'); const w = warOf(s)!; expect(w.goal.kind).toBe('topple'); expect(w.then?.[0].goal.kind).toBe('chief'); expect(w.squads.filter((q) => q.chief).length).toBe(1); won(s, [], rep(true)); expect(s.roam!.hosts.some((h) => h.id === 900)).toBe(false); expect(s.roam!.towns[at].own).toBe(own);
+    const l = besieged(); W.defend(l); fell(l, [], rep(false)); expect(l.roam!.towns[at].own).not.toBe(own);
   });
 });

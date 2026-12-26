@@ -211,7 +211,7 @@ export class Battle {
   private joust(s: Soldier, o: Soldier) { if (s.keep > this.time || s.k.way !== 'lance') return; s.keep = this.time + 2.2; this.cries.push({ type: 'clang', x: o.x, z: o.z, team: s.team }); if (this.rng() < 0.2 * this.heart(s) * (s.k.skill / 0.5) ** 0.5) this.hurt(o, 6); else if (this.rng() < 0.3) { o.st = 'hit'; o.t = 0; } }
   /** Hand over hand, with a shield on his back, and at the top he is over in one step. */
   private climb(s: Soldier, dt: number) {
-    if (s.st === 'gone' || s.st === 'down') return; const [x, z] = s.squad.plan.climb!, out = Math.sign(x) || 1; s.rise = Math.max(0, s.rise - dt); s.px = s.x; s.pz = s.z; s.pyaw = s.yaw; s.at += dt; s.x = x + out * 0.75; s.z = z + (s.seed - 0.5) * 0.5; s.yaw = (out * Math.PI) / 2; s.v = 1; s.st = 'move'; this.clip(s, 'walk'); s.lift = -s.rise * 1.55;
+    if (s.st === 'gone' || s.st === 'down') return; const [x, z] = s.squad.plan.climb!, out = Math.sign(x) || 1; s.rise = Math.max(0, s.rise - dt); s.px = s.x; s.pz = s.z; s.pyaw = s.yaw; s.at += dt; /* a ladder leans */ s.x = x + out * (0.95 + s.rise * 1.55 * 0.33); s.z = z + (s.seed - 0.5) * 0.12; s.yaw = (out * Math.PI) / 2; s.v = 1; s.st = 'move'; this.clip(s, 'walk'); s.lift = -s.rise * 1.55;
     if (s.rise > 0) return; s.lift = 0; s.x = s.px = x - out * 0.7; s.pz = s.z; s.t = 0;
   }
   /** The ladder is off the wall, and so is everybody who was on it, or meant to be. */
