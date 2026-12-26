@@ -76,6 +76,7 @@ def settle(x, x0, con, rest, stiff, slack, g, hold, body, shell_, o, st, gap, ro
 
 """How each is cut. arm, leg, trunk, skirt: how much longer and how much wider than the shell; bend: how stiff; push: how far out a fold may stand."""
 CUT = {
+    'gown': dict(arm=(1.18, 1.05), trunk=(1.08, 1.05), skirt=(1.00, 1.10), bend=.025, push=.014, sink=.012, gap=.0035, bed=.010),
     'smock': dict(arm=(1.18, 1.05), trunk=(1.10, 1.05), skirt=(1.00, 1.12), bend=.025, push=.014, sink=.012, gap=.0035, bed=.010),
     'tunic': dict(arm=(1.16, 1.05), trunk=(1.05, 1.03), skirt=(1.00, 1.10), bend=.025, push=.0045, sink=.006, gap=.003, sleeve=.012, bed=.012),
     'hem': dict(arm=(1.16, 1.05), trunk=(1.05, 1.03), skirt=(1.00, 1.10), bend=.025, push=.0045, sink=.006, gap=.003, sleeve=.012, bed=.012),

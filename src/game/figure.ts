@@ -12,7 +12,7 @@ import { boneParts, capFor, divide, type Plane } from './cut';
 import { loadFlesh } from './flesh';
 import { Face, mould, pose, reveal, type Nature } from './faces';
 import type { Kit } from './kits';
-import { HEM, HIP, Net, STUFFS, Sheet, bow, clasps, cloakCut, hemRest, ribbonCut, sling, tie, type Stuff } from './drape';
+import { HEM, HIP, LONG, Net, STUFFS, Sheet, bow, clasps, cloakCut, hemRest, ribbonCut, sling, tie, type Stuff } from './drape';
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
 const FINGERS = ['index', 'middle', 'ring', 'little'] as const;
@@ -40,15 +40,15 @@ export async function loadFigures(kits: Kit[]) {
     for (const S of ['R', 'L']) for (const [n, l] of [['upperArm', DIM.upperArm], ['foreArm', DIM.foreArm], ['thigh', DIM.thigh], ['shin', DIM.shin]] as const) { const d = new V(0, -1, 0).applyQuaternion(rot[n + S]); limbs.push({ a: at[n + S].clone().addScaledVector(d, -l / 2), d, l: n === 'foreArm' ? 0.245 : l }); }
   }
   const need = new Set([...CUTS, ...kits.flatMap((k) => k.pieces.map((p) => cutOf(k, p.id)))].filter((id) => id !== 'hair' && id !== 'beard'));
-  await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); const s = shape(p, p.meta.mesh as MeshInfo); if (s.joints && id === 'scabbard') sling(s.joints, s.weights!, sewn); else if (s.joints) tie(s.pos, s.joints, s.weights!, (b) => bind.names[b].startsWith('skirt'), sewn); shapes.set(id, s); } }));
+  await Promise.all([...need].map(async (id) => { if (!shapes.has(id)) { const p = await pack('g_' + id); const s = shape(p, p.meta.mesh as MeshInfo); if (s.joints && id === 'scabbard') sling(s.joints, s.weights!, sewn); else if (s.joints) tie(s.pos, s.joints, s.weights!, (b) => bind.names[b].startsWith('skirt'), sewn, id === 'gown' ? LONG : undefined); shapes.set(id, s); } }));
 }
 const STRANDS = ['hair', 'beard', 'brows', 'nape', 'whiskers'];
 const CUTS = ['brows', 'nape', 'locks', 'crop', 'knot', 'bunch', 'plait', 'full', 'trim', 'royal', 'tache', 'long'];
 /** A tunic with nothing over it is cut loose; under armour the close one is used, which the armour was fitted to. */
-const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
+const OVER = ['mail', 'quilted', 'longcoat', 'cuirass'], cutOf = (k: Kit, id: string) => k.pieces.find((q) => q.id === id)?.cut ?? (id === 'tunic' && !k.pieces.some((q) => OVER.includes(q.id)) ? 'smock' : id);
 export const shapeOf = (id: string) => shapes.get(id)!;
 /** How far each layer draws in under another, so nothing pokes through. Baggy trousers go deep into boots but stay clear of the skin elsewhere. */
-const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, smock: 0.007, mail: 0.005, quilted: 0.006 };
+const TIGHT = ['boots', 'greaves'], TUCK: Record<string, number> = { man: 0.012, trousers: 0.004, tunic: 0.007, smock: 0.007, veil: 0.004, mail: 0.005, quilted: 0.006 };
 const tuck = (id: string, over: string) => (id === 'man' && over === 'boots' ? 0.024 : id === 'trousers' ? (over === 'greaves' ? 0.036 : TIGHT.includes(over) ? 0.022 : 0.021) : TUCK[id] ?? 0);
 /** Geometry of one layer as worn under the rest of a kit. */
 function geo(id: string, over: string[]) {
@@ -82,6 +82,7 @@ function suited(id: string, over: string[], n: Nature) {
 const t1 = new V(), t2 = new V(), t3 = new V(), a1 = new V(), a2 = new V(), a3 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), mm = new M4(), ONE = new V(1, 1, 1), Xv = new V(1, 0, 0), Yv = new V(0, 1, 0), Zv = new V(0, 0, 1);
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+let longInv: THREE.Matrix4[] | null = null;
 /** Bone matrices for one connected piece of a body. */
 export class Skeleton {
   readonly bones: THREE.Bone[];
@@ -92,10 +93,10 @@ export class Skeleton {
   /** What hangs from the hips, how closely it is worked out, and the horse beneath it. */
   readonly hem: Net; care = 3; steed: { p: THREE.Vector3; q: THREE.Quaternion } | null = null;
   private spare: Partial<Record<PartName, Xf>> = {};
-  constructor(stuff: Stuff = STUFFS.linen) {
+  constructor(stuff: Stuff = STUFFS.linen, private low = HEM.low) {
     this.bones = bind.names.map((n, i) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; this.ix[n] = i; return b; });
-    this.skel = new THREE.Skeleton(this.bones, bind.inv);
-    this.hem = new Net(HEM.n, HEM.m, true, hemRest(), (_, j) => j === 0, stuff);
+    this.skel = new THREE.Skeleton(this.bones, low === HEM.low ? bind.inv : (longInv ??= (() => { const R = hemRest(low), l = bind.inv.slice(); for (let i = 0; i < R.length / 3; i++) l[sewn + i] = new M4().makeTranslation(-R[i * 3], -R[i * 3 + 1], -R[i * 3 + 2]); return l; })()));
+    this.hem = new Net(HEM.n, HEM.m, true, hemRest(low), (_, j) => j === 0, stuff);
   }
   private set = (n: string, p: THREE.Vector3, q: THREE.Quaternion) => this.put(n, p, q);
   private put(n: string, p: THREE.Vector3, q: THREE.Quaternion) { this.bones[this.ix[n]].matrixWorld.compose(p, q, ONE); }
@@ -178,7 +179,7 @@ export class Skeleton {
   }
   /** The crowd is dressed for sixteen simple flaps: they follow the net. */
   private flaps(P: Xf) {
-    const p = this.hem.p, n = HEM.n, row = Math.round(((HEM.top - bind.at.skirt8.y) / (HEM.top - HEM.low)) * (HEM.m - 1)) * n, end = (HEM.m - 1) * n;
+    const p = this.hem.p, n = HEM.n, row = Math.round(((HEM.top - bind.at.skirt8.y) / (HEM.top - this.low)) * (HEM.m - 1)) * n, end = (HEM.m - 1) * n;
     for (let i = 0; i < 8; i++) {
       const c = Math.round((i * n) / 8) % n, A = bind.at['skirt' + i], B = bind.at['skirt' + (i + 8)], root = t3.copy(A); root.y -= DIM.pelvisY; root.applyQuaternion(P.q).add(P.p); const down = a3.copy(B).sub(A).normalize().applyQuaternion(P.q);
       t1.fromArray(p, (row + c) * 3); q1.setFromUnitVectors(down, t2.copy(t1).sub(root).normalize()).multiply(P.q); this.put('skirt' + i, root, q1); t2.fromArray(p, (end + c) * 3).sub(t1).normalize(); q1.setFromUnitVectors(down, t2).multiply(P.q); this.put('skirt' + (i + 8), t1, q1);
@@ -227,7 +228,7 @@ export class Figure {
     n.looks.mien = this.face.now; this.face.habit = n.looks.gaze; this.mats.set('man', skinMaterial('man', this.stain, n.looks)); this.mats.set('inside', insideMaterial(n.looks)); this.dress(main, 'man', fit('man', ids.filter((q) => q !== 'hair' && q !== 'beard'))); this.dress(main, 'inside', fit('inside', []));
     const strands = hairMaterial(this.stain, n.looks), file = (id: string) => (id === 'hair' ? n.looks.mane : id === 'beard' ? n.looks.whiskers : cutOf(kit, id));
     seen.forEach((p, i) => { this.mats.set(p.id, p.id === 'hair' || p.id === 'beard' ? strands : p.look ? shellMaterial('g_' + file(p.id), this.stain, p.look as ShellLook, i) : hardMaterial('g_' + p.id, this.stain, p.tint, i)); this.dress(main, p.id, fit(file(p.id), p.id === 'hair' || p.id === 'beard' ? [] : ids.slice(i + 1))); });
-    this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', []));
+    if (!who?.woman) { this.mats.set('brows', strands); this.dress(main, 'brows', fit('brows', [])); }
     if (!has('hair') && !has('aventail') && !has('neckmail') && !has('mask') && ids.some((q) => q.startsWith('helm') || q === 'turban') && n.looks.scalp > 0.3) { this.mats.set('nape', strands); this.dress(main, 'nape', fit('nape', [])); }
     // A helmet that leaves the face free leaves the beard free too.
     if (!has('beard') && !has('aventail') && !has('mask') && !kit.shaved && !kit.pieces.some((p) => p.under && p.id === 'beard')) { const w = n.looks.whiskers === 'full' || n.looks.whiskers === 'royal' ? 'trim' : n.looks.whiskers; this.mats.set('whiskers', strands); this.dress(main, 'whiskers', fit(w, [])); }
@@ -236,7 +237,7 @@ export class Figure {
     for (const m of this.mats.values()) clearView(m as THREE.NodeMaterial, 0.7, 1.05, this.veil);
     this.sort();
   }
-  private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(this.kit && stuffOf(this.kit)), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
+  private piece(id: number): Piece { const p: Piece = { id, body: new Skeleton(this.kit && stuffOf(this.kit), this.kit?.pieces.some((p) => p.cut === 'gown') ? LONG : undefined), group: new THREE.Group(), layers: [], parts: {} }; this.pieces.set(id, p); this.group.add(p.group); return p; }
   private dress(to: Piece, id: string, g: THREE.BufferGeometry, mat = this.mats.get(id)!) {
     const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(to.body.skel, new M4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false;
     /* a moustache alone would throw a black patch on the chin */ if (id === 'beard' && this.nature.looks.whiskers === 'tache') m.castShadow = false;

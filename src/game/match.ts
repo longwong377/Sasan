@@ -18,6 +18,7 @@ import type { Gifts, Style } from '../sim/fighter';
 import type { PartName } from '../sim/rig';
 import { KITS, mixed, variant, variants, type Kit } from './kits';
 import type { PlaceId, Sky } from './place';
+import type { Theme } from './music';
 import type { Prop } from './dressing';
 import type { Sound, Tongue } from './audio';
 import { Battle, type BattlePlan, type Order } from '../sim/battle';
@@ -29,7 +30,7 @@ import { barOf, doneOf, partOf, taskOf } from './aimwords';
 import { cap, describe, describeClash, hands } from './words';
 
 export interface Man { name: string; /** Naphtha at his belt. */ pots?: number; mount?: { coat: number; bard: boolean }; kit: string; /** Worn instead of a named kit. */ dress?: Kit; spare?: string[]; shield?: string; gifts?: Partial<Gifts>; hurt?: Partial<Record<PartName, number>>; blood?: number; weapon: string; bot?: BotName; style?: Style; might?: number; team?: number; x?: number; z?: number; yaw?: number }
-export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Bound edges, and so many touches. */ touch?: number; /** Nobody moves: a portrait. */ still?: boolean; /** Nobody fights: a scene that is walked through. */ tale?: boolean; /** What stands there for this scene only, and what burns. */ props?: { list: Prop[]; fires?: [number, number, number, number][] }; place: PlaceId; /** Other bounds than the place has for a fight, for the men and for the eye. */ ground?: Ground; sight2?: [number, number]; /** The weather. */ sky?: Sky; /** Far from the capital, whose palace does not stand on the skyline here. */ away?: boolean; men: Man[]; gap?: number; opening?: string; year?: number; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
+export interface Plan { mode: 'demo' | 'drill' | 'fight'; /** Bound edges, and so many touches. */ touch?: number; /** Nobody moves: a portrait. */ still?: boolean; /** Nobody fights: a scene that is walked through. */ tale?: boolean; /** What is played while he walks. */ tune?: Theme; /** What stands there for this scene only, and what burns. */ props?: { list: Prop[]; fires?: [number, number, number, number][] }; place: PlaceId; /** Other bounds than the place has for a fight, for the men and for the eye. */ ground?: Ground; sight2?: [number, number]; /** The weather. */ sky?: Sky; /** Far from the capital, whose palace does not stand on the skyline here. */ away?: boolean; men: Man[]; gap?: number; opening?: string; year?: number; /** Time slows by this much when a foe strikes at you. */  sight?: number; /** Pots of naphtha you carry. */ pots?: number; /** Dressings you carry. */ linen?: number; /** Whole ranks of men on either side. */ battle?: BattlePlan }
 export interface Outcome { won: boolean; /** Which man ended it: the last to fall, or your killer. */ by: number; how: string; yielded: boolean; spared: boolean; time: number }
 export interface Tools { view: View; sound: Sound; hud: Hud; eye: Eye; input: Input; slow: () => boolean; /** The player's own choice of pace. */ speed?: () => number }
 const POWER = { graze: 0.1, cut: 0.35, deep: 0.7, ruined: 1, fatal: 1.2 };
@@ -39,7 +40,7 @@ export class Match {
   over = 0; won = false; yielded = false; how = ''; dummy: Dummy | null = null; /** Time runs at this share while somebody is being shown the ropes. */ ease = 1; /** Nobody strikes yet: the place is being shown. */ hold = false; measure: Measure | null = null; pace = 1; tiring = false; private acc = 0; private rate = 1; private slowT = 0; private last: Fighter | null = null; private spared = false;
   simMs = 0; steps = 0; onEnd: (o: Outcome) => void = () => {};
   /** The mind behind one of them. */ mind(i: number) { const m = this.minds[i]; return m instanceof Swordsman ? m : null; }
-  private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) {}
+  private constructor(readonly plan: Plan, readonly world: World, private minds: (Mind | null)[], private t: Tools) { t.sound.woman = (i) => this.name(i).startsWith('a woman'); }
 
   static async start(plan: Plan, seed: number, t: Tools): Promise<Match> {
     const kits = plan.men.map((m) => m.dress ?? KITS[m.kit]);

@@ -124,10 +124,10 @@ const gale = { x: 0, y: 0, z: 0, w: 0 };
 
 // ---- the skirts of coats and mail ----
 /** Threads around the hips and down from them. */
-export const HEM = { n: 28, m: 8, top: 0.975, low: 0.425 };
+export const HEM = { n: 28, m: 8, top: 0.975, low: 0.425 }; /** How far down a woman's robe hangs. */ export const LONG = 0.10;
 /** The rest shape, in the modelling pose: an oval that widens downward, as the garments were cut. */
-export function hemRest() {
-  const { n, m, top, low } = HEM, o = new Float64Array(n * m * 3);
+export function hemRest(low = HEM.low) {
+  const { n, m, top } = HEM, o = new Float64Array(n * m * 3);
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const y = top + ((low - top) * j) / (m - 1), t = (1.05 - y) / 0.55, a = (i / n) * Math.PI * 2, k = (j * n + i) * 3; o[k] = Math.sin(a) * (0.150 + 0.074 * t); o[k + 1] = y; o[k + 2] = -Math.cos(a) * (0.122 + 0.080 * t) + 0.008; }
   return o;
 }
@@ -136,8 +136,8 @@ export const STUFFS = { linen: { weight: 0.45, body: 0.12, calm: 1.6, off: 0.004
 /** A scabbard is wood: all of it goes with the same four threads at the left hip. */
 export const HIP = [20, 22].flatMap((c) => [1, 3].map((r) => r * HEM.n + c));
 export function sling(joints: Uint16Array, weights: Float32Array, first: number) { for (let i = 0; i < joints.length; i++) { joints[i] = first + HIP[i % 4]; weights[i] = 0.25; } }
-export function tie(pos: Float32Array, joints: Uint16Array, weights: Float32Array, flap: (bone: number) => boolean, first: number) {
-  const { n, m, top, low } = HEM, count = joints.length / 4, share = new Float32Array(count); let most = 0, any = false;
+export function tie(pos: Float32Array, joints: Uint16Array, weights: Float32Array, flap: (bone: number) => boolean, first: number, low = HEM.low) {
+  const { n, m, top } = HEM, count = joints.length / 4, share = new Float32Array(count); let most = 0, any = false;
   for (let i = 0; i < count; i++) { let s = 0; for (let k = 0; k < 4; k++) if (weights[i * 4 + k] && flap(joints[i * 4 + k])) s += weights[i * 4 + k]; share[i] = s; if (s > 0) any = true; if (pos[i * 3 + 1] < 0.72) most = Math.max(most, s); }
   if (!any) return; if (!most) most = 1; if (most > 0.97) most = 1;
   for (let i = 0; i < count; i++) {

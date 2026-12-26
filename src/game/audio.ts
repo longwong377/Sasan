@@ -1,12 +1,15 @@
 // Plays the sounds the foundry makes: which take, how far off, through what air, and how many at once.
 import { BANK, making, reroll, type Ground } from './foundry';
 type P = { x: number; y: number; z: number };
-type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert';
+type Air = 'yard' | 'temple' | 'vault' | 'dream' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 interface Look { wet: number; len: number; dull: number; wind: number; fire: number; floor: Ground; hoof: 'earth' | 'stone' | 'wood'; beds?: [string, number][]; /** A bird of prey, now and then. */ kite?: number }
 const AIRS: Record<Air, Look> = {
   yard: { wet: 0.16, len: 0.7, dull: 2600, wind: 0.05, fire: 0, floor: 'earth', hoof: 'earth', beds: [['birds', 0.10]] }, temple: { wet: 0.06, len: 0.9, dull: 1800, wind: 0.26, fire: 0.5, floor: 'snow', hoof: 'earth' },
   vault: { wet: 0.4, len: 3.4, dull: 2300, wind: 0.035, fire: 0.22, floor: 'stone', hoof: 'stone' }, plain: { wet: 0.03, len: 0.8, dull: 1800, wind: 0.15, fire: 0, floor: 'sand', hoof: 'earth', kite: 0.05 },
+  ctesiphon: { wet: 0.12, len: 1.9, dull: 2200, wind: 0.09, fire: 0.05, floor: 'stone', hoof: 'stone', beds: [['birds', 0.05]] }, tombs: { wet: 0.12, len: 2.0, dull: 1900, wind: 0.14, fire: 0.05, floor: 'earth', hoof: 'earth', kite: 0.06 },
+  grotto: { wet: 0.16, len: 1.4, dull: 2400, wind: 0.05, fire: 0.05, floor: 'stone', hoof: 'stone', beds: [['birds', 0.13], ['river', 0.16]] }, lake: { wet: 0.07, len: 1.6, dull: 1700, wind: 0.13, fire: 0.05, floor: 'grass', hoof: 'earth', beds: [['river', 0.05], ['birds', 0.06]], kite: 0.04 },
+  polis: { wet: 0.14, len: 1.5, dull: 2300, wind: 0.08, fire: 0.05, floor: 'stone', hoof: 'stone', beds: [['birds', 0.05]] },
   valley: { wet: 0.10, len: 2.4, dull: 1500, wind: 0.13, fire: 0, floor: 'grass', hoof: 'earth', beds: [['birds', 0.08]], kite: 0.05 }, shore: { wet: 0.04, len: 0.9, dull: 1900, wind: 0.09, fire: 0, floor: 'mud', hoof: 'earth', beds: [['river', 0.08], ['birds', 0.05]] },
   dara: { wet: 0.08, len: 1.6, dull: 1800, wind: 0.14, fire: 0.05, floor: 'earth', hoof: 'earth', kite: 0.05 }, desert: { wet: 0.02, len: 0.6, dull: 1900, wind: 0.19, fire: 0, floor: 'sand', hoof: 'earth', kite: 0.05 },
   strait: { wet: 0.05, len: 1.0, dull: 1900, wind: 0.13, fire: 0, floor: 'sand', hoof: 'earth', beds: [['river', 0.13]], kite: 0.03 },
@@ -16,7 +19,7 @@ const AIRS: Record<Air, Look> = {
 };
 export type Tongue = 'persian' | 'roman' | 'arab';
 /** The first answers of a place, before its echo: how far off its walls stand (metres, left, right, behind), and how much they give back. Open ground has only the ground. */
-const WALLS: Record<Air, [number, number, number, number]> = { yard: [6, 8.5, 11, 0.26], temple: [13, 17, 10, 0.16], vault: [9, 11.5, 19, 0.3], dream: [7, 10, 16, 0.28], plain: [26, 31, 28, 0.07], town: [5, 7.5, 13, 0.27], passage: [2.6, 3.7, 9, 0.27], bridge: [22, 27, 24, 0.09], garden: [8, 11, 14, 0.26], valley: [24, 30, 27, 0.13], shore: [27, 23, 30, 0.07], mill: [5.5, 8, 9, 0.28], strait: [26, 31, 28, 0.08], dara: [14, 19, 23, 0.2], desert: [28, 33, 30, 0.05] };
+const WALLS: Record<Air, [number, number, number, number]> = { ctesiphon: [22, 27, 24, 0.16], tombs: [18, 26, 24, 0.17], grotto: [9, 12, 11, 0.22], lake: [27, 31, 29, 0.07], polis: [18, 23, 21, 0.18], yard: [6, 8.5, 11, 0.26], temple: [13, 17, 10, 0.16], vault: [9, 11.5, 19, 0.3], dream: [7, 10, 16, 0.28], plain: [26, 31, 28, 0.07], town: [5, 7.5, 13, 0.27], passage: [2.6, 3.7, 9, 0.27], bridge: [22, 27, 24, 0.09], garden: [8, 11, 14, 0.26], valley: [24, 30, 27, 0.13], shore: [27, 23, 30, 0.07], mill: [5.5, 8, 9, 0.28], strait: [26, 31, 28, 0.08], dara: [14, 19, 23, 0.2], desert: [28, 33, 30, 0.05] };
 /** How rough a wall is belongs to the wall, so a place answers in the same way every time you come back to it. */
 const rough = (a: Air) => { let q = 7; for (const c of a) q = (q * 31 + c.charCodeAt(0)) % 100003 + 1; return () => (q = (q * 16807) % 2147483647) / 2147483647; };
 /** Those answers as an echo to run every blow through. Each ear hears the nearer wall first, so that even a blow straight ahead has a left and a right to it. */
@@ -131,7 +134,8 @@ export class Sound {
   step(p: P) { this.play('step_' + AIRS[this.air].floor, p, 0.17 * rnd(0.75, 1.25), { vary: 0.14 }); if (Math.random() < 0.3) this.play('mail', p, 0.025, { rate: 1.15, vary: 0.2 }); }
   private may(who: number, gap: number) { const t = this.ctx!.currentTime; if (t - (this.last.get(who) ?? -9) < gap) return false; this.last.set(who, t); return true; }
   /** Each man keeps his own throat for the whole fight. */ readonly throat = new Map<number, number>();
-  private pitch(who: number) { return this.throat.get(who) ?? 0.88 + ((who * 47) % 41) / 164; }
+  /** Which of them are women. */ woman: (who: number) => boolean = () => false;
+  private pitch(who: number) { if (this.woman(who)) return 1.34 + ((who * 47) % 41) / 200; return this.throat.get(who) ?? 0.88 + ((who * 47) % 41) / 164; }
   cry(p: P, power: number, who: number) { if (!this.ctx || !this.may(who, 0.7)) return; this.play(power > 0.85 ? 'scream' : 'pain', p, 0.24 + 0.2 * Math.min(1, power), { rate: this.pitch(who), vary: 0.03 }); }
   effort(p: P, who: number, k = 1) { if (!this.ctx || !this.may(who, 0.9)) return; this.play('effort', p, 0.2 * k, { rate: this.pitch(who), vary: 0.04 }); }
   groan(p: P, who: number) { this.play('death', p, 0.4, { rate: this.pitch(who), vary: 0.03 }); }

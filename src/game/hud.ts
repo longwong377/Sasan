@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { Fighter } from '../sim/fighter';
 import type { World } from '../sim/world';
 import type { Input } from './input';
-import { ART_WORDS, cap, FINISH_WORDS, type Line } from './words';
+import { ART_WORDS, cap, FINISH_WORDS, hers, type Line } from './words';
 import { BodyMark } from './body';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -107,7 +107,7 @@ export class Hud {
     this.reticle(me, foe, input, cam, dt);
     const K = (c: string) => input.label(c), bow = me.weapon?.def.bow, q = $('quiver'), t = [bow ? `${me.quiver} arrows` : '', me.pots ? `${K('KeyT')}  ${me.pots} ${me.pots > 1 ? 'fire pots' : 'fire pot'}` : '', me.linen && !me.safe && (me.bleeding || me.vit.shock > 0.45) ? `${K('KeyB')}  ${me.linen} ${me.linen > 1 ? 'dressings' : 'dressing'}` : ''].filter(Boolean).join('\n'); q.hidden = !t; if (q.textContent !== t) { q.textContent = t; this.fresh = w.time; } /* what you carry is said when it changes, and when you could use it */ q.style.opacity = bow || me.vit.flow > 0.006 || w.time - this.fresh < 5 ? '1' : '0'; { const m = $('mine').classList, calm = me.vit.flow <= 0.002 && me.stamina > 0.9 && me.phase === 'ready' && (!foe || Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > 14); m.toggle('calm', calm); /* a whole man with nobody near needs no picture of himself */ m.toggle('well', calm && me.stands > 0.96); }
     const near = w.weapons.some((k) => k.holder < 0 && !k.def.shield && Math.hypot(k.p.x - me.pos.x, k.p.z - me.pos.z) < 1.3);
-    const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.pinned > 0 && me.slayer?.fin?.slow && me.slayer.fin.step === 0 ? `${K('KeyE')}|tap! tap! throw him off` : me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${FINISH_WORDS[me.prey.kind]}` : me.heldBy ? `${K('KeyF')}|kick, again and again, to break free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
+    const need = me.linen > 0 && !me.mount && me.vit.flow > 0.012; this.prompt(me.pinned > 0 && me.slayer?.fin?.slow && me.slayer.fin.step === 0 ? `${K('KeyE')}|tap! tap! throw him off` : me.fin || !me.able ? '' : me.binding > 0 ? `${K('KeyB')}|binding the wound ${Math.round(me.binding * 100)}%` : me.prey ? `${K('KeyE')}|${(this.name(me.prey.foe.id).startsWith('a woman') ? hers : (t: string) => t)(FINISH_WORDS[me.prey.kind])}` : me.heldBy ? `${K('KeyF')}|kick, again and again, to break free` : me.holding ? `${K('KeyE')}|throw him down` : !me.weapon ? (near ? `Hold ${K('KeyE')}|take up the weapon` : `${K('KeyG')}|seize him bare-handed`) : need ? `Hold ${K('KeyB')}|bind your wound` : '');
   }
   private reticle(me: Fighter, foe: Fighter | null, input: Input, cam: THREE.Camera, dt: number) {
     const aim = $('aim'), t = foe?.rig.parts.chest.p;

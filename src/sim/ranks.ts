@@ -35,5 +35,6 @@ export const KINDS: Record<string, Kind> = Object.fromEntries(([
   { id: 'khazar', name: 'a Khazar', kit: 'khazar', weapon: 'bow', spare: ['axe'], bot: 'horsebow', grit: 0.6, might: 0.88, way: 'saddlebow', hp: 4, skill: 0.31, cover: 0.55, ...horse, run: 9.4, mount: { coat: 3, bard: false } },
   { id: 'turk', name: 'a horse archer', kit: 'turk', weapon: 'bow', spare: ['sasanian-sword'], bot: 'horsebow', grit: 0.6, might: 0.85, way: 'saddlebow', hp: 4, skill: 0.3, cover: 0.6, ...horse, run: 9.2, mount: { coat: 4, bard: false } },
   { id: 'townsman', name: 'a man of the town', kit: 'plain', weapon: 'dagger', bot: 'levy', grit: 0.12, might: 0.55, way: 'folk', hp: 1, skill: 0, cover: 0.02, walk: 1.4, run: 3.2, meek: true },
+  { id: 'townswoman', name: 'a woman of the town', kit: 'goodwife', weapon: 'dagger', bot: 'levy', grit: 0.12, might: 0.5, way: 'folk', hp: 1, skill: 0, cover: 0, walk: 1.4, run: 3.1, meek: true },
   { id: 'townknife', name: 'a man with a kitchen knife', kit: 'plain', weapon: 'dagger', bot: 'levy', grit: 0.3, might: 0.6, way: 'sword', hp: 2, skill: 0.12, cover: 0.05, ...foot },
 ] satisfies Kind[]).map((k) => [k.id, k]));

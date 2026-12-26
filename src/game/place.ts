@@ -13,7 +13,7 @@ import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
 export type Quality = 'high' | 'medium' | 'low';
-export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert';
+export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
@@ -27,8 +27,13 @@ export interface PlaceLook {
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
-export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert']);
+export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert', 'ctesiphon', 'tombs', 'lake', 'polis']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
+  ctesiphon: { name: 'The arch of Khosrow at Ctesiphon', exposure: 0.98, fog: [0xd2bd9a, 90, 620], ground: { soak: 0.6 }, dust: C(0.46, 0.39, 0.29), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.86), reach: 57, wide: true, lamps: [], air: 0.45, bloom: 0.17, soft: 1.05, burn: 1.4, fire: 1.5 },
+  tombs: { name: 'The cliff of the kings', exposure: 1.0, fog: [0xb9b19f, 80, 640], ground: { soak: 0.88 }, dust: C(0.44, 0.39, 0.30), dusty: 0.2, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 9000, low: C(0.20, 0.17, 0.075), high: C(0.52, 0.45, 0.24), h: 0.30 }, lamps: [], air: 0.45, bloom: 0.16, soft: 1.05, burn: 1, fire: 1.5 },
+  grotto: { name: 'The grottoes at Taq-e Bostan', exposure: 1.0, fog: [0xb2bfc4, 60, 520], ground: { soak: 0.5 }, dust: C(0.42, 0.40, 0.34), dusty: 0.08, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: [18, 26], wide: true, lamps: [], air: 0.4, bloom: 0.17, soft: 1.12, burn: 1.2, fire: 1.4 },
+  lake: { name: 'The lake at Shiz', exposure: 1.0, fog: [0xb8b8b4, 110, 900], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.72, 0.52, 0.06), 16], n: 22000, low: C(0.105, 0.11, 0.036), high: C(0.44, 0.40, 0.165), h: 0.36 }, lamps: [], air: 0.45, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
+  polis: { name: 'The square before the Great Church', exposure: 0.98, fog: [0xbcb6ac, 90, 640], ground: { soak: 0.55 }, dust: C(0.44, 0.41, 0.36), dusty: 0.1, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: [46, 48], wide: true, lamps: [], air: 0.45, bloom: 0.17, soft: 1.08, burn: 1, fire: 1.5 },
   valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xa9bccb, 130, 1000], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 20], n: 26000, low: C(0.105, 0.094, 0.034), high: C(0.47, 0.37, 0.165), h: 0.43 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
   shore: { name: 'The bank of the Euphrates', exposure: 1.02, fog: [0xc3bca6, 90, 900], ground: { soak: 0.7 }, dust: C(0.42, 0.36, 0.27), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 8200, low: C(0.11, 0.16, 0.05), high: C(0.38, 0.44, 0.17), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
   dara: { name: 'Under the walls of Dara', exposure: 1.0, fog: [0xb4ac9c, 60, 420], ground: { soak: 0.88 }, dust: C(0.42, 0.37, 0.29), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 8200, low: C(0.17, 0.165, 0.075), high: C(0.46, 0.43, 0.23), h: 0.28 }, lamps: [], air: 0.5, bloom: 0.16, soft: 1.1, burn: 1, fire: 1.5 },
@@ -45,7 +50,7 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
   garden: { name: 'The garden of the great house', exposure: 0.98, fog: [0xbccbd2, 30, 220], ground: { soak: 0.35 }, dust: C(0.42, 0.40, 0.34), dusty: 0.06, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 13, grass: { bloom: [C(0.85, 0.72, 0.42), 26], n: 11000, low: C(0.035, 0.075, 0.014), high: C(0.17, 0.30, 0.065), h: 0.17 }, lamps: [], air: 0.35, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.4 },
 };
 /** Loose stones: how many, what colour, and how wide a yard is kept swept. */
-const STONES: Partial<Record<PlaceId, [number, [number, number, number], number?]>> = { valley: [900, [0.30, 0.30, 0.27]], dara: [1700, [0.34, 0.30, 0.24]], desert: [1300, [0.42, 0.33, 0.22]], plain: [1300, [0.34, 0.27, 0.18]], shore: [900, [0.30, 0.28, 0.23]], strait: [1500, [0.36, 0.30, 0.24]], passage: [1900, [0.26, 0.25, 0.23]], town: [1700, [0.24, 0.18, 0.13]], yard: [500, [0.34, 0.27, 0.18], 5] };
+const STONES: Partial<Record<PlaceId, [number, [number, number, number], number?]>> = { valley: [900, [0.30, 0.30, 0.27]], dara: [1700, [0.34, 0.30, 0.24]], desert: [1300, [0.42, 0.33, 0.22]], plain: [1300, [0.34, 0.27, 0.18]], shore: [900, [0.30, 0.28, 0.23]], strait: [1500, [0.36, 0.30, 0.24]], passage: [1900, [0.26, 0.25, 0.23]], tombs: [1500, [0.40, 0.35, 0.28]], lake: [700, [0.42, 0.40, 0.35]], town: [1700, [0.24, 0.18, 0.13]], yard: [500, [0.34, 0.27, 0.18], 5] };
 interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; water?: number; thin?: number; picture?: string; mesh: MeshInfo }
 /** What the day is like. A place is built for clear weather; these change its light and its air. */
 export type Sky = 'fog' | 'dust' | 'dusk' | 'night' | 'storm' | 'mist';
@@ -57,7 +62,7 @@ const SKIES: Record<Sky, Air> = {
   storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.62, 0.62, 0.625], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.25 }, mist: { fog: [0x98a4ac, 26, 330], sun: 0xffeccb, share: 0.72, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
 };
 /** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
-const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
+const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'polis_dusk', 'lake_dusk', 'ctesiphon_dusk', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; /** What people have left about. */ kit?: KitMeta; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
@@ -282,7 +287,7 @@ export class Place {
   }
   /** Moving water: ripples that bend the reflection, darker where you look straight down. */
   private river(o: Surf) {
-    const m = new Matte(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge' || this.id === 'shore' || this.id === 'strait', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
+    const m = new Matte(), w: any = positionWorld.xz, t: any = time, big = this.id === 'bridge' || this.id === 'shore' || this.id === 'strait' || this.id === 'lake', f = big ? 0.9 : 5, h = (q: any) => mx_noise_float(vec3(q.x.mul(f).add(t.mul(big ? 0.9 : 0.25)), q.y.mul(f * 1.4), t.mul(0.5))).add(mx_noise_float(vec3(q.x.mul(f * 2.7).add(t.mul(1.1)), q.y.mul(f * 3.3), t.mul(0.8))).mul(0.45)), e = 0.08 / f, a = h(w), n = vec3(h(w.add(vec2(e, 0))).sub(a).mul(big ? -0.8 : -0.35), 1, h(w.add(vec2(0, e))).sub(a).mul(big ? -0.8 : -0.35)).normalize();
     const V: any = cameraPosition.sub(positionWorld).normalize(), F = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.96).add(0.03), R: any = V.negate().sub(n.mul(dot(V.negate(), n).mul(2))), sky: any = above(R);
     if (this.id === 'bridge') m.positionNode = (positionGeometry as any).mul(vec3(6, 1, 1)); /* wind lies on wide water in lanes: here ruffled and dull, there smooth and full of sky */ const lanes: any = big ? smoothstep(-0.30, 0.34, mx_noise_float(vec3(w.x.mul(0.020).add(t.mul(0.012)), w.y.mul(0.085), 2)).add(mx_noise_float(vec3(w.x.mul(0.07), w.y.mul(0.26).add(t.mul(0.03)), 6)).mul(0.45))) : float(0.5); m.colorNode = v3(this.id === 'bridge' ? [0.040, 0.060, 0.052] : o.flat!).mul(a.mul(0.25).add(1)).mul(lanes.mul(-0.5).add(1.25)); m.roughnessNode = lanes.mul(-0.22).add(big ? 0.38 : 0.41); m.normalNode = (viewTurn as any).mul(n).normalize(); m.emissiveNode = sky.rgb.min(vec3(6)).mul(F).mul(lanes.mul(0.75).add(0.55)); if (this.id === 'bridge') { // the river breaks white on every pier and trails away below it
       const box = (px: any, pz: any, hx: number, hz: number): any => { const qx: any = abs(px).sub(hx), qz: any = abs(pz).sub(hz), out: any = vec2(qx.max(0), qz.max(0)).length().add(max(qx, qz).min(0)), wake: any = max(abs(pz).sub(hz * 0.8).sub(px.sub(hx).max(0).mul(0.06)), px.sub(hx + 17).max(px.negate().add(hx))).max(0); return vec2(out, wake); };

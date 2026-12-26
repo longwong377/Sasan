@@ -323,3 +323,29 @@ def at_strait(d):
     for x, z in ((-34, -51), (32, -51.6), (50, 30)): P('sacks', x, z, x * 9); P('jar', x + 1.7, z + .4, 0); P('jar2', x + 2.3, z - .1, 40); P('hamper', x - 1.6, z + .3, 12); P('chest', x + .4, z + 1.4, -10); P('basket', x - 1.0, z + 1.2, 0)
     P('stakes', -46, 44, 10); P('trough', -44, 46, 10); P('strawheap', -48.6, 46, 0, 1.2); camp(d, -12, 57, 176, kit=('campfire', 'sacks', 'logs', 'armsrack', 'jar')); camp(d, 16, 57.5, 186, kit=('campfire', 'saddles', 'chest', 'basket'))
     tree(d, -46, -20, 8.0, 5.2, 37, 0., .44, .26, (1., 1.1), 1000, dry=False); M('leaves', -45, -19, 6)
+
+def at_ctesiphon(d):
+    """The King's court on a day when he is not seen: matting for those who wait, stalls by the walks, a cart that should have been moved."""
+    P = d.put
+    for s in (-1, 1):
+        for z in range(-40, 41, 8): P('planter', s * 41.5, z, z * 7, 1.15)
+        P('rug1', s * 44, 8, 90); P('cushions', s * 45, 11, s * 80); P('rug1', s * 44.4, 14, 86); P('bench', s * 45.6, -6, 90); P('bench', s * 45.6, -14, 90); P('jar', s * 46, -2, 0); P('jar2', s * 46.6, -2.6, 40); P('basket', s * 44, 18, 0); P('table', s * 45, 22, 90); P('stool', s * 43.8, 22.6, 0); P('jug', s * 45.6, 24, 0)
+    P('ladder', -33, -52.6, 180); P('heap_brick2', -30.8, -51.4, 40, .7); P('tools', -31.8, -50.6, 20); P('bucket', -29.9, -50.2, 0); d.spread('leaves', 10, (-40, 40, -40, 45), (1.2, 2.4), (.5, .8)); d.spread('gravel', 16, (-42, 42, -46, 50), (1.6, 3.), (.4, .8)); d.trail('path', [(0, 52), (.6, 20), (0, -8), (0, -46)], 4.5, .35)
+def at_tombs(d):
+    """Pasture under a cliff full of kings."""
+    scrub(d, 60, (3, 8), (9, 55)); P = d.put
+    P('ladder', 33.2, -56.6, 180); P('tools', 31.8, -53.8, 20); P('basket', 33.6, -53.6, 0); P('waterskin', 34.6, -54, 60); P('jug', 46.4, -51.8, 0); P('basket2', 53.4, -51.4, 0); P('logs', 54.4, -50.6, 40); P('cairn', 37, -40, 0, 1.2); P('trough', -42, 22, 40); P('saddles', -20.6, 13, 80); P('waterskin', -19, 12.4, 10); tracks(d, [[(0, 55), (2, 20), (-4, -20), (-8, -50)], [(-8, -50), (10, -52), (25, -51), (48, -49)], [(-6, -44), (-28, -38), (-52, -50)]], 2., .7)
+def at_grotto(d):
+    """The King's garden at the spring, with the carvers still at it."""
+    P = d.put; P('ladder', 3.2, -21.8, 180, 1.1); P('tools', 4.2, -17.6, 30); P('basket', 5.2, -18, 0); P('jug', 4.6, -16.9, 0); P('bucket', 3.0, -17.4, 0); P('heap_stone2', 15.6, -19.6, 20, .6); P('rug1', -9, 2.6, 86); P('cushions', -10.4, 2.8, 80); P('basket2', -7.6, 3.6, 0); P('jar', -11.4, 1.4, 0)
+    for s in (-1, 1): P('bench', s * 13, -5.6, 0); [P('planter', s * 19.4, z, z * 13, 1.1) for z in (-14, -8, -2, 4, 10)]
+    d.spread('leaves', 26, (-18, 18, -7, 16), (1.4, 3.), (.7, 1.)); d.foot(-3.9, -18, -3.9, -8.6, every=.7, names=('weed', 'tuft')); d.foot(3.4, -18, 3.4, -8.6, every=.7, names=('weed', 'tuft'))
+def at_lake(d):
+    """A holy hill where people have come a long way on foot and sat down."""
+    scrub(d, 70, (3, 8), (9, 55)); P = d.put; P('logs', 9.4, -45.4, 30); P('logs', 10.6, -44, 60); P('basket', 8.4, -44.2, 0); P('jar', -9.6, -45, 0); P('jug', -9, -44.4, 0); camp(d, -26, 4, 80, kit=('campfire', 'rug1', 'waterskin', 'sacks', 'jar', 'basket')); camp(d, 31, 9, -80, kit=('campfire', 'saddles', 'rug1', 'jar2', 'logs')); P('cart_wreck', 44, 34, 60); tracks(d, [[(0, 55), (-2, 20), (1, -20), (0, -46)]], 2.6, .8)
+def at_polis(d):
+    """The middle of the world on a market day."""
+    P = d.put
+    for i, z in enumerate((-30, -19, -6, 7, 18, 30)):
+        for s in (-1, 1): x = s * 38.6; P('table', x, z, 90 + 8 * d.g.normal(), 1.1); P(('jar', 'basket', 'sacks', 'jar2', 'basket2', 'chest')[(i + (s > 0) * 2) % 6], x + s * 1.6, z + 1.2, 40 * i); P(('basket3', 'sacks', 'jar', 'cushions', 'jug', 'basket')[(i + (s > 0) * 3) % 6], x + s * 1.4, z - 1.3, 60 * i); P('stool', x + s * 1.9, z, 0); P(('jug', 'bowls', 'basket')[i % 3], x - s * 1.3, z + .8, 0)
+    P('jar', 22.2, -18.2, 0); P('jar2', 22, -21.4, 0); P('bucket', 23, -16.9, 0); P('bench', -15.4, -20, 90); P('bench', -15.4, -27, 90); P('sacks', 9.6, 47.6, 20); P('chest', 10.8, 48.4, 40); d.spread('gravel', 22, (-40, 40, -44, 48), (1.6, 3.2), (.4, .8)); d.spread('leaves', 9, (-40, 40, -44, 48), (1.2, 2.2), (.5, .8)); d.trail('path', [(0, 52), (.6, 20), (0, -8), (0, -46)], 5, .4)

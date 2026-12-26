@@ -1,0 +1,9 @@
+[{"name":"cata","q":"kits=guard,plain&horses=0b,&weapons=mace,mace&gap=9&bound=20&t=0.1","yaw":90,"w":1.8,"h":1.45},
+ {"name":"charge","q":"kits=guard,plain&horses=0b,&weapons=mace,mace&gap=30&bound=60&t=0.1&go=1","t2":3.1,"yaw":90,"w":2.2,"h":1.5},
+ {"name":"charge2","q":"kits=karin,plain&horses=0a,&weapons=mace,mace&gap=30&bound=60&t=0.1&go=1","t2":3.3,"yaw":90,"w":2.2,"h":1.5},
+ {"name":"rider","q":"kits=karin,plain&horses=0a,&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["offer"],"yaw":90,"w":1.8,"h":1.45},
+ {"name":"king","q":"kits=karin,plain&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["offer"],"yaw":90,"w":1.0,"h":1.1},
+ {"name":"front","q":"kits=karin,plain&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["belt"],"yaw":180,"w":1.0,"h":1.1},
+ {"name":"give","q":"kits=savar,plain&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["offer"],"yaw":150,"w":1.0,"h":1.1},
+ {"name":"kneel","q":"kits=boukellarios,plain&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["kneel"],"t2":4,"yaw":90,"w":1.0,"h":1.1},
+ {"name":"fold","q":"kits=archer,plain&weapons=mace,mace&gap=9&bound=20&t=0.1","as":["fold"],"t2":2,"yaw":150,"w":1.0,"h":1.1}]

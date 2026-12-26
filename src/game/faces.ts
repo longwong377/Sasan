@@ -5,7 +5,7 @@ import type { Fighter } from '../sim/fighter';
 
 export type Folk = 'iran' | 'roman' | 'steppe' | 'arab' | 'hills';
 /** What sets a man apart. Anything left out is drawn from the seed. */
-export interface Person { seed: number; folk?: Folk; /** 0 = twenty, 1 = seventy. */ age?: number; build?: number; skin?: number; hair?: number; eyes?: number; /** 0 shaved, 0.4 stubble, 1 grown. */ beard?: number; scalp?: number; genes?: Partial<Record<Gene, number>>; mane?: Mane; whiskers?: Beard }
+export interface Person { seed: number; woman?: boolean; folk?: Folk; /** 0 = twenty, 1 = seventy. */ age?: number; build?: number; skin?: number; hair?: number; eyes?: number; /** 0 shaved, 0.4 stubble, 1 grown. */ beard?: number; scalp?: number; genes?: Partial<Record<Gene, number>>; mane?: Mane; whiskers?: Beard }
 export type Mane = 'locks' | 'crop' | 'knot' | 'bunch' | 'plait'; export type Beard = 'full' | 'trim' | 'tache' | 'long' | 'royal';
 export interface Looks { mane: Mane; whiskers: Beard; skin: THREE.Color; hair: THREE.Color; eyes: THREE.Color; beard: number; scalp: number; age: number; /** Share of white hairs. */ grey: number; /** How much blood shows, 0.6 sallow to 1.5 red. */ ruddy: number; dirt: number; sweat: number; /** How far the hair has drawn back from the forehead and crown. */ bald: number; /** Healed cuts: from, to, half width, in the modelling pose. */ scars: number[][]; /** How he holds his eyes when nothing happens: lids, squint, frown. */ gaze: number[]; /** What the face is doing now, so that the skin can fold with it. */ mien?: Mien }
 
@@ -61,18 +61,23 @@ const MANES: Record<Folk, Mane[]> = { /* side curls are for kings and great lord
 const WHISKERS: Record<Folk, Beard[]> = { iran: ['royal', 'full', 'royal', 'trim', 'tache'], roman: ['trim', 'full', 'trim'], steppe: ['long', 'tache', 'trim'], arab: ['full', 'trim'], hills: ['full', 'trim', 'tache'] };
 const pick = <T,>(l: T[], r: number) => l[Math.min(l.length - 1, Math.floor(r * l.length))];
 /** Everything about how someone looks, worked out from a short description. */
+/** Narrower in the shoulder and the ribs than the man she is modelled on. */
+const SLIGHT: Brush[] = [[0.185, 1.390, 0.005, 0.080, 0.120, 0.130, -0.020, -0.004, 0], [0.120, 1.250, 0, 0.080, 0.130, 0.130, -0.010, 0, 0]];
+/** How a woman's face differs from the man's that all of them are modelled on: what is left of each feature, and what is added. */
+const SOFT: [Gene, number, number][] = [['jawWide', 0.4, -1.5], ['neck', 0.2, -1.7], ['browHeavy', 0.4, -1.5], ['brow', 0.4, -0.9], ['chinOut', 0.5, -0.8], ['chinLong', 0.5, -0.9], ['noseHook', 0.5, -0.1], ['noseLong', 0.5, -0.7], ['noseWide', 0.4, -0.9], ['noseBulb', 0.4, -0.5], ['lipFull', 0.6, 1.3], ['cheekFull', 0.6, 0.5], ['cheekBone', 0.7, 0.3], ['faceLong', 0.5, -0.7], ['browHigh', 0.7, 0.9], ['skullWide', 0.5, -0.7], ['muzzle', 0.5, -0.4], ['jowl', 0.5, 0], ['earOut', 0.2, 0], ['crook', 0, 0]];
 export function reveal(p: Person) {
   const r = dice(p.seed), folk = p.folk ?? 'iran', T = TEND[folk], sat = SITTERS[p.seed] ?? {}, lot = dice(p.seed * 31 + 7), had = pick(LOTS[folk], lot()), main: Partial<Record<Gene, number>> = CASTS[sat.cast ?? had], second: Partial<Record<Gene, number>> = sat.also ? CASTS[sat.also] : {}, bell = () => (r() + r() + r() - 1.5) * 1.5, genes = {} as Record<Gene, number>; for (const n of NAMES) genes[n] = Math.max(-2, Math.min(2, (T.genes[n] ?? 0) * 0.4 + (main[n] ?? 0) + (second[n] ?? 0) * 0.55 + bell() * (n === 'crook' ? 0.12 : 0.42))); Object.assign(genes, p.genes);
+  if (p.woman) { for (const [n, k, by] of SOFT) genes[n] = genes[n] * k + by; }
   const lean = LEAN.map(() => bell() * 0.8), age = p.age ?? Math.min(0.95, 0.12 + 0.62 * r() ** 1.4), build = p.build ?? Math.max(-0.8, Math.min(1.1, bell() * 0.7)); genes.cheekFull += build * 0.7 - age * 0.5; genes.neck += build * 0.8; genes.earLong += age; genes.bags += (age - 0.35) * 1.4; genes.hood += Math.max(0, age - 0.45) * 1.6; genes.jowl += Math.max(0, age - 0.4) * 1.3 + Math.max(0, build) * 0.5; genes.fold += (age - 0.3) * 1.2;
   const hair = new THREE.Color(p.hair ?? pick(T.hair, r())), grey = Math.max(0, (age - 0.52 + 0.16 * bell()) / 0.36); 
-  const cuts = lot() < 0.28 ? [pick(Object.values(SCARS), lot())] : [], looks: Looks = { mane: sat.mane ?? p.mane ?? pick(MANES[folk], r()), whiskers: sat.whiskers ?? p.whiskers ?? pick(WHISKERS[folk], r()), skin: new THREE.Color(p.skin ?? pick(T.skin, r())), hair, eyes: new THREE.Color(p.eyes ?? pick(T.eyes, r())), beard: p.beard ?? 1, scalp: p.scalp ?? 1, age, grey: Math.min(1, grey) * (p.hair === undefined ? 1 : 0.35), ruddy: sat.ruddy ?? 0.85 + 0.4 * lot(), dirt: sat.dirt ?? 0.25 + 0.5 * lot(), sweat: sat.sweat ?? 0.25 + 0.6 * lot(), bald: (p.scalp ?? 1) < 0.9 ? Math.max(0, Math.min(1, (age - 0.35) * 2.2)) : 0, gaze: GAZE[sat.cast ?? had], scars: sat.scars ? sat.scars.map((s) => SCARS[s]) : sat.cast ? [] : cuts };
-  return { genes, lean, build, looks };
+  const cuts = !p.woman && lot() < 0.28 ? [pick(Object.values(SCARS), lot())] : [], looks: Looks = { mane: sat.mane ?? p.mane ?? pick(MANES[folk], r()), whiskers: sat.whiskers ?? p.whiskers ?? pick(WHISKERS[folk], r()), skin: new THREE.Color(p.skin ?? pick(T.skin, r())), hair, eyes: new THREE.Color(p.eyes ?? pick(T.eyes, r())), beard: p.beard ?? 1, scalp: p.scalp ?? 1, age, grey: Math.min(1, grey) * (p.hair === undefined ? 1 : 0.35), ruddy: sat.ruddy ?? (p.woman ? 0.62 : 0.85) + 0.4 * lot(), dirt: sat.dirt ?? 0.25 + 0.5 * lot(), sweat: sat.sweat ?? 0.25 + 0.6 * lot(), bald: (p.scalp ?? 1) < 0.9 ? Math.max(0, Math.min(1, (age - 0.35) * 2.2)) : 0, gaze: GAZE[sat.cast ?? had], scars: sat.scars ? sat.scars.map((s) => SCARS[s]) : sat.cast ? [] : cuts };
+  return { genes, lean, build, looks, woman: !!p.woman };
 }
 export type Nature = ReturnType<typeof reveal>;
 
 /** Push points and turn their normals to suit one man. `limbs`: middle lines of arms and legs, which thicken with his build. */
 export function mould(pos: Float32Array, nrm: Float32Array, n: Nature, limbs: { a: THREE.Vector3; d: THREE.Vector3; l: number }[], keep?: (i: number) => boolean): { pos: Float32Array; nrm: Float32Array } {
-  const list: { b: Brush; k: number; lean: boolean }[] = []; for (const g of NAMES) if (Math.abs(n.genes[g]) > 0.02) for (const b of GENES[g]) list.push({ b: b as Brush, k: n.genes[g], lean: g === 'crook' }); LEAN.forEach((b, i) => list.push({ b, k: n.lean[i], lean: true })); const body = HEAVY.map((b) => ({ b, k: n.build, lean: false }));
+  const list: { b: Brush; k: number; lean: boolean }[] = []; for (const g of NAMES) if (Math.abs(n.genes[g]) > 0.02) for (const b of GENES[g]) list.push({ b: b as Brush, k: n.genes[g], lean: g === 'crook' }); LEAN.forEach((b, i) => list.push({ b, k: n.lean[i], lean: true })); const body = HEAVY.map((b) => ({ b, k: n.build, lean: false })); if (n.woman) for (const b of SLIGHT) body.push({ b, k: 1, lean: false });
   const out = pos.slice(), on = nrm.slice(), q = [0, 0, 0], w = [0, 0, 0], thick = 0.085 * n.build;
   const move = (x: number, y: number, z: number, o: number[]) => {
     const s = x < 0 ? -1 : 1, ax = x * s; let ox = 0, oy = 0, oz = 0;

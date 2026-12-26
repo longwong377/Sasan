@@ -2,7 +2,7 @@
 import type { Folk, Person } from './faces';
 import type { ShellLook } from './materials';
 
-export interface Piece { id: string; look?: ShellLook; tint?: number; /** Worn beneath something that hides it. */ under?: boolean }
+export interface Piece { id: string; /** Another garment cut for the same place: a gown for a coat. */ cut?: string; look?: ShellLook; tint?: number; /** Worn beneath something that hides it. */ under?: boolean }
 export interface Kit { name: string; skin?: number; pieces: Piece[]; folk?: Folk; /** One particular man; without it he is drawn by lot. */ person?: Partial<Person>; shaved?: boolean; /** What is painted on his shield. */ board?: string; /** A riding cloak, clasped on the breast. */ cloak?: ShellLook; /** Pleated streamers tied behind the helmet: the mark of the great houses. */ ribbons?: ShellLook }
 
 const iron = 0xd8d4cc, gilt = 0xffd28a, dark = 0x8d8a86;
@@ -68,6 +68,7 @@ export const KITS: Record<string, Kit> = {
     ],
   },
   archer: { name: 'Bowman', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2f4a4a, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2a18, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: silk(0x2c5a56, 0xd9c08a, 0x7a2a1c) }, { id: 'quilted', look: { tile: 'quilt', tint: 0x8a7a58, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
+  goodwife: { name: 'Goodwife', shaved: true, person: { woman: true, beard: 0, scalp: 1 }, pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x6a5a48, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2e1e, rough: 0.7, scale: 0.4 } }, { id: 'tunic', cut: 'gown', look: { tile: 'linen', tint: 0x7a3a34, rough: 0.9, trim: 0xc8a860, dirt: 0.35 } }, { id: 'veil', look: { tile: 'linen', tint: 0xd8ccb4, rough: 0.92, scale: 1.4, dirt: 0.25 } }] },
   levy: { name: 'Levy', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x5a4c38, rough: 0.92, dirt: 0.75 } }, { id: 'boots', look: { tile: 'leather', tint: 0x2e1e14, rough: 0.7, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x9a8a68, rough: 0.92, dirt: 0.75 } }, { id: 'belt' }, { id: 'hair' }, { id: 'beard' }] },
   bully: { name: 'Collector', pieces: [{ id: 'trousers', look: { tile: 'linen', tint: 0x2e2a30, rough: 0.9 } }, { id: 'boots', look: { tile: 'leather', tint: 0x4a2c1e, rough: 0.6, scale: 0.4 } }, { id: 'tunic', look: { tile: 'linen', tint: 0x5e2320, rough: 0.85, trim: 0xa88648 } }, { id: 'quilted', look: { tile: 'quilt', tint: 0x4a2a20, rough: 0.85 } }, { id: 'belt_war' }, { id: 'vambraces', look: { tile: 'leather', tint: 0x6b4228, rough: 0.6, scale: 0.4 } }, { id: 'hair' }, { id: 'beard' }] },
   daylamite: {
@@ -121,6 +122,7 @@ const less = (...ids: string[]): Change => (p) => p.filter((q) => !ids.includes(
 const coat = (n: Piece): Change => (p) => { const i = p.findIndex((q) => q.id === 'tunic') + 1; return [...p.slice(0, i), n, ...p.slice(i)]; };
 const pad = (tint: number): Piece => ({ id: 'quilted', look: { tile: 'quilt', tint, rough: 0.92, dirt: 0.7 } }), rings: Piece = { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, bare: Piece = { id: 'hair' }, wrap = (tint: number): Piece => ({ id: 'turban', tint });
 const MIX: Record<string, Change[]> = {
+  townswoman: [then(hue('tunic', { tint: 0x3f5a4c, trim: 0xb89a5c }), hue('veil', { tint: 0x8a4a34 })), then(hue('tunic', { tint: 0x55507a, trim: 0xd0c0a0 }), hue('veil', { tint: 0x2e3a52 })), then(hue('tunic', { tint: 0xa08a68, trim: 0x6a3a2c }), hue('veil', { tint: 0x3a3230 }))],
   townsman: [then(hue('tunic', { tint: 0x7a4a34 }), less('hair'), more(wrap(0xa8987a))), then(hue('tunic', { tint: 0x5a6a58 }), less('beard')), then(hue('tunic', { tint: 0x8a7a9a, trim: 0x4a3a2a }), less('hair'), more(wrap(0x6a3a2c)))], townknife: [then(hue('tunic', { tint: 0x6a5238 }), less('hair'), more(wrap(0x8a8068)))],
   spearman: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x7a4a2c }), more(bare)), then(less('helm_steppe'), hue('quilted', { tint: 0x7a6a4c }), more(wrap(0x9a8a6a)))],
   rebel: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x9a8a4c }), more(bare)), then(less('helm_steppe'), more(wrap(0x6c7258)))],

@@ -76,6 +76,9 @@ def skirt(p, top=.985, bottom=.80, stiff=0.0):
     for q, g in ((i, 1 - f), ((i + 1) % 8, f)): W_[r, b + q] += h * g * (1 - k); W_[r, b + 8 + q] += h * g * k
     return W_
 KNUCKLE = .70
+def shroud(p):
+    """Weights for a cloth over the head: it goes with the skull, never with the face."""
+    W_ = dense(p); a = ID['skirt15'] + 1; W_[:, ID['head']] += W_[:, a:].sum(1); W_[:, a:] = 0; return W_
 def loose(p, top, bottom):
     """Weights for a wide sleeve: cloth that stands off the arm still goes with the arm, and bends over a longer stretch at the elbow."""
     s = np.where(p[:, 0] < 0, -1., 1.); q = p.copy(); q[:, 0] *= s; l = (q - S) @ UA.R; ay = -l[:, 1]; rho = np.hypot(l[:, 0], l[:, 2]); k = step(.205, .255, q[:, 0]) * step(.02, .08, ay) * step(.135, .110, rho)

@@ -148,7 +148,7 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   const tc: any = tex(texture(`t_${o.tile}_c`, true, true), q), tn: any = tex(texture(`t_${o.tile}_n`, false, true), q), pn: any = tex(texture(piece + '_n'));
   const iron = ['mail', 'lamellar', 'scale', 'bands'].includes(o.tile), tm: any = iron ? tex(texture(`t_${o.tile}_m`, false, true), q) : null;
   const cr: any = iron ? tex(texture('t_steel', false, true), vec2(T.x, T.y.negate()).div(0.21)) : tex(texture('t_crease', false, true), vec2(T.x, T.y.negate()).div(o.tile === 'leather' ? 0.38 : 0.56));
-  /* These have folds of their own, from cloth that was let hang; the general creases are only a trace of wear on them. */ const sewn = ['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_trousers', 'g_boots'].includes(piece);
+  /* These have folds of their own, from cloth that was let hang; the general creases are only a trace of wear on them. */ const sewn = ['g_gown', 'g_veil', 'g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_trousers', 'g_boots'].includes(piece);
   let base: any = tc.rgb.mul(dye(o.tint ?? 0xffffff)), shine: any = null;
   if (o.pattern) { const pt: any = tex(texture(o.pattern, false, true), vec2(T.x, T.y.negate()).mul(1 / (o.patternScale ?? 0.24))); base = tc.rgb.mul(mix(mix(dye(o.tint ?? 0xffffff), dye(o.tint2 ?? 0xffffff), pt.r), dye(o.tint3 ?? 0xffffff), pt.g)); shine = pt.r.add(pt.g).min(1); }
   const occ = pn.b.mul(tn.b.mul(0.7).add(0.3)); let rough: any = tm ? tm.g.mul(o.rough ?? 1) : float(o.rough ?? 0.85); let metal: any = tm ? tm.r.mul(o.metal ?? 1) : float(o.metal ?? 0);
@@ -168,6 +168,10 @@ export function shellMaterial(piece: string, stain: Stain, o: ShellLook, layer: 
   }
   if (iron) { base = aged(base, cr, ringed ? 0.45 : 0.85); rough = rough.add(float(0.56).sub(cr.b).mul(0.75)).clamp(0.10, 1); }
   else { /* bleached and rubbed on every ridge, dark and greasy in the folds */ const f: any = cr.b.sub(0.5).mul(2), lum: any = (base as any).dot(vec3(0.3, 0.59, 0.11)); base = mix(base.mul(f.mul(piece === 'g_cloak' ? 0.34 : piece === 'g_ribbon' ? 0.12 : sewn ? 0.24 : 0.52).add(1)), vec3(lum).mul(vec3(1.35, 1.28, 1.16)).add(base.mul(0.35)), smoothstep(0.15, 0.75, f).mul(0.30)); rough = rough.add(f.mul(0.10)).clamp(0.2, 1); }
+  if (piece === 'g_gown' && o.trim !== undefined) { // a woven border at the hem, the cuffs and the neck
+    const Y: any = bindPos.y, ax = abs(bindPos.x), ay = ax.sub(0.2).mul(0.6428).sub(Y.sub(1.43).mul(0.766)), arm = step(0.215, ax).mul(step(0.9, Y)), hem = step(Y, 0.150).mul(arm.oneMinus()), cuff = step(0.486, ay).mul(arm), cord = step(abs(Y.sub(1.150)), 0.011).mul(arm.oneMinus()), on: any = max(max(hem, cuff), cord), u: any = T.x.mul(1 / 0.030), v: any = T.y.mul(1 / 0.030), dia = abs(fract(u).sub(0.5)).add(abs(fract(v).sub(0.5))), figure = max(smoothstep(0.07, 0.0, abs(dia.sub(0.42))), smoothstep(0.16, 0.11, dia));
+    base = mix(base, tc.rgb.mul(dye(o.trim)).mul(figure.mul(0.55).add(0.5)).mul(pn.b.mul(0.45).add(0.55)), on); proud = on.mul(0.0010);
+  }
   if (['g_smock', 'g_tunic', 'g_hem', 'g_quilted', 'g_longcoat'].includes(piece)) {
     const dash = smoothstep(0.30, 0.42, abs(fract(T.x.add(T.y).mul(1 / 0.0075)).sub(0.5))).oneMinus();
     // The coat closes to one side of the middle. Bands along the opening, neck, cuffs and hem, and the seams that hold it all together.

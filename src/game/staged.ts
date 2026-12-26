@@ -30,8 +30,22 @@ const PEOPLE: Record<string, () => Kit> = {
   khosrow: () => civil('Khosrow', { seed: 647, age: 0.34, whiskers: 'royal', mane: 'bunch', build: 0.75, genes: { noseHook: 1.4, cheekFull: 1.2, lipFull: 0.8 } }, silk(0x4a1a4c, 0xf2d890, 0x1c4a5a), 0x5a1a2c, [], silk(0x1f3a6a, 0xeccf84, 0x6a1a24)),
   herald: () => civil('A herald', { seed: 653, age: 0.45, whiskers: 'trim', build: 0.2 }, silk(0x7a5a1c, 0xf0e2b8, 0x5a1a1c), 0x3a2a1c, []),
   rostam: () => ({ ...civil('Rostam', { seed: 659, age: 0.48, whiskers: 'full', mane: 'locks', build: 0.3, genes: { bags: 1.6 } }, silk(0x1c2c4a, 0xd8b860, 0x6a1c1a), 0x22262e, [{ id: 'mail', look: { tile: 'mail', tint: 0xb8b0a4, scale: 0.72 } }], cloth(0x4a4238, { trim: 0x6a5a3a, dirt: 0.6 })) }),
+  wife: () => dame('A woman of the town', { folk: 'roman', seed: 701, age: 0.35 }, 0x46564a, 0xa8906a, 0x7a4c3e),
+  widow: () => dame('An old woman', { folk: 'roman', seed: 709, age: 0.85 }, 0x2a2628, 0x4a4040, 0x1e1a1c),
+  maid: () => dame('A girl with a jar', { folk: 'roman', seed: 719, age: 0.05 }, 0x7d6242, 0x5a2a24, 0xb8ad98),
+  lady: () => dame('A lady of the court', { seed: 727, age: 0.3 }, 0x6a1f3a, 0xe0c078, 0x24423a, true),
+  nurse: () => dame('An old nurse', { seed: 733, age: 0.8, build: 0.6 }, 0x5a5648, 0x8a7a50, 0xe0d6c0),
+  farmer: () => dame('A farmer’s wife', { seed: 739, age: 0.45 }, 0x7a3a34, 0xc8a860, 0xc8b898),
+  mobed: () => civil('A priest', { seed: 673, age: 0.7, whiskers: 'long', build: -0.2 }, cloth(0xd8d2c4, { trim: 0xe8e2d4, dirt: 0.08 }), 0xcfc8b8, [{ id: 'turban', tint: 0xe6e0d2 }], cloth(0xdcd6c8, { trim: 0xe8e2d4, dirt: 0.08 })),
+  monk: () => civil('A monk', { folk: 'roman', seed: 677, age: 0.55, whiskers: 'long', build: -0.5 }, cloth(0x1e1a18, { dirt: 0.4 }), 0x1a1614, [], cloth(0x181412)),
+  merchant: () => civil('A merchant', { folk: 'roman', seed: 683, age: 0.5, whiskers: 'trim', build: 0.7 }, silk(0x5a1a34, 0xe0c078, 0x24423a), 0x3a2a30, [], cloth(0x2a3a5a, { trim: 0xc8a050 })),
+  gardener: () => civil('A gardener', { seed: 691, age: 0.66, whiskers: 'full', build: -0.2 }, cloth(0x6a6a44, { dirt: 0.8 }), 0x4a4030, [{ id: 'turban', tint: 0x9a7a4a }]),
   engineer: () => civil('The engineer', { seed: 661, age: 0.6, whiskers: 'trim', build: -0.3 }, cloth(0x8a7a56, { dirt: 0.9 }), 0x4a3c2c, [{ id: 'turban', tint: 0x7a6a4a }]),
 };
+/** A woman in her long robe and head-cloth. */
+const dame = (name: string, person: Partial<Person>, robe: number, trim: number, veil: number, rich = false): Kit => { const k = KITS.goodwife; return { ...k, name, folk: person.folk, person: { ...k.person, ...person }, pieces: k.pieces.map((p) => (p.id === 'tunic' ? { ...p, look: rich ? { ...p.look!, tint: robe, tint2: trim, tint3: 0x1c3a4a, pattern: 't_roundel', patternScale: 0.17, trim, rough: 0.7 } : { ...p.look!, tint: robe, trim } } : p.id === 'veil' ? { ...p, look: { ...p.look!, tint: veil } } : p)) }; };
+/** Anybody who stands about in a scene: one of these, or a man of the story in his usual dress. */
+export const folk = (who: string): Kit => { const [k, n] = who.split(':'); return PEOPLE[k]?.() ?? (n !== undefined ? dressed(k, +n) : KITS.plain); };
 export interface Part { /** From PEOPLE, or a man of the story in his usual dress. */ who: string; as?: string; x: number; z: number; /** Turned this way until somebody comes. */ yaw?: number; /** What he does while nobody is talking to him. */ does?: Mien; /** And while he speaks. */ says?: Mien; /** How far above the ground he is: on a throne, on a step. */ up?: number; /** Near enough to be spoken to, where that is not an arm's length. */ from?: number; /** Keeps to himself: does not turn round to look at you. */ busy?: boolean }
 export interface Stage { place: PlaceId; ground?: Ground; reach?: [number, number]; sky?: Sky; at: [number, number, number]; cast: Part[]; /** Who the voice in the tale belongs to. */ voice?: number; /** To whom each answer is given, by its place in the list; the way out is a point on the ground. */ give?: Record<string, (number | [number, number])[]>; /** What the hero does as he gives it. */ deed?: Record<string, (Mien | undefined)[]>; /** The later pages that are played on the same ground. */ also?: string[]; /** What stands about, and what burns. */ props?: Prop[]; fires?: [number, number, number, number][] }
 /** The upper end of the throne hall: from the edge of the great carpet to the lowest step. */
@@ -50,7 +64,7 @@ const HOME = Object.fromEntries(Object.entries(STAGES).flatMap(([id, q]) => [id,
 export const stageOf = (id: string | null): string | null => (id && HOME[id]) || null;
 
 /** He has left his helmet with the horses. */
-const atHome = (k: Kit): Kit => ({ ...k, pieces: [...k.pieces.filter((p) => !/helm|neckmail|aventail/.test(p.id)), ...(k.pieces.some((p) => p.id === 'beard') ? [] : [{ id: 'beard' }]), { id: 'hair' }] });
+export const atHome = (k: Kit): Kit => ({ ...k, pieces: [...k.pieces.filter((p) => !/helm|neckmail|aventail/.test(p.id)), ...(k.pieces.some((p) => p.id === 'beard') ? [] : [{ id: 'beard' }]), { id: 'hair' }] });
 /** The ground and the people, for the engine. */
 export function stagePlan(s: Saga, id: string): Plan {
   const q = STAGES[id], h = s.hero, men: Man[] = [{ name: 'you', kit: '', dress: atHome(family(h.name, s.house, h.harness.filter((p) => !/helm|aventail|shoulders|cuirass/.test(p)), s.livery)), weapon: 'dagger', team: 0, x: q.at[0], z: q.at[1], yaw: q.at[2], hurt: {}, blood: 1 }];

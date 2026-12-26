@@ -44,7 +44,7 @@ def look(name, p, o, tint):
     else:
         C = lin(pic(name + '_c', p['uv'], 8)) * hexa(tint); mm = pic(name + '_m', p['uv'], 8); me, ro = (mm[:, 0], mm[:, 1]) if mm is not None else (np.zeros(len(ao)), np.full(len(ao), .6))
     if name == 'man':  # brows, lashes and what grows on chin and skull
-        hm = thick(p['uv']); hm[:, 1] = np.maximum(hm[:, 1] * bare(p['v']), lip(p['v']) * (.97 if 'beard' in WORN else 2.6)); grown = np.maximum.reduce([hm[:, 0] * .92, hm[:, 1] * (.97 if 'beard' in WORN else .3), hm[:, 2] * (.95 if 'hair' in WORN else .5)]); C = C * (1 - grown)[:, None] + hexa(0x2e2017) * grown[:, None]
+        hm = thick(p['uv']); hm[:, 1] = 0 * hm[:, 1] if 'woman' in WORN else np.maximum(hm[:, 1] * bare(p['v']), lip(p['v']) * (.97 if 'beard' in WORN else 2.6)); grown = np.maximum.reduce([hm[:, 0] * .92, hm[:, 1] * (.97 if 'beard' in WORN else .3), hm[:, 2] * (.95 if 'hair' in WORN else .5)]); C = C * (1 - grown)[:, None] + hexa(0x2e2017) * grown[:, None]
     return C * (.45 + .55 * ao)[:, None], me, ro
 def shed(p, over):
     """Drop what the outer layers hide."""
@@ -72,7 +72,7 @@ def thin(p, f, n, lean=.012):
     used, g = np.unique(f, return_inverse=True); v = p['v'][used]; k = np.round(v, 5); _, a, b = np.unique(k, axis=0, return_index=True, return_inverse=True); F = b.ravel()[g.ravel()].reshape(-1, 3); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; F = F[np.unique(np.sort(F, 1), axis=0, return_index=True)[1]]; v2, f2 = M.decimate(v[a], F, max(12, n)) if len(F) > n else (v[a], F)
     q = f2[(f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2])]; fn = np.cross(v2[q[:, 1]] - v2[q[:, 0]], v2[q[:, 2]] - v2[q[:, 0]]); vn = np.zeros_like(v2); [np.add.at(vn, q[:, k], fn) for k in range(3)]; vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12  # the outside takes its look from the outside, not from a lining a hair's breadth away
     _, near = cKDTree(np.concatenate([p['v'][used], p['n'][used] * lean], 1)).query(np.concatenate([v2, vn * lean], 1)); return v2, q, used[near]
-SHARE = dict(man=.24, trousers=.09, boots=.09, tunic=.15, quilted=.14, mail=.14, cuirass=.12, shoulders=.06, vambraces=.05, greaves=.05, longcoat=.18, aventail=.06, neckmail=.06, helm=.09, hair=.06, beard=.04, turban=.08, mask=.06, belt=.03, belt_war=.05, scabbard=.03)
+SHARE = dict(man=.24, trousers=.09, boots=.09, tunic=.15, gown=.30, veil=.12, quilted=.14, mail=.14, cuirass=.12, shoulders=.06, vambraces=.05, greaves=.05, longcoat=.18, aventail=.06, neckmail=.06, helm=.09, hair=.06, beard=.04, turban=.08, mask=.06, belt=.03, belt_war=.05, scabbard=.03)
 HEAD = 1500
 CAP = dict(sword=130, spathion=130, spear=110, mace=130, axe=130, lance=90, bow=120, shield=190, scutum=190, dagger=60)
 def whiskers(p, v, near, rng):
@@ -80,8 +80,8 @@ def whiskers(p, v, near, rng):
     hm = thick(p['uv'])[near]; g = hm[:, 1] * bare(p['v'][near]) if 'beard' in WORN else np.zeros(len(v)); n = p['n'][near]; low = np.clip((1.605 - v[:, 1]) / .07, 0, 1) * np.clip((-.02 - v[:, 2]) / .05, 0, 1); lock = .72 + .56 * np.abs(np.sin(v[:, 0] * 210 + np.sin(v[:, 1] * 60) * 1.5))
     d = n * (g * (.007 + .013 * low) * lock + (lip(v) * .0065 if 'beard' in WORN else 0))[:, None]; d[:, 1] -= g * low * .016 * lock; d += p['n'][near] * (np.clip(hm[:, 0], 0, 1) * .0018)[:, None]; return v + d, g * lock
 def make(k, bones, tris):
-    WORN.clear(); WORN.update(q['id'] for q in k['pieces'])
-    ps = [dict(piece('man', 'body'), id='man', name='man', o=None, tint=k['skin'])] + [dict(piece('g_' + q['id']), id=q['id'], name='g_' + q['id'], o=q.get('look'), tint=q.get('tint', 0xffffff)) for q in k['pieces']]
+    WORN.clear(); WORN.update(q['id'] for q in k['pieces']); k.get('woman') and WORN.add('woman')
+    ps = [dict(piece('man', 'body'), id='man', name='man', o=None, tint=k['skin'])] + [dict(piece('g_' + (q.get('cut') or q['id'])), id=q.get('cut') or q['id'], name='g_' + (q.get('cut') or q['id']), o=q.get('look'), tint=q.get('tint', 0xffffff)) for q in k['pieces']]
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50  # as far as the coat above reaches; past it the sleeve lies free
     for p in ps:  # what is worn underneath draws in
         t = .040 if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and any(q['id'] in ('mail', 'quilted') for q in ps) else 0
@@ -127,7 +127,7 @@ def store(P, a):
     lo, hi = v.min(0), v.max(0); w = np.round(w * 255).astype(int); w[:, 0] += 255 - w.sum(1); s = lambda q: np.round(np.clip(M.to_srgb(q), 0, 1) * 255).astype('u1')
     return dict(span=span, lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), count=len(v), tris=len(f), pos=P.array(M.q16(v, lo, hi)), nrm=P.array(np.round(np.concatenate([n * 127, k[:, None]], 1)).astype('i1')), col=P.array(s(c)), mat=P.array(np.round(np.clip(x, 0, 1) * 255).astype('u1')), idx=P.array(f.astype('<u2').ravel()), uv=P.array(np.round((uv + 1) / 2 * 65535).astype('<u2')), joints=P.array(j.astype('u1')), weights=P.array(w.astype('u1')))
 # ---- men seen from a few steps away: they wear the same painted skin, folds and iron as the fighters themselves (see crowd.ts)
-CLOSE = dict(man=900, smock=1700, tunic=1100, quilted=1500, mail=1400, longcoat=1700, trousers=800, boots=800, cuirass=900, shoulders=320, vambraces=340, greaves=320, aventail=520, neckmail=320, turban=1100, mask=1000, belt=700, belt_war=760, scabbard=260, helm_persian=1300, helm_guard=1200, helm_roman=1300, helm_steppe=1000); FACE = 2600; HAND = 520
+CLOSE = dict(man=900, gown=2200, veil=1100, smock=1700, tunic=1100, quilted=1500, mail=1400, longcoat=1700, trousers=800, boots=800, cuirass=900, shoulders=320, vambraces=340, greaves=320, aventail=520, neckmail=320, turban=1100, mask=1000, belt=700, belt_war=760, scabbard=260, helm_persian=1300, helm_guard=1200, helm_roman=1300, helm_steppe=1000); FACE = 2600; HAND = 520
 ARMS = dict(sword=260, spathion=260, spear=200, mace=300, axe=300, lance=160, bow=260, shield=1100, scutum=1100, dagger=120)
 OVER = ('mail', 'quilted', 'longcoat', 'cuirass'); FOLK = dict(arab='arab', turk='steppe', hun='steppe', khazar='steppe', hillspear='hills', daylamite='hills', roman='roman', romansword='roman', bucellarius='roman')
 MANES = dict(iran=['locks', 'crop', 'locks'], roman=['crop'] * 3, steppe=['plait', 'knot', 'plait'], arab=['locks', 'crop', 'locks'], hills=['locks', 'crop', 'locks']); BEARDS = dict(iran=['full', 'trim', 'tache'], roman=['trim', 'full', 'trim'], steppe=['long', 'tache', 'trim'], arab=['full', 'trim', 'full'], hills=['full', 'trim', 'full'])
@@ -221,17 +221,17 @@ def unsmear(p, isl, V, F, near, uv, tl):
     return V, F, near, uv, tl
 def rich(k, bones, bind, close):
     """One mesh and a list of what it is made of; nothing is coloured here."""
-    WORN.clear(); WORN.update(q['id'] for q in k['pieces']); base, _, way = k['id'].partition('_'); way = int(way or 0); folk = next((FOLK[q] for q in FOLK if base.startswith(q)), 'iran'); bare_ = not any(q['id'] in OVER for q in k['pieces'])
+    WORN.clear(); WORN.update(q['id'] for q in k['pieces']); k.get('woman') and WORN.add('woman'); base, _, way = k['id'].partition('_'); way = int(way or 0); folk = next((FOLK[q] for q in FOLK if base.startswith(q)), 'iran'); bare_ = not any(q['id'] in OVER for q in k['pieces'])
     body = closed(mien(piece('man', 'body'), bones, bind, MIENS[way % 3]), bones, bind, (1., 1. if k.get('shield') or k['weapon'] in ('lance', 'bow') else .35)); ps = [dict(body, id='man', name='man', o=None, tint=k['skin'])]
     for q in k['pieces']:
         if q['id'] in ('hair', 'beard'): continue
-        i = 'smock' if q['id'] == 'tunic' and bare_ else q['id']; ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
+        i = q.get('cut') or ('smock' if q['id'] == 'tunic' and bare_ else q['id']); ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50
     rides = re.match('savar|rebelrider|bucellarius|arabrider|turk|nakharar|hunlancer|khazar$|khazar_', k['id']) is not None
     for p in ps:
         t = (.012 if rides else .040) if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)
-        if p['id'] in ('smock', 'tunic', 'mail', 'quilted', 'longcoat', 'hem'):   # a skirt in the ranks is not simulated: it stands off a little, so that a bent knee stays under it
+        if p['id'] in ('gown', 'smock', 'tunic', 'mail', 'quilted', 'longcoat', 'hem'):   # a skirt in the ranks is not simulated: it stands off a little, so that a bent knee stays under it
             lowly = np.clip((.98 - p['v'][:, 1:2]) / .28, 0, 1) * np.clip((.30 - np.abs(p['v'][:, :1])) / .05, 0, 1); p['v'] = p['v'] + p['n'] * np.array([1, 0, 1.]) * .036 * lowly
         if p['id'] == 'boots': p['v'] = p['v'] - p['n'] * .017 * np.clip((p['v'][:, 1:2] - .335) / .05, 0, 1)
     fing = {i: bones.index('hand' + b[-1]) for i, b in enumerate(bones) if b[:-2] in ('index', 'middle', 'ring', 'little', 'thumb')}; remap = np.arange(len(bones)); remap[list(fing)] = list(fing.values()); few = bones.index('jaw'); remap[few:] = bones.index('head')

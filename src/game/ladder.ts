@@ -23,7 +23,7 @@ const TIERS: string[][] = [
   ['guard', 'mubariz', 'karin'], ['mihran', 'mahoe', 'scholarios'], ['hephthalite', 'guard', 'karin'], ['captain', 'tarkhan', 'chobin', 'amir'], ['hazarmard'],
 ];
 const AFTER = ['captain', 'tarkhan', 'chobin', 'amir', 'mihran', 'scholarios', 'mahoe', 'guard', 'mubariz', 'hazarmard'];
-const FIELDS: [PlaceId, Plan['sky'][]][] = [['yard', [undefined, 'dusk']], ['garden', [undefined, 'dusk']], ['temple', [undefined]], ['valley', [undefined, 'storm', 'mist', 'dusk']], ['desert', [undefined, 'dust', 'dusk']], ['passage', [undefined, 'mist']], ['shore', ['mist', 'dusk']], ['vault', [undefined]], ['plain', [undefined, 'dusk']]];
+const FIELDS: [PlaceId, Plan['sky'][]][] = [['yard', [undefined, 'dusk']], ['garden', [undefined, 'dusk']], ['temple', [undefined]], ['valley', [undefined, 'storm', 'mist', 'dusk']], ['desert', [undefined, 'dust', 'dusk']], ['passage', [undefined, 'mist']], ['shore', ['mist', 'dusk']], ['vault', [undefined]], ['plain', [undefined, 'dusk']], ['ctesiphon', [undefined, 'dusk']], ['tombs', [undefined]], ['grotto', [undefined]], ['lake', [undefined, 'dusk']], ['polis', [undefined, 'dusk']]];
 const at = (r: Run, salt: number) => makeRng((r.seed * 7919 + salt * 104729) >>> 0), one = <T>(l: T[], g: () => number) => l[Math.floor(g() * l.length) % l.length];
 
 /** The number everyone gets on the same day. */

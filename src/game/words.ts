@@ -21,7 +21,12 @@ export const hands = { key: (k: string) => k.replace(/^Key/, ''), strike: () => 
 /** who: how to name each fighter, by index. */
 export type Names = (i: number) => string;
 
+/** What is said of a man, said of a woman. */
+export const hers = (t: string) => t.replace(/\b(his|him|he|himself|His|Him|He|Himself)\b/g, (w) => ({ his: 'her', him: 'her', he: 'she', himself: 'herself', His: 'Her', Him: 'Her', He: 'She', Himself: 'Herself' })[w]!);
 export function describe(e: SimEvent, me: number, name: Names, rider = -1): Line | null {
+  const l = tell(e, me, name, rider), q = e as { victim?: number; who?: number }, of = q.victim ?? q.who ?? -1; return l && of !== me && of >= 0 && name(of).startsWith('a woman') ? { ...l, text: hers(l.text), detail: hers(l.detail) } : l;
+}
+function tell(e: SimEvent, me: number, name: Names, rider: number): Line | null {
   if (e.type === 'beast') {
     if (rider !== me && e.by !== me) return null; const mine = rider === me, whose = mine ? 'your' : rider >= 0 ? `${name(rider)}'s` : 'the', by = e.by >= 0 && !mine; if (e.dead) return { text: `${cap(whose)} horse is down`, detail: mine ? 'Get clear and get up.' : 'He is on his feet like you now, if he can stand.', tone: mine ? 'bad' : 'good' };
     return e.stopped ? { text: `${cap(whose)} horse's armour turned it`, detail: by ? 'Strike behind the saddle, or at the legs.' : '', tone: mine ? 'good' : 'plain' } : e.harm > 0.04 ? { text: `${mine ? 'Your' : cap(whose)} horse is hurt`, detail: mine ? 'It will slow and it may throw you.' : '', tone: mine ? 'bad' : 'good' } : null;

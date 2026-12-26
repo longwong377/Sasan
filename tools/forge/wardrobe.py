@@ -41,6 +41,24 @@ def tunic(B, hem=.50, flare=(.228, .208)):
     d = smin(B.soft - .012 - .004 * w, B.armsoft - sl - folds(y, a, 21, 21, 1.4) * amp, .020); sk = cone(B, 1.05, hem, (.152, .124), flare, .150, 8, 23, .85); sk = over(B, sk); d = smin(d, np.where(B.y < 1.07, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .03)
     return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .512), low(v, hem + .012, .05), collar(v, 1.500)])
 
+def gown(B):
+    """A woman's long robe: the loose coat, caught high under the breast by a cord and let fall to the ankle."""
+    y = B.a[1]; a = np.arctan2(B.a[0], -B.a[2]); w = ripple(B, 91, 6); Y = np.broadcast_to(B.y, B.soft.shape); wide = .012 * st_(.10, .50, y)
+    sleeve = B.armsoft - .0095 - wide - folds(y, a, 93, 17, 1.8) * .009 * st_(.08, .24, y)
+    h = [.98, 1.05, 1.12, 1.17, 1.24, 1.30, 1.37, 1.42, 1.46]; rx, rz, zc = (np.interp(Y, h, v).astype(np.float32) for v in ([.182, .168, .160, .158, .168, .172, .164, .142, .104], [.136, .124, .118, .118, .136, .138, .126, .102, .078], [.006, .004, .002, .000, -.006, -.006, .000, .010, .018]))
+    t = np.arctan2(B.x, -(B.z - .004)); up = st_(1.18, 1.21, B.y) * (1 - st_(1.26, 1.42, B.y)); dn = (1 - st_(1.12, 1.16, B.y)); f = 1 + (.026 * np.cos(t * 12 + 2.6 * w) + .016 * np.cos(t * 21 + 1.3 + 3 * w)) * np.maximum(up, dn) + .018 * w
+    hull = ((np.sqrt((B.x / rx) ** 2 + ((B.z - zc) / rz) ** 2) - f) * np.minimum(rx, rz)).astype(np.float32); hull = np.where((Y > .97) & (Y < 1.46), hull, 1).astype(np.float32) + np.maximum(1.0 - Y, 0) * 1.5
+    d = smin(smin(B.soft - .015, hull, .022), sleeve, .022); sk = cone(B, 1.12, .07, (.160, .126), (.300, .285), .150, 9, 97, .80); sk = over(B, sk, .024); d = smin(d, np.where(B.y < 1.09, sk, 1).astype(np.float32) + np.maximum(B.y - 1.03, 0) * 1.5, .022)
+    return Field(B, d.astype(np.float32)), lambda v: np.maximum.reduce([wrist(v, .520), np.where(v[:, 0] > .40, -9, .088 + .006 * np.sin(np.arctan2(v[:, 0], -v[:, 2]) * 5) - v[:, 1]), collar(v, 1.505)])
+def G3(d, s): from scipy.ndimage import gaussian_filter as G; return G(d, s, mode='nearest').astype(np.float32)
+def veil(B):
+    """A head-cloth drawn round the face and thrown over the shoulders."""
+    y = B.a[1]; w = ripple(B, 47, 7); a = np.arctan2(B.x, -B.z); t = np.clip((1.63 - B.y) / .30, 0, 1.15); r = np.sqrt(B.x ** 2 + ((B.z - .008) / 1.10) ** 2)
+    skull = G3(B.head, 3.) - .0150 - .004 * w - .016 * st_(.03, .11, B.z) * (1 - st_(1.74, 1.82, B.y)); crown_ = np.sqrt(np.clip(1 - (np.maximum(B.y - 1.655, 0) / .135) ** 2, 0, 1)); hang = np.where((B.y < 1.785) & (B.y > 1.05), r - (.097 * crown_ + .032 * t + .112 * t ** 1.7), 1).astype(np.float32) - .008 * t * (np.cos(a * 7 + 2.2 * w) + .5 * np.cos(a * 15 + 4 * w))
+    d = smin(skull, hang, .035); d = smin(d, G3(np.minimum(B.soft, B.armsoft + .004), 7.) - .040 - .005 * np.cos(a * 11 + 3 * w) * st_(1.44, 1.30, B.y), .03); d = smin(d, B.armsoft - .030 - .006 * np.cos(a * 9 + 24 * B.y), .06)
+    def clip(v):
+        x, y, z = v.T; ax = np.arctan2(np.abs(x), -z); face_ = np.maximum(1.545 + .055 * step(.3, .9, ax) - y, y - (1.722 - .085 * (ax / .95) ** 2)); hole = np.maximum(face_, (ax - .90) * .1); hem = 1.13 + .20 * step(1.9, .2, ax) - y + .012 * np.sin(ax * 9); arm = -(((v - S) @ UA.R)[:, 1]) - .255 + .02 * np.sin(z * 40); return np.maximum.reduce([-hole, np.where(x > .26, -9, hem), np.where(x > .19, arm, -9)])
+    return Field(B, d.astype(np.float32)), clip
 def smock(B, hem=.47):
     """The same coat cut loose, for men with nothing over it: it hides the chest beneath, blouses over the belt and hangs in folds."""
     y = B.a[1]; a = np.arctan2(B.a[0], -B.a[2]); w = ripple(B, 61, 6); c = .004
@@ -134,7 +152,8 @@ def creases(kind):
     def f(p):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; q = np.stack([x, y, z], 1); out = np.zeros(len(p))
         def ring(u, a, freq, slant, seed): c = np.stack([u * freq + slant * np.sin(a + seed), np.cos(a) * .9, np.sin(a) * .9], 1); n = ridge(c, 1, 2, seed); return np.maximum(n, 0) ** 1.6
-        soft = 1.0 if kind in ('smock', 'tunic', 'hem', 'trousers') else .5
+        soft = 1.0 if kind in ('gown', 'smock', 'tunic', 'hem', 'trousers') else .5
+        if kind == 'veil': return .0016 * np.maximum(ridge(np.stack([(x + .5 * y) * 14, y * 5, z * 14], 1), 1, 2, 51), 0)
         if kind in ('trousers', 'boots'):
             l = (q - H) @ TH.R; u = -l[:, 1]; a = np.arctan2(l[:, 0], -l[:, 2])
             if kind == 'boots': k = st_(.62, .74, u) * (1 - st_(.86, .92, u)); return .0020 * k * ring(u, a, 46, 1.2, 5) + .0007 * ring(u, a, 28, 2.0, 9)
