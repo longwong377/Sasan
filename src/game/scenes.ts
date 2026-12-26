@@ -6,6 +6,7 @@ import { TALKS } from './talks';
 import { ROAD } from './tales';
 import { LAND_SCENES, LAND_TALES } from './estate';
 import { EVENING, HELD, HELD_TALES } from './held';
+import { HOUSE_SCENES } from './houses';
 import { ORDERS } from './orders';
 import { NEW_SCENES, NEW_TALES, PART, TURNED } from './turn';
 import type { PlaceId, Sky } from './place';
@@ -36,7 +37,7 @@ const Q = (team: 0 | 1, kind: string, n: number, x: number, z: number, more: Par
 const foot = (s: Saga) => (king(s) ? 'rebel' : 'roman'), bows = (s: Saga) => (king(s) ? 'turk' : 'bowman');
 export { LOST };
 export const SCENES: Scene[] = [
-  ...DAYS, ...NEW_SCENES, ...HELD, ...LAND_SCENES, ...ORDERS,
+  ...DAYS, ...NEW_SCENES, ...HELD, ...LAND_SCENES, ...ORDERS, ...HOUSE_SCENES,
   // --- one man
   { id: 'collector', acts: [0], row: 'duel', title: 'The collector', place: 'yard', men: ['bully'], text: 'He has brought a cart for the furniture.', says: 'Your father owed for the horses. I will take the house.', after: 'He leaves the cart. It turns out to be your cart.', pay: 25, fame: 1 },
   { id: 'gate', acts: [0], row: 'duel', title: 'A levy at the gate', place: 'yard', men: ['levy'], text: 'He is alone, and very thin, and the sword is not his.', says: 'I have not eaten since Nahrawan. I am not asking.', after: 'You find a heel of bread in his shirt. He had been saving it.', mercy: 'You share the heel of bread that he had been saving. He eats his half standing up, with his eyes on the gate, in case it should close.', pay: 15, fame: 1 },

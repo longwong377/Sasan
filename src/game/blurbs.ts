@@ -1,4 +1,5 @@
 // Short passages that change with what the house has done: home, markets, nights, and how it all came out.
+import { houseEnding } from './houses';
 import { link } from './cast';
 import type { Saga } from './saga';
 import { newEnding, STANDS } from './turn';
@@ -40,9 +41,9 @@ export function atMarket(s: Saga): string {
 /** Night. In a house that is not anybody’s first, something in the dream has been here before. */
 export function asleep(s: Saga): string {
   const l = s.lore; if (l && (s.draw + s.seed) % 3 === 0) return [
-    `Someone is sitting in the dream before you. He has ${l.end === 'stand' ? 'flour on his robe' : l.end === 'east' ? 'the dust of a very long road on him' : l.end === 'terms' ? 'ink on his fingers, and grass on his knees' : l.end === 'crown' ? 'a smith’s apron on, and burns on his hands' : l.end === 'throne' ? 'a mark on his forehead, where something heavy has been' : 'no face that you can keep hold of'}. “It was the House of ${l.house} the last time,” he says, and moves up.`,
+    `Someone is sitting in the dream before you. He has ${l.end === 'stand' ? 'flour on his robe' : l.end === 'east' ? 'the dust of a very long road on him' : l.end === 'terms' ? 'ink on his fingers, and grass on his knees' : l.end === 'crown' ? 'a smith’s apron on, and burns on his hands' : l.end === 'throne' ? 'a mark on his forehead, where something heavy has been' : l.end === 'gate' ? 'somebody else’s lamp in his hand' : l.end === 'wall' ? 'soot on his face, and no eyebrows' : 'no face that you can keep hold of'}. “It was the House of ${l.house} the last time,” he says, and moves up.`,
     `“You have a different name,” says the old king. He turns a page back, and there is a picture there of ${l.hero}. “But it is the same hand on the sword. We are used to it.”`,
-    `In the margin of the dream somebody has written: ${l.hero}, of the House of ${l.house}, ${l.end === 'stand' ? 'stood here' : l.end === 'east' ? 'went by here, going east' : l.end === 'terms' ? 'put it down here' : l.end === 'crown' ? 'held it up' : l.end === 'throne' ? 'took it' : 'fell here'}. There is a space left underneath.`,
+    `In the margin of the dream somebody has written: ${l.hero}, of the House of ${l.house}, ${l.end === 'stand' ? 'stood here' : l.end === 'east' ? 'went by here, going east' : l.end === 'terms' ? 'put it down here' : l.end === 'crown' ? 'held it up' : l.end === 'throne' ? 'took it' : l.end === 'gate' ? 'thought it over here' : l.end === 'wall' ? 'kept it lit' : 'fell here'}. There is a space left underneath.`,
   ][(s.draw + s.act) % 3];
   return '';
 }
@@ -58,6 +59,7 @@ export function ending(s: Saga): [string, string[]] {
   const shy = away ? `${away === 1 ? 'There was one great day' : `There were ${away === 2 ? 'two' : 'three'} great days`} that your house stayed away from. Nobody brings it up. At weddings, when the old men begin to go through them in order, somebody always gets up at that point and sees to the lamps.` : '';
   const boar = has(s, 'day:boarguard') && 'Every year, on the ninth of June, somebody leaves a lump of salt on a certain doorstep in Ctesiphon. It has gone on so long that the people who live there think it is a custom of the house.';
   if (STANDS.includes(end)) return newEnding(s, name);
+  { const own = houseEnding(s, h, [boar, name, days, shy]); if (own) return [own[0], L(...own[1].map((q) => q || false))]; }
   if (end === 'hills') return ['Above the rain', L(
     `The last of them is over by dark. ${h} comes up behind with the bell. It is raining on the far side, as it always is, and the grandmother in the wheelbarrow remarks that she was told there would be a view.`,
     'They are not followed. There are lords in those hills who call themselves spahbeds, which is to say the King’s generals, and there has not been a king for a hundred years. They strike coins with his face on them. They go on counting the years from the day when Yazdgerd was crowned: the year ninety, the year a hundred and ten. A visitor asks whom they are keeping the count for. They think about it. They say that somebody has to.',

@@ -3,6 +3,9 @@ import type { Foe } from './people';
 
 type Self = Partial<Pick<Foe, 'weapon' | 'spare' | 'shield' | 'bot' | 'might' | 'gifts' | 'style' | 'title' | 'about'>>;
 export const DUELISTS: Record<string, Self> = {
+  tent2: { bot: 'soldier', might: 0.95, gifts: { breath: 0.85, poise: 0.9 }, style: { manner: 'fencer', arts: ['stone', 'lie', 'stone'], turn: { manner: 'dancer', arts: ['lie', 'flurry', 'stone'], say: '“Your father held it lower,” he says' } } },
+  boundstone: { gifts: { poise: 1.25 }, style: { manner: 'wall', arts: ['rush'], turn: { manner: 'wrestler', arts: ['rush', 'smash'], shed: true, say: 'He throws away the shield, and comes to move you himself' } } },
+  end_gate: { gifts: { poise: 1.2, ward: 1 }, style: { manner: 'crusher', arts: ['smash', 'rush'], turn: { manner: 'fencer', arts: ['lie', 'stone'], draw: true, say: '“Grandfather is getting cold,” he says' } } },
   collector: { gifts: { breath: 0.8 }, style: { manner: 'crusher', arts: ['smash', 'rush'], turn: { manner: 'rash', arts: ['smash', 'smash'], say: 'He has stopped thinking about the furniture' } }, about: 'Works for a moneylender. Every blow comes from behind his head, and he does not much mind being parried. Step out of the way.' },
   gate: { gifts: { breath: 0.7 }, style: { manner: 'reach', arts: ['lie'] }, about: 'Pressed into the king’s war and never paid. He stays out of reach, because he is frightened, and it is quite a good idea. Walk him down.' },
   hillman: { style: { manner: 'reach', arts: ['cast', 'rush'], turn: { manner: 'rash', arts: ['smash', 'rush'], shed: true, say: 'The shield goes over the edge. He takes the axe in both hands' } } },

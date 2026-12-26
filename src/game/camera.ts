@@ -96,9 +96,9 @@ export class Eye {
     this.want.copy(a.pos).addScaledVector(fw, -2.75).addScaledVector(rt, 0.95); this.want.y = 1.72 + low * 0.6 - input.pitch * 0.9; this.to.copy(a.pos).addScaledVector(fw, 2.6).addScaledVector(rt, 0.8); this.to.y = 1.2 + low * 0.5 + input.pitch * 1.6; let fov = 48;
     if (who && this.close > 0.01) {
       const p = this.head.copy(who.rig.parts.head?.p ?? who.pos), dx = p.x - hs.x, dz = p.z - hs.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, sx = -uz, sz = ux, c = this.close * this.close * (3 - 2 * this.close), s = this.beside * this.beside * (3 - 2 * this.beside), m = this.bob, far = Math.max(0, d - 1.7); p.y += up;
-      // Over his right shoulder: his head and collar stand at the edge of the picture, and the other man fills it.
-      m.set(hs.x - ux * 1.3 + sx * 0.62, Math.max(1.05, hs.y + Math.min(0, p.y - hs.y) * 0.4 + 0.12), hs.z - uz * 1.3 + sz * 0.62); const cx = (hs.x + p.x) / 2, cz = (hs.z + p.z) / 2, R = 1.75 + 0.62 * d; m.lerp(this.kicked2.set(cx + sx * R, 1.3 + low * 0.2, cz + sz * R), s); this.want.lerp(m, c);
-      m.set(p.x - sx * 0.2, p.y - 0.13, p.z - sz * 0.2).lerp(this.kicked2.set(cx, (hs.y + p.y) / 2 - 0.34, cz), s); this.to.lerp(m, c); fov += (Math.max(19, 29 - 1.7 * far) + (6 - 1.2 * Math.min(4, far)) * s - fov) * c;
+      // Beside his right shoulder, not behind it: a cloaked back is as wide as a door. His cheek and collar stand at the edge of the picture, and the other man fills it.
+      m.set(hs.x - ux * 0.78 + sx * 0.98, Math.max(0.95, hs.y + Math.min(0, p.y - hs.y) * 0.62 + 0.06), hs.z - uz * 0.78 + sz * 0.98); const cx = (hs.x + p.x) / 2, cz = (hs.z + p.z) / 2, R = 1.75 + 0.62 * d; m.lerp(this.kicked2.set(cx + sx * R, 1.3 + low * 0.2, cz + sz * R), s); this.want.lerp(m, c);
+      m.set(p.x - sx * 0.2, p.y - 0.13, p.z - sz * 0.2).lerp(this.kicked2.set(cx, (hs.y + p.y) / 2 - 0.34, cz), s); this.to.lerp(m, c); fov += (Math.max(11.5, 29 - 3.4 * far) + (6 - 1.2 * Math.min(4, far)) * s - fov) * c;
     }
     this.place(this.want, this.to, 9, dt, t, fov);
   }

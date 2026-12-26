@@ -12,7 +12,7 @@ import type { PlaceId } from './place';
 import { keyHue, toSun, underCloud } from './weather';
 
 const { Vector3: V, Quaternion: Q, Matrix4: M4 } = THREE;
-export type Device = 'royal' | 'house' | 'rebel' | 'roman' | 'desert' | 'steppe' | 'hills';
+export type Device = 'royal' | 'house' | 'rebel' | 'roman' | 'desert' | 'steppe' | 'hills' | 'cross' | 'huns' | 'khazar';
 interface Look { /** Hung from a crossbar, or by one edge. */ bar: boolean; w: number; h: number; tails: number; ground: number; main: number; edge: number; art?: string }
 const LOOKS: Record<Device, Look> = {
   royal: { bar: true, w: 1.30, h: 1.42, tails: 3, ground: 0x4a1040, main: 0xe0b860, edge: 0xc79a3a, art: 't_derafsh' },
@@ -22,6 +22,7 @@ const LOOKS: Record<Device, Look> = {
   roman: { bar: false, w: 1.05, h: 0.80, tails: 3, ground: 0x9a2418, main: 0xe6d3a0, edge: 0x2c2a4a },
   desert: { bar: false, w: 1.30, h: 0.85, tails: 0, ground: 0x15161a, main: 0xd8d0bc, edge: 0xd8d0bc },
   steppe: { bar: false, w: 0.75, h: 0.90, tails: 4, ground: 0x2f4c6a, main: 0xd8c08a, edge: 0x5a1c1c },
+  cross: { bar: true, w: 0.86, h: 1.25, tails: 2, ground: 0x1c3a6a, main: 0xece2c8, edge: 0x9a4a1e }, huns: { bar: false, w: 0.62, h: 1.20, tails: 2, ground: 0x6a1c30, main: 0xe0c070, edge: 0x2a1a14 }, khazar: { bar: false, w: 0.95, h: 0.70, tails: 5, ground: 0xb8862c, main: 0x2a3a5a, edge: 0x4a2418 },
 };
 /** The cloth before anything pulls at it: hung by its upper edge, or by the edge along the pole. Origin: the top of the pole. */
 function cutOf(L: Look): Cut {
@@ -77,7 +78,7 @@ class Standard {
   dispose() { this.sheet.dispose(); this.group.removeFromParent(); }
 }
 const E = new THREE.Euler();
-const DEVICE: Record<string, Device> = { spearman: 'house', bowman: 'house', savar: 'house', guard: 'royal', daylamite: 'hills', rebel: 'rebel', rebelrider: 'rebel', roman: 'roman', romansword: 'roman', bucellarius: 'roman', arab: 'desert', arabsword: 'desert', arabrider: 'desert', turk: 'steppe' };
+const DEVICE: Record<string, Device> = { spearman: 'house', bowman: 'house', savar: 'house', guard: 'royal', daylamite: 'hills', rebel: 'rebel', rebelrider: 'rebel', roman: 'roman', romansword: 'roman', bucellarius: 'roman', arab: 'desert', arabsword: 'desert', arabrider: 'desert', turk: 'steppe', hillspear: 'hills', armenian: 'cross', nakharar: 'cross', hunsword: 'huns', hunlancer: 'huns', khazar: 'khazar', khazaraxe: 'khazar' };
 /** Where standards are planted when there is no battle: whose, where, and which way they face. */
 export const PLANTED: Partial<Record<PlaceId, [Device, number, number, number][]>> = {
   yard: [['house', -7.4, -7.6, 0.3], ['house', 7.4, -7.6, -0.3]], vault: [['royal', -7.8, -7.4, 0.4], ['royal', 7.8, -7.4, -0.4]], garden: [['house', -7.6, -7.2, 0.4]],

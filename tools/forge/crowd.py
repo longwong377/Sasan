@@ -129,7 +129,7 @@ def store(P, a):
 # ---- men seen from a few steps away: they wear the same painted skin, folds and iron as the fighters themselves (see crowd.ts)
 CLOSE = dict(man=900, smock=1700, tunic=1100, quilted=1500, mail=1400, longcoat=1700, trousers=800, boots=800, cuirass=900, shoulders=320, vambraces=340, greaves=320, aventail=520, neckmail=320, turban=1100, mask=1000, belt=700, belt_war=760, scabbard=260, helm_persian=1300, helm_guard=1200, helm_roman=1300, helm_steppe=1000); FACE = 2600; HAND = 520
 ARMS = dict(sword=260, spathion=260, spear=200, mace=300, axe=300, lance=160, bow=260, shield=1100, scutum=1100, dagger=120)
-OVER = ('mail', 'quilted', 'longcoat', 'cuirass'); FOLK = dict(arab='arab', turk='steppe', daylamite='hills', roman='roman', romansword='roman', bucellarius='roman')
+OVER = ('mail', 'quilted', 'longcoat', 'cuirass'); FOLK = dict(arab='arab', turk='steppe', hun='steppe', khazar='steppe', hillspear='hills', daylamite='hills', roman='roman', romansword='roman', bucellarius='roman')
 MANES = dict(iran=['locks', 'crop', 'locks'], roman=['crop'] * 3, steppe=['plait', 'knot', 'plait'], arab=['locks', 'crop', 'locks'], hills=['locks', 'crop', 'locks']); BEARDS = dict(iran=['full', 'trim', 'tache'], roman=['trim', 'full', 'trim'], steppe=['long', 'tache', 'trim'], arab=['full', 'trim', 'full'], hills=['full', 'trim', 'full'])
 def quat(axis, a): x = np.zeros(4); x[axis] = np.sin(a / 2); x[3] = np.cos(a / 2); return x
 def rot(q):
@@ -227,7 +227,7 @@ def rich(k, bones, bind, close):
         if q['id'] in ('hair', 'beard'): continue
         i = 'smock' if q['id'] == 'tunic' and bare_ else q['id']; ps.append(dict(piece('g_' + i), id=i, name='g_' + i, o=q.get('look'), tint=q.get('tint', 0xffffff)))
     over = [np.abs(q['v'][:, 0]).max() for q in ps if q['id'] in ('mail', 'quilted')]; cuff = min(over) - .02 if over else 9; knee = .34 if any(q['id'] == 'greaves' for q in ps) else .50
-    rides = re.match('savar|rebelrider|bucellarius|arabrider|turk', k['id']) is not None
+    rides = re.match('savar|rebelrider|bucellarius|arabrider|turk|nakharar|hunlancer|khazar$|khazar_', k['id']) is not None
     for p in ps:
         t = (.012 if rides else .040) if p['id'] == 'trousers' else .012 if p['id'] == 'tunic' and over else 0
         if t: p['v'] = p['v'] - p['n'] * t * np.clip((p['v'][:, 1:2] - knee) / .12, 0, 1) * np.clip((cuff - np.abs(p['v'][:, :1])) / .05, 0, 1)

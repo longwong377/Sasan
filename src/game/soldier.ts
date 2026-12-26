@@ -31,7 +31,7 @@ const plain = (n: string, parts: Part[]) => [2, 3].includes(parts.find((p) => p.
   wear?.a.dispose(); wear?.b.dispose(); wear = { names: need, a: sheets(a, WEAR, need.length), b: sheets(b, WEAR, need.length) }; return true;
 }
 
-const HEAD = 2, folkOf = (k: string): Folk => (k.startsWith('arab') ? 'arab' : k.startsWith('turk') ? 'steppe' : k.startsWith('dayl') ? 'hills' : /^(roman|buc)/.test(k) ? 'roman' : 'iran');
+const HEAD = 2, folkOf = (k: string): Folk => (k.startsWith('arab') ? 'arab' : /^(turk|hun|khazar)/.test(k) ? 'steppe' : /^(dayl|hill)/.test(k) ? 'hills' : /^(roman|buc)/.test(k) ? 'roman' : 'iran');
 /** Puts body, clothes and hair of one kind together into one mesh. `share` is how much of the hair is kept. */
 export async function tailor(id: string, p: Pack, m: Rich, bones: string[], close: boolean): Promise<THREE.BufferGeometry> {
   const s = shape(p, { ...m, tan: m.nrm, joints: undefined, weights: undefined } as MeshInfo), of = p.get(m.nrm) as Int8Array, js = p.get(m.joints!) as Uint8Array, ws = p.get(m.weights!) as Uint8Array, jaw = bones.indexOf('jaw'), fist: Record<string, number> = { R: bones.indexOf('handR'), L: bones.indexOf('handL') };
