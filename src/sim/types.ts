@@ -44,7 +44,7 @@ export const idleIntent = (yaw = 0): Intent => ({
 
 export type Art = 'smash' | 'flurry' | 'lie' | 'rush' | 'stone' | 'cast';
 export type HitKind = 'cut' | 'thrust' | 'blunt' | 'flat';
-export type FinishKind = 'behead' | 'impale' | 'open' | 'crush' | 'throat' | 'cleave';
+export type FinishKind = 'behead' | 'impale' | 'open' | 'crush' | 'throat' | 'cleave' | 'quarter' | 'hew' | 'split' | 'face' | 'back' | 'spit' | 'pulp' | 'stave';
 export type Severity = 'graze' | 'cut' | 'deep' | 'ruined' | 'fatal';
 
 export interface Vec { x: number; y: number; z: number }

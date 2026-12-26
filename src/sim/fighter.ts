@@ -30,7 +30,22 @@ export type Phase =
 
 /** A finishing move under way: who, how, and which of its blows have landed. */
 export interface Finish { kind: FinishKind; foe: Fighter; step: number; /** Slow enough for the victim to fight it off. */ slow: boolean }
-export const FINISH_TIME: Record<FinishKind, number> = { behead: 1.2, crush: 1.1, impale: 1.35, open: 1.2, throat: 1.0, cleave: 1.2 };
+export const FINISH_TIME: Record<FinishKind, number> = { behead: 1.2, crush: 1.1, impale: 1.35, open: 1.2, throat: 1.0, cleave: 1.2, quarter: 2.05, hew: 2.1, split: 1.3, face: 1.25, back: 1.3, spit: 1.75, pulp: 2.35, stave: 2.0 };
+/** The later finishing moves, blow by blow: when each lands, how the weapon travels, and what it is meant for. */
+export interface Beat { at: number; go: 'flat' | 'down' | 'stab'; on: 'arm' | 'leg' | 'neck' | 'skull' | 'face' | 'back' | 'belly' }
+export const BEATS: Partial<Record<FinishKind, Beat[]>> = {
+  quarter: [{ at: 0.73, go: 'flat', on: 'arm' }, { at: 1.55, go: 'flat', on: 'neck' }],
+  hew: [{ at: 0.73, go: 'flat', on: 'leg' }, { at: 1.6, go: 'down', on: 'neck' }],
+  split: [{ at: 0.73, go: 'down', on: 'skull' }],
+  face: [{ at: 0.6, go: 'stab', on: 'face' }],
+  back: [{ at: 0.6, go: 'stab', on: 'back' }],
+  spit: [{ at: 0.6, go: 'stab', on: 'belly' }],
+  pulp: [{ at: 0.73, go: 'down', on: 'skull' }, { at: 1.3, go: 'down', on: 'skull' }, { at: 1.87, go: 'down', on: 'skull' }],
+  stave: [{ at: 0.73, go: 'flat', on: 'leg' }, { at: 1.5, go: 'down', on: 'skull' }],
+};
+const STANDS: FinishKind[] = ['throat', 'open', 'quarter', 'hew', 'back', 'spit', 'stave'];
+/** Which arm or leg of his is meant: the one he fights with, and the one he still stands on. */
+export const limbOf = (o: Fighter, on: 'arm' | 'leg') => { const p = o.rig.parts, s = o.side > 0; if (on === 'arm') { const a = p.upperArmR, b = p.upperArmL; return (s ? a : b).chunk === 0 && o.canHold(o.side) ? (s ? a : b) : s ? b : a; } return p.shinR.chunk === 0 && o.wounds.shinR <= o.wounds.shinL ? p.shinR : p.shinL; };
 
 /** What a man has beyond the ordinary: 1 throughout for anyone else, higher is better. */
 export interface Gifts {
@@ -217,7 +232,7 @@ export class Fighter {
   holding: Fighter | null = null; heldBy: Fighter | null = null; holdT = 0;
   fin: Finish | null = null;
   /** A beaten man within reach, and how he could be ended. Kept up to date by the world. */
-  prey: { foe: Fighter; kind: FinishKind } | null = null;
+  prey: { foe: Fighter; kind: FinishKind; /** There is more than one way. */ ways?: FinishKind[] } | null = null;
   /** Seconds this man must hold still for someone else's finishing move. */
   pinned = 0;
   /** Past saving: on the ground and will not rise. */
@@ -362,6 +377,7 @@ export class Fighter {
     if (!bow && this.slung && this.canHold(-this.side)) { const s = this.forge(this.slung); this.slung = null; if (s) this.bear(s); }
   }
   /** Strap a shield to the off hand. */
+  /** How many he has finished: with nothing held he does not do the same thing twice. */ done = 0;
   bear(w: Weapon) {
     w.free(); const fore = this.rig.parts[this.side > 0 ? 'foreArmL' : 'foreArmR']; w.place(handOf(fore), yawQuat(this.heading), fore.v); w.attach(this.id, this.rig.group, fore); this.shield = w;
   }
@@ -533,7 +549,7 @@ export class Fighter {
     // Turning. A committed swing turns slower, but the turn you do make goes into the blow.
     const maxRate = this.air > 0 ? 2 : this.phase === 'release' ? 3.6 : this.phase === 'stunned' ? 1.5 : this.phase === 'windup' ? 4.5 : 7;
     const lame = this.lameLegs ? 0.5 : 1;
-    const yaw = this.fin ? Math.atan2(-(this.fin.foe.rig.parts.chest.p.x - this.pos.x), -(this.fin.foe.rig.parts.chest.p.z - this.pos.z)) : i.yaw;
+    const yaw = this.fin ? Math.atan2(-(this.fin.foe.rig.parts.chest.p.x - this.pos.x), -(this.fin.foe.rig.parts.chest.p.z - this.pos.z)) : this.pinned > 0 && this.slayer?.fin?.kind === 'back' ? this.heading : i.yaw;
     const want = clamp(wrap(yaw - this.heading) * 14, -maxRate * lame, maxRate * lame);
     this.yawRate += clamp(want - this.yawRate, -60 * dt, 60 * dt);
     this.heading += this.yawRate * dt; if (this.mount) this.hold(dt);
@@ -561,7 +577,7 @@ export class Fighter {
 
     switch (this.phase) {
       case 'ready':
-        if (i.finish && this.prey && free) this.end(this.prey.foe, this.prey.kind);
+        if (i.finish && this.prey && free) { this.end(this.prey.foe, this.prey.kind); this.done++; }
         else if (this.holding && (i.attack || i.thrust)) { this.setPhase('punch'); this.kickDone = false; this.stamina -= 0.05; }
         else if (this.bereft && !this.mount && this.spare.length && (this.weapon || this.canHold())) { this.bereft = false; this.setPhase(this.weapon ? 'swap' : 'pickup'); this.kickDone = false; }
         else if (this.weapon && i.swap && this.spare.length) { this.setPhase('swap'); this.kickDone = false; }
@@ -762,7 +778,7 @@ export class Fighter {
     const yielding = this.phase === 'yield';
     const st = this.stance, fl = this.flinch; if (fl) { fl.t += dt; if (fl.t >= fl.dur) this.flinch = null; } this.shovedT += dt;
     const jolt = fl ? fl.k * smooth(0, 0.045, fl.t) * (1 - smooth(0.25, 1, fl.t / fl.dur)) : 0, on = fl?.part ?? 'head', legHit = /thigh|shin|foot/.test(on), rising = this.rise >= 0, up = this.rise, sinking = this.sinkT > 0, sunk = sinking ? smooth(0, 0.35, 1 - this.sinkT / this.sinkOf) : 0;
-    { const to = this.pinned > 0 && this.phase === 'stunned' && this.slayer?.fin && !['throat', 'open'].includes(this.slayer.fin.kind) ? 1 : 0; this.humbled = clamp(this.humbled + (to ? 3.4 : -2.4) * dt, 0, 1); }
+    { const to = this.pinned > 0 && this.phase === 'stunned' && this.slayer?.fin && !STANDS.includes(this.slayer.fin.kind) ? 1 : 0; this.humbled = clamp(this.humbled + (to ? 3.4 : -2.4) * dt, 0, 1); }
     const kneel = yielding ? 1 : sinking ? sunk : rising ? 1 - smooth(0.5, 0.92, up) : this.lameLegs ? 0.85 : this.mien?.act === 'kneel' ? smooth(0, 1, this.mien.k) : this.humbled;
     const crouch = this.phase === 'pickup' ? 0.3 * Math.sin(Math.min(1, this.phaseT / 0.7) * Math.PI) : 0;
     // Danger near draws him down into his guard; out of reach he stands tall and lets the iron hang.
@@ -857,7 +873,7 @@ export class Fighter {
     else if (rising) { lean = this.supine ? -1.25 + 1.95 * smooth(0, 0.42, up) - 0.62 * smooth(0.5, 1, up) : 1.3 - 0.75 * smooth(0.08, 0.5, up) - 0.47 * smooth(0.55, 1, up); hips = 0.35; }
     else if (this.phase === 'stunned') { lean = 0.2; roll = 0.06; }
     else if (yielding) lean = 0.4;
-    else if (this.fin) { const down = this.fin.kind === 'impale' || this.fin.kind === 'cleave'; lean = down ? 0.35 + 0.35 * smooth(0.5, 0.7, this.phaseT) : 0.12 + 0.2 * smooth(0.5, 0.75, this.phaseT); }
+    else if (this.fin) { const down = this.fin.kind === 'impale' || this.fin.kind === 'cleave' || (this.fin.kind !== 'behead' && this.fin.foe.rig.parts.head.p.y < 0.6); lean = down ? 0.35 + 0.35 * smooth(0.5, 0.7, this.phaseT) : 0.12 + 0.2 * smooth(0.5, 0.75, this.phaseT); }
     else if (this.phase === 'punch') { const k = smooth(0.08, 0.2, this.phaseT) * (1 - smooth(0.26, 0.42, this.phaseT)); twist = 0.5 * k * this.side; lean = 0.12 + 0.12 * k; }
     else if (this.phase === 'throw') { const k = smooth(0.2, 0.34, this.phaseT); twist = (-0.6 + 1.1 * k) * this.side; lean = -0.12 + 0.4 * k; }
     if (this.tackle) lean = 0.55;
@@ -912,6 +928,7 @@ export class Fighter {
   /** Walk to where a finishing move can be made from. */
   private approach(wish: Vector3) {
     const f = this.fin!, t = f.foe.rig.parts[f.kind === 'behead' || f.kind === 'throat' ? 'head' : 'chest'].p, pel = this.rig.parts.pelvis, L = this.weapon?.def.length ?? 0.5;
+    const bs = BEATS[f.kind]; if (bs) { const b = bs[Math.min(bs.length - 1, f.step)], q = b.on === 'arm' || b.on === 'leg' ? limbOf(f.foe, b.on).p : b.on === 'belly' || b.on === 'back' ? f.foe.rig.parts.chest.p : f.foe.rig.parts.head.p, low = q.y < 0.9 ? 0.15 : 0, done = f.step >= bs.length ? 0.35 * smooth(0.1, 0.5, this.phaseT - bs[bs.length - 1].at) : 0, off = done + (b.go === 'stab' ? L + 0.24 : b.go === 'down' && f.foe.rig.parts.head.p.y < 0.5 ? 0.45 + L * 0.58 : 0.5 + L * 0.6 - low); tmp4.set(q.x - pel.p.x, 0, q.z - pel.p.z); const d = tmp4.length() || 1; wish.copy(tmp4).multiplyScalar(clamp((d - off) * 6, -2.4, 3) / d); return; }
     const done = f.step > 0 && f.kind !== 'open' ? 0.4 * smooth(0, 0.35, this.phaseT - (f.kind === 'impale' ? 1.0 : f.kind === 'throat' ? 0.6 : 0.85)) : 0, off = done + (f.kind === 'impale' ? 0.62 : f.kind === 'throat' ? 0.6 : f.kind === 'open' ? L + 0.24 : f.kind === 'cleave' ? 0.45 + L * 0.58 : 0.5 + L * 0.64);
     tmp4.set(t.x - pel.p.x, 0, t.z - pel.p.z); const d = tmp4.length() || 1; wish.copy(tmp4).multiplyScalar(clamp((d - off) * 6, -2.4, 3) / d);
   }
@@ -1126,7 +1143,17 @@ export class Fighter {
   /** Finishing moves are aimed at the body where it really lies. */
   private finishPose(hand: Vector3, blade: Vector3, edge: Vector3) {
     const f = this.fin!, t = this.phaseT, b = f.foe.rig.parts, s = this.side, L = this.weapon?.def.length ?? 0.3, P = m1;
-    const neck = b.head.chunk === 0 && !b.head.keep.length;
+    const neck = b.head.chunk === 0 && !b.head.keep.length, bs = BEATS[f.kind];
+    if (bs) {
+      let n = bs.findIndex((q) => t < q.at + 0.22); if (n < 0) n = bs.length - 1; const q = bs[n];
+      if (q.on === 'arm' || q.on === 'leg') P.copy(limbOf(f.foe, q.on).p); else if (q.on === 'belly') b.pelvis.toWorld(P.set(0, 0.16, 0), P); else if (q.on === 'back') b.chest.toWorld(P.set(0, 0, 0.02), P); else if (q.on === 'neck') b.head.toWorld(P.set(0, -0.112, 0.012), P); else b.head.toWorld(P.set(0, q.on === 'face' ? -0.01 : 0.05, 0), P);
+      P.sub(this.origin).applyQuaternion(qe2.copy(this.frameQ).conjugate());
+      if (q.go === 'stab') {
+        const inn = smooth(q.at - 0.13, q.at, t), pull = f.kind === 'spit' ? 1.2 : q.at + 0.32, out = smooth(pull, pull + 0.2, t), back = smooth(0, 0.35, t), rise = q.on === 'face' ? -0.12 : 0.08;
+        blade.set(s * 0.05, rise, -1).normalize(); hand.copy(P).addScaledVector(blade, -(L + 0.05 + 0.22 * back - (q.on === 'face' ? 0.32 : 0.52) * inn + 0.55 * out)); edge.set(-s, 0, 0); return { torque: 60, force: 850, stiff: 26 };
+      }
+      return this.hewing(P, q.go === 'flat', n ? Math.max(0.12, t - q.at + 0.73) : t, L, s, hand, blade, edge);
+    }
     if (f.kind === 'impale') b.chest.toWorld(P.set(-0.02, 0.05, 0), P); else if (f.kind === 'open') b.pelvis.toWorld(P.set(0, 0.1, -0.1), P);
     else if (f.kind === 'behead' || f.kind === 'throat') { if (neck) b.head.toWorld(P.set(0, -0.112, 0.012), P); else b.chest.toWorld(P.set(0, 0.24, 0), P); } else b.head.toWorld(P.set(0, 0.03, 0), P);
     P.sub(this.origin).applyQuaternion(qe2.copy(this.frameQ).conjugate());
@@ -1145,9 +1172,12 @@ export class Fighter {
       hand.set(P.x + s * (0.32 + 0.42 * draw), P.y - 0.02, P.z + 0.14 - 0.05 * lay); blade.set(-s, 0.06, -0.12).normalize(); edge.set(0, 0, -1);
       return { torque: 50, force: 600, stiff: 22 };
     }
-    // Overhand: swing round a point at the shoulder so the strong part of the blade meets the mark.
+    return this.hewing(P, f.kind === 'behead', t, L, s, hand, blade, edge);
+  }
+  /** Overhand: swing round a point at the shoulder so the strong part of the blade meets the mark. */
+  private hewing(P: Vector3, flat: boolean, t: number, L: number, s: number, hand: Vector3, blade: Vector3, edge: Vector3) {
     const c = m2.set(s * 0.08, 1.3, -0.1), to = m3.copy(P).sub(c), far = to.length() || 1; to.multiplyScalar(1 / far);
-    const travel = f.kind === 'behead' ? m4.set(-0.72 * s, -0.7, 0) : m4.set(-0.06 * s, -1, 0); travel.addScaledVector(to, -travel.dot(to)).normalize();
+    const travel = flat ? m4.set(-0.72 * s, -0.7, 0) : m4.set(-0.06 * s, -1, 0); travel.addScaledVector(to, -travel.dot(to)).normalize();
     const phi = -0.5 - 1.6 * smooth(0, 0.5, t) + 2.5 * smooth(0.58, 0.8, t) ** 1.4, hp = phi * 0.8, r = clamp(far - 0.6 * L, 0.18, 0.56);
     hand.copy(c).addScaledVector(to, Math.cos(hp) * r).addScaledVector(travel, Math.sin(hp) * r);
     blade.copy(to).multiplyScalar(Math.cos(phi)).addScaledVector(travel, Math.sin(phi)); edge.copy(to).multiplyScalar(-Math.sin(phi)).addScaledVector(travel, Math.cos(phi));
@@ -1299,7 +1329,7 @@ export class Fighter {
       if (this.phase === 'release') oh.set(o * 0.2, 1.48 - 0.3 * sn, 0.14 + 0.12 * smooth(0, 0.1, this.phaseT)); else { const far = 0.52 - 0.6 * this.pull; oh.set(o * 0.03, 1.47 + sn * far, -c * far); if (k < 0.12) oh.lerp(tmpB.set(o * 0.3, 0.95, 0.05), 1 - k / 0.12); }
     }
     if (this.phase === 'swap') oh.set(o * 0.2, 0.98, -0.1);
-    { const hold = !!w && this.twoHanded && (this.phase === 'windup' || this.phase === 'release' || this.phase === 'recover' || (!!this.fin && this.fin.kind !== 'open' && this.fin.kind !== 'throat') || (this.phase === 'ready' && !this.guarding && this.taut > 0.6)), stab = !!w && this.fin?.kind === 'impale' && !this.shield && !this.holding && !this.mount && this.canHold(-this.side); this.both = clamp(this.both + (hold || stab ? 11 : -7) * dt, 0, w && (stab || this.twoHanded) ? 1 : 0);
+    { const hold = !!w && this.twoHanded && (this.phase === 'windup' || this.phase === 'release' || this.phase === 'recover' || (!!this.fin && !['open', 'throat', 'face', 'back', 'spit'].includes(this.fin.kind)) || (this.phase === 'ready' && !this.guarding && this.taut > 0.6)), stab = !!w && this.fin?.kind === 'impale' && !this.shield && !this.holding && !this.mount && this.canHold(-this.side); this.both = clamp(this.both + (hold || stab ? 11 : -7) * dt, 0, w && (stab || this.twoHanded) ? 1 : 0);
       /* The off fist closes on the butt, under the other: from there it can follow the haft all the way round. */ if (w && this.both > 0) oh.lerp(w.velAt(tmpB.set(0, w.def.length < 0.5 ? -0.03 : -0.095, 0).applyQuaternion(w.q).add(w.p), tmp6).multiplyScalar(0.022).add(tmpB).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()), smooth(0, 1, this.both)); }
     if (w?.def.couch && !this.shield && this.phase !== 'pickup' && this.phase !== 'punch') { oh.copy(w.p).addScaledVector(tmpB.set(0, 1, 0).applyQuaternion(w.q), 0.42).sub(this.origin).applyQuaternion(qi.copy(this.frameQ).conjugate()); }
     else if (this.mount && !this.shield && (this.phase === 'ready' || this.phase === 'release' || this.phase === 'recover' || (this.phase === 'windup' && !w?.def.bow))) oh.set(0, 1.62 - 0.36, -0.34).setY(1.04); // the rein hand

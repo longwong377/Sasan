@@ -4,7 +4,7 @@ import { Swordsman, type Mind } from '../sim/ai';
 import { makeMind, type BotName } from '../sim/bout';
 import { Dummy } from '../sim/dummy';
 import { groundOf } from '../sim/grounds';
-import type { Fighter } from '../sim/fighter';
+import { FINISH_TIME, type Fighter } from '../sim/fighter';
 import { Measure } from '../sim/measure';
 import { makeRng } from '../sim/rng';
 import { idleIntent, type SimEvent } from '../sim/types';
@@ -148,7 +148,7 @@ export class Match {
         this.done.set(e.id, (this.done.get(e.id) ?? 0) + 1); if ((this.lent.get(e.id) ?? -99) > w.time - (this.dummy ? 3 : lessonOf(e.id) || pairOf(e.id) ? 16 : 5)) break; this.lent.set(e.id, w.time); const p = pairOf(e.id); if (p) { /* One name at a time: the two halves of it hold their tongues. */ for (const k of p.of) this.lent.set(k, w.time); hud.say({ tone: 'good', text: p.name, detail: p.way }); break; } const l = lessonOf(e.id); if (l) { hud.say({ tone: 'good', text: l.name, detail: l.gives }); break; } const two = DUOS.find((d) => d.id === e.id); if (two) { hud.say({ tone: 'good', text: two.name, detail: two.way }); break; } const b = boon(e.id); hud.say({ tone: 'good', text: b.name, detail: b.way ?? '' }); break; }
       case 'swing': { const f = w.fighters[e.who]; if (this.plan.sight && f.foe === this.me && this.me.able && Math.hypot(f.pos.x - this.me.pos.x, f.pos.z - this.me.pos.z) < 2.6) this.slow(0.5 - 0.15 * (this.plan.sight - 1), 0.12, true); if (e.who !== 0 && !this.demo && Math.random() < 0.10 + 0.2 * f.charge) sound.shout(f.pos, e.who, this.tongue(e.who), 0.9); else if (Math.random() < 0.35 + 0.4 * f.charge) sound.effort(f.pos, e.who, 0.7 + 0.5 * f.charge); break; }
       case 'escape': { hud.call(e.who === 0 ? 'You throw him off' : 'He throws you off', 1100); sound.effort(w.fighters[e.who].pos, e.who); sound.thud(w.fighters[e.foe].pos, 0.7); eye.drop(); break; }
-      case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, 1.9); break; }
+      case 'finish': { const a = w.fighters[e.who], b = w.fighters[e.foe]; if (!this.demo && (e.who === 0 || e.foe === 0)) eye.watch(a, b, Math.max(1.9, FINISH_TIME[e.kind] + 0.6)); break; }
       case 'art': { const f = w.fighters[e.who]; if (e.who === 0 || this.demo) break; if (e.art !== 'lie' && e.art !== 'stone') sound.shout(f.pos, e.who, this.tongue(e.who), 1.3); if (f.foe === this.me) hud.art(e.art); break; }
       case 'kick': if (e.landed) { sound.thud((w.fighters[e.who].foe ?? w.fighters[e.who]).pos, 0.7); if (e.who === 0) eye.jolt(0.4); } line(describe(e, 0, this.name)); break;
       case 'draw': sound.creak(w.fighters[e.who].pos); break;

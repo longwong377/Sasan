@@ -2,7 +2,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { J, loadJolt } from './jolt';
 import { loadAnatomy } from './anatomy';
-import { FINISH_TIME, Fighter, PLAIN, type Gifts, type Style } from './fighter';
+import { BEATS, FINISH_TIME, limbOf, Fighter, PLAIN, type Gifts, type Style } from './fighter';
 import { groundOf, type Ground } from './grounds';
 import { Horse } from './horse';
 import { Fires } from './fire';
@@ -267,19 +267,30 @@ export class World {
         if (o === f || o.team === f.team) continue;
         const dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1;
         if ((o.phase === 'windup' || o.phase === 'release') && d < near && (-Math.sin(o.heading) * -dx + -Math.cos(o.heading) * -dz) / d > 0.5) { near = d; threat = o; }
-        if (f.weapon && d < pd && (dx * fx + dz * fz) / d > 0.35) { const k = this.mercy(f, o); if (k) { pd = d; prey = { foe: o, kind: k }; } }
+        if (f.weapon && d < pd && (dx * fx + dz * fz) / d > 0.35) { const ks = this.mercy(f, o); if (ks) { pd = d; prey = { foe: o, kind: this.manner(f, o, ks), ways: ks }; } }
       }
       f.threat = threat; f.prey = prey;
     }
   }
-  private mercy(f: Fighter, o: Fighter): FinishKind | null {
+  /** Which of the ways it will be: a side step held picks the second, a step back the third, a step forward the last. With nothing held, never the same twice running. */
+  private manner(f: Fighter, o: Fighter, ks: FinishKind[]): FinishKind {
+    const i = f.intent, n = ks.length; if (f.auto) return ks[(o.id * 7 + f.id * 3) % n];
+    return Math.abs(i.moveX) > 0.4 ? ks[1 % n] : i.moveZ < -0.4 ? ks[2 % n] : i.moveZ > 0.4 ? ks[n - 1] : ks[f.done % n];
+  }
+  /** The ways in which this man could be ended here and now, by what is in the hand and by what has already been done to him. */
+  private mercy(f: Fighter, o: Fighter): FinishKind[] | null {
     if (!o.alive || o.safe || o.pinned > 0 || !o.rig.has('head')) return null;
-    const def = f.weapon!.def, sharp = def.sharp;
+    const def = f.weapon!.def, sharp = def.sharp, stab = sharp && def.canThrust, pole = stab && def.edge[0] > 0.5, short = def.length < 0.5; if (def.bow) return null;
     const worn = o.worn, back = Math.cos(o.heading - f.heading) > 0.45; // behind him, and he has not turned
-    if (o.heldBy === f) return worn > 0.7 || back ? (sharp ? 'throat' : 'crush') : null;
-    if (o.phase === 'yield' || (o.lameLegs > 0 && o.phase === 'stunned')) return sharp ? 'behead' : 'crush';
-    if (o.phase === 'down' && ((!o.auto && o.phaseT < 0.8 && !o.dying) || (!o.dying && worn < 0.42))) return null; if (o.phase === 'down') return def.canThrust && sharp ? 'impale' : 'cleave';
-    if (o.phase === 'stunned' && (o.blood < 0.55 || o.vit.shock > 0.6 || worn > 0.8 || (worn > 0.45 && (o.balance < 0.3 || o.stamina < 0.12)))) return sharp ? (def.canThrust ? 'open' : 'behead') : 'crush';
+    const arm = o.rig.has('upperArmR') || o.rig.has('upperArmL'), leg = o.rig.has('shinR') || o.rig.has('shinL');
+    const some = (...q: (FinishKind | false)[]) => q.filter((k): k is FinishKind => !!k);
+    if (o.heldBy === f) return worn > 0.7 || back ? (sharp ? some('throat', stab && 'face') : ['crush']) : null;
+    if (o.phase === 'yield' || (o.lameLegs > 0 && o.phase === 'stunned')) return !sharp ? ['crush', 'pulp'] : pole ? ['face', 'behead'] : short ? ['throat', 'face'] : some('behead', 'split', stab && 'face');
+    if (o.phase === 'down' && ((!o.auto && o.phaseT < 0.8 && !o.dying) || (!o.dying && worn < 0.42))) return null; if (o.phase === 'down') return stab ? (pole || short ? ['impale'] : ['impale', 'cleave']) : sharp ? ['cleave'] : ['cleave', 'pulp'];
+    if (o.phase === 'stunned' && (o.blood < 0.55 || o.vit.shock > 0.6 || worn > 0.8 || (worn > 0.45 && (o.balance < 0.3 || o.stamina < 0.12)))) {
+      if (!sharp) return some('crush', leg && 'stave'); if (back) return some(stab && 'back', !pole && !short && 'behead', !pole && !short && leg && 'hew');
+      return pole ? ['spit', 'open', 'face'] : short ? ['open', 'face'] : some(stab ? 'open' : 'behead', arm && 'quarter', leg && 'hew', stab ? 'spit' : 'split');
+    }
     return null;
   }
 
@@ -645,11 +656,11 @@ export class World {
   /** The blows of a finishing move fall at set moments, on the real body, with the real cutting model. */
   private finishing(f: Fighter) {
     const fin = f.fin!, o = fin.foe, t = f.phaseT, w = f.weapon, b = o.rig.parts; if (!w) return;
-    const near = Math.hypot(o.rig.parts.chest.p.x - f.pos.x, o.rig.parts.chest.p.z - f.pos.z) < 2.1;
+    const near = Math.hypot(o.rig.parts.chest.p.x - f.pos.x, o.rig.parts.chest.p.z - f.pos.z) < Math.max(2.1, w.def.length + 0.7);
     const go = (at: number, n: number) => fin.step === n && t >= at && (fin.step = n + 1) > 0 && near;
-    const hit = (r: Rigid, at: Vector3, u: Vector3, d: Vector3, E: number, point: boolean) => {
+    const hit = (r: Rigid, at: Vector3, u: Vector3, d: Vector3, E: number, point: boolean, cleft = false) => {
       const loc = (v: Vector3) => v.clone().applyQuaternion(tq.copy(r.q).conjugate()).normalize(), part = r.part!, ul = loc(u), dl = loc(d);
-      if (part === 'head' && !point) { // true the edge to the neck
+      if (cleft) { const n = new Vector3(1, 0, 0); ul.addScaledVector(n, -ul.dot(n)).normalize(); dl.addScaledVector(n, -dl.dot(n)).normalize(); } else if (part !== 'pelvis' && part !== 'chest' && !point) { // true the edge across the neck, or the limb
         const n = new Vector3().crossVectors(ul, dl); if (n.y < 0) n.negate(); n.add(new Vector3(0, 1.6, 0)).normalize(); ul.addScaledVector(n, -ul.dot(n)).normalize(); dl.addScaledVector(n, -dl.dot(n)).normalize();
       }
       const s = drive({ part, keep: r.keep, armour: o.armour, c: at.clone(), u: ul, d: dl, lo: -0.16, hi: 0.16, joules: E * f.might, point }), pos = r.toWorld(at, new Vector3());
@@ -657,6 +668,19 @@ export class World {
       this.land({ att: f, vic: o, part, r, name: w.def.name, kind: point ? 'thrust' : 'cut', slice: s, crush: null, local: at.clone(), speed: 12, energy: E, edge: 0, pos, dir: d.clone().normalize(), thrown: false, bite, why: 'at your mercy', sure: true, w });
     };
     const fwd = new Vector3(-Math.sin(f.heading), 0, -Math.cos(f.heading)), right = new Vector3(-fwd.z, 0, fwd.x).multiplyScalar(f.side), up = new Vector3(0, 1, 0), blade = up.clone().applyQuaternion(w.q);
+    const bs = BEATS[fin.kind]; if (bs) {
+      const q = bs[fin.step], swing = right.clone().multiplyScalar(-0.72).addScaledVector(up, q?.on === 'leg' ? -0.3 : -0.7), fall = up.clone().negate().addScaledVector(fwd, 0.15), sharp = w.def.sharp, last = bs[bs.length - 1].at;
+      const club = (r: Rigid, d: Vector3, E: number) => this.fist(f, o, r, r.toLocal(tC.copy(r.p).addScaledVector(d, -0.08), new Vector3()), d.normalize(), E, w.def.name);
+      if (q && go(q.at, fin.step)) {
+        if (q.on === 'arm' || q.on === 'leg') { const l = limbOf(o, q.on); if (l.chunk === 0) { if (sharp) hit(l, new Vector3(0, q.on === 'leg' ? 0.08 : 0, 0), fwd, swing, 300, false); else club(l, swing, 210); } }
+        else if (q.go === 'stab') { if (q.on === 'face') { if (o.rig.has('head')) hit(b.head, new Vector3(0, -0.02, -0.1), right, blade, 170, true); } else { const c = q.on === 'back' ? b.chest : b.pelvis; hit(c, new Vector3(0.02, q.on === 'back' ? 0.03 : 0.11, q.on === 'back' ? 0.12 : -0.12), right, blade, 200, true); } }
+        else if (o.rig.has('head')) { if (!sharp) club(b.head, fall, q.at === last ? 240 : 150); else if (q.on === 'skull') hit(b.head, new Vector3(0.006, 0.1, 0), fwd, fall, 320, false, true); else hit(b.head, new Vector3(0, -0.112, 0.012), blade, o.rig.parts.head.p.y < 0.9 ? fall : swing, 280, false); }
+      }
+      // The boot goes against him, and the point comes out of the other side of the matter.
+      if (fin.kind === 'spit' && fin.step === 1 && t > 1.2) { fin.step = 2; if (near) for (const r of o.rig.main) { r.readVel(); r.v.addScaledVector(fwd, 2.6).addScaledVector(up, 0.5); r.writeVel(); } }
+      if (fin.step >= bs.length && t > last + 0.4 && o.alive && near) o.die({ quarter: 'cut to pieces', hew: 'cut down', split: 'the skull was split', face: 'run through the face', back: 'run through from behind', spit: 'run through the belly', pulp: 'the skull was crushed', stave: 'the skull was crushed' }[fin.kind as 'pulp']);
+      if (t > FINISH_TIME[fin.kind] - 0.05 && o.pinned > 0) o.pinned = 0; return;
+    }
     if (fin.kind === 'behead') { if (go(0.72, 0) && o.rig.has('head')) hit(b.head, new Vector3(0, -0.112, 0.012), blade, right.clone().multiplyScalar(-0.72).addScaledVector(up, -0.7), 260, false); }
     else if (fin.kind === 'throat') { if (go(0.46, 0) && o.rig.has('head')) hit(b.head, new Vector3(0, -0.112, -0.02), right, fwd, 62, false); }
     else if (fin.kind === 'impale') { if (go(0.57, 0)) { const c = b.chest, face = up.clone().applyQuaternion(tq.copy(c.q).conjugate()).z < 0 ? -1 : 1; hit(c, new Vector3(-0.025, 0.05, 0.115 * face), right, blade, 150, true); } }

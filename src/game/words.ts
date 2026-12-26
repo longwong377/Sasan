@@ -10,7 +10,7 @@ export const PART_WORDS: Record<PartName, string> = {
 export interface Line { text: string; detail: string; tone: 'good' | 'bad' | 'plain' }
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-export const FINISH_WORDS: Record<FinishKind, string> = { behead: 'take his head', impale: 'run him through', open: 'open his belly', crush: 'break his skull', throat: 'cut his throat', cleave: 'end it where he lies' };
+export const FINISH_WORDS: Record<FinishKind, string> = { behead: 'take his head', impale: 'run him through', open: 'open his belly', crush: 'break his skull', throat: 'cut his throat', cleave: 'end it where he lies', quarter: 'take the arm, then the head', hew: 'cut the leg from under him', split: 'split his skull', face: 'put it through his face', back: 'run him through from behind', spit: 'spit him, and kick him off', pulp: 'beat his head in', stave: 'break his knee, then his skull' };
 /** Why the blow landed, as a sentence about whoever took it. */
 function because(why: string, mine: boolean) {
   const his = mine ? 'His' : 'Your', he = mine ? 'He' : 'You', was = mine ? 'He was' : 'You were';
