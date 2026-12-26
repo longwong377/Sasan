@@ -117,7 +117,7 @@ function play(plan: Plan): Promise<void> {
 /** The first look at a place. Seen once, a second try at the same fight goes straight to it. */
 let seen = ''; function arrive(plan: Plan) {
   const m = match, key = [plan.place, plan.sky, plan.opening, plan.men.length].join(); if (!m || !opt.arrive || key === seen || lesson || m.dummy || eye.inside) return false; seen = key; const L = view.place!.look; eye.arrive(m.world, !!L.wide, plan.battle ? 4.6 : 3.6); m.hold = true;
-  $('card').replaceChildren(plan.battle && plan.opening ? plan.opening : L.name); if (plan.year) { const q = document.createElement('small'); q.textContent = `${plan.year}`; $('card').append(q); } document.body.classList.add('arriving'); return true;
+  $('card').replaceChildren((plan.battle || plan.hunt) && plan.opening ? plan.opening : L.name); if (plan.year) { const q = document.createElement('small'); q.textContent = `${plan.year}`; $('card').append(q); } document.body.classList.add('arriving'); return true;
 }
 function landed() { const m = match; eye.landed(); document.body.classList.remove('arriving'); if (!m?.hold) return; m.hold = false; if (m.plan.opening && !m.plan.battle) hud.call(m.plan.opening, 2400); }
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (eye.arriving && playing && !paused) landed(); });
@@ -243,7 +243,7 @@ function openMenu(result: boolean) {
   const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; const r = $('result'); r.hidden = !result;
   if (result && match) {
     const o = match.outcome(), h = document.createElement('h2'), p = document.createElement('p'), ol = document.createElement('ol');
-    h.textContent = o.won ? (o.bag ? (total(o.bag) >= o.bag.need ? 'They will talk about it' : 'The light went') : o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = o.bag && o.won ? `${o.how ? cap(o.how) + ' in' : 'Nothing at all in'} ${Math.round(o.time)} seconds, with ${o.bag.shots} ${o.bag.shots === 1 ? 'arrow' : 'arrows'}.` : `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
+    h.textContent = o.won ? (o.bag ? (total(o.bag) >= o.bag.need ? 'They will talk about it' : 'The light went') : o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = o.bag && o.won ? `${o.how ? cap(o.how) + ' in' : 'Nothing at all in'} ${Math.round(o.time)} seconds${o.bag.shots ? `, with ${o.bag.shots} ${o.bag.shots === 1 ? 'arrow' : 'arrows'}` : ''}.` : `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
   }
   labels(result); setTimeout(() => $(result ? 'again' : 'road').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }

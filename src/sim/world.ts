@@ -161,7 +161,7 @@ export class World {
   /** Tusks, antlers, claws and teeth. They open a man in the same way that iron does. */
   private maul(g: Game, n: Near) {
     const dir = new Vector3(-Math.sin(g.heading), 0, -Math.cos(g.heading)), power = 0.55 + 0.45 * Math.min(1, g.speed / 7), nose = g.kind === 'lion' ? 1 : 0.55;
-    if (n.g) { const o = n.g; o.hit('body', (g.kind === 'hound' ? 17 : 90) * power, 1, -1, tA.set(o.p.x, o.p.y, o.p.z).clone()); this.events.push({ type: 'wild', horse: g.id, what: 'bite', pos: vec(o.p) }); if (g.kind !== 'hound' && !o.dead) { o.nudge.x += dir.x * 5; o.nudge.z += dir.z * 5; } return; }
+    if (n.g) { const o = n.g; o.hit('body', (g.kind === 'hound' ? 17 : 42) * power, 1, -1, tA.set(o.p.x, o.p.y, o.p.z).clone()); this.events.push({ type: 'wild', horse: g.id, what: 'bite', pos: vec(o.p) }); if (g.kind !== 'hound' && !o.dead) { o.nudge.x += dir.x * 5; o.nudge.z += dir.z * 5; } return; }
     const f = n.f!; if (f.safe || !f.alive) return; const E = { boar: 105, stag: 75, gur: 60, lion: 64, hound: 20 }[g.kind] * power;
     if (f.mount && (g.kind !== 'lion' || this.luck() < 0.6)) { const h = f.mount, leg = g.kind === 'boar' && this.luck() < 0.35, at = tA.copy(h.p).addScaledVector(dir, -0.35).clone(); h.hit(leg ? Math.floor(this.luck() * 4) : 'body', E * (leg ? 0.5 : 1.15), 0.9, -1, at); if (!h.dead) h.startle(0.45); this.events.push({ type: 'wild', horse: g.id, what: 'maul', pos: vec(at), who: f.id }); return; }
     const facing = -(Math.sin(f.heading) * -dir.x + Math.cos(f.heading) * -dir.z), boards = !!f.shield && f.guarding && facing > 0.2, low = !f.able, arm = f.weapon?.def, L = this.luck() < 0.5 ? 'L' : 'R';

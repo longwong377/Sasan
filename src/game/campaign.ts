@@ -41,7 +41,7 @@ export function planFor(s: Saga, ride: boolean): Plan {
   if (w) { const me = men[0], n = w.from.wide ?? 99; me.x = w.from.x; me.z = w.from.z; me.yaw = 0; mates.forEach((_, k) => { const m = men[1 + foes.length + k]; m.x = w.from.x + (k ? -1 : 1) * (n < 9 ? 1.5 : 2.2); m.z = w.from.z + 1.2; }); }
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
-  const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
+  const said = q.says && !w ? `“${word(q.says, s)}”` : w || q.hunt ? q.title : undefined;
   return { mode: 'fight', hunt: q.hunt, touch: q.touch, ...(q.touch ? { ground: up ? { x: 9, z: 40 } : { x: 6.6, z: 6.6 }, sight2: (up ? [9.2, 42] : [6.7, 6.7]) as [number, number] } : {}), place: q.place, sky: q.touch ? q.sky : skyOf(q, s), year: w ? G.fought(q) : G.yearOf(s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, props: w && standsFor(w) ? { list: standsFor(w)! } : undefined, pots: s.pots + ([w?.goal, ...(w?.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'burn') ? 2 : 0), linen: G.dressings(s), battle: w ? { leads: rankOf(s) >= G.LEADS || undefined, goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, perches: w.perches, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
