@@ -194,3 +194,17 @@ If the player wins enough of the great days, the empire survives. Everything aft
 | Months: Frawardin to Spandarmad, thirty days each, and five days over | The Zoroastrian calendar. That the year begins in spring is a simplification: by 603 it had slipped to June |
 | The sack of a city, and what people do in it | That cities were sacked, and their people killed or carried off, by every side in these wars, is well recorded. Each scene of it here is made up |
 
+
+## The five monuments that can be walked round (wonders.py, visit.ts)
+
+Looked up on 26 December 2026; anything not named here was written from general knowledge and should be read by a specialist.
+
+| Monument | What is known | What is guesswork |
+|---|---|---|
+| The arch at Ctesiphon | Six storeys of blind brick arcades, and a door through the front beside the arch ([Iranica](https://www.iranicaonline.org/?p=6260)). The vault is given as 35 to 37 m high and 24 to 26 m wide, and the sources disagree ([Wikipedia](https://www.wikipedia.org/wiki/Taq_Kasra)) | The colours of the plaster, the court and its side buildings, the curtain, everybody in it |
+| The kings in the rock (Naqsh-e Rostam) | Shapur on horseback, holding one Roman emperor by the wrist, with another kneeling, usually called Valerian and Philip ([ISAC, Chicago](https://isac.uchicago.edu/node/2894); [Livius](https://www.livius.org/articles/place/naqs-e-rustam/naqs-e-rustam-photos/naqs-e-rustam-relief-of-shapur-i/)); the investiture of Ardashir; jousting kings; the old tombs; the tower | The reliefs are simplified and fewer than there are, and stand closer together. Crowns are approximate |
+| The grottoes (Taq-e Bostan) | Large grotto about 7.9 m wide and 11.9 m high; armoured rider usually taken for Khosrow II on Shabdiz, though some give the grotto to Peroz; boar hunt with musicians in boats ([Wikipedia](https://www.wikiwand.com/en/Taq-e_Bostan)) | The paint on the figures: we found no source for it. The battlements and the terraces. That it was still being carved in 603 |
+| The lake of the fire (Takht-e Soleyman) | Spring-fed lake, fire temple and royal buildings on one walled hill ([UNESCO](https://webarchive.unesco.org/web/20190903105708/http://whc.unesco.org/uploads/nominations/1077.pdf)). Late kings went there on foot after being crowned ([Iranica](https://iranicaonline.org/articles/adur-gusnasp-an-atas-bahram-see-atas-that-is-a-zoroastrian-sacred-fire-of-the-highest-grade-held-to-be-one-of/)) | How the far shore was laid out; how long the walk took. The khan's crown and wife given to the fire come from later Arabic and Persian writers |
+| The Augustaion, Constantinople | Brick column covered in metal plates, with Justinian in bronze on horseback on top. Estimates of its height differ by 20 m or more ([Wikipedia](https://en.wikipedia.org/wiki/Column_of_Justinian)). The Milion stood beside the square ([Wikipedia](https://en.wikipedia.org/wiki/Milion)) | The width of the square, the houses, the gate, the fountain, the rider's exact form. That Ctesiphon was on the Milion is a joke |
+
+The dress of the women in the streets (a long belted gown and a cloth over head and shoulders) follows the general look of Late Roman and Sasanian pictures; the exact cut is ours. Nobody in a sacked town in this game is a child.

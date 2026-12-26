@@ -4,13 +4,13 @@ Updated as things land. "Hole" means it is not there, or not good enough.
 | Asked for | State |
 |---|---|
 | Physics melee, wounds, severing, guts | In. Hole: more ways to finish a man, by weapon and by wound |
-| Kill, spare or be stopped by nobody in a sacked city | Being built: `sack` in conquest.ts, `townsman` in ranks.ts. Adults only. Hole: no women in the streets, there is no body for them yet |
+| Kill, spare or be stopped by nobody in a sacked city | In: men and women, adults only. Faces of the women are poor very close up |
 | Start as nobody | In (house `none`). Hole: the story still gives him a noble father |
 | Rise to Eran-spahbed | In as seven names and men. Hole: commanding armies |
-| Take and rule foreign cities, Constantinople | In, on borrowed battlefields. Hole: Constantinople's own look; ruling is thin |
+| Take and rule foreign cities, Constantinople | In; Constantinople's last storm and sack are fought on its own square. Hole: ruling is thin; ladders and rams |
 | Arabia | Hole: a few battles only |
-| A sandbox | Being built: the free campaign (roam.ts), on d_world.webp |
-| Monuments and sites as they stood, to walk about in | Hole |
+| A sandbox | In: 44 towns, 603 or 632. Hole: it has no ending of its own |
+| Monuments and sites as they stood, to walk about in | In: five and the throne hall (visit.ts), from the town page of the free campaign. Hole: Gor, Bishapur, Dara, Edessa and the rest are only words |
 | Music | In, written in code. Hole: a theme for each place |
 | Gorgeous, lived in | Hole: people up close, hair, helmets, sharpness in motion |
 | 50 hours and more | Hole until the free campaign is deep |

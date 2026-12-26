@@ -38,3 +38,9 @@ Round 9 stills: atmosphere 6.5, style 7, characters 5, environments 6, compositi
 - Games (`games.ts`), lesson pairs (`schools.ts`), nine peoples and parley (`parley.ts`), house stories are all on the page, version 1798251554-3b79.
 - Bench: `npx tsx tools/story.ts 5 swordsman storm:Dara:0`; `HOUSE=none npx tsx tools/story.ts 6 swordsman`.
 - The plan from here: `docs/wip/GREAT-WAR.md`. The free campaign comes first.
+
+## 26 December, later: the sack, the open country, the monuments
+- `roam.ts`/`realms.ts`/`roads.ts`: the free campaign. `conquest.ts`: storm and sack; Constantinople on `polis`.
+- `wonders.py` builds ctesiphon, tombs, grotto, lake, polis; `reliefs.py` presses the carvings from `data/poses.npz` (poses photographed by `tools/poses.cjs`); `visit.ts` is the walk (E looks, Esc leaves).
+- `goodwife` in kits.ts, `townswoman` in ranks.ts, `gown` and `veil` in wardrobe.py. `Piece.cut` swaps the garment and leaves what it covers as it was. Words turn to "her" through `hers()` in words.ts for anybody named "a woman ...".
+- After changing kinds or kits: `npx tsx tools/kinds.ts`, then `crowd.py <kind>`.
