@@ -528,6 +528,43 @@ def roots():
     for i in range(8): a = i * .785 + g.normal(0, .16); L = g.uniform(.6, 1.15); t = np.linspace(0, 1, 6); sw = g.normal(0, .35); P = [A(np.sin(a + sw * k), 0, np.cos(a + sw * k)) * (.10 + L * k) + A(0, .24 * (1 - k) ** 2.2 - .035 * k + .012 * np.sin(k * 9 + i), 0) for k in t]; pole(b, 'bark', P, [.085, .072, .058, .044, .03, .012], 7, False, seed=i)
     return b
 
+@model
+def ram():
+    """The shed that the ram hangs in: four wheels under a frame of squared timber, a steep roof of planks with raw hides nailed over it, and wet mud on the hides. It points toward -z; the beam is another model, for it swings."""
+    b = Build(); g = R_(301); T = lambda k: tint('timber', .9 * k, .85 * k, .8 * k)
+    for s in (-1, 1):
+        bar(b, T(.8), (s * 1.0, .62, -2.45), (s * 1.0, .62, 2.45), .17, .20, seg=4, wob=.004, seed=3 + s); [bar(b, T(.95), (s * 1.0, .70, z), (s * .98, 2.05, z), .13, seed=int(z * 7)) for z in (-2.2, -.75, .75, 2.2)]; bar(b, T(.9), (s * 1.0, 2.08, -2.55), (s * 1.0, 2.08, 2.55), .13, seg=4, wob=.004, seed=6 + s)
+        [bar(b, T(1.), (s * 1.42, 1.62, z), (0, 3.18, z), .10, seed=int(z * 5) + 30) for z in (-2.45, -1.25, 0., 1.25, 2.45)]; [bar(b, T(.8), (s * .98, .78, z), (s * .98, 1.95, z + 1.2 * s), .08, seed=int(z * 3) + 40) for z in (-.7, .5)]
+        for i in range(8): v = (i + .5) / 8; x, y = s * (1.44 - 1.42 * v), 1.66 + 1.56 * v; plank(b, shade_('timber', g.uniform(.65, .95)), (x, y, -2.62 - g.uniform(0, .10)), (x, y, 2.62 + g.uniform(0, .10)), .245, .035, roll=-s * .832, seed=60 + i)
+        for j in range(4):                                                    # hides, overlapping, hair side in
+            u = np.linspace(-.74, .74, 6) + (-1.95 + 1.3 * j); v = np.linspace(-.13, 1.0, 7); U, V = np.meshgrid(u, v); w = .06 + .018 * np.sin(U * 7 + j) + .02 * np.sin(V * 9 + j * 2) + .012 * (j % 2); X = s * (1.44 - 1.42 * V + w * .74); Y = 1.66 + 1.56 * V + w * .68; edge = np.where(V < -.05, g.normal(0, .05, U.shape), 0); sheet2(b, tint('hide', *(A(.50, .33, .22) * g.uniform(.7, 1.15))), np.stack([X, Y + edge, U], -1), np.stack([U, V * 2], -1))
+        [spoke_wheel(b, (s * 1.18, .40, z), .40, 0, seed=8 + int(z)) for z in (-1.55, 1.55)]
+    for z in (-2.2, 0., 2.2): bar(b, T(.85), (-1.05, 2.12, z), (1.05, 2.12, z), .13, seed=int(z) + 70)
+    for z in (-1.55, 1.55): bar(b, T(.6), (-1.3, .40, z), (1.3, .40, z), .10, seed=int(z) + 80)
+    bar(b, T(.8), (0, 3.20, -2.62), (0, 3.20, 2.62), .12, seg=4, seed=90); [pole(b, tint('timber', 1.3, 1.15, .95), [A(x, y, z), A(x, y, z) + unit(A(g.normal(0, .3), .8, -g.uniform(.4, 1))) * .52], .005, 4, False) for x, y, z in ((.8, 2.4, -1.7), (-.5, 2.75, -2.1), (-1.0, 2.2, .4), (.4, 2.85, .9), (1.1, 2.05, -.6))]; return b
+@model
+def beam():
+    """A whole ash tree on ropes, with a head of iron like a real ram's, because somebody thought that it would help."""
+    b = Build(); pole(b, tint('bark', .8, .74, .68), [(0, 1.18, 2.9), (0, 1.2, 1.4), (0, 1.19, 0), (0, 1.2, -1.6), (0, 1.2, -3.1)], [.17, .185, .19, .20, .21], 12, seed=4); [spun(b, 'iron', [(.215, -.05), (.235, -.03), (.235, .03), (.215, .05)], 12, bend=lambda P, t, p, z=z: np.stack([P[..., 0], 1.2 + P[..., 2], z - P[..., 1]], -1)) for z in (-2.2, -2.75, -3.05)]
+    spun(b, 'iron', [(.24, 0), (.235, .28), (.19, .50), (.13, .60), (.0, .63)], 14, bend=lambda P, t, p: np.stack([P[..., 0] * .9, 1.2 + P[..., 2], -3.05 - P[..., 1]], -1))
+    for s in (-1, 1): a = np.linspace(0, 5.2, 16); r = .20 - .022 * a; pole(b, tint('iron', .85, .85, .85), np.stack([s * (.20 + .030 * a), 1.24 + r * np.sin(a + .6), -3.24 + r * np.cos(a + .6)], 1), .075 - .011 * a, 7)
+    for z in (-1.7, 1.7): [rope(b, [(0, .99, z), (s * .20, 1.16, z), (s * .13, 1.6, z), (0, 2.1, z)], .022) for s in (-1, 1)]
+    for z in (-.9, .2, 1.1, 2.2): bar(b, tint('timber', 1.1, 1., .9), (-.62, 1.2, z), (.62, 1.2, z), .055, seed=int(z * 7)); 
+    return b
+@model
+def leaf():
+    """Half of a town gate, hinged at x = 0 and reaching to x = 2.33: oak, iron straps, more nails than are needed. It has been struck before."""
+    b = Build(); g = R_(303); n = 9; w = 2.33 / n; top = lambda x: 3.36 + 2.33 * np.sqrt(max(0., 1 - ((2.35 - x) / 2.35) ** 2))
+    for i in range(n): x = (i + .5) * w; plank(b, shade_('timber', g.uniform(.55, .85)), (x, .04, 0), (x, top(x) - .03, 0), w - .008, .11, roll=np.pi / 2, seed=i)
+    for y in (.45, 1.75, 3.05, 4.2): L = 2.28 if y < 3.4 else 2.28; x0 = 0 if y < 3.4 else .55; [bar(b, 'iron', (x0, y, s * .065), (L, y, s * .065), .13, .02, seed=int(y * 9)) for s in (-1, 1)]; [spun(b, 'iron', [(.045, 0), (.036, .018), (.0, .034)], 7, bend=lambda P, t, p, x=x, y=y: np.stack([x + P[..., 0], y + P[..., 2], .075 + P[..., 1]], -1)) for x in np.arange(x0 + .14, L, .26)]
+    [bar(b, tint('timber', .5, .46, .42), (.1, y, -.12), (2.25, y, -.12), .2, .12, seed=int(y * 3)) for y in (.9, 2.5)]; return b
+@model
+def scaler():
+    """A ladder for a wall nine metres high. Its foot is at nought, its head ten metres up and 3.3 toward -z."""
+    b = Build(); g = R_(304); f, h = A(0, 0, 0), A(0, 9.95, -3.3)
+    for s in (-1, 1): p = f + A(s * .29, 0, 0); q = h + A(s * .23, 0, 0); pole(b, tint('timber', .9, .85, .8), [p + (q - p) * t + A(s * .03 * np.sin(t * 9), 0, .10 * np.sin(np.pi * t)) for t in np.linspace(0, 1, 7)], np.linspace(.055, .038, 7), 7)
+    for i in range(30): t = .025 + .0328 * i; c = f + (h - f) * t + A(0, 0, .10 * np.sin(np.pi * t)); w = .29 - .06 * t + .06; pole(b, tint('timber', 1.1, 1., .9), [c - A(w, .012 * g.normal(), 0), c + A(w, .012 * g.normal(), 0)], .021, 6); [lashing(b, c + A(s * (.29 - .06 * t), 0, 0), h - f, .055, 2, .013) for s in (-1, 1)] if i % 5 == 0 else None
+    return b
 def plain_(n):
     def f():
         global FAR

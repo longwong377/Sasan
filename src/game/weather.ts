@@ -24,6 +24,8 @@ const PLACE: Partial<Record<PlaceId, Partial<Mood>>> = {
   lake: { contrast: 1.3, clouds: 0.65, cover: 0.42, wind: 6, mist: 0.010, lie: 1.2, birds: 0.7, low: [0.90, 0.98, 1.10], high: [1.08, 1.0, 0.89] },
   polis: { contrast: 1.22, clouds: 0.5, cover: 0.45, wind: 4, mist: 0.012, birds: 1, low: [0.92, 0.97, 1.09], high: [1.07, 1.0, 0.91] },
   shore: { contrast: 1.2, clouds: 0.5, mist: 0.030, lie: 1.6, wind: 3, birds: 0.5, low: [0.92, 1.0, 1.05], high: [1.06, 1.0, 0.90] },
+  gate: { contrast: 1.22, clouds: 0.6, cover: 0.48, wind: 6, mist: 0.014, sand: 0.35, birds: 1, pyres: 1, low: [0.94, 0.97, 1.07], high: [1.07, 1.0, 0.90] },
+  rampart: { contrast: 1.24, clouds: 0.6, cover: 0.46, wind: 8, mist: 0.008, sand: 0.15, birds: 1, pyres: 1, low: [0.92, 0.97, 1.08], high: [1.08, 1.0, 0.89] },
   dara: { contrast: 1.22, clouds: 0.62, cover: 0.5, wind: 6, mist: 0.020, sand: 0.35, birds: 1, pyres: 1, low: [0.95, 0.97, 1.06], high: [1.06, 1.0, 0.90] },
   desert: { contrast: 1.14, clouds: 0.25, cover: 0.3, wind: 7, mist: 0.016, lie: 0.9, sand: 0.8, birds: 0.7, low: [0.98, 0.95, 1.02], high: [1.07, 1.0, 0.88] },
   plain: { contrast: 1.25, clouds: 0.55, cover: 0.48, wind: 5, mist: 0.020, sand: 0.3, birds: 0.7, pyres: 0.6, low: [0.94, 0.96, 1.08], high: [1.08, 1.0, 0.88] },

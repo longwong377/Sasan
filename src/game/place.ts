@@ -13,7 +13,7 @@ import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
 export type Quality = 'high' | 'medium' | 'low';
-export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis';
+export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis' | 'gate' | 'rampart';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
@@ -27,7 +27,7 @@ export interface PlaceLook {
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
-export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert', 'ctesiphon', 'tombs', 'lake', 'polis']);
+export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert', 'ctesiphon', 'tombs', 'lake', 'polis', 'gate']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
   ctesiphon: { name: 'The arch of Khosrow at Ctesiphon', exposure: 0.98, fog: [0xd2bd9a, 90, 620], ground: { soak: 0.6 }, dust: C(0.46, 0.39, 0.29), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.86), reach: 57, wide: true, lamps: [], air: 0.45, bloom: 0.17, soft: 1.05, burn: 1.4, fire: 1.5 },
   tombs: { name: 'The cliff of the kings', exposure: 1.0, fog: [0xb9b19f, 80, 640], ground: { soak: 0.88 }, dust: C(0.44, 0.39, 0.30), dusty: 0.2, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 9000, low: C(0.20, 0.17, 0.075), high: C(0.52, 0.45, 0.24), h: 0.30 }, lamps: [], air: 0.45, bloom: 0.16, soft: 1.05, burn: 1, fire: 1.5 },
@@ -46,11 +46,13 @@ export const PLACES: Record<PlaceId, PlaceLook> = {
   plain: { name: 'The plain before Ctesiphon', exposure: 1.02, fog: [0xcbb08a, 45, 330], ground: { soak: 0.9 }, dust: C(0.46, 0.37, 0.25), dusty: 0.3, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.85), reach: 57, wide: true, grass: { n: 9000, low: C(0.24, 0.185, 0.095), high: C(0.60, 0.50, 0.28), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
   town: { name: 'The burning town', exposure: 1.45, fog: [0x15151c, 14, 120], veil: [0.12, 0.19, 0.38], ground: { soak: 0.7 }, dust: C(0.30, 0.20, 0.13), dusty: 0.34, mist: C(0.13, 0.008, 0.006), trail: C(1, 0.8, 0.6), reach: [7.6, 21], wide: true, lamps: [{ at: [-10.4, 3.4, -6], tint: 0xff9a52, power: 190, reach: 26, shadow: true }, { at: [10.4, 2.6, 9], tint: 0xffa45e, power: 70, reach: 16 }, { at: [0, 2.6, -24], tint: 0xffa050, power: 120, reach: 18 }], air: 1.6, bloom: 0.26, soft: 1.6, burn: 1.25, fire: 1.05, cast: [0.34, 0.60, 1.16], low: [0.88, 0.99, 1.12], high: [1.03, 1, 0.95] },
   passage: { name: 'A pass in the Zagros', exposure: 1.05, fog: [0xa9a291, 26, 190], ground: { soak: 0.7 }, dust: C(0.40, 0.36, 0.30), dusty: 0.22, mist: C(0.19, 0.012, 0.01), trail: C(1, 0.97, 0.9), reach: [5.9, 27], wide: true, lamps: [], air: 0.7, bloom: 0.16, soft: 1.25, burn: 1, fire: 1.3 },
+  gate: { name: 'In front of the gate', exposure: 1.0, fog: [0xb8ab97, 70, 460], ground: { soak: 0.85 }, dust: C(0.42, 0.36, 0.27), dusty: 0.24, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.86), reach: [57, 57], wide: true, grass: { n: 5200, low: C(0.17, 0.16, 0.075), high: C(0.46, 0.42, 0.23), h: 0.24 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.08, burn: 1, fire: 1.5 },
+  rampart: { name: 'On top of the wall', exposure: 1.0, fog: [0xb6aa98, 70, 480], ground: { soak: 0.5 }, dust: C(0.42, 0.36, 0.28), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.94, 0.84), reach: [3.1, 24.6], wide: true, lamps: [], air: 0.42, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.5 },
   bridge: { name: 'The great bridge at Shushtar', exposure: 1.02, fog: [0xb3a48f, 60, 420], ground: { soak: 0.4 }, dust: C(0.42, 0.35, 0.26), dusty: 0.1, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.93, 0.82), reach: [3.8, 27.5], wide: true, lamps: [], air: 0.4, bloom: 0.2, soft: 1.05, burn: 1, fire: 1.5 },
   garden: { name: 'The garden of the great house', exposure: 0.98, fog: [0xbccbd2, 30, 220], ground: { soak: 0.35 }, dust: C(0.42, 0.40, 0.34), dusty: 0.06, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 13, grass: { bloom: [C(0.85, 0.72, 0.42), 26], n: 11000, low: C(0.035, 0.075, 0.014), high: C(0.17, 0.30, 0.065), h: 0.17 }, lamps: [], air: 0.35, bloom: 0.18, soft: 1.05, burn: 1, fire: 1.4 },
 };
 /** Loose stones: how many, what colour, and how wide a yard is kept swept. */
-const STONES: Partial<Record<PlaceId, [number, [number, number, number], number?]>> = { valley: [900, [0.30, 0.30, 0.27]], dara: [1700, [0.34, 0.30, 0.24]], desert: [1300, [0.42, 0.33, 0.22]], plain: [1300, [0.34, 0.27, 0.18]], shore: [900, [0.30, 0.28, 0.23]], strait: [1500, [0.36, 0.30, 0.24]], passage: [1900, [0.26, 0.25, 0.23]], tombs: [1500, [0.40, 0.35, 0.28]], lake: [700, [0.42, 0.40, 0.35]], town: [1700, [0.24, 0.18, 0.13]], yard: [500, [0.34, 0.27, 0.18], 5] };
+const STONES: Partial<Record<PlaceId, [number, [number, number, number], number?]>> = { valley: [900, [0.30, 0.30, 0.27]], dara: [1700, [0.34, 0.30, 0.24]], gate: [1700, [0.36, 0.31, 0.24]], desert: [1300, [0.42, 0.33, 0.22]], plain: [1300, [0.34, 0.27, 0.18]], shore: [900, [0.30, 0.28, 0.23]], strait: [1500, [0.36, 0.30, 0.24]], passage: [1900, [0.26, 0.25, 0.23]], tombs: [1500, [0.40, 0.35, 0.28]], lake: [700, [0.42, 0.40, 0.35]], town: [1700, [0.24, 0.18, 0.13]], yard: [500, [0.34, 0.27, 0.18], 5] };
 interface Surf { floor?: number; weave?: number; size?: [number, number]; c?: string; span?: number; tint?: [number, number, number]; rough: number; metal?: number; over?: string; overspan?: number; bare?: number; pattern?: number; tints?: [number, number, number][]; flat?: [number, number, number]; glow?: [number, number, number]; gloss?: number; water?: number; thin?: number; picture?: string; mesh: MeshInfo }
 /** What the day is like. A place is built for clear weather; these change its light and its air. */
 export type Sky = 'fog' | 'dust' | 'dusk' | 'night' | 'storm' | 'mist';
@@ -62,7 +64,7 @@ const SKIES: Record<Sky, Air> = {
   storm: { fog: [0x5c666e, 24, 210], sun: 0xffd8a2, share: 0.95, dim: [0.62, 0.62, 0.625], env: 0.55, sky: [0.34, 0.39, 0.46], exposure: 1.25 }, mist: { fog: [0x98a4ac, 26, 330], sun: 0xffeccb, share: 0.72, dim: [0.62, 0.72, 0.84], env: 0.75, sky: [0.74, 0.86, 0.96], exposure: 1.06 },
 };
 /** Hours with a sky worked out for them; elsewhere the day's own is dimmed and tinted. */
-const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'polis_dusk', 'lake_dusk', 'ctesiphon_dusk', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
+const HOURS = new Set(['valley_dusk', 'dara_dusk', 'plain_dusk', 'bridge_dusk', 'passage_dusk', 'bridge_night', 'desert_night', 'polis_dusk', 'lake_dusk', 'ctesiphon_dusk', 'gate_dusk', 'rampart_dusk', 'valley_storm', 'dara_storm', 'plain_storm', 'bridge_storm', 'passage_storm', 'shore_storm', 'garden_storm', 'yard_storm']);
 interface Meta { mats: Record<string, Surf>; leaf?: MeshInfo; /** What people have left about. */ kit?: KitMeta; fires: [number, number, number, number][]; lm: { top: number; fire: number }; light: { from: [number, number, number]; tint: [number, number, number]; power: number } }
 const PI = Math.PI, v3 = (a: [number, number, number]): any => vec3(...a);
 
@@ -176,7 +178,7 @@ export class Place {
     if (snowy) { // snow settles on whatever faces the open sky
       const sky = (tex(lm, L) as any).g, k = smoothstep(0.46, 0.66, normalWorld.y.add(mx_noise_float(positionWorld.mul(2.3)).mul(0.24)).add(nm ? nm.b.sub(0.7).mul(0.3) : 0)).mul(smoothstep(0.16, 0.34, sky)); col = mix(col.mul(0.86), vec3(0.74, 0.79, 0.86), k); rough = mix(rough, float(0.8), k); if (nm) nm = mix(nm, vec3(0.5, 0.5, 0.95), k.mul(0.8));
     }
-    if (this.id === 'dara' && o.c === 't_flags' && !ground) { // Justinian raised the old wall: brick courses where the new work begins, paler and smaller stone above, a century of rain down all of it
+    if ((this.id === 'dara' || this.id === 'gate' || this.id === 'rampart') && o.c === 't_flags' && !ground) { // Justinian raised the old wall: brick courses where the new work begins, paler and smaller stone above, a century of rain down all of it
       const W: any = positionWorld, along: any = W.x.add(W.z.mul(0.7)), wav: any = mx_noise_float(vec3(along.mul(0.06), 0, 2)).mul(0.5), Y: any = W.y.add(wav), far = smoothstep(-90, -100, W.z), band = (y: number, h: number) => smoothstep(y, y + 0.08, Y).mul(smoothstep(y + h + 0.08, y + h, Y)), belt: any = max(band(5.4, 0.55), max(band(10.2, 0.9), band(14.6, 0.55))).mul(far), course = smoothstep(0.12, 0.3, abs((W.y.div(0.18) as any).fract().sub(0.5)).oneMinus().sub(0.5).mul(2).oneMinus()), run: any = mx_noise_float(vec3(along.mul(0.9), W.y.mul(0.045), 4)).mul(0.6).add(mx_noise_float(vec3(along.mul(2.9), W.y.mul(0.11), 7)).mul(0.4)), patch: any = mx_noise_float(vec3(along.mul(0.16), W.y.mul(0.22), 9));
       col = mix(col, col.mul(vec3(1.20, 1.13, 1.02)), smoothstep(10.9, 11.1, Y).mul(far)); col = mix(col, vec3(0.34, 0.135, 0.075).mul(patch.mul(0.35).add(0.85)).mul(course.mul(0.35).add(0.65)), belt.mul(0.85)); col = col.mul(mix(1, mix(0.50, 1.14, smoothstep(-0.34, 0.30, run)), far.mul(0.85))).mul(mix(1, mix(vec3(0.72, 0.74, 0.76), vec3(1.10, 1.05, 0.96), smoothstep(-0.4, 0.4, patch)), far));
     }

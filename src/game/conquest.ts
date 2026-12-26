@@ -1,6 +1,7 @@
 // The other half of a war: going there. A foreign city is marched on, its wall is fought for and then its streets, and afterwards somebody has to say what is to become of it.
 // That Persia took Dara, Antioch, Damascus and Jerusalem in this war is history, and so is what was done in some of them. How it goes here, and everybody in it, is made up. Constantinople was never taken: that is the player's own doing.
 import type { SquadPlan } from '../sim/battle';
+import { LADDERS } from '../sim/grounds';
 import { makeRng } from '../sim/rng';
 import { townOf } from './realms';
 import type { Saga } from './saga';
@@ -8,7 +9,8 @@ import type { Scene, War } from './scenes';
 
 export type Fate = 'spared' | 'ransom' | 'sacked';
 export interface Held { fate: Fate; /** How long it stays quiet with nobody sent there. */ hold: number; /** Who took it. */ by: string }
-export interface Siege { city: string; /** The outworks, the wall, the streets. */ n: number; /** He has said the word, and this is it. */ sack?: boolean }
+export interface Siege { city: string; /** The outworks, the wall, the streets. */ n: number; /** He has said the word, and this is it. */ sack?: boolean; /** How he means to get in. */ way?: Way }
+export type Way = 'ladders' | 'ram';
 export interface Folk { mine: number; men: number; let: number; away: number }
 interface City { name: string; n: number; tax: number; place: Scene['place']; wall: string; street: string }
 export const CITIES: City[] = [
@@ -52,8 +54,26 @@ function sack(s: Saga, S: Siege): War {
   if (S.city === ROME) { const n = Math.round(cityOf(ROME)!.n * 0.24), w = { wide: 16 }; return { from: { x: 0, z: 36, wide: 9 }, near: 14, goal: { kind: 'take', at: [[-14, 8], [15, -8], [0, -36]], secs: 14, loot: true }, squads: [Q(0, 'spearman', 12, 0, 42, { wide: 14 }), ...folk(n, -8, 18, w), ...folk(n, 9, 2, w), ...folk(n, -6, -14, { ...w, enter: 12 }), ...folk(n, 0, -32, { ...w, enter: 28 }), Q(1, 'townknife', 6, 10, -10, { ...w, order: 'hold', wait: 8 }), Q(1, 'townknife', 6, -4, -30, { ...w, order: 'hold', wait: 24 }), Q(1, 'romansword', 8, 0, -44, { ...w, enter: 40 })] }; }
   const c = cityOf(S.city)!, n = Math.round(c.n * 0.24), w = { wide: 6 }; return { from: { x: 0, z: 13, wide: 5 }, near: 11, goal: { kind: 'take', at: [[-3.6, 6], [3.4, -4], [-3.2, -14]], secs: 12, loot: true }, squads: [Q(0, 'spearman', 9, 0, 17, w), ...folk(n, 0, 6, w), ...folk(n, 0, -3, w), ...folk(n, 0, -11, { ...w, enter: 14 }), ...folk(Math.round(n * 0.7), 0, -17, { ...w, enter: 32 }), Q(1, 'townknife', 5, 0, -5, { ...w, order: 'hold', wait: 8 }), Q(1, 'townknife', 5, 0, -15, { ...w, order: 'hold', wait: 26 }), Q(1, 'romansword', 5, 0, -18, { ...w, enter: 40 })] };
 }
+/** At the wall itself there is a choice. Damascus has its orchards right up to the stones, and its own way in. */
+export const atWall = (S?: Siege | null) => !!S && !S.sack && S.n === (S.city === ROME ? 1 : 0) && cityOf(S.city)?.place !== 'garden';
+export const wayIn = (S: Siege): Way => S.way ?? 'ladders';
+export const WAYS: Record<Way, { title: string; text: string }> = {
+  ladders: { title: 'Over the wall, by ladder', text: 'On foot, on a path six steps wide, with the parapet on one side and nothing on the other. Your people come up behind you one at a time. There are fewer of theirs up there, and it is a long way down for everybody.' },
+  ram: { title: 'Through the gate, with the ram', text: 'Open ground, and room for all of you, and for horses. They have bowmen on the wall and fire to throw, and will come out to stop it. It moves only while somebody is beside it.' },
+};
+/** Nine metres up. The first of them is over already, which is you. */
+function ladders(m: (q: number) => number, big: boolean): War {
+  const w = { wide: 4 }; return { from: { x: 1, z: 19, wide: 4 }, near: 8, goal: { kind: 'take', at: [[0, 5], [0, -10]], secs: 5 }, then: [{ goal: { kind: 'reach', z: -22 }, say: 'The wall is yours from here to the tower. Through that door, and down the stairs' }], perches: [{ team: 1, kind: 'bowman', n: big ? 6 : 4, x0: -4.6, x1: 4.6, z: -26.9, y: 6.2 }],
+    squads: [Q(0, 'daylamite', 5, 0, 21, w), Q(0, 'spearman', 9, 0, 17, { ...w, climb: LADDERS[0], enter: 3 }), Q(0, 'spearman', 8, 0, 9, { ...w, climb: LADDERS[1], enter: 22 }), Q(0, 'daylamite', 7, 0, -4, { ...w, climb: LADDERS[2], enter: 48 }), Q(1, 'roman', m(0.24), 0, 6, { ...w, order: 'hold', wait: 7 }), Q(1, 'romansword', m(0.16), 0, -8, { ...w, order: 'hold', wait: 24 }), Q(1, 'roman', m(0.16), 0, -18, { ...w, step: 1, order: 'hold', wait: 6 })] };
+}
+/** A shed on four wheels, with an ash tree in it. */
+function ram(m: (q: number) => number, big: boolean): War {
+  return { from: { x: 3.5, z: 19 }, goal: { kind: 'ram', path: [[0, 14], [0.6, 0], [0, -14], [0, -30]], blows: big ? 8 : 6 }, engines: [{ team: 1, x: -14, z: -40, every: 13, wait: 9 }, { team: 1, x: 16, z: -40, every: 15, wait: 17 }], perches: [{ team: 1, kind: 'bowman', n: big ? 12 : 8, x0: -27, x1: -10, z: -32.1, y: 9 }, { team: 1, kind: 'bowman', n: big ? 12 : 8, x0: 10, x1: 27, z: -32.1, y: 9 }], then: [{ goal: { kind: 'reach', z: -32.1 }, say: 'The gate is in! They are standing in it. Go through them' }],
+    squads: [Q(0, 'spearman', 18, 0, 22), Q(0, 'daylamite', 8, 9, 18), Q(0, 'bowman', 10, 0, 31), Q(1, 'roman', m(0.34), 0, -10, { order: 'hold', wait: 14 }), Q(1, 'romansword', m(0.16), -20, -25, { enter: 30 }), Q(1, 'bucellarius', m(0.12), 34, -24, { enter: 46 }), Q(1, 'roman', m(0.16), 0, -29.5, { step: 1, wide: 4, order: 'hold', wait: 5 })], ...(big ? { beasts: [{ team: 0 as const, x: 12, z: 17 }] } : {}) };
+}
 function storm(s: Saga, S: Siege): War {
   const c = cityOf(S.city)!, k = (S.city === ROME ? [1.8, 1.25, 1.7][S.n] : S.n ? 1.6 : 1.4) * stubborn(s) * (1 + 0.04 * Math.min(4, held(s).length)), m = (q: number) => Math.max(4, Math.round(c.n * q * k)), last = S.n === steps(S.city) - 1, big = S.city === ROME, name = CAPTAIN[big ? 6 : Math.max(0, CITIES.indexOf(c))], chief = { name, kit: 'boukellarios', weapon: 'spathion', shield: 'scutum', bot: 'swordsman' as const, might: big ? 1.12 : 1.06, gifts: { skin: 1.35, poise: 1.3 } };
+  if (atWall(S)) return wayIn(S) === 'ram' ? ram(m, big) : ladders(m, big);
   if (last && big) return { from: { x: 0, z: 40, wide: 9 }, near: 12, goal: { kind: 'take', at: [[0, 16], [0, -12]] }, then: [{ goal: { kind: 'chief' }, say: `The bronze doors are opening. ${name} is coming out, with everybody who is left` }], squads: [Q(0, 'spearman', 18, 0, 46, { wide: 16 }), Q(0, 'guard', 8, -9, 50, { wide: 8 }), Q(0, 'bowman', 8, 9, 51, { wide: 10 }), Q(1, 'roman', m(0.3), 0, 8, { wide: 18, order: 'hold', wait: 10 }), Q(1, 'romansword', m(0.16), -12, -14, { wide: 12, order: 'hold', wait: 26 }), Q(1, 'bucellarius', m(0.08), 28, -30, { enter: 34 }), Q(1, 'romansword', m(0.16), 0, -40, { wide: 14, step: 1, chief })] };
   if (last) return { from: { x: 0, z: 13, wide: 5 }, near: 9, goal: { kind: 'take', at: [[0, 2], [0, -12]] }, then: [{ goal: { kind: 'chief' }, say: `${name} is coming out himself. That is the end of it, one way or the other` }], squads: [Q(0, 'spearman', 13, 0, 16, { wide: 6 }), Q(0, 'guard', 6, 0, 20, { wide: 6 }), Q(1, 'roman', m(0.3), 0, 0, { wide: 6, order: 'hold', wait: 10 }), Q(1, 'romansword', m(0.18), 0, -14, { wide: 6, order: 'hold', wait: 30 }), Q(1, 'romansword', m(0.15), 0, -19, { wide: 6, step: 1, chief })] };
   if (big && S.n === 0) return { near: 9, from: { x: 0, z: 17 }, goal: { kind: 'reach', z: -2 }, engines: [{ team: 1, x: -17, z: -56, every: 11, wait: 8 }, { team: 1, x: 19, z: -58, every: 13, wait: 15 }], then: [{ goal: { kind: 'break' }, say: 'You are on the sand! Push them off it before the next boats come in' }], squads: [Q(0, 'spearman', 20, 0, 20), Q(0, 'daylamite', 9, -12, 20), Q(0, 'bowman', 10, 0, 28), Q(1, 'roman', m(0.4), 0, -12, { order: 'hold' }), Q(1, 'romansword', m(0.2), 14, -20, { enter: 18 })] };
@@ -63,7 +83,7 @@ function storm(s: Saga, S: Siege): War {
 export function stormScene(s: Saga): Scene {
   const S = s.siege!, c = cityOf(S.city)!, big = S.city === ROME, last = S.n === steps(S.city) - 1;
   if (S.sack) return { id: 'storm', acts: [], row: 'battle', title: `The sack of ${S.city}`, place: S.city === ROME ? 'polis' : 'town', sky: 'dusk', text: `You have said the word. It goes back along the street from mouth to mouth, and there is a silence, about as long as a breath. Then every door in ${S.city} is a door that somebody is kicking. The people who live here have come out into the street, because the houses are burning, and the street has you in it. Some of them have picked up what was in the kitchen. Nobody will tell you to stop. Your men will do what you do, and if you tell them to stand, they will stand.`, pay: 0, fame: 0, war: () => sack(s, S) };
-  return { id: 'storm', acts: [], row: 'battle', title: big ? ['Across the water', 'The wall of Theodosius', 'The city'][S.n] : last ? `In the streets of ${S.city}` : `The wall of ${S.city}`, place: last ? (big ? 'polis' : 'town') : big ? (S.n ? 'dara' : 'strait') : c.place, sky: last ? undefined : big ? (S.n ? 'dusk' : 'night') : undefined, text: big ? STAGES[S.n] : last ? c.street : c.wall, pay: 0, fame: big ? [10, 14, 40][S.n] : last ? 12 : 6, war: () => storm(s, S),
+  return { id: 'storm', acts: [], row: 'battle', title: big ? ['Across the water', 'The wall of Theodosius', 'The city'][S.n] : last ? `In the streets of ${S.city}` : `The wall of ${S.city}`, place: atWall(S) ? (wayIn(S) === 'ram' ? 'gate' : 'rampart') : last ? (big ? 'polis' : 'town') : big ? (S.n ? 'dara' : 'strait') : c.place, sky: last ? undefined : big ? (S.n ? 'dusk' : 'night') : undefined, text: big ? STAGES[S.n] : last ? c.street : c.wall, pay: 0, fame: big ? [10, 14, 40][S.n] : last ? 12 : 6, war: () => storm(s, S),
     after: big ? 'It is over by the evening. Nobody has ever done this. You sit on the steps of the great church, because your legs have stopped, and an old woman comes out and asks whether you are the new one. The new what? you say. She shrugs. There is always a new one. She has brought you some soup.' : 'It is over by the evening. The keys are brought to you on a cushion. There are eleven of them, and the man who brings them does not know which is for what. Everybody is looking at you, outside and inside. They would like to know what is to become of them.' };
 }
 export function advance(s: Saga): boolean { const S = s.siege!; if (S.n < steps(S.city) - 1) { S.n++; return true; } return false; }

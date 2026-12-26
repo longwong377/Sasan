@@ -94,10 +94,11 @@ export class Fighter {
   /** The horse under him, how settled he is in the saddle (0..1), and the pace he has asked for. */
   mount: Horse | null = null; private seated = 1; private seatFrom = new Vector3(); pace = 0;
   /** How far the ground reaches from the middle of the place. */
-  field: { x: number; z: number; drop?: boolean } = { x: 9, z: 9 }; /** Over the edge: 1 falling, 2 in the water. */ private plunging = 0;
+  field: { x: number; z: number; drop?: boolean; hard?: boolean } = { x: 9, z: 9 }; /** Over the edge: 1 falling, 2 in the water. */ private plunging = 0;
   /** Nothing underfoot but the river, seven metres down. */
   private plunge() {
     const p = this.rig.parts.pelvis; if (Math.abs(p.p.x) < this.field.x + 0.35) return; if (!this.plunging) { this.plunging = 1; if (this.able) this.fall(); } this.downT = 0; this.dropped = 0;
+    if (this.field.hard) { if (p.p.y < -8.2 && this.plunging === 1) { this.plunging = 2; this.emit({ type: 'splash', who: this.id, pos: { x: p.p.x, y: -8.6, z: p.p.z }, hard: true }); if (this.alive) this.die('broken at the foot of the wall'); } if (p.p.y < -8.5) for (const r of this.rig.main) { r.v.set(0, 0, 0); r.w.set(0, 0, 0); r.writeVel(); } return; }
     if (p.p.y < -7 && this.plunging === 1) { this.plunging = 2; this.emit({ type: 'splash', who: this.id, pos: { x: p.p.x, y: -7, z: p.p.z } }); if (this.alive) this.die('drowned in his armour'); }
     if (p.p.y < -9) for (const r of this.rig.main) { r.v.set(0, 0, 0); r.w.set(0, 0, 0); r.writeVel(); }
   }
@@ -765,7 +766,7 @@ export class Fighter {
     const parts = this.rig.parts, main = this.rig.main, sup = this.support;
     for (const r of main) r.readVel();
     // Drowning in the first minute because a shield bumped you is nobody's idea of a fight: a player clings to the parapet unless he is thrown over it.
-    if (this.field.drop && !this.auto && !this.heldBy && !this.plunging) for (const r of main) { const out = Math.sign(r.p.x); if (Math.abs(r.p.x) > this.field.x - 0.45 && r.v.x * out > 0) { r.v.x = -0.4 * out; if (r.v.y > 1) r.v.y = 1; } }
+    /* On his feet he does not walk off; flung across the top of a wall he goes over like anybody else. */ if (this.field.drop && !this.auto && !this.heldBy && !this.plunging && !(this.field.hard && this.phase === 'down' && Math.abs(this.rig.parts.pelvis.v.x) > 1.6)) for (const r of main) { const out = Math.sign(r.p.x); if (Math.abs(r.p.x) > this.field.x - 0.45 && r.v.x * out > 0) { r.v.x = -0.4 * out; if (r.v.y > 1) r.v.y = 1; } }
     const flying = this.air > 0;
     // Hold the body's weight in proportion to how well it is standing. In the air nothing holds it.
     if (sup > 0 && !flying) {

@@ -13,7 +13,7 @@ import { LESSONS, lessonOf, pairsOf, pairWith, SCHOOLS, type School } from '../s
 import { breaths, STAGES } from './staged';
 import { mayStay, WARN } from './away';
 import { orderOf } from './aimwords';
-import { type Fate, spoilsOf, garrison, rankOf, ROME, TITLES, within } from './conquest';
+import { type Fate, spoilsOf, garrison, rankOf, ROME, TITLES, within, atWall, wayIn, WAYS, type Way } from './conquest';
 import { enter, ENTRY, gamesOpen, STAKE } from './games';
 import { offers, parley, tie } from './parley';
 import { FEED, type Army, FARM, heldTowns, LOOKS, lostTowns, SENT, townsOf, urgent } from './front';
@@ -50,7 +50,8 @@ const wound = (w: number) => (w > 0.55 ? 'badly hurt' : w > 0.25 ? 'hurt' : 'sor
 const NEED = (s: Saga, n: number) => (s.silver < n ? `You have ${s.silver}.` : '');
 
 /** A painted heading: the ground, and two hosts on it when there are two hosts. */
-const banner = (place: string, host = false) => { const b = el('div', 'banner', art(`b_${place}`)); if (host) b.append(art('b_host')); return b; };
+const LIKE: Record<string, string> = { ctesiphon: 'yard', tombs: 'valley', grotto: 'garden', lake: 'valley', polis: 'town', gate: 'dara', rampart: 'dara' };
+const banner = (place: string, host = false) => { const b = el('div', 'banner', art(`b_${LIKE[place] ?? place}`)); if (host) b.append(art('b_host')); return b; };
 type Muster = NonNullable<ReturnType<typeof G.warOf>>;
 const goalOf = (w: Muster) => { const chief = w.squads.find((k) => k.team === 1 && k.chief)?.chief; return orderOf(w.goal, chief?.name); };
 /** Both sides, man by man: faces, numbers, and one bar to weigh them against each other. */
@@ -211,6 +212,7 @@ export class Book {
     } else {
       const faces = apart(foes); kids.push(el('div', 'facesbig', ...foes.map((o, i) => el('figure', '', art(portrait(o.id, faces[i]), ''), el('figcaption', '', el('b', '', o.name), el('span', '', cap(o.title)))))), q.says ? el('q', '', word(q.says, s)) : null, el('p', '', foes.length > 1 ? `${cap(num(foes.length))} men at once. Keep them in line, one behind the other.` : f.about)); const co = G.company(s); if (co.length) kids.push(el('p', '', `${co.map((c) => c.name).join(' and ')} will stand with you.`));
     }
+    if (s.scene === 'storm' && atWall(s.siege)) kids.push(el('div', 'cards two', ...(['ladders', 'ram'] as Way[]).map((k) => { const b = this.card(`spoil${wayIn(s.siege!) === k ? ' chosen' : ''}`, () => { s.siege!.way = k; this.did(s); }, el('b', '', WAYS[k].title), el('span', 'about', WAYS[k].text)); b.setAttribute('aria-pressed', String(wayIn(s.siege!) === k)); return b; })));
     if (may) { const c = el('input'); c.type = 'checkbox'; c.checked = this.ride; c.addEventListener('change', () => (this.ride = c.checked)); kids.push(el('label', 'check', c, ` Ride ${s.hero.horse!.name}`)); } if (q.ride) kids.push(el('p', '', s.hero.horse ? `You ride ${s.hero.horse.name}.` : 'Someone lends you a horse.'));
     return [banner(q.place, !!w), this.head(q.title, [word(q.text, s), ...(w && !s.side ? G.support(s).map((a) => a.say) : [])].join(' ')), el('div', 'body', el('div', 'muster', ...kids, this.voices(s, 'before'), this.main(w ? 'To the line' : 'Draw', () => this.hooks.fight(q.ride ? true : may && this.ride)), mayStay(s) ? this.refuse(s) : null), this.self(s))];
   }

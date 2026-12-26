@@ -12,6 +12,8 @@ export function orderOf(g: Goal, chief?: string): string {
     case 'burn': return `Burn ${few(g.at.length)} of their stores. A pot of naphtha does it from a distance; a torch takes a moment, and nobody at your back.`;
     case 'free': return `Cut ${g.who ?? 'the prisoners'} loose, in ${few(g.at.length)} places. They will fight.`;
     case 'escort': return `Bring ${g.what ?? 'the cart'} through. It rolls while you are beside it and nobody stands in its road.`;
+    case 'ram': return `Bring the ram to the gate. It moves while you or your men are beside it and nobody stands in its road. It takes ${few(g.blows)} blows.`;
+    case 'topple': return `Push ${few(g.at.length)} ladders off the wall. Whoever is on one goes with it.`;
     case 'retire': return 'Go back to the line behind you, and bring your men. Those who are left are lost.';
   }
 }
@@ -24,17 +26,19 @@ export function taskOf(b: Battle): string {
     if (g.kind === 'take') return s?.shut ? 'Too many of them under it. Clear the ground' : s ? 'Stand here. It is coming down' : `Take their standards: ${n - left} of ${n}`;
     if (g.kind === 'burn') return s?.shut ? 'Not with him at your back' : s ? 'Stand still. It is catching' : `Set fire to their stores: ${n - left} of ${n}`;
     if (g.kind === 'free') return s?.shut ? 'Not with him at your back' : s ? 'Stand still. Cut the ropes' : `Cut them loose: ${n - left} of ${n}`;
+    if (g.kind === 'ram') return a.cart!.shut ? 'They are in its road. Clear them' : a.cart!.gone >= a.cart!.all - 0.05 ? (a.cart!.rolls ? `Keep them off it: ${g.blows - a.cart!.blows} more` : 'Get back under the ram') : a.cart!.rolls ? 'Stay with the ram' : 'Go back to the ram. It waits for you';
+    if (g.kind === 'topple') return s?.shut ? 'Not with him at your back' : s ? 'Push!' : `Push the ladders off: ${n - left} of ${n}`;
     if (g.kind === 'escort') return a.cart!.shut ? 'They are in the road. Clear it' : a.cart!.rolls ? `Stay with ${g.what ?? 'the cart'}` : `Go back to ${g.what ?? 'the cart'}. It waits for you`;
     return b.me.pos.z > (g as { z: number }).z ? `Wait for them: ${a.saved} are back` : 'Fall back, and keep them together';
   }
   return g.kind === 'break' ? 'Break their line' : g.kind === 'chief' ? `Kill ${lead ? the(lead) : 'their leader'}` : g.kind === 'beast' ? (b.beasts.length > 1 ? 'Bring down the elephants' : 'Bring down the elephant') : b.barred ? 'They bar the way. Break them' : 'The way is open. Get through';
 }
 /** Beside the second bar. */
-export const barOf = (g: Goal) => (g.kind === 'take' && g.loot ? 'The town' : {  break: 'Their men', chief: 'Their men', hold: 'Time left', beast: 'The beast', reach: 'Their wall', take: 'Their ground', burn: 'Their stores', free: 'Still tied', escort: 'The road', retire: 'The way back' }[g.kind]);
+export const barOf = (g: Goal) => (g.kind === 'take' && g.loot ? 'The town' : {  break: 'Their men', chief: 'Their men', hold: 'Time left', beast: 'The beast', reach: 'Their wall', take: 'Their ground', burn: 'Their stores', free: 'Still tied', escort: 'The road', retire: 'The way back', ram: 'The gate', topple: 'Their ladders' }[g.kind]);
 /** Called out when all of it is done. */
-export const doneOf = (g: Goal) => (g.kind === 'take' && g.loot ? 'There is nothing left to take' : { break: 'The field is yours', chief: 'Their leader is down', beast: 'The elephant is down', reach: 'You are through', hold: 'You held', take: 'The ground is yours', burn: 'All of it is burning', free: 'They are all out', escort: 'It is through', retire: 'You brought them back' }[g.kind]);
+export const doneOf = (g: Goal) => (g.kind === 'take' && g.loot ? 'There is nothing left to take' : { break: 'The field is yours', chief: 'Their leader is down', beast: 'The elephant is down', reach: 'You are through', hold: 'You held', take: 'The ground is yours', burn: 'All of it is burning', free: 'They are all out', escort: 'It is through', retire: 'You brought them back', ram: 'The gate is in', topple: 'The wall is clear' }[g.kind]);
 /** And when one part of it is. */
-export const partOf = (w: 'take' | 'burn' | 'free' | 'escort' | 'retire', left: number) => (left ? { take: `It is down. ${left === 1 ? 'One' : 'Two'} more`, burn: `It has caught. ${left === 1 ? 'One' : 'Two'} more`, free: `They are loose. ${left === 1 ? 'One' : 'Two'} more`, escort: '', retire: '' }[w] : '');
+export const partOf = (w: 'take' | 'burn' | 'free' | 'escort' | 'retire' | 'ram' | 'topple', left: number) => (left ? { take: `It is down. ${left === 1 ? 'One' : 'Two'} more`, burn: `It has caught. ${left === 1 ? 'One' : 'Two'} more`, free: `They are loose. ${left === 1 ? 'One' : 'Two'} more`, escort: '', retire: '', ram: '', topple: `Over it goes. ${left === 1 ? 'One' : 'Two'} more` }[w] : '');
 
 /** What stands at the places a battle is about. Their goods, their pens; a standard is drawn by the standards. */
 const STORE: Prop[][] = [[['leanto', 0, -0.4], ['sacks', 1.5, 0.7, 0.6], ['basket2', -1.2, 0.9], ['jar', -1.8, 0.2]], [['cart', 0, -0.3, 0.7], ['strawheap', 1.5, 0.8], ['sack', -1.5, 0.9]], [['leanto', 0.2, 0, 2.6], ['logs', -1.8, 0.5, 0.9], ['basket', 1.7, 0.8]]];

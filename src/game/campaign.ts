@@ -21,7 +21,7 @@ function kitOut(s: Saga, ride: boolean) {
 /** Everybody in the scene the story has come to, where they stand and what they carry. */
 /** The weather a day may have where the story does not say. No two houses ride out under the same sky. */
 const DAYS_LIKE: Partial<Record<Scene['place'], (Scene['sky'])[]>> = {
-  valley: [undefined, 'storm', 'mist', 'dusk', 'storm'], plain: [undefined, 'storm', 'dusk', 'dust', 'mist'], desert: [undefined, 'dust', 'dusk'], dara: ['storm', 'dusk'], bridge: [undefined, 'storm', 'dusk', 'mist'], passage: [undefined, 'storm', 'dusk', 'mist'], shore: ['mist', 'storm', undefined, 'dusk'], garden: [undefined, 'storm', 'dusk'], yard: [undefined, 'dusk', 'storm'],
+  valley: [undefined, 'storm', 'mist', 'dusk', 'storm'], plain: [undefined, 'storm', 'dusk', 'dust', 'mist'], desert: [undefined, 'dust', 'dusk'], dara: ['storm', 'dusk'], gate: [undefined, 'dusk'], rampart: [undefined, 'dusk'], bridge: [undefined, 'storm', 'dusk', 'mist'], passage: [undefined, 'storm', 'dusk', 'mist'], shore: ['mist', 'storm', undefined, 'dusk'], garden: [undefined, 'storm', 'dusk'], yard: [undefined, 'dusk', 'storm'],
 };
 /** Where the words on the page already promise something else. */
 const SAID: Record<string, Scene['sky']> = { ferryman: 'night', sappers: undefined, bowman: undefined, chains: undefined, boar: 'storm', runaways: undefined };
@@ -39,7 +39,7 @@ export function planFor(s: Saga, ride: boolean): Plan {
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
   const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
-  return { mode: 'fight', touch: q.touch, ...(q.touch ? { ground: up ? { x: 9, z: 40 } : { x: 6.6, z: 6.6 }, sight2: (up ? [9.2, 42] : [6.7, 6.7]) as [number, number] } : {}), place: q.place, sky: q.touch ? q.sky : skyOf(q, s), year: w ? G.fought(q) : G.yearOf(s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, props: w && standsFor(w) ? { list: standsFor(w)! } : undefined, pots: s.pots + ([w?.goal, ...(w?.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'burn') ? 2 : 0), linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, near: w.near, then: w.then } : undefined };
+  return { mode: 'fight', touch: q.touch, ...(q.touch ? { ground: up ? { x: 9, z: 40 } : { x: 6.6, z: 6.6 }, sight2: (up ? [9.2, 42] : [6.7, 6.7]) as [number, number] } : {}), place: q.place, sky: q.touch ? q.sky : skyOf(q, s), year: w ? G.fought(q) : G.yearOf(s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, props: w && standsFor(w) ? { list: standsFor(w)! } : undefined, pots: s.pots + ([w?.goal, ...(w?.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'burn') ? 2 : 0), linen: G.dressings(s), battle: w ? { goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, perches: w.perches, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
 export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
