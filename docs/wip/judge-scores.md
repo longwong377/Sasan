@@ -81,3 +81,9 @@ Both found that winning hid content and was told as defeat. Mended in `held.ts`.
 
 Mended since: the war map was missing from the whole first part; one scene had the name of another and hid it; armies arrived in the same step in which they set out; riding out cost nothing; generals did not react; only two kinds of rival could lead men; the map's links could not be read and its names lay on each other; the saved ending cost nothing; two enemy leaders resembled revered people; five weak lines.
 Not mended: winning still hides the falling story, and nobody can choose it; sparing is nearly always better than killing; the best scenes are read and not staged; every playable heir is a man; no historian, Muslim or Zoroastrian reader has seen it; no Persian or Arabic.
+
+## Round 10 (stills, two fresh judges; pictures at 1280x720)
+Art director: atmosphere 6.5, style 6.5, characters 4.5, environments 5, composition 5.5. "Ambitious, art-directed early-access indie. Not bland Blender demos, not AAA." Strongest: the duel in the unfinished hall (tent2). Weakest: Khosrow's throne room.
+Buyer, picture by picture: 5 4 7 4 3 5 4 5 2 6 4. $20-25 guessed, wishlist "yes, narrowly".
+Content critic: amount 5, variety 5.5, replayability 6, depth 6.5 (provisional), progression 5.5, value 7/6/5/2 at $12/15/20/60. Jury: idea 8.5, mechanics 7.5, design 7, writing 8.5, history 7, art 7, emotion 7.5, delivered 7.
+Named by both: soldiers beside the camera look smeared. Measured on one frozen frame: they ARE the detailed model (not a far one); the steadying step softens them while the camera moves, and their beards and hair are a flat painted band with too few strands. NOT FIXED. Also: throne room bare; tripod before the speaker (boar1); blades look like wood in warm light; free hands limp; ribbons stiff; dialogue lettering unlike battle lettering.
