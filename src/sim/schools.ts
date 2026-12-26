@@ -79,5 +79,26 @@ export const SCHOOLS: Record<School, { name: string; about: string }> = {
 };
 /** Which school teaches this weapon. */
 export const schoolOf = (d?: Pick<WeaponDef, 'id' | 'sharp' | 'couch' | 'bow'> | null): School | null => (!d || d.bow ? null : d.id === 'axe' ? 'axe' : d.couch || d.id === 'spear' ? 'spear' : d.sharp ? 'sword' : 'mace');
+/** Two lessons that know each other: a man who has had both can do something that neither of them taught him. */
+export interface Pair { id: string; of: [string, string]; name: string; way: string }
+const pair = (a: string, b: string, name: string, way: string): Pair => ({ id: `${a}+${b}`, of: [a, b], name, way });
+export const PAIRS: Pair[] = [
+  pair('sword_slide', 'sword_slip', 'Leaving by the window', 'Stop a blow, then step aside. The step takes you round to his flank, not away from him, and your answer waits until you are there.'),
+  pair('sword_leave', 'sword_third', 'Back for his hat', 'Land a cut while you step back. The next cut, from any side, goes through a guard.'),
+  pair('mace_on', 'mace_again', 'Water on the mill', 'Miss, and swing again at once. It is already on its way round: it comes sooner, and as hard as if you had drawn it right back.'),
+  pair('mace_bell', 'mace_boards', 'The same plank twice', 'Hit his guard, then hit it again straight after. A shield splits in half the time. A weapon is knocked aside.'),
+  pair('axe_beard', 'axe_haft', 'Pull, then push', 'Cut upwards into his guard, and shove while the hook still has him. You need not get the axe back first, and he goes over.'),
+  pair('axe_run', 'axe_sky', 'The tree comes too', 'Jump from a run. You go half as far again, and the blow you land out of it takes his balance.'),
+  pair('spear_keep', 'spear_road', 'The ferryman', 'Thrust into his guard while you walk back. You push off from him as from a bank, and the next thrust carries you all the way over again.'),
+  pair('spear_eyes', 'spear_reap', 'Look, a heron', 'Feint at a man who is guarding, then swing at his shins. He is still looking up, and it comes in half the time.'),
+  pair('hand_brow', 'hand_door', 'He was just leaving', 'Seize a man, strike him at once, then shove. He forgets to struggle, flies twice as far, and takes with him whoever stands behind.'),
+  pair('hand_step', 'hand_back', 'Do not let me keep you', 'Step aside while he strikes, then shove. The step takes you round him, and he goes the way he was going, and down.'),
+  pair('saddle_rest', 'saddle_answer', 'The horse has an opinion', 'Stop a blow in the saddle while you ride on. The horse puts its shoulder into him.'),
+  pair('saddle_lance', 'saddle_round', 'And out the other side', 'Land a lance or a thrust from the saddle, drawn right back. The horse does not slow for it, and you are ready again at once.'),
+];
+export const pairOf = (id: string) => PAIRS.find((p) => p.id === id);
+export const pairsOf = (have: string[]) => PAIRS.filter((p) => p.of.every((k) => have.includes(k)));
+/** What this lesson would make with those he has had already. */
+export const pairWith = (have: string[], id: string) => (have.includes(id) ? [] : PAIRS.filter((p) => p.of.includes(id) && p.of.some((k) => have.includes(k))));
 /** Whether a lesson has anything to do with the weapon in his hand. */
 export const suits = (l: Lesson, weapon: School | null) => l.school === 'hands' || l.school === 'saddle' || l.school === weapon;

@@ -1,7 +1,7 @@
 // The practice panel: which drill is running, and the last swing on each side in numbers.
 import type { Dummy, Drill } from '../sim/dummy';
 import type { SwingReport } from '../sim/measure';
-import { LESSONS, schoolOf, SCHOOLS, suits } from '../sim/schools';
+import { LESSONS, pairsOf, schoolOf, SCHOOLS, suits } from '../sim/schools';
 import type { WeaponDef } from '../sim/weapons';
 import { PART_WORDS } from './words';
 
@@ -24,6 +24,7 @@ function taught(book: string[], done: ReadonlyMap<string, number>, def?: WeaponD
   const box = el('div', '', 'book'); box.append(el('h3', s ? `${SCHOOLS[s].name}, and the hands` : 'The hands'));
   if (!all.length) box.append(el('p', 'Nothing in the family book goes with this weapon yet.', 'plainly'));
   for (const l of all) { const n = done.get(l.id) ?? 0, d = el('div', '', n ? 'did' : ''); d.append(el('b', l.name), el('i', n ? (n === 1 ? 'once' : `${n} times`) : ''), el('span', l.how)); box.append(d); }
+  const met = pairsOf(all.map((l) => l.id)); if (met.length) box.append(el('h3', 'Two at once')); for (const p of met) { const n = done.get(p.id) ?? 0, d = el('div', '', n ? 'did' : ''); d.append(el('b', p.name), el('i', n ? (n === 1 ? 'once' : `${n} times`) : ''), el('span', p.way)); box.append(d); }
   return [box];
 }
 

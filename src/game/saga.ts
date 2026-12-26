@@ -10,7 +10,7 @@ import { makeRng, type Rng } from '../sim/rng';
 import { boon, BOONS } from './legends';
 import { lifeOf, talkOf, THREADS, trait, TRAITS, voiceOf } from './cast';
 import { called, heal, killed, leads, type Rival, spared, story, words } from './rivals';
-import { LESSONS, lessonOf, type School, schoolOf } from '../sim/schools';
+import { type Lesson, LESSONS, lessonOf, pairWith, type School, schoolOf } from '../sim/schools';
 import { AWAY, mayStay, SHAME } from './away';
 import { armyOf, FEED, bled, broken, fieldScene, type Front, type Side, lostTowns, march, muster, relieve, taxes } from './front';
 import { season, tilled } from './estate';
@@ -199,9 +199,11 @@ export function gifts(s: Saga): Partial<Gifts> {
   for (const [id, n] of Object.entries(s.hero.boons)) if (n > 0) boon(id).give(g, n); if (s.hero.heirloom) { g.edge *= 1.12; g.crush *= 1.12; } if (s.works.includes('forge')) g.coat *= 1.1; for (const [k, v] of Object.entries(trait(s.hero.trait).give)) (g as unknown as Record<string, number>)[k] *= v; return g;
 }
 export function arms(s: Saga): { weapon: string; spare: string[] } { const h = s.hero; return h.boons.arash && h.weapon !== 'spear' ? { weapon: 'spear', spare: [h.weapon, ...h.spare] } : { weapon: h.weapon, spare: [...h.spare] }; }
+/** One that goes with something he already knows is put in front, if there is one. */
+const ripe = (ls: Lesson[], have: string[]) => { const k = ls.findIndex((l) => pairWith(have, l.id).length); return k > 0 ? [ls[k], ...ls.filter((_, i) => i !== k)] : ls; };
 /** What there is still to learn from a man with this in his hand: his own school first, and what he does with his hands. */
 const lore_ = (s: Saga, foes: Opponent[], n: number, g: Rng): string[] => {
-  const f = foes[0]; if (!f) return []; const own: School | null = schoolOf(WEAPONS[f.weapon]), rides = !!f.mount || s.scene === 'land_race', fresh = shuffle(LESSONS.filter((l) => !s.lessons.includes(l.id)), g), mine = fresh.filter((l) => l.school === (rides ? 'saddle' : own ?? 'hands')), also = fresh.filter((l) => l.school === 'hands' || l.school === schoolOf(WEAPONS[s.hero.weapon])); return [...new Set([...mine.slice(0, Math.max(1, n - 1)), ...also, ...mine].map((l) => l.id))].slice(0, n);
+  const f = foes[0]; if (!f) return []; const own: School | null = schoolOf(WEAPONS[f.weapon]), rides = !!f.mount || s.scene === 'land_race', fresh = shuffle(LESSONS.filter((l) => !s.lessons.includes(l.id)), g), mine = fresh.filter((l) => l.school === (rides ? 'saddle' : own ?? 'hands')), also = ripe(fresh.filter((l) => l.school === 'hands' || l.school === schoolOf(WEAPONS[s.hero.weapon])), s.lessons); return [...new Set([...mine.slice(0, Math.max(1, n - 1)), ...also, ...mine].map((l) => l.id))].slice(0, n);
 };
 export function learn(s: Saga, id: string) { if (!s.teach.includes(id) || !lessonOf(id)) return; s.lessons.push(id); s.teach = []; }
 /** Those who live by it know some of it themselves. */
@@ -426,7 +428,7 @@ function raiseWork(s: Saga, id: string) { s.works.push(id); if (id === 'granary'
 /** A lesson at home, for silver, if there is somebody there to give it. */
 export const LESSON_PRICE = 45;
 export function study(s: Saga, id: string) { if (s.stage !== 'home' || !tilled(s, 'shouter') || s.silver < LESSON_PRICE || s.lessons.includes(id) || !lessonOf(id)) return; s.silver -= LESSON_PRICE; s.lessons.push(id); s.teach = []; s.draw++; }
-export const onOffer = (s: Saga): string[] => (s.stage === 'home' && tilled(s, 'shouter') ? shuffle(LESSONS.filter((l) => !s.lessons.includes(l.id) && (l.school === 'hands' || l.school === 'saddle' || l.school === schoolOf(WEAPONS[s.hero.weapon]))), makeRng(s.seed * 19 + s.act * 3 + s.map.path.length)).slice(0, 3).map((l) => l.id) : []);
+export const onOffer = (s: Saga): string[] => (s.stage === 'home' && tilled(s, 'shouter') ? ripe(shuffle(LESSONS.filter((l) => !s.lessons.includes(l.id) && (l.school === 'hands' || l.school === 'saddle' || l.school === schoolOf(WEAPONS[s.hero.weapon]))), makeRng(s.seed * 19 + s.act * 3 + s.map.path.length)), s.lessons).slice(0, 3).map((l) => l.id) : []);
 /** One night in his own bed. */
 export function rest(s: Saga) { if (s.stage !== 'home' || s.rested) return; s.rested = true; mend(s.hero, 0, 1); for (const f of s.friends) f.sore = 0; }
 /** Take another weapon in hand from what hangs at the belt. */
