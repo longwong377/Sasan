@@ -48,7 +48,7 @@ export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | nul
   return {
     won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled, theirs: foes ? { ...world.fighters[Math.max(1, Math.min(foes, o.by))]?.wounds } : undefined,
     dead: mates.filter((_, k) => !man(k).alive).map((m) => m.id), sore: mates.filter((_, k) => man(k).alive && !man(k).able).map((m) => m.id), left: w && battle ? w.own.map((q) => battle.left(q.i)) : undefined,
-    lostHorse: ride && !!s.hero.horse && !!horse?.dead, pots: me.pots, linen: me.linen,
+    folk: battle && w?.squads.some((q) => q.kind === 'townsman') ? battle.folk : undefined, lostHorse: ride && !!s.hero.horse && !!horse?.dead, pots: me.pots, linen: me.linen,
   };
 }
 /** A fight from the story by itself, for anyone who wants only that. */

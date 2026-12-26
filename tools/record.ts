@@ -16,7 +16,7 @@ interface Clip { way: Way; name: string; fps: number; loop: boolean; frames: Sho
 type Act = (t: number, a: Fighter, i: Intent, w: World) => void;
 
 async function run(way: Way, secs: number, act: Act, warm = 0.8) {
-  const mounted = way === 'lance' || way === 'saddlebow', kit = way === 'bow' ? 'archer' : way === 'sword' ? 'roman' : mounted ? 'boukellarios' : way === 'watch' ? 'archer' : 'roman', weapon = { spear: 'spear', sword: 'spathion', bow: 'bow', lance: 'lance', saddlebow: 'bow', watch: 'mace' }[way];
+  const mounted = way === 'lance' || way === 'saddlebow', kit = way === 'bow' ? 'archer' : way === 'sword' ? 'roman' : mounted ? 'boukellarios' : way === 'watch' ? 'archer' : 'roman', weapon = { spear: 'spear', sword: 'spathion', bow: 'bow', lance: 'lance', saddlebow: 'bow', watch: 'mace', folk: 'mace' }[way];
   const w = await World.create([{ name: 'a', weapon, armour: KITS[kit].pieces.map((p) => p.id), shield: way === 'spear' || way === 'sword' ? 'scutum' : undefined, x: 0, z: 45, yaw: 0, mount: mounted ? { coat: 0, bard: false } : undefined }, { name: 'b', weapon: 'mace', x: 0, z: -52, yaw: Math.PI }], 9, 'plain'), a = w.fighters[0]; a.auto = false; a.tireless = true; if (way === 'watch' && a.weapon) { w.scrap(a.weapon); a.weapon = null; }
   const fig = new Figure(a, KITS[kit]), /* a crowd keeps its faces still: only the bones before the jaw */ bones = fig.head.body.bones.slice(0, fig.head.body.bones.findIndex((b) => b.name === 'jaw')), inv = fig.head.body.skel.boneInverses, shots: Shot[] = [], m = new M4(), root = new M4(), p = new V(), q = new Q(), s = new V(); let z0 = 0, t0 = 0; const held = [a.weapon, a.shield];
   for (let n = -Math.round(warm * HZ); n < secs * HZ; n++) {

@@ -121,6 +121,7 @@ const less = (...ids: string[]): Change => (p) => p.filter((q) => !ids.includes(
 const coat = (n: Piece): Change => (p) => { const i = p.findIndex((q) => q.id === 'tunic') + 1; return [...p.slice(0, i), n, ...p.slice(i)]; };
 const pad = (tint: number): Piece => ({ id: 'quilted', look: { tile: 'quilt', tint, rough: 0.92, dirt: 0.7 } }), rings: Piece = { id: 'mail', look: { tile: 'mail', tint: dark, scale: 0.72 } }, bare: Piece = { id: 'hair' }, wrap = (tint: number): Piece => ({ id: 'turban', tint });
 const MIX: Record<string, Change[]> = {
+  townsman: [then(hue('tunic', { tint: 0x7a4a34 }), less('hair'), more(wrap(0xa8987a))), then(hue('tunic', { tint: 0x5a6a58 }), less('beard')), then(hue('tunic', { tint: 0x8a7a9a, trim: 0x4a3a2a }), less('hair'), more(wrap(0x6a3a2c)))], townknife: [then(hue('tunic', { tint: 0x6a5238 }), less('hair'), more(wrap(0x8a8068)))],
   spearman: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x7a4a2c }), more(bare)), then(less('helm_steppe'), hue('quilted', { tint: 0x7a6a4c }), more(wrap(0x9a8a6a)))],
   rebel: [then(less('quilted', 'helm_steppe'), hue('tunic', { trim: 0x9a8a4c }), more(bare)), then(less('helm_steppe'), more(wrap(0x6c7258)))],
   bowman: [then(less('quilted', 'hair'), more(wrap(0x8a5a3a))), then(less('hair'), more({ id: 'helm_steppe' }))],

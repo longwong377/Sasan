@@ -365,6 +365,7 @@ export class Fighter {
   bear(w: Weapon) {
     w.free(); const fore = this.rig.parts[this.side > 0 ? 'foreArmL' : 'foreArmR']; w.place(handOf(fore), yawQuat(this.heading), fore.v); w.attach(this.id, this.rig.group, fore); this.shield = w;
   }
+  /** He never had one. */ scrap() { const w = this.weapon; if (!w) return; w.release(); this.weapon = null; this.stow(w); }
   shed() { if (this.shield) { this.shield.release(); this.shield = null; } }
   drop() {
     if (!this.weapon) return;

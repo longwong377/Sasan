@@ -93,7 +93,7 @@ export class Standards {
   }
   /** Ground that is fought over: their colours come down as yours go up. */ private spots: { mine: Standard; his: Standard; k: number }[] = []; private about: Aim | null = null;
   private ground(b: Battle, dt: number, care: (x: number, z: number) => number) {
-    if (b.aim !== this.about) { for (const p of this.spots) { p.mine.dispose(); p.his.dispose(); } this.spots = []; this.about = b.aim; if (b.aim?.goal.kind === 'take') for (const _ of b.aim.spots) { const foe = b.squads.find((q) => q.team === 1), d = DEVICE[foe?.k.id ?? 'rebel'] ?? 'rebel', p = { mine: new Standard('house'), his: new Standard(d === 'house' ? 'rebel' : d), k: 0 }; this.spots.push(p); this.group.add(p.mine.group, p.his.group); } }
+    if (b.aim !== this.about) { for (const p of this.spots) { p.mine.dispose(); p.his.dispose(); } this.spots = []; this.about = b.aim; if (b.aim?.goal.kind === 'take' && !b.aim.goal.loot) for (const _ of b.aim.spots) { const foe = b.squads.find((q) => q.team === 1), d = DEVICE[foe?.k.id ?? 'rebel'] ?? 'rebel', p = { mine: new Standard('house'), his: new Standard(d === 'house' ? 'rebel' : d), k: 0 }; this.spots.push(p); this.group.add(p.mine.group, p.his.group); } }
     b.aim?.spots.forEach((s, i) => { const p = this.spots[i]; if (!p) return; p.k += (s.k - p.k) * Math.min(1, dt * 2.5); p.his.put(dt, s.x, -LONG * 1.02 * Math.min(1, p.k * 1.7), s.z, 0.4 + i, care(s.x, s.z)); p.mine.put(dt, s.x + 0.12, -LONG * 1.02 * Math.min(1, Math.max(0, 1.7 - p.k * 1.7)), s.z, 0.4 + i, care(s.x, s.z)); p.his.group.visible = p.k < 0.62; p.mine.group.visible = p.k > 0.38; });
   }
   sync(dt: number, eye: THREE.Vector3) {

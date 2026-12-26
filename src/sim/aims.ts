@@ -21,7 +21,7 @@ export class Aim {
     if (goal.kind === 'retire') { this.men0 = b.count(0); this.startZ = b.me.pos.z; for (const q of b.squads) if (q.team === 0 && !q.broken && !q.k.mount) { q.order = 'follow'; q.t = 1e3; } else if (q.team === 1 && q.come) q.order = 'charge'; }
   }
   /** How many of a side stand within `r` of a spot; the captain counts for three. */
-  private about(x: number, z: number, r: number, team: 0 | 1) { let n = 0; for (const s of this.b.men) if (s.team === team && (s.st === 'real' ? !!s.f?.able : s.st !== 'down' && s.st !== 'flee' && s.st !== 'gone' && !s.riderless) && Math.hypot(s.x - x, s.z - z) < r) n++; const me = this.b.me; if (!team && me.able && Math.hypot(me.pos.x - x, me.pos.z - z) < r) n += 3; return n; }
+  private about(x: number, z: number, r: number, team: 0 | 1) { let n = 0; for (const s of this.b.men) if (s.team === team && !s.k.meek && (s.st === 'real' ? !!s.f?.able : s.st !== 'down' && s.st !== 'flee' && s.st !== 'gone' && !s.riderless) && Math.hypot(s.x - x, s.z - z) < r) n++; const me = this.b.me; if (!team && me.able && Math.hypot(me.pos.x - x, me.pos.z - z) < r) n += 3; return n; }
   step(dt: number) {
     const g = this.goal, me = this.b.me; if (this.met || !me.able) return;
     if (g.kind === 'escort') return this.road(g, dt);

@@ -2,13 +2,14 @@
 import type { BotName } from './bout';
 
 /** How a man in the crowd moves his arms: which set of recorded movements he uses. */
-export type Way = 'spear' | 'sword' | 'bow' | 'lance' | 'saddlebow' | /** Come to look on, with empty hands. */ 'watch';
+export type Way = 'spear' | 'sword' | 'bow' | 'lance' | 'saddlebow' | /** Lives here, and has nothing in his hands. */ 'folk' | /** Come to look on, with empty hands. */ 'watch';
 export interface Kind {
   id: string; name: string; kit: string; weapon: string; shield?: string; spare?: string[]; bot: BotName; way: Way; might?: number; /** How much he will stand, 1 for a champion. */ grit?: number;
   /** Blows he can take in the crowd, and how good he is at landing his own. */ hp: number; skill: number;
   /** Chance that a shield or armour turns an arrow. */ cover: number;
   /** Walking and running pace on foot, or in the saddle. */ walk: number; run: number;
   mount?: { coat: number; bard: boolean };
+  /** He is not a soldier. He runs, or hides, or begs, and nobody's battle waits for him. */ meek?: boolean;
 }
 const foot = { walk: 1.35, run: 3.4 }, horse = { walk: 2.4, run: 8.6 };
 export const KINDS: Record<string, Kind> = Object.fromEntries(([
@@ -33,4 +34,6 @@ export const KINDS: Record<string, Kind> = Object.fromEntries(([
   { id: 'khazaraxe', name: 'a man of the steppe', kit: 'khazarfoot', weapon: 'axe', shield: 'shield', spare: ['dagger'], bot: 'novice', grit: 0.5, might: 0.9, way: 'sword', hp: 3, skill: 0.36, cover: 0.6, ...foot },
   { id: 'khazar', name: 'a Khazar', kit: 'khazar', weapon: 'bow', spare: ['axe'], bot: 'horsebow', grit: 0.6, might: 0.88, way: 'saddlebow', hp: 4, skill: 0.31, cover: 0.55, ...horse, run: 9.4, mount: { coat: 3, bard: false } },
   { id: 'turk', name: 'a horse archer', kit: 'turk', weapon: 'bow', spare: ['sasanian-sword'], bot: 'horsebow', grit: 0.6, might: 0.85, way: 'saddlebow', hp: 4, skill: 0.3, cover: 0.6, ...horse, run: 9.2, mount: { coat: 4, bard: false } },
+  { id: 'townsman', name: 'a man of the town', kit: 'plain', weapon: 'dagger', bot: 'levy', grit: 0.12, might: 0.55, way: 'folk', hp: 1, skill: 0, cover: 0.02, walk: 1.4, run: 3.2, meek: true },
+  { id: 'townknife', name: 'a man with a kitchen knife', kit: 'plain', weapon: 'dagger', bot: 'levy', grit: 0.3, might: 0.6, way: 'sword', hp: 2, skill: 0.12, cover: 0.05, ...foot },
 ] satisfies Kind[]).map((k) => [k.id, k]));
