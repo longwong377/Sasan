@@ -1,4 +1,5 @@
 // The ends of the free campaign: seven things that a nobody might come to be remembered for, how near he is to each, and what is said when he stops.
+import { swornPeople } from './desert';
 import { TOWNS } from './realms';
 import type { Hold } from './roam';
 import type { Saga } from './saga';
@@ -22,6 +23,9 @@ export const FAMES: Fame[] = [
   { id: 'shield', name: 'The empire stands', about: `Be sworn to the King of Kings, and see him hold every town that he had, or as many, ${YEARS} years after you set out.`, at: (s) => [!R(s).sworn ? 0 : year(s) < R(s).start + YEARS ? Math.min(YEARS - 1, year(s) - R(s).start) : TOWNS.filter((t) => R(s).towns[t.name].own === 'persia').length >= first(s, 'persia').length ? YEARS : YEARS - 1, YEARS], then: () => [
     'It is still there. That sounds like very little. The canals are cleaned in the winter. The post comes. An old priest in Istakhr reads out the names of the kings in order, and when he gets to the end he does not have to stop, and think how to put it.',
     'You are in the list of the men who stood on the King’s right hand. It is a long list, and yours is the only name in it without another name after it.'] },
+  { id: 'tents', name: 'Salt with seven peoples', about: 'Have all seven peoples of the desert ride for you, and nobody made to.', at: (s) => [swornPeople(s).length, 7], then: (s) => [
+    `${R(s).desert?.house ? 'There is a king at Hira who used to sell leather. He has kept the stall.' : 'There is nobody at Hira in the chair, and somebody dusts it.'} When it is a bad year they send to one another, and when it is a good one they steal each other’s camels, and there is a day in the autumn on which the camels are given back, and that is the great feast.`,
+    'You asked them once, when you were old, all seven, why they had come. They were embarrassed. They looked at one another. In the end the Widow said that you had sat down.'] },
   { id: 'purse', name: 'The richest man on the road', about: 'Have two thousand silver.', at: (s) => [Math.min(2000, Math.max(0, Math.round(s.silver))), 2000], then: () => [
     'You bought the hut. You had it pulled down, and built a very large house there, and it was not as warm. So you had the hut put up again, from memory, in the garden, and people were told that it was for the tools.',
     'Merchants from Samarkand to the sea will still take a piece of pottery with your mark on it, and give silver. They say that nobody ever went to see whether there was anything behind it. That is what being rich is.'] },
