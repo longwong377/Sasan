@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mard ō Mard</title>
+<meta name="claude:search" content="Sasan is a playable third-person sword-fighting game set in Sasanian Persia, 590 to 651. Lead a minor noble house through four parts of a branching story, from the rebellion of Bahram Chobin to the fall of the empire: physics-driven duels, layered armour and real wounds, horseback, battles with your own men, war elephants and naphtha, a home to rebuild, and heirs who carry on. Also has a guided lesson, single fights, battles and a practice dummy.">
+<link rel="icon" href="./icon.png">
+  <script type="module" crossorigin src="./assets/index-CYShOa7M.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BJo8-h8N.css">
+</head>
+<body>
+<div id="stage"><img src="assets/title.webp" alt=""></div>
+<div id="card" aria-live="polite"></div>
+<p id="lens" hidden><span><b>Drag</b> look round</span> <span><b>W A S D</b> move</span> <span><b>Q E</b> down, up</span> <span><b>Wheel</b> nearer</span> <span><b>Z X</b> tilt</span> <span><b>H</b> hide these words</span> <span><b>Enter</b> keep the picture</span> <span><b>Esc</b> back</span></p>
+<div id="hud" hidden>
+  <div id="hurt"></div>
+  <svg id="aim" viewBox="-60 -60 120 120" aria-hidden="true">
+    <path id="back" d="" fill="none"/>
+    <path id="warn" d="" fill="none"/>
+    <circle r="2.2" id="dot"/>
+    <path id="arc" d="" fill="none"/>
+    <path id="arrow" d="" fill="none"/>
+  </svg>
+  <div id="task" aria-live="polite"></div>
+  <div id="goal" hidden aria-hidden="true"><i></i><span></span></div>
+  <div id="field" hidden><b>Your men</b><span class="bar left"><i id="ours"></i></span><span class="bar right"><i id="theirs"></i></span><b>Their men</b><em id="felled"></em></div>
+  <div id="orders" hidden></div>
+  <div id="from" aria-hidden="true"></div>
+  <div id="mine" class="state"></div>
+  <div id="his" class="state" hidden><b id="hisname"></b></div>
+  <ol id="log" aria-live="polite"></ol>
+  <ul id="caps" aria-live="polite"></ul>
+  <section id="drills" aria-label="Practice" hidden></section>
+  <section id="lesson" aria-live="polite" hidden></section>
+  <section id="numbers" aria-label="Last swings" hidden></section>
+  <div id="quiver" hidden></div>
+  <div id="prompt" hidden></div>
+  <div id="call"></div>
+  <div id="hint"></div>
+  <div id="rate" hidden></div>
+</div>
+<main id="menu" data-page="title">
+  <section class="panel" data-page="title">
+    <img class="mark" src="assets/mark.svg" alt="" width="208" height="106"><h1>Mard ō Mard</h1>
+    <p id="lede" hidden></p>
+    <div id="result" hidden></div>
+    <nav id="home">
+      <button id="road" type="button" disabled>One moment</button>
+      <p id="house" hidden></p>
+      <button id="again" class="quiet" type="button" hidden>Fight again</button>
+      <button id="toHouses" class="quiet" type="button">Your houses</button>
+      <button id="toArena" class="quiet" type="button">Quick fight</button>
+      <button id="toMore" class="quiet" type="button">Options</button>
+      <button id="snap" class="quiet" type="button" hidden>Take a picture</button>
+      <button id="pSets" class="quiet" type="button" hidden>Settings</button>
+      <button id="pKeys" class="quiet" type="button" hidden>Controls</button>
+      <button id="quit" class="quiet" type="button" hidden>Leave the fight</button>
+      <button id="leave" class="quiet" type="button" hidden>Quit to desktop</button>
+    </nav>
+  </section>
+  <section class="panel list" data-page="arena"><h2 tabindex="-1">Quick fight</h2>
+    <button id="toFight" class="quiet" type="button">A single fight<small>Choose the man and the weapons</small></button>
+    <button id="toLine" class="quiet" type="button">Man against man<small>One after another, until you fall</small></button>
+    <button id="toWar" class="quiet" type="button">A battle<small>Whole lines of men on both sides</small></button>
+    <button id="toHunt" class="quiet" type="button">A hunt<small>Boar, lions, stags and wild asses, from the saddle</small></button>
+    <button id="learn" class="quiet" type="button">Learn to fight<small>Cuts, guards and answers, step by step</small></button>
+    <button id="drill" class="quiet" type="button">Practice dummy<small>He does not hit back</small></button>
+    <button class="quiet back" type="button">Back</button>
+  </section>
+  <section class="panel list" data-page="more"><h2 tabindex="-1">Options</h2>
+    <button id="toSets" class="quiet" type="button">Settings</button>
+    <button id="toKeys" class="quiet" type="button">Controls</button>
+    <button id="toHall" class="quiet" type="button">The family chronicle</button>
+    <button id="toCredits" class="quiet" type="button">Credits</button>
+    <button class="quiet back" type="button">Back</button>
+  </section>
+  <section class="panel wide" data-page="fight"><h2 tabindex="-1">A single fight</h2>
+    <div class="halves"><fieldset><legend>The man you face</legend><div class="row grid" id="foes"></div></fieldset>
+    <div class="arming"><fieldset><legend>Your weapon</legend><div class="row stack" id="weapons"></div></fieldset>
+    <fieldset><legend>In the other hand</legend><div class="row stack" id="offs"></div></fieldset>
+    <div class="ends"><button id="go" type="button">Fight</button><button class="quiet back" type="button">Back</button></div></div></div>
+  </section>
+  <section class="panel wide" data-page="war"><h2 tabindex="-1">A battle</h2><p>Whole lines of men on both sides, and one of them is you.</p>
+    <div class="halves"><fieldset><legend>Where</legend><div id="wars"></div></fieldset><div class="arming"><div id="warAbout"></div>
+    <label class="check"><input type="checkbox" id="mounted"> On horseback, where there is room</label>
+    <div class="ends"><button id="goWar" type="button">To the line</button><button class="quiet back" type="button">Back</button></div></div></div>
+  </section>
+  <section class="panel wide" data-page="line"><h2 tabindex="-1">Man against man</h2><div id="line"></div><div class="ends"><button id="goLine" type="button">Fight</button><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel list" data-page="hunt"><h2 tabindex="-1">A hunt</h2><div id="hunts"></div><button class="quiet back" type="button">Back</button></section>
+  <section class="panel wide" data-page="hall"><h2 tabindex="-1">The family chronicle</h2><div id="hall"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="houses"><h2 tabindex="-1">Your houses</h2><p>Three stories can be under way at once.</p><div id="houses"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="credits"><h2 tabindex="-1">Credits</h2><div id="credits"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="sets"><h2 tabindex="-1">Settings</h2><div id="sets"></div><div class="ends"><button id="full" class="quiet" type="button">Full screen</button><button class="quiet back" type="button">Back</button></div></section>
+  <section class="panel wide" data-page="keys"><h2 tabindex="-1">Controls</h2><dl id="keys"></dl><h3>Change a key</h3><div id="binds"></div><h3>Gamepad</h3><dl id="padkeys"></dl><div id="padbinds"></div><div class="ends"><button class="quiet back" type="button">Back</button></div></section>
+</main>
+<div id="book" hidden></div>
+<div id="note" role="status" hidden></div>
+<div id="veil" hidden><p></p><i id="bar"></i></div>
+</body>
+</html>
