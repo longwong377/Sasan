@@ -1,4 +1,5 @@
 // Where the fights happen: light, air, ground and buildings.
+import { until } from './gently';
 import * as THREE from 'three/webgpu';
 import { Matte } from './skinlight';
 import {
@@ -315,9 +316,9 @@ export class Place {
     m.positionNode = p.add((this.right as any).mul(e.x.mul(size).mul(2))).add(vec3(0, 1, 0).mul(e.y.mul(size).mul(2.4))); m.colorNode = vec3(0.55, 0.62, 0.75).mul(this.flick.mul(0.2).add(0.8)); m.opacityNode = smoothstep(0.5, 0.18, uv().sub(0.5).length()).mul(smoothstep(0.5, 1.8, varying(d, 'v_far'))).mul(0.75); m.transparent = true; m.depthWrite = false; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; this.group.add(mesh);
   }
   /** What polished things see: the place itself, from where the fight is. */
-  reflections(r: THREE.WebGPURenderer) {
+  async reflections(r: THREE.WebGPURenderer) {
     const home = this.group.parent, s = new THREE.Scene(); breathe(this); if (this.back) s.background = this.back; else (s as unknown as { backgroundNode: unknown }).backgroundNode = behind; (s as unknown as { fogNode: unknown }).fogNode = haze; const pm = new THREE.PMREMGenerator(r), was = this.group.position.clone(); this.group.position.y = -1.3; if (this.grass) this.grass.visible = false; s.add(this.group); this.group.updateMatrixWorld(true);
-    this.env = pm.fromScene(s, 0.02, 0.1, 160).texture; pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
+    { let t: THREE.RenderTarget | null = null; await until(() => { t?.dispose(); t = pm.fromScene(s, 0.02, 0.1, 160); }); this.env = t!.texture; } pm.dispose(); s.remove(this.group); if (this.grass) this.grass.visible = true; home?.add(this.group); this.group.position.copy(was); this.group.updateMatrixWorld(true);
     for (const { m, n, k } of this.glossy) { const f = pow(float(1).sub(max(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()), 0)), 5), see: any = pmremTexture(this.env!, reflectVector, m.roughnessNode as any); m.emissiveNode = see.rgb.mul(k ? n : f.mul(0.9).add(0.035)).mul(this.dim); m.needsUpdate = true; } for (const { m, open } of this.matt) { const R: any = m.roughnessNode, v: any = cameraPosition.sub(positionWorld).normalize(), N: any = normalWorld, f = pow(float(1).sub(max(dot(N, v), 0)), 5).mul(max(float(1).sub(R), 0.04).sub(0.04)).add(0.04), see: any = pmremTexture(this.env!, reflectVector, R); m.emissiveNode = see.rgb.mul(f).mul(open).mul(this.dim); m.needsUpdate = true; } return this.env;
   }
   setQuality(q: Quality) { if (this.tufts) this.tufts.instanceCount = Math.round(this.look.grass!.n * { high: 1, medium: 0.65, low: 0.35 }[q]); for (const s of this.stones) s.share({ high: 1, medium: 0.7, low: 0.4 }[q]); }

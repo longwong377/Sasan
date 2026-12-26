@@ -27,6 +27,7 @@ import { loadWild, nets, Quarry } from './quarry';
 import { Elephant } from '../sim/elephant';
 import type { Prop } from './dressing';
 import { settled, nextTurn, setShare, sweep } from './assets';
+import { gently, until } from './gently';
 import { OPEN, Place, type PlaceId, type Sky } from './place';
 
 const { Vector3: V } = THREE;
@@ -84,7 +85,7 @@ export class View {
     const M = this.weather.mood; f.o.air = own('air', q !== 'low'); f.o.focus = this.apart.focus === 'auto' ? (q === 'low' ? 0 : 0.6) : +this.apart.focus; f.caster = this.place.caster; this.bare = f.o.air ? 1 : 1 + 0.4 * M.rain; this.setBright(this.bright); f.setGrade({ bloom: L.bloom * 0.34 * M.bloom, contrast: M.contrast, rich: M.rich, low: t3.set(...M.low), high: t2.set(...M.high) }); const s = this.place.sun, spot = this.place.torch, lamp = this.place.lamp; this.weather.tone({ dust: L.dust, air: this.place.breath, sun: t1.copy(s.position).sub(s.target.position).normalize(), ray: spot && lamp ? lamp.color : s.color, power: spot && lamp ? 60 : s.intensity, lamp: !!spot, snow: !!L.ground.snow }); { const c = spot && lamp ? lamp.color : s.color, k = spot && lamp ? 1.1 : Math.min(1.5, s.intensity * 0.42); keyHue.value.set(c.r * k, c.g * k, c.b * k); { const air = this.place.air, dark = air ? Math.max(0.30, 1 - (air.dim[0] + air.dim[1] + air.dim[2]) / 1.5) : this.place.id === 'town' || this.place.id === 'mill' ? 0.8 : 0.30, warm = this.place.id === 'town' ? 1 : 0; fill.value.set(0.42 + 0.35 * warm, 0.50, 0.66 - 0.30 * warm).multiplyScalar(0.58 * dark); } if (spot) key.value.set(spot.x, spot.y, spot.z, 1); else key.value.set(t1.x, t1.y, t1.z, 0); } if (spot) f.key.set(spot.x, spot.y, spot.z, 1); else { t1.copy(s.position).sub(s.target.position).normalize(); f.key.set(t1.x, t1.y, t1.z, 0); }
     const c = s.color, k = s.intensity * 0.055 * (0.5 + L.dusty); f.beam.value.set(c.r * k, c.g * k, c.b * k); f.cut();
   }
-  async init() { await this.renderer.init(); const gl = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; try { if (gl && !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no room for bright light on this chip'); this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.weather.bare = true; this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
+  async init() { await this.renderer.init(); gently(this.renderer); const gl = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; try { if (gl && !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no room for bright light on this chip'); this.film = new Finish(this.renderer, this.scene, this.camera); } catch (e) { console.warn('Plain picture:', e); this.weather.bare = true; this.renderer.toneMapping = THREE.AgXToneMapping; } this.resize(); this.finish(); }
   /** What the graphics chip calls itself, where the browser will say. */
   get chip() { try { const c = this.renderer.domElement, g = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl; void c; if (!g) return ''; const e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); } catch { return ''; } }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
@@ -96,7 +97,7 @@ export class View {
     this.camera.far = id === 'strait' ? 640 : 260; this.camera.updateProjectionMatrix();
     nextTurn(); if (this.place?.id === id && this.sky === sky) { this.place.capital(!away); return; } this.sky = sky; const same = this.place?.id === id, next = same ? this.place! : await Place.load(id, this.ground, this.quality); next.setShade(this.level('shade')); next.weather(sky); this.weather.set(id, sky); await settled(); next.capital(!away);
     if (this.place && !same) { this.scene.remove(this.place.group); this.place.dispose(); } this.place = next; this.scene.add(next.group); this.scene.background = next.back ?? next.sky; (this.scene as unknown as { backgroundNode: unknown }).backgroundNode = next.back ? null : heavens; breathe(next); (this.scene as unknown as { fogNode: unknown }).fogNode = haze; this.setBright(this.bright);
-    try { this.scene.environment = next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
+    try { this.scene.environment = await next.reflections(this.renderer); this.scene.environmentIntensity = next.air?.env ?? 1; } catch (e) { console.warn('No reflections:', e); }
     this.scale = 1; this.resize(); this.finish();
   }
   /** Fetch everything a bout needs before the first frame shows it. */
@@ -106,13 +107,13 @@ export class View {
   private blaze: Blaze | null = null; /** Set before a bout in which something may burn. */ burns = false;
   private fire: { mesh: THREE.Mesh; t: number; who: number } | null = null;
   /** Once more, with the crowd: everything that will be worn is shown once, so nothing has to be prepared mid-fight. */
-  async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } this.render(); this.stowAll(); }
+  async populate2(lay: () => void) { lay(); if (this.crowd) this.actors.add(this.crowd.group); await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } await this.warm(); this.stowAll(); }
   async populate(w: World, kits: Kit[]) {
     for (const f of this.shown) f.dispose(); for (const l of this.closet.values()) for (const f of l) f.dispose(); this.closet.clear(); for (const l of this.rack.values()) for (const a of l) a.arm.dispose(); this.rack.clear(); this.shown = []; this.crowd?.dispose(); this.crowd = null; this.place?.standIn(false); this.colours?.dispose(); this.colours = null; if (this.field) strike(this.field); this.field = null; this.kitOf = (i) => this.kits[i % this.kits.length]; for (const { arm } of this.arms.values()) arm.dispose(); for (const g of this.guts) g.dispose();
     for (const s of this.steeds) s.dispose(); this.steeds = []; this.known = 0;
     this.actors.clear(); this.figures = []; this.arms.clear(); this.guts = []; this.loose = []; this.feet.clear(); this.world = w; this.kits = kits; this.ground.setup(this.place.look.wide ? 40 : 20); this.drops.clear(); this.sheets.clear(); this.meet(); this.blaze?.group.removeFromParent(); this.blaze = this.burns ? new Blaze(this.place, this.motes, (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, d = Math.sqrt(k / 9) * r * 0.75; this.ground.stamp(x + Math.sin(a) * d, z + Math.cos(a) * d, r * 0.45, 0.9, 1, 0, 0, 0, 0.9); } }) : null; if (this.blaze) this.actors.add(this.blaze.group); this.fire?.mesh.removeFromParent(); this.fire = w.fighters.some((f) => f.gifts.ward > 0) ? { mesh: this.place.ring(), t: 0, who: 0 } : null; sweep(this.place.id);
     { const plan = PLANTED[this.place.id]; if (plan) { this.colours = new Standards(plan, null); this.actors.add(this.colours.group); } }
-    await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); }
+    await settled(); this.sync(1, 0); try { await this.ready(); } catch (e) { console.warn('Shaders will compile as they are needed:', e); } await this.warm();
   }
   /** Anyone or anything new in the world gets a picture. */
   private meet() {
@@ -168,6 +169,12 @@ export class View {
   lay(kits: Kit[], weapons: string[]) { const w = this.world!; for (const k of kits) { const f = new Figure(w.fighters[0], k), l = this.closet.get(k) ?? []; l.push(f); this.closet.set(k, l); this.actors.add(f.group); f.sync(1, 0); } for (const key of weapons) { const [id, b = ''] = key.split(':'), a = { arm: new Arm(id, b), trail: new Trail() }, at = id + ':' + b, l = this.rack.get(at) ?? []; l.push(a); this.rack.set(at, l); this.actors.add(a.arm.mesh); } }
   private stowAll() { for (const l of this.closet.values()) for (const f of l) f.group.removeFromParent(); for (const l of this.rack.values()) for (const a of l) a.arm.mesh.removeFromParent(); }
   /** How far the crowd is between two of its own steps. */ part = 1;
+  /** Everything a frame needs, made ready before the first frame is shown. */
+  private async warm() {
+    // On a picture the size of a stamp: what is wanted is the programs, not the picture.
+    const r = this.renderer, f = this.film; r.setPixelRatio(1); r.setSize(96, 54, false); if (f) { f.whole = true; f.setSize(96, 54); }
+    try { await until(() => this.render()); } finally { if (f) f.whole = false; this.resize(); }
+  }
   private ready() { const f = () => this.renderer.compileAsync(this.scene, this.camera); return this.film ? this.film.within(f) : f(); }
   hideHead(i: number, hide: boolean) { this.figures[i]?.hideHead(hide); }
 

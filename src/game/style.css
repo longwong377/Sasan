@@ -2,7 +2,7 @@
 /* Everything grows with the screen, so a television and a laptop show the same page. */html{font-size:calc(var(--size,1)*clamp(14.5px,min(1.1vw,1.96vh),46px))}:root{--size:1;--ink:#f4efe6;--dim:#c9c2b5;--ground:#211f1c;--brass:#e0b15e;--madder:#e2694f;--body:Optima,Candara,"Gill Sans","Segoe UI",system-ui,sans-serif;--title:"Sasan Reed",Georgia,serif;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ground);color:var(--ink)}body{font:1.0625rem/1.45 var(--body)}
-#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;outline:none}
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;outline:none;position:relative;visibility:hidden}#stage.live canvas{visibility:visible}#stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#stage.live>img{display:none}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000a}
 #aim{position:absolute;left:50%;top:50%;width:9.375rem;height:9.375rem;translate:-50% -50%;overflow:visible}
 #aim #back{fill:none;stroke:#f3dfae;stroke-width:3.4;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 0 3px #000c)!important}#aim path{stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #000a)}

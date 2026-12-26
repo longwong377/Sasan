@@ -263,6 +263,7 @@ export class Finish {
   private kept: [THREE.ToneMapping, string] = [THREE.NoToneMapping, '']; private begin() { const r = this.renderer; this.kept = [r.toneMapping, r.outputColorSpace]; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; } private end() { const r = this.renderer; r.toneMapping = this.kept[0]; r.outputColorSpace = this.kept[1]; }
   private pass(m: THREE.NodeMaterial, to: THREE.RenderTarget | null) { quad.material = m; quad.name = m.name; this.renderer.setRenderTarget(to); quad.render(this.renderer); }
 
+  /** While getting ready: draw every version of a step that a turn of the head could ask for. */ whole = false;
   render(dt: number) {
     const r = this.renderer, c = this.camera, o = this.o, M = this.M, T = this.T; this.fit(); c.updateMatrixWorld(); this.frame++; tick.value = this.frame % 64;
     // A jump of the lens is a cut.
@@ -277,10 +278,11 @@ export class Finish {
     try {
       r.setRenderTarget(this.g); r.setMRT(SHEETS); r.render(this.scene, c); r.setMRT(null);
       const S_ = this.caster?.castShadow ? this.caster.shadow : null, D_ = S_?.map?.depthTexture as THREE.DepthTexture | undefined; T.cast.value = D_ && D_.compareFunction ? D_ : this.blank; this.cast.value = T.cast.value === this.blank ? 0 : 1; if (S_) this.casts.value.copy(S_.matrix);
-      if (o.shade) this.pass(M.shade, this.s); const mir = o.mirror && o.shade, veil = o.air && mist.thick.value > 0.0005; if (mir) this.pass(M.mirror, this.r); if (veil) this.pass(M.air, this.a); this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 1 : 0}`], this.l);
+      if (o.shade) this.pass(M.shade, this.s); const mir = o.mirror && o.shade, veil = o.air && mist.thick.value > 0.0005; if (mir) this.pass(M.mirror, this.r); if (veil) this.pass(M.air, this.a); if (this.whole && o.air) { this.pass(M.air, this.a); this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 0 : 1}`], this.l); } this.pass(M[`light${o.shade ? 1 : 0}${mir ? 1 : 0}${veil ? 1 : 0}`], this.l);
       this.k ^= 1; T.old.value = this.h[this.k ^ 1].texture; T.now.value = this.h[this.k].texture; this.pass(M.steady, this.h[this.k]); this.lag.value = this.reset.value ? 1 : 1 - Math.exp(-Math.min(0.1, dt || 1 / 60) * 1.6); T.eyeOld.value = this.e[this.k ^ 1].texture; T.eye.value = this.e[this.k].texture; this.pass(M.eye, this.e[this.k]);
       if (o.glow) { this.down.forEach((d, i) => this.pass(M['down' + i], d)); for (let i = this.up.length - 1; i >= 0; i--) this.pass(M['up' + i], this.up[i]); }
       const blur = o.blur > 0.01 && this.shutter.value > 0; if (blur) this.pass(M.tiles, this.tiles); if (rays) this.pass(M.rays, this.rays);
+      if (this.whole) { if (o.blur > 0.01) this.pass(M.tiles, this.tiles); if (o.shafts) this.pass(M.rays, this.rays); for (const a of o.blur > 0.01 ? [0, 1] : [0]) for (const z of o.shafts ? [0, 1] : [0]) this.pass(M[`last${o.glow ? 1 : 0}${a}${z}`], null); }
       this.pass(M[`last${o.glow ? 1 : 0}${blur ? 1 : 0}${rays ? 1 : 0}`], null);
     } finally { r.setMRT(null); r.setRenderTarget(null); this.end(); c.projectionMatrix.copy(this.flat); c.projectionMatrixInverse.copy(inv); this.made = true; this.fresh = false; }
   }

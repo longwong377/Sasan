@@ -13,6 +13,7 @@ import { Hud, row } from './hud';
 import { Input } from './input';
 import { dressed, family, portrait } from './likeness';
 import { progress } from './assets';
+import { making } from './gently';
 import { Coach, Lesson, Tips } from './lesson';
 import { beat, daySeed, faceOf, linePlan, loadRun, newRun, ORDER, record, take, tell, type Best, type Run } from './ladder';
 import { Match, type Plan } from './match';
@@ -85,10 +86,10 @@ function temper(p: Plan): Plan {
 }
 let match: Match | null = null, playing = false, paused = false, busy = false, seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e6), lesson: Lesson | null = null, coach: Coach | null = null, tips: Tips | null = null;
 // Bouts are built one at a time and in order, so a quick click never loses to the demo behind the menu. Of several asked for at once only the last is built.
-let queue: Promise<void> = Promise.resolve(), asked = 0;
+let queue: Promise<void> = Promise.resolve(), asked = 0; /** Frames shown since the last scene was built. */ let drawn = 0;
 function begin(plan: Plan) {
   busy = true; const mine = ++asked, run = queue.then(async () => {
-    if (mine !== asked) return; busy = true; seed++; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; lesson = null; coach?.close(); coach = null; tips?.close(); tips = null; hud.name = next.name; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
+    if (mine !== asked) return; busy = true; seed++; if (asks === 'auto') view.setQuality(rung()); store.set('starting', '1'); drawn = 0; const was = match?.dummy && plan.mode === 'drill' && !lesson ? { d: match.dummy, tiring: match.tiring } : null, next = await Match.start(plan, seed, tools); match?.dispose(); match = next; $('stage').classList.add('live'); lesson = null; coach?.close(); coach = null; tips?.close(); tips = null; hud.name = next.name; sound.enter(plan.place, plan.sky === 'night' || plan.place === 'mill');
     if (match.dummy) { if (was) { match.dummy.drill = was.d.drill; match.dummy.line = was.d.line; match.tiring = was.tiring; match.me.tireless = !was.tiring; } seenNumbers = -1; redraw(); }
     $('drills').hidden = $('numbers').hidden = !match.dummy; $('lesson').hidden = true; busy = false;
   });
@@ -111,7 +112,7 @@ const drill = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.6, opening: 'N
 const lessonPlan = (): Plan => ({ mode: 'drill', place: 'yard', gap: 2.4, men: [{ name: 'you', kit: 'savar', weapon: 'sasanian-sword' }, { name: 'the dummy', kit: 'levy', weapon: 'spathion' }] });
 const war = (): Plan => { const { s } = single(chosen('war'), fierce, seed, chosen('weapon'), chosen('off')); return planFor(s, $<HTMLInputElement>('mounted').checked && OPEN.has(G.sceneOf(s).place)); };
 function play(plan: Plan): Promise<void> {
-  for (const n of ['weapon', 'off', 'foe', 'war']) store.set(n, chosen(n)); veil(plan.battle ? 'The lines are forming' : ''); music.set('off');
+  for (const n of ['weapon', 'off', 'foe', 'war']) store.set(n, chosen(n)); veil(plan.battle ? 'The lines are forming' : 'Loading. The first time takes longest.'); music.set('off');
   return begin(temper(plan)).catch((e) => { console.error(e); trouble('Something this fight needs did not arrive. Your story is safe.', ['Try again', () => void play(plan).then(() => { if (facing) book.hide(); })], ['Back', () => { facing = null; $('veil').hidden = true; if (saga?.stage === 'ready') book.show(saga, null); else openMenu(false); }]); throw e; }).then(() => { playing = input.active = true; paused = false; $('menu').hidden = true; $('hud').hidden = false; $('result').hidden = true; $('veil').hidden = true; canvas.focus(); if (!arrive(plan) && plan.opening) hud.call(plan.opening, 2400); });
 }
 /** The first look at a place. Seen once, a second try at the same fight goes straight to it. */
@@ -123,7 +124,7 @@ function landed() { const m = match; eye.landed(); document.body.classList.remov
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (eye.arriving && playing && !paused) landed(); });
 /** Say what went wrong, and what can be done about it. */
 function trouble(t: string, ...ways: [string, () => void][]) { veil(t); $('veil').append(...ways.map(([w, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = w; b.addEventListener('click', f, { once: true }); return b; })); $('veil').querySelector('button')?.focus(); }
-const since = { done: 0, total: 0 }, veil = (t: string) => { since.done = progress.done; since.total = progress.total; $('bar').style.transform = 'scaleX(0)'; for (const b of $('veil').querySelectorAll('button')) b.remove(); $('veil').hidden = false; $('veil').firstElementChild!.textContent = t; };
+const since = { done: 0, total: 0, made: 0, asked: 0, far: 0 }, veil = (t: string) => { since.done = progress.done; since.total = progress.total; since.made = making.done; since.asked = making.total; since.far = 0; $('bar').style.transform = 'scaleX(0)'; for (const b of $('veil').querySelectorAll('button')) b.remove(); $('veil').hidden = false; $('veil').firstElementChild!.textContent = t; };
 // ---- the story
 const SLOTS = ['saga', 'saga1', 'saga2']; let slot = Math.max(0, Math.min(2, Number(store.get('slot')) || 0)), unread = '';
 /** A story from a newer or older game that cannot be read is put aside, never written over. */
@@ -292,17 +293,17 @@ input.onKey = (k) => {
 };
 let touched: Element | null = null, asks = 'auto'; const rung = () => (store.get('auto') ?? guess()) as Quality;
 /** A first guess from the graphics chip's own name; the game steps down by itself if that was too kind. */
-function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'medium' : 'high'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return /hd graphics [2-5]\d{3}|mali|adreno|powervr/.test(c) ? 'low' : 'medium'; return few ? 'medium' : 'high'; }
+function guess(): Quality { const c = view.chip.toLowerCase(), few = navigator.hardwareConcurrency <= 4; if (/swiftshader|llvmpipe|basic render|software/.test(c)) return 'low'; if (/nvidia|geforce|rtx|radeon rx|apple m\d|arc\W*a\d|radeon pro/.test(c)) return few ? 'low' : 'medium'; if (/intel|uhd|iris|mali|adreno|powervr|vega|radeon\W*graphics|apple gpu/.test(c)) return 'low'; return few ? 'low' : 'medium'; }
 const redo = buildSettings($('sets'), store, {
   foeskill: (v) => (fierce = +v), kin: (v) => (hud.kin = v === '1'), tell: (v) => (hud.tell = v === '1'), words: (v) => (hud.words = +v), helped: (v) => (input.helped = v === '1'), sticky: (v) => (input.sticky = v === '1'), slow: (v) => (opt.slow = v === '1'), gore: (v) => { gore.on = v === '1'; if (match) match.world.mild = !gore.on; }, sens: (v) => (input.sensitivity = +v), swapped: (v) => (input.swapped = v === '1'), look: (v) => (input.pad.look = +v), slack: (v) => (input.pad.slack = +v), fx: (v) => sound.setFx(+v), mark: (v) => document.documentElement.style.setProperty('--warn', v), invert: (v) => (input.invert = v === '1'), rumble: (v) => (input.pad.rumble = v === '1'),
   speed: (v) => (opt.speed = +v), caps: (v) => (hud.caps = v === '1'), full: (v) => desk?.window?.({ full: v === '1' }), screen: (v) => desk?.window?.({ screen: +v }), shade: (v) => view.setPart('shade', v), crowd: (v) => view.setPart('crowd', v), glow: (v) => view.setPart('glow', v), air: (v) => view.setPart('air', v), focus: (v) => view.setPart('focus', v), flash: (v) => (view.weather.calm = +v), corners: (v) => view.setPart('corners', v), mirror: (v) => view.setPart('mirror', v), blur: (v) => view.setPart('blur', v), skins: (v) => view.setPart('skins', v), sharp: (v) => view.setSharp(+v), cap: (v) => (opt.cap = +v), picture: (v) => { asks = v; view.setQuality(v === 'auto' ? rung() : (v as Quality)); }, bright: (v) => view.setBright(+v), fov: (v) => (eye.wider = +v), shake: (v) => (eye.steady = +v), arrive: (v) => (opt.arrive = v === '1'), fps: (v) => { opt.fps = v === '1'; $('rate').hidden = !opt.fps; }, vol: (v) => sound.setVolume(+v), tune: (v) => (sound.tune = +v), size: (v) => document.documentElement.style.setProperty('--size', v), bold: (v) => document.body.classList.toggle('bold', v === '1'),
 }, { desk: !!desk?.window, screens: desk?.screens, extra: (id, v) => { if (id !== 'sharp' && id !== 'picture') return ''; const [w, h] = view.drawn, name = { low: 'Low', medium: 'Medium', high: 'High' }[view.quality]; void v; return `${id === 'picture' ? `Now: ${name}, ` : 'Now: '}drawn at ${w} × ${h}.${id === 'picture' && view.chip ? ` Graphics: ${view.chip.replace(/^ANGLE \((.*)\)$/, '$1').split(',').slice(0, 2).join(',')}.` : ''}`; } });
 desk?.windowed?.((f) => { store.set('full', f ? '1' : '0'); redo(); });
 buildKeys($('binds'), store, input); const padPage = buildPad($('padbinds'), store, input); input.pad.onMake = () => { padPage(); $('padkeys').innerHTML = table(padsNow()); };
-/** Down when the machine cannot keep up, and up again when it has had room to spare for a while. A step that failed once is not tried again until next time. */
+/** Down when the machine cannot keep up, and up again when it has had room to spare for a while. A step that failed once is not tried again until next time. The change waits for the next scene, because a new picture has to be made ready first. */
 const RUNGS: Quality[] = ['low', 'medium', 'high']; let roof = 2;
-view.onSlow = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || !k) return; roof = k - 1; store.set('auto', RUNGS[k - 1]); view.setQuality(RUNGS[k - 1]); };
-view.onEasy = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || k >= roof) return; store.set('auto', RUNGS[k + 1]); view.setQuality(RUNGS[k + 1]); };
+view.onSlow = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || !k) return; roof = k - 1; store.set('auto', RUNGS[k - 1]); };
+view.onEasy = () => { const k = RUNGS.indexOf(view.quality); if (asks !== 'auto' || k >= roof) return; store.set('auto', RUNGS[k + 1]); };
 // Browsers allow no sound before the first touch, whatever is touched.
 if (desk) sound.start(); else for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sound.start(), { once: true });
 for (const t of ['pointerover', 'focusin']) document.addEventListener(t, (e) => { const b = (e.target as HTMLElement).closest?.('button,label,summary'); if (b && b !== touched && !playing) { touched = b; if (t === 'pointerover' || input.pad.live) sound.tick(0.5); } }); document.addEventListener('click', (e) => { if (!playing && (e.target as HTMLElement).closest?.('button,summary')) sound.tick(1); }); document.addEventListener('input', () => sound.tick(0.7));
@@ -357,7 +358,7 @@ function frame(now: number) {
   if (m.measure && !lesson && m.measure.version !== seenNumbers) { seenNumbers = m.measure.version; drawNumbers($('numbers'), m.measure.last); }
   if (!paused && playing) sound.frame(m.world.weapons.slice(0, 4).map((w) => ({ p: w.p, v: w.holder >= 0 ? m.world.fighters[w.holder].tipVel.length() : w.flying > 0 ? w.v.length() : 0 })), m.me.stamina, m.over ? 1 : m.me.blood, time); else sound.hush();
   view.fade.value += ((playing && !m.demo ? Math.min(0.85, Math.max(0, 1 - m.me.vit.wits) * 0.7 + (1 - m.me.blood) * 0.6) : 0) - view.fade.value) * Math.min(1, dt * 3); // colour drains with the blood
-  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } if (!photo.on) view.adapt(dt * 1000, opt.cap ? 1000 / opt.cap : 0); shown(m); view.render(); photo.drawn(); // in this order: changing resolution wipes the picture, so draw after it
+  stats.frame += (dt * 1000 - stats.frame) * 0.05; if (opt.fps && now > shownRate) { shownRate = now + 500; $('rate').textContent = `${Math.round(1000 / Math.max(1, stats.frame))}`; } if (!photo.on) view.adapt(dt * 1000, opt.cap ? 1000 / opt.cap : 0); shown(m); view.render(); if (++drawn === 90) { store.set('starting', ''); store.set('ran', '1'); } photo.drawn(); // in this order: changing resolution wipes the picture, so draw after it
 }
 
 const CREDITS: [string, string][] = [
@@ -376,9 +377,15 @@ function known() {
 }
 $('credits').replaceChildren(...CREDITS.flatMap(([a, b]) => { const h = document.createElement('h3'), p = document.createElement('p'); h.textContent = a; p.textContent = b; return [h, p]; }), (() => { const h = document.createElement('h3'), p = document.createElement('pre'); h.textContent = 'Software used, with its licences'; void fetch('licences.txt').then((r) => (r.ok ? r.text() : '')).then((t) => (p.textContent = t)).catch(() => {}); const d = document.createElement('div'); d.append(h, p); return d; })(), known());
 async function boot() {
-  void sound.forge(); const road = $<HTMLButtonElement>('road'); progress.onchange = () => { if (road.disabled) road.textContent = `Loading ${Math.floor((100 * progress.done) / Math.max(progress.total, 60))}%`; const n = progress.total - since.total; $('bar').style.transform = `scaleX(${n > 4 ? ((progress.done - since.done) / Math.max(1, progress.total - since.done)).toFixed(3) : 0})`; }; const rest = document.querySelectorAll<HTMLButtonElement>('#home button'); for (const b of rest) b.disabled = true;
+  void sound.forge(); const road = $<HTMLButtonElement>('road');
+  // Files first, then the picture: the bar only ever moves forward.
+  progress.onchange = making.onchange = () => { const part = (d: number, n: number) => (n > 0 ? Math.min(1, d / n) : 0), files = part(progress.done - since.done, Math.max(4, progress.total - since.total)), made = part(making.done - since.made, Math.max(12, making.total - since.asked)); since.far = Math.max(since.far, files * 0.4 + made * 0.6); $('bar').style.transform = `scaleX(${since.far.toFixed(3)})`; };
+  // If the last visit ended while a scene was being made ready, this machine was asked for too much.
+  const cut = store.get('starting') === '1'; if (cut) { store.set('auto', 'low'); store.set('picture', 'auto'); store.set('starting', ''); asks = 'auto'; }
   try {
-    await view.init(); if (asks === 'auto') view.setQuality(rung()); await demo(); for (const b of rest) b.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.'); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); road.focus({ preventScroll: true });
+    await view.init(); view.setQuality(asks === 'auto' ? rung() : (asks as Quality)); road.disabled = false; labels(); { const no = unread || (keeps() ? '' : 'This browser is not keeping saves, so a story will be lost when the page closes. A private window does this.') || (cut ? 'The last start was cut short, so the picture is at its simplest. You can change it under Options, Settings.' : ''); if (no) { $('house').hidden = false; $('house').textContent = no; } } view.renderer.setAnimationLoop(tick); road.focus({ preventScroll: true });
+    // The menu is ready to use now. Two men fight behind it only on a machine that has already run the game well; a still picture does for the rest.
+    if (params.has('demo') || (!cut && store.get('ran') && view.quality !== 'low')) void demo();
     // Small window into the running game, for automated checks.
     Object.assign(window, { duel: { /** Let `n` thirtieths of a second go by without drawing them. */ step(n: number) { const v = view as { render: unknown }, was = v.render; v.render = () => {}; try { for (let k = 0; k < n; k++) frame(last + 1000 / 30); } finally { v.render = was; last = performance.now(); } }, photo, picture, get world() { return match?.world; }, get match() { return match; }, view, stats, input, music, sound, eye, play, begin, book, get lesson() { return lesson; }, get saga() { return saga; }, set saga(s) { saga = s; }, set facing(p: Plan | null) { facing = p; }, state: () => ({ playing, over: match?.over, won: match?.won, how: match?.how, demo: match?.demo, paused, busy, backend: view.backend, stage: saga?.stage }) } });
   } catch (e) { console.error(e); road.textContent = 'Could not start'; $('lede').hidden = false; $('lede').textContent = `This browser could not start the 3D view (${e instanceof Error ? e.message : e}). Try a current Chrome, Edge, Safari or Firefox.`; }
