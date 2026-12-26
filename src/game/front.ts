@@ -100,7 +100,9 @@ export function fieldScene(s: Saga, id: string): Scene {
 function even(w: War, n: number): War {
   const v = [0, 0]; for (const q of w.squads) v[q.team] += (q.freed === undefined ? 1 : 0.5) * q.n * KINDS[q.kind].hp * (0.5 + KINDS[q.kind].skill) * (q.chief ? 1.6 : 1); const k = ((0.72 + 0.011 * n) * v[0]) / v[1]; for (const q of w.squads) if (q.team === 1) q.n = Math.max(q.chief ? 5 : 3, Math.round(q.n * k)); return w;
 }
-const fieldWar = (s: Saga, a: Army, shape: Shape, narrow: boolean): War => even(lay(s, a, shape, narrow), a.n);
+/** Where there is room to walk round it, the Romans meet you with their shields locked. */
+const locks = (w: War, k: Side, narrow: boolean): War => { const q = k === 'roman' && !narrow ? w.squads.find((p) => p.team === 1 && p.kind === FOOT.roman && p.n >= 9) : null; if (q) q.wall = true; return w; };
+const fieldWar = (s: Saga, a: Army, shape: Shape, narrow: boolean): War => locks(even(lay(s, a, shape, narrow), a.n), a.side, narrow);
 function lay(s: Saga, a: Army, shape: Shape, narrow: boolean): War {
   const n = a.n, w = narrow ? { wide: 6 } : {}, k = a.side, [kit, plain, shield] = KIT[k], weapon = a.foe ? s.rivals[0]?.weapon ?? plain : plain, chief = { name: a.captain, kit, weapon, shield: weapon === 'spear' || weapon === 'bow' ? undefined : shield, bot: 'swordsman' as const, might: 1.04 + 0.015 * s.act, gifts: { skin: 1.35, poise: 1.3 } }, near = narrow ? 9 : undefined;
   const hold = s.front?.towns[a.at] ?? 0, big = narrow ? 0.62 : 1, m = (q: number) => Math.max(4, Math.round(n * q * big)), turks = k === 'turk', foot = turks ? 'rebel' : FOOT[k], town = narrow ? 7 + hold : 12 + 2 * hold;
