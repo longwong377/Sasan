@@ -4,6 +4,7 @@ import { makeRng, type Rng } from '../sim/rng';
 import type { SquadPlan } from '../sim/battle';
 import { KINDS } from '../sim/ranks';
 import lands from './lands.json';
+import { hold } from './conquest';
 import type { Saga } from './saga';
 import type { Scene, War } from './scenes';
 
@@ -45,12 +46,12 @@ export const lostTowns = (s: Saga): string[] => (s.front?.known ?? []).filter((n
 export const heldTowns = (s: Saga): number => Object.keys(s.front?.towns ?? {}).length;
 /** One step on the road is a season for everybody else. */
 export function march(s: Saga) {
-  const f = s.front; if (!f) return; f.step++; f.news = []; const g = makeRng(s.seed * 17 + s.act * 211 + f.step * 7), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  const f = s.front; if (!f) return; f.step++; f.news = hold(s); const g = makeRng(s.seed * 17 + s.act * 211 + f.step * 7), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   const r = s.rivals[0], mine = r && r.why === 'killer' ? sideOf(r.foe) : null;
   /* Somebody else has to lead the men of a man who has met you on another road. */ for (const a of f.armies) if (a.foe && a.captain !== r?.name) { a.foe = false; a.captain = from(CAPTAINS[a.side].filter((n) => !f.armies.some((b) => b.captain === n)), g); }
   /* They hear what became of the last one who stood in front of you, and one of them comes to see for himself. */
   if (f.beaten > (f.heard ?? 0)) { f.heard = f.beaten; const l = f.armies.filter((a) => !a.off && !a.hunts); if (l.length && g() < 0.65) { const a = l.sort((p, q) => q.n - p.n)[0]; a.hunts = 3; f.news.push(`${a.captain} has left the walls of ${a.at}. He is looking for you.`); } }
-  while (f.due.length && f.due[0] <= f.step) { f.due.shift(); const [side, ways] = from(GATES[s.act] ?? GATES[3], g), open = ways.filter((w) => f.towns[w] && !f.armies.some((a) => a.at === w)), at = open.length ? from(open, g) : onwards(f, s.act, ways[0], f.armies.map((a) => a.at)); if (!at) break; const used = f.armies.map((a) => a.captain), names = CAPTAINS[side].filter((n) => !used.includes(n)); const a: Army = { id: f.next++, side, captain: from(names.length ? names : CAPTAINS[side], g), n: 30 + 4 * s.act + Math.floor(g() * 10), at, off: 2 }; if (mine === side && !f.armies.some((b) => b.foe) && g() < 0.6) { a.captain = r!.name; a.foe = true; a.n += 3; } f.armies.push(a); f.news.push(`${cap(PEOPLE[side])} under ${a.captain} are on the road to ${at}.`); }
+  while (f.due.length && f.due[0] <= f.step) { f.due.shift(); const [side, ways] = from((GATES[s.act] ?? GATES[3]).filter(([k]) => k !== 'roman' || !s.abroad?.Constantinople), g), open = ways.filter((w) => f.towns[w] && !f.armies.some((a) => a.at === w)), at = open.length ? from(open, g) : onwards(f, s.act, ways[0], f.armies.map((a) => a.at)); if (!at) break; const used = f.armies.map((a) => a.captain), names = CAPTAINS[side].filter((n) => !used.includes(n)); const a: Army = { id: f.next++, side, captain: from(names.length ? names : CAPTAINS[side], g), n: 30 + 4 * s.act + Math.floor(g() * 10), at, off: 2 }; if (mine === side && !f.armies.some((b) => b.foe) && g() < 0.6) { a.captain = r!.name; a.foe = true; a.n += 3; } f.armies.push(a); f.news.push(`${cap(PEOPLE[side])} under ${a.captain} are on the road to ${at}.`); }
   for (const a of f.armies) {
     if (a.hunts) { if (--a.hunts) continue; delete a.hunts; const took = Math.round(s.silver * 0.25), men = Math.min(3, s.men.spearman ?? 0); s.silver -= took; if (men) { s.men.spearman -= men; if (!s.men.spearman) delete s.men.spearman; } a.n = Math.max(18, a.n - 3); f.news.push(`${a.captain} did not find you, and found your valley. ${took ? `${took} silver is gone` : 'There was no silver to take'}${men ? `, and ${men} of your men` : ''}. He has gone back to ${a.at}.`); continue; }
     if (a.off > 0) { a.off--; if (!a.off) f.news.push(f.towns[a.at] ? `${a.captain} is before the walls of ${a.at}.` : `${a.captain} is at ${a.at}.`); continue; }
