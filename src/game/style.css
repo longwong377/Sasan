@@ -231,3 +231,4 @@ body.staged :is(.pal,.peril,#aim,#mine,#his,#task,#field,#from,#log,#quiver,#pro
 .side .told.talk{max-height:none;overflow:visible}
 .card.chosen{outline:3px solid var(--pen);outline-offset:-3px;background:#fff6dc}
 .note .letters{display:grid;gap:.15rem;margin-top:.45rem;justify-items:start}
+.plea{border:2px solid var(--ink,#2a1710);background:#fbf1d8;padding:.7rem .9rem;margin:0 0 .9rem}.plea>p{margin:.1rem 0 .6rem;max-width:62ch}.plea h3{margin-top:0}.judged{border-left:3px solid #8f1f1a;padding:.2rem 0 .2rem .8rem;margin:0 0 .9rem;max-width:62ch}
