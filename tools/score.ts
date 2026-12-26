@@ -8,7 +8,7 @@ import { make, SR } from '../src/game/foundry';
 import { makeRng } from '../src/sim/rng';
 
 /** Semitones above the tonic, neutral steps included. */
-const MODES = { dusk: [0, 1.5, 3, 5, 7, 8, 10], court: [0, 1.6, 4, 5, 7, 8.6, 11], road: [0, 2, 3.5, 5, 7, 9, 10], iron: [0, 1, 3, 5, 7, 8, 10] };
+const MODES = { dusk: [0, 1.5, 3, 5, 7, 8, 10], court: [0, 1.6, 4, 5, 7, 8.6, 11], road: [0, 2, 3.5, 5, 7, 9, 10], iron: [0, 1, 3, 5, 7, 8, 10], /** For the desert, and for the grass. */ sand: [0, 1, 4, 5, 7, 8, 10], grass: [0, 2, 3, 5, 7, 9, 10], chant: [0, 2, 3, 5, 7, 8, 10] };
 type By = Wind | 'lute' | 'harp' | 'bass';
 /** One player or one desk of players. Tunes: scale step, a dot, eighths held; `-` rests; `~` trembles. A tune shorter than its section comes round again. */
 interface Part { by: By; at: string; g: number; up?: number; /** How many play it. */ n?: number; /** Belongs to the layer that comes in when the fight goes badly. */ hot?: true; from?: number }
@@ -19,7 +19,51 @@ const L = (at: string, g = 0.5, o: Partial<Part> = {}): Part => ({ by: 'lute', a
 const hot = (p: Part): Part => ({ ...p, hot: true });
 // The tune of the house. It opens the game, comes back in pieces in every part, and is whole again in the last fight.
 const A = '4.3 3.2 4.2 5.3 4.3 2.2 3.2 1.3 2.3 1.2 2.2 3.3 1.5~ 0.5', Bb = '4.3 3.2 4.2 7.3 6.3 5.2 4.2 5.3 4.3 2.2 3.2 1.3 0.10~', Cc = '7.3 8.2 9.2 8.3 7.3 6.2 5.2 4.3 5.3 4.2 3.2 4.3 2.5 1.5~', End = '2.3 1.2 0.2 -1.3 0.10~';
+// Tunes for the parts of the world: the Persian towns, the Roman ones, the desert, the grass, the fires; and what is sung over a town that has been taken.
+const Ia = '0.2 1.1 2.2 4.1 3.2 2.1 1.2 2.1 3.2 4.1 5.2 4.1 4.6~', Ib = '7.2 6.1 5.2 4.1 5.2 4.1 3.2 2.1 3.2 2.1 1.2 -1.1 0.6~', Ic = '4.3 5.3 7.6 6.2 5.1 4.3 5.6 4.3 3.3 2.6 1.2 2.1 3.3 4.6';
+const Ra = '0.4 1.2 2.2 3.4 2.4 1.2 2.2 1.2 0.2 0.8', Rb = '4.4 3.2 4.2 5.4 4.4 3.2 2.2 1.2 2.2 0.8', Rc = '7.6 6.2 5.4 4.4 5.2 4.2 3.2 2.2 4.8';
+const Sa = '0.3 1.2 2.3 3.2 4.4 3.1 2.2 1.3 2.2 3.1 2.2 1.3 -1.2 0.10~', Sb = '4.3 5.2 4.3 7.2 6.2 5.3 4.5 5.2 4.1 3.2 2.3 1.2 2.2 1.2 0.6~';
+const Ga = '0.2 0.1 2.1 3.2 4.2 4.4 3.2 2.2 3.2 3.1 4.1 6.2 4.2 4.8', Gb = '7.4 6.2 4.2 6.2 4.2 3.4 2.2 3.2 4.2 3.2 0.8';
+const Fa = '0.3 2.3 4.6 5.3 4.3 3.6 4.3 2.3 1.6 0.12~', Fb = '7.6 6.3 5.3 4.12 5.6 4.3 3.3 2.6 1.6';
+const Wa = '4.6 5.2 4.3 3.1 2.4 3.4 1.4 0.8~', Wb = '7.4 8.2 7.2 5.4 4.4 5.3 4.1 3.2 2.2 1.8~';
 const PIECES: Record<string, Piece> = {
+  iran: { mode: 'court', tonic: 146.8, beat: 0.205, bar: 6, lean: [0, 3], intro: 2, wet: 0.26, long: 1.9, drone: 0.05, secs: [
+    { bars: 2, ch: '0.12', strum: 0.3, parts: [], drums: ['D.tD.t'], dyn: [0.6, 0.75] },
+    { bars: 8, ch: '0.12 3.6 4.6 3.12 4.6 0.6', bass: 0.3, strum: 0.16, parts: [L(`${Ia} ${Ib}`, 0.55, { n: 1 })], drums: ['D.td.t', 'D.tdtt'], dyn: [0.8, 0.9] },
+    { bars: 8, ch: '4.12 0.12 3.12 4.12', bass: 0.3, arp: 0.24, parts: [N(Ic, 0.36), H('0.6 4.6 2.6 4.6', 0.2)], drums: ['d..d.t'], dyn: [0.85, 0.9] },
+    { bars: 8, ch: '0.12 3.6 4.6 3.12 4.6 0.6', bass: 0.36, strum: 0.24, pad: 0.12, parts: [L(`${Ia} ${Ib}`, 0.5, { up: 7 }), N(`${Ia} ${Ib}`, 0.26), Z(`${Ia} ${Ib}`, 0.07)], drums: ['K.tD.t', 'KttDtt'], dyn: [1, 1.1], fill: 0.6 },
+    { bars: 8, ch: '4.12 0.12 3.12 0.12', bass: 0.24, arp: 0.2, parts: [H(`${Ib} ${Ia}`, 0.5)], drums: ['d....t'], dyn: [0.8, 0.65] } ] },
+  rome: { mode: 'chant', tonic: 110, beat: 0.37, bar: 8, lean: [0, 4], intro: 2, wet: 0.62, long: 5.4, drone: 0.16, secs: [
+    { bars: 2, ch: '0.16', pad: 0.1, parts: [], dyn: [0.5, 0.7] },
+    { bars: 4, ch: '0.16 3.8 0.8', pad: 0.12, parts: [C(Ra, 0.5)], dyn: [0.8, 0.9] },
+    { bars: 4, ch: '0.8 3.8 4.8 0.8', pad: 0.16, parts: [C(Rb, 0.5), C(Rb, 0.3, { up: -7 })], dyn: [0.9, 1] },
+    { bars: 4, ch: '0.16 -2.8 -1.8', pad: 0.12, arp: 0.14, parts: [H(Ra, 0.4), N(Rb, 0.24)], dyn: [0.8, 0.85] },
+    { bars: 4, ch: '0.8 5.8 3.8 4.8', pad: 0.24, bass: 0.2, parts: [C(Rc, 0.5), C(Rc, 0.34, { up: -7 }), B(Rc, 0.14, { up: -7 })], dyn: [1, 1.1] },
+    { bars: 4, ch: '0.8 3.8 4.8 0.8', pad: 0.12, parts: [C(Rb, 0.45)], dyn: [0.9, 0.7] } ] },
+  desert: { mode: 'sand', tonic: 130.8, beat: 0.225, bar: 10, lean: [0, 3, 5, 8], intro: 1, wet: 0.2, long: 1.6, drone: 0.08, secs: [
+    { bars: 1, ch: '0.10', strum: 0.2, parts: [], dyn: [0.6, 0.7] },
+    { bars: 4, ch: '0.40', bass: 0.14, parts: [L(Sa, 0.6, { n: 1 })], dyn: [0.75, 0.85] },
+    { bars: 4, ch: '0.20 3.10 0.10', bass: 0.24, parts: [N(Sb, 0.38), L('0.5 0.5', 0.16, { n: 1 })], drums: ['D..t.D.t..'], dyn: [0.85, 0.9] },
+    { bars: 8, ch: '0.30 1.10 0.20 3.10 0.10', bass: 0.32, strum: 0.2, parts: [L(`${Sa} ${Sb}`, 0.55, { n: 2 }), N(`${Sa} ${Sb}`, 0.2)], drums: ['D..t.D.t..', 'D.tt.D.tt.'], dyn: [0.95, 1.05], fill: 0.4 },
+    { bars: 4, ch: '0.40', parts: [N(Sa, 0.4, { up: 0 })], drums: ['d.........'], dyn: [0.8, 0.6] } ] },
+  steppe: { mode: 'grass', tonic: 123.5, beat: 0.172, bar: 8, lean: [0, 3, 5], intro: 2, wet: 0.24, long: 2.2, drone: 0.14, secs: [
+    { bars: 2, ch: '0.16', strum: 0.34, parts: [], drums: ['D..dD.d.'], dyn: [0.7, 0.8] },
+    { bars: 8, ch: '0.32 -1.16 0.16', bass: 0.36, strum: 0.24, parts: [L(`${Ga} ${Ga}`, 0.5, { n: 2 }), C('0.32 -1.16 0.16', 0.2, { up: -7 })], drums: ['D..dD.d.', 'D..dD.dt'], dyn: [0.85, 0.95] },
+    { bars: 8, ch: '3.16 -1.16 0.32', bass: 0.34, strum: 0.2, pad: 0.14, parts: [N(`${Gb} ${Gb}`, 0.38, { up: 0 }), C('3.16 -1.16 0.32', 0.24, { up: -7 })], drums: ['D..dD.d.'], dyn: [0.95, 1] },
+    { bars: 8, ch: '0.32 -1.16 0.16', bass: 0.42, strum: 0.3, pad: 0.2, brass: 0.1, parts: [L(`${Ga} ${Gb}`, 0.55, { up: 7 }), B(`${Ga} ${Gb}`, 0.2)], drums: ['K..dK.dt', 'K.tdK.dt'], dyn: [1.05, 1.15], fill: 0.6 },
+    { bars: 4, ch: '0.32', bass: 0.2, parts: [N(Ga, 0.34, { up: 0 })], drums: ['d..d....'], dyn: [0.85, 0.7] } ] },
+  fire: { mode: 'dusk', tonic: 116.5, beat: 0.32, bar: 12, lean: [0, 6], intro: 1, wet: 0.5, long: 4.6, drone: 0.12, secs: [
+    { bars: 1, ch: '0.12', arp: 0.2, parts: [], dyn: [0.5, 0.6] },
+    { bars: 4, ch: '0.12 3.12 1.12 0.12', arp: 0.14, parts: [H(Fa, 0.5)], dyn: [0.75, 0.85] },
+    { bars: 4, ch: '0.12 -3.12 -2.12 1.12', arp: 0.16, pad: 0.14, parts: [C(Fb, 0.36, { up: 0 }), N(Fb, 0.2, { up: 0 })], dyn: [0.85, 0.95] },
+    { bars: 4, ch: '0.12 3.12 1.12 0.12', arp: 0.2, pad: 0.2, bass: 0.24, parts: [N(Fa, 0.38), C(Fa, 0.24, { up: 0 })], drums: ['d.....t.....'], dyn: [0.95, 1.05] },
+    { bars: 4, ch: '0.12 -3.12 -2.12 0.12', arp: 0.18, parts: [H(Fb, 0.42, { up: 0 })], dyn: [0.8, 0.6] } ] },
+  sack: { mode: 'iron', tonic: 110, beat: 0.31, bar: 8, lean: [0, 4], intro: 2, wet: 0.48, long: 4.2, drone: 0.18, secs: [
+    { bars: 2, ch: '0.16', parts: [], drums: ['K.......', 'K.....d.'], dyn: [0.8, 0.9] },
+    { bars: 4, ch: '0.16 1.8 0.8', pad: 0.12, parts: [N(Wa, 0.44)], drums: ['K.......', 'K.....d.'], dyn: [0.9, 0.95] },
+    { bars: 4, ch: '0.16 1.8 0.8', pad: 0.16, bass: 0.24, parts: [C(Wa, 0.5), N(Wa, 0.2)], drums: ['K...d...', 'K...d.d.'], dyn: [1, 1.05] },
+    { bars: 4, ch: '3.8 0.8 -2.8 1.8', pad: 0.24, bass: 0.3, brass: 0.1, parts: [C(Wb, 0.52), C(Wb, 0.3, { up: -7 }), Z(Wb, 0.08, { up: 0 })], drums: ['K..dK...', 'K..dK.DD'], dyn: [1.1, 1.2], fill: 0.5 },
+    { bars: 4, ch: '0.16 1.8 0.8', pad: 0.1, parts: [C(Wa, 0.36), H('0.16 1.8 0.8', 0.2, { up: 0 })], drums: ['K.......'], dyn: [0.95, 0.8] } ] },
   title: { mode: 'dusk', tonic: 146.8, beat: 0.262, bar: 10, lean: [0, 3, 5, 7], intro: 2, wet: 0.34, long: 2.9, drone: 0.10, secs: [
     { bars: 2, ch: '0.10', arp: 0.3, parts: [], dyn: [0.5, 0.7] },
     { bars: 4, ch: '0.10 -3.10 1.10 0.10', arp: 0.16, parts: [H(A, 0.55, { up: 0 })], dyn: [0.7, 0.8] },
