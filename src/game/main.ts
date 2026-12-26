@@ -136,7 +136,7 @@ const reopen = () => { if (!aside || performance.now() - asideAt < 80) return; a
 const shelve = () => { aside = false; book.hide(); if (match?.plan.still) void demo(); openMenu(false); };
 /** The man himself, in his colours, beside the page. */
 function mirror(l: G.Livery, s: Saga | null, id = 'burzen') {
-  const H = G.HOUSES.find((h) => h.id === id)!, h = s?.hero, harness = h?.harness ?? [...G.FIRST_HARNESS, ...(H.harness ?? [])], weapon = h?.weapon ?? H.weapon, shield = (h ? h.shield : H.shield) ?? undefined, key = JSON.stringify([l, harness, weapon, shield, h?.name]); standing = true; if (key === mirrored && match?.plan.still) return; mirrored = key;
+  const H = G.HOUSES.find((h) => h.id === id)!, h = s?.hero, harness = h?.harness ?? [...G.FIRST_HARNESS.filter((p) => !H.bare || p !== 'mail'), ...(H.harness ?? [])], weapon = h?.weapon ?? H.weapon, shield = (h ? h.shield : H.shield) ?? undefined, key = JSON.stringify([l, harness, weapon, shield, h?.name]); standing = true; if (key === mirrored && match?.plan.still) return; mirrored = key;
   void begin({ mode: 'demo', still: true, place: 'garden', men: [{ name: 'he', kit: '', dress: family(h?.name ?? 'first', s?.house ?? H.name, harness, l), weapon, shield, x: 0, z: 2, yaw: 0 }] });
 }
 import { STAGES, Staged, stagePlan } from './staged';

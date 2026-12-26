@@ -71,7 +71,7 @@ async function alone(id: string, seed: number, bot: BotName): Promise<Leg[]> {
   const { rep, time, how } = await fight(s, bot, seed * 31); return [{ act: s.act, id, row: q.row, won: rep.won, time, blood: rep.blood, how, armour: s.hero.harness.length, boons: 0 }, { act: s.act, id: '', row: '', won: rep.won, time: 0, blood: 0, how: '', armour: 0, boons: 0 }];
 }
 async function travel(seed: number, bot: BotName): Promise<Leg[]> {
-  const g = makeRng(seed * 13 + 5), any = <T>(a: T[]) => a[Math.floor(g() * a.length)], s = G.newSaga(seed, G.HOUSES[seed % 3].id), legs: Leg[] = [];
+  const g = makeRng(seed * 13 + 5), any = <T>(a: T[]) => a[Math.floor(g() * a.length)], s = G.newSaga(seed, process.env.HOUSE ?? G.HOUSES[seed % 3].id), legs: Leg[] = [];
   for (let k = 0; k < 400 && s.stage !== 'crowned' && s.stage !== 'ended'; k++) {
     if (s.stage === 'act') G.setOut(s); else if (s.stage === 'close') G.close(s); else if (s.stage === 'map') G.go(s, any(G.open(s))); else if (s.stage === 'tale') { const t = tale(s.scene!); G.answer(s, any(t.picks.map((_, i) => i).filter((i) => G.can(s, t.picks[i])))); } else if (s.stage === 'told') G.read(s);
     else if (s.stage === 'ready') { const act = s.act, id = s.scene!, ar = s.hero.harness.length, bo = Object.values(s.hero.boons).reduce((a, c) => a + c, 0), { rep, time, how, q } = await fight(s, bot, seed * 100 + k), foes = G.opponents(s); legs.push({ act, id, row: q.row, won: rep.won, time, blood: rep.blood, how, armour: ar, boons: bo }); if (rep.won) G.won(s, foes, rep); else G.fell(s, foes, rep); }
