@@ -349,6 +349,18 @@ def at_polis(d):
     for i, z in enumerate((-30, -19, -6, 7, 18, 30)):
         for s in (-1, 1): x = s * 38.6; P('table', x, z, 90 + 8 * d.g.normal(), 1.1); P(('jar', 'basket', 'sacks', 'jar2', 'basket2', 'chest')[(i + (s > 0) * 2) % 6], x + s * 1.6, z + 1.2, 40 * i); P(('basket3', 'sacks', 'jar', 'cushions', 'jug', 'basket')[(i + (s > 0) * 3) % 6], x + s * 1.4, z - 1.3, 60 * i); P('stool', x + s * 1.9, z, 0); P(('jug', 'bowls', 'basket')[i % 3], x - s * 1.3, z + .8, 0)
     P('jar', 22.2, -18.2, 0); P('jar2', 22, -21.4, 0); P('bucket', 23, -16.9, 0); P('bench', -15.4, -20, 90); P('bench', -15.4, -27, 90); P('sacks', 9.6, 47.6, 20); P('chest', 10.8, 48.4, 40); d.spread('gravel', 22, (-40, 40, -44, 48), (1.6, 3.2), (.4, .8)); d.spread('leaves', 9, (-40, 40, -44, 48), (1.2, 2.2), (.5, .8)); d.trail('path', [(0, 52), (.6, 20), (0, -8), (0, -46)], 5, .4)
+def at_gor(d):
+    """A town square that everybody has to cross: stalls along the edges, and what falls off carts."""
+    P = d.put; W_ = ('jar', 'basket', 'sacks', 'jar2', 'basket2', 'chest', 'basket3', 'cushions')
+    for i in range(16):
+        a = .42 + i * .36; r = 41.5
+        if abs(np.sin(a)) < .16 or (np.cos(a) < -.35): continue
+        x, z = r * np.sin(a), r * np.cos(a); u, v = np.cos(a), -np.sin(a); y = np.degrees(a) + 180; P('table', x, z, y, 1.1); [P(W_[(i * 3 + k) % 8], x + u * o + np.sin(a) * q, z + v * o + np.cos(a) * q, 50 * i + 70 * k) for k, (o, q) in enumerate(((1.6, .2), (-1.5, .4), (.4, 1.4), (2.2, 1.2)))]; P('stool', x + np.sin(a) * 1.4 - u * .7, z + np.cos(a) * 1.4 - v * .7, 0); P(('bowls', 'jug', 'basket')[i % 3], x - np.sin(a) * 1.1, z - np.cos(a) * 1.1, 0)
+    P('bench', -26, 10.8, 0); P('bench', -17.4, 2, 90); P('jar', -22.6, 9.6, 0); P('bucket', -20.4, 7.2, 0); P('bench', 12.6, -4.6, 0); P('sacks', -13.2, -20, 30); P('basket', -12.4, -23, 0); P('ladder', 11.0, -30, 90, 1.1)
+    d.spread('gravel', 26, (-44, 44, -14, 46), (1.6, 3.2), (.4, .8)); d.spread('leaves', 12, (-40, -12, -10, 16), (1.4, 2.6), (.6, .9)); d.foot(-10.4, -36, -10.4, -15.6, every=.8, names=('weed', 'tuft')); [d.trail('path', [(0, 52), (.6, 20), (-13, -8), (-13, -44)], 4.5, .5), d.trail('path', [(-50, 20), (-12, 14), (24, 8), (52, 18)], 4.5, .5)]
+def at_cave(d):
+    """What pilgrims leave behind them, and what the old man keeps by the wall."""
+    P = d.put; P('rug1', 8.2, -9.6, 80); P('cushions', 9.2, -9.0, 60); P('jug', 7.6, -7.8, 0); P('basket', 8.8, -11.4, 0); P('sacks', -9.0, -13, 20); P('jar', -8.6, -15.2, 0); P('jar2', -9.2, -16.4, 0); P('bucket', 6.2, -8.4, 0); P('ladder', 9.6, -17, 200, 1.0); P('tools', -7, -5.4, 30); P('bowls', 3.0, -8.4, 0); P('bowls', -2.4, -8.2, 0); P('jug', 1.6, -8.3, 0); d.spread('gravel', 40, (-9, 9, -30, 24), (1.2, 2.8), (.6, 1.)); d.trail('path', [(0, 26), (.4, 6), (0, -8)], 2.4, .8); d.trail('path', [(1, -4), (5.4, -12), (1, -20)], 1.6, .7)
 def at_gate(d):
     """The last fifty metres before a gate, after some months of it: the ditch filled with whatever there was, ladders brought up, arrows, and what the wall has thrown."""
     P, T = d.put, d.trail; tracks(d, [[(0, 58), (1, 20), (0, 0), (0, -30)], [(-57, 14), (-30, 18), (0, 22), (30, 17), (57, 20)]], 3.8); T('path', [(-20, 57), (-15, 30), (-14, 0), (-14, -26)], 3., 1.); T('path', [(22, 57), (18, 30), (20, 0), (20, -26)], 3., 1.)

@@ -7,10 +7,12 @@ import { groundOf, type Ground } from './grounds';
 import { Horse } from './horse';
 import { Fires } from './fire';
 import { Elephant, type Quarry } from './elephant';
+import { Game, type Kind as Beast, type Near } from './game';
 import { Shafts, lob, type Shaft, type Struck } from './shafts';
 import { Layer, NUM_LAYERS, PARTS, Weapon, initScratch, setMover, jr, makeFilters, type PartName, type PhysCtx, PART_NAMES, Rigid, type Split } from './rig';
 import { crush, drive, under, type Crush, type Slice } from './strike';
 import type { FinishKind, HitKind, SimEvent, Vec } from './types';
+import { makeRng } from './rng';
 import { FULL } from './vitals';
 import { WEAPONS, zoneAt } from './weapons';
 import { bruise, wound, type Outcome } from './wound';
@@ -148,6 +150,31 @@ export class World {
   }
   /** Bring an elephant in, with its driver and two bowmen. */
   tusker(x: number, z: number, yaw: number, team: number): Elephant { let h: Horse; const e = new Elephant(this.ctx, this.horses.length, x, z, yaw, this.neigh(() => h)); this.stall(e, (q) => (h = q)); e.team = team; return e; }
+  /** Let a wild animal in, or a hound. */
+  wild(kind: Beast, x: number, z: number, yaw: number): Game { let h: Horse; const g = new Game(this.ctx, this.horses.length, kind, x, z, yaw, this.neigh(() => h)); this.stall(g, (q) => (h = q)); g.team = kind === 'hound' ? 0 : 9; this.beasts.push(g); return g; }
+  /** Nothing wild moves yet. */ calm = false;
+  readonly beasts: Game[] = []; private luck = makeRng(77);
+  private ranger(g: Game) {
+    const G = this.shafts.walls; g.live(DT, () => { const out: Near[] = []; for (const f of this.here) if (f.alive && !(f.safe && g.kind === 'hound')) out.push({ x: f.pos.x, z: f.pos.z, d: Math.hypot(f.pos.x - g.p.x, f.pos.z - g.p.z), f }); for (const o of this.beasts) if (o !== g && !o.dead && !o.away && (g.kind === 'hound' ? o.kind !== 'hound' : o.kind === 'hound')) out.push({ x: o.p.x, z: o.p.z, d: Math.hypot(o.p.x - g.p.x, o.p.z - g.p.z), g: o }); return out.sort((a, b) => a.d - b.d); }, G.x, G.z, this.luck, (n) => this.later.push(() => this.maul(g, n)));
+  }
+  /** Tusks, antlers, claws and teeth. They open a man in the same way that iron does. */
+  private maul(g: Game, n: Near) {
+    const dir = new Vector3(-Math.sin(g.heading), 0, -Math.cos(g.heading)), power = 0.55 + 0.45 * Math.min(1, g.speed / 7), nose = g.kind === 'lion' ? 1 : 0.55;
+    if (n.g) { const o = n.g; o.hit('body', (g.kind === 'hound' ? 17 : 90) * power, 1, -1, tA.set(o.p.x, o.p.y, o.p.z).clone()); this.events.push({ type: 'wild', horse: g.id, what: 'bite', pos: vec(o.p) }); if (g.kind !== 'hound' && !o.dead) { o.nudge.x += dir.x * 5; o.nudge.z += dir.z * 5; } return; }
+    const f = n.f!; if (f.safe || !f.alive) return; const E = { boar: 105, stag: 75, gur: 60, lion: 64, hound: 20 }[g.kind] * power;
+    if (f.mount && (g.kind !== 'lion' || this.luck() < 0.6)) { const h = f.mount, leg = g.kind === 'boar' && this.luck() < 0.35, at = tA.copy(h.p).addScaledVector(dir, -0.35).clone(); h.hit(leg ? Math.floor(this.luck() * 4) : 'body', E * (leg ? 0.5 : 1.15), 0.9, -1, at); if (!h.dead) h.startle(0.45); this.events.push({ type: 'wild', horse: g.id, what: 'maul', pos: vec(at), who: f.id }); return; }
+    const facing = -(Math.sin(f.heading) * -dir.x + Math.cos(f.heading) * -dir.z), boards = !!f.shield && f.guarding && facing > 0.2, low = !f.able, arm = f.weapon?.def, L = this.luck() < 0.5 ? 'L' : 'R';
+    /* A spear held still in front of it, for it to run on to. Its own weight does the work. */
+    if (!low && g.kind !== 'hound' && f.guarding && arm?.canThrust && (arm.thrusty ?? 0) > 0.8 && facing > 0.8 && g.speed > 2.5) { const at = tA.copy(g.p).addScaledVector(dir, g.k.at[0].y * 0.6).clone(), e = 0.05 * g.k.mass * g.speed ** 2; g.hit('front', e, 1, f.id, at); this.events.push({ type: 'wild', horse: g.id, what: 'set', pos: vec(at), who: f.id }); f.shake(0.45); g.speed *= 0.2; f.weapon!.impulse(tB.copy(dir).multiplyScalar(14)); if (g.dead || this.luck() < 0.7) return; }
+    const parts: PartName[] = g.kind === 'lion' ? (low ? ['chest', `upperArm${L}`] : f.mount ? [`thigh${L}`, `shin${L}`] : [`upperArm${L}`, 'chest', `thigh${L}`]) : g.kind === 'stag' ? ['pelvis', 'chest'] : low ? ['pelvis', `upperArm${L}`] : [`thigh${L}`, `shin${L}`];
+    this.events.push({ type: 'wild', horse: g.id, what: 'maul', pos: vec(f.rig.parts.chest.p), who: f.id }); if (boards) { f.shake(g.kind === 'lion' ? 0.75 : 0.55); f.shield!.impulse(tB.copy(dir).multiplyScalar(26)); this.events.push({ type: 'trample', who: f.id, by: -1, pos: vec(f.shield!.p), hard: 0.4 }); if (this.luck() < 0.65) return; }
+    for (const part of parts.slice(0, g.kind === 'lion' ? 3 : 1 + +(this.luck() < 0.4))) {
+      const r = f.rig.parts[part]; if (!r || !f.rig.has(part)) continue; const rake = g.kind === 'lion', d = dir.clone().add(tB.set((this.luck() - 0.5) * 0.7, rake ? -0.35 : 0.55, (this.luck() - 0.5) * 0.7)).normalize(), c = r.com.clone().addScaledVector(d, -0.16).add(tC.set(0, (this.luck() - 0.5) * 0.12, 0)), inv = r.q.clone().conjugate(), dl = d.clone().applyQuaternion(inv), local = r.toLocal(c, new Vector3()), u = new Vector3(dl.y, dl.z, dl.x).cross(dl).normalize(), e = E * (0.8 + 0.4 * this.luck()) * (boards ? 0.4 : 1);
+      const slice = drive({ part, keep: r.keep, armour: f.armour, c: local, u, d: dl, lo: rake ? -0.07 : -0.018, hi: rake ? 0.07 : 0.018, joules: e * (rake ? 0.7 : 1), point: !rake, tough: f.gifts.skin }); if (!slice.thick && !slice.met.length) continue;
+      this.blows.push({ att: NOBODY as Fighter, vic: f, part, r, name: { boar: 'Tusks', stag: 'Antlers', gur: 'Hooves', lion: 'Claws', hound: 'Teeth' }[g.kind], kind: rake ? 'cut' : 'thrust', slice, crush: null, local, speed: 9, energy: e, edge: 0, pos: c, dir: d, thrown: false, bite: null, why: { boar: 'in the way of a boar', stag: 'too near the antlers', gur: 'behind a wild ass', lion: 'under a lion', hound: 'bitten' }[g.kind], sure: true, w: null });
+    }
+    if (!low) { f.shake((g.kind === 'lion' ? 1.35 : g.kind === 'boar' ? 1.05 : 0.8) * (0.6 + 0.5 * power)); for (const r of f.rig.main) r.impulse(tB.copy(dir).multiplyScalar(r.mass * 2.6 * power).setY(r.mass * 0.9 * nose)); }
+  }
   /** Men the elephant may also go for, who have no bodies yet. */ quarry: ((x: number, z: number, team: number) => Quarry | null) | null = null;
   private neigh(of: () => Horse) { return (e: SimEvent) => { const h = of(); this.events.push(e); if (e.type === 'hoof' && e.hard > 0.2) this.stamp(h, e); if (e.type === 'beast' && e.dead) { const r = this.fighters[h.rider]; if (r) { r.shake(0.4); if (r.mount) r.fall(); } } }; }
   private stall(h: Horse, set: (h: Horse) => void): Horse { set(h);
@@ -166,7 +193,7 @@ export class World {
     for (const [h, t] of this.untied) { if (t - DT > 0) this.untied.set(h, t - DT); else { h.tie(null); this.untied.delete(h); } }
     for (const f of this.here) if (f.intent.ride && f.able) { f.intent.ride = false; if (f.mount) { if (Math.abs(f.mount.speed) < 3) this.dismount(f, false); } else if (f.phase === 'ready' && f.air <= 0) { const h = this.steed(f); if (h) this.saddle(f, h); } }
     for (let i = 0; i < this.stable.length; i++) { const h = this.stable[i]; if (!h.dead) for (let j = i + 1; j < this.stable.length; j++) if (!this.stable[j].dead) h.crowd(this.stable[j], DT); }
-    for (const h of this.stable) { if (h instanceof Elephant) this.herdsman(h); h.step(DT); }
+    for (const h of this.stable) { if (h instanceof Elephant) this.herdsman(h); else if (h instanceof Game && !this.calm) this.ranger(h); h.step(DT); }
     if (this.tick % 24 === 0) for (const f of this.here) { f.mess.length = 0; if (f.able) for (const o of this.here) if (o !== f && (o.phase === 'down' || o.phase === 'dead') && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 1.8) for (const n of ['pelvis', 'chest', 'head'] as const) if (o.rig.parts[n].p.y < 0.6) f.mess.push(o.rig.parts[n].p); }
   }
   /** An elephant looks for someone to hurt, and its trunk finds them. */
@@ -182,7 +209,7 @@ export class World {
   private trample(h: Horse, f: Fighter, part: PartName, pos: Vector3, speed: number) {
     if (f.mount && !(h instanceof Elephant)) return; // knee against knee is no more than that
     const big = h instanceof Elephant; if (h.dead || speed < (big ? 1.2 : 3) || f.id === h.rider) return; const key = `${h.id}:${f.id}`; if (this.time - (this.trod.get(key) ?? -9) < 0.7) return; this.trod.set(key, this.time);
-    const rider = this.fighters[h.rider], same = h.team === f.team; const energy = big ? (same && h.mad <= 0 ? 0 : 45 + 32 * speed) : Math.min(400, 3.3 * speed * speed) * (same ? 0.15 : 1); if (big && same && h.mad <= 0) { f.shake(0.1); return; } this.events.push({ type: 'trample', who: f.id, by: h.rider, pos: vec(pos), hard: Math.min(1, speed / 10) });
+    if (h instanceof Game) { if (h.kind !== 'hound' && f.able) f.shake(0.2 + speed * 0.03); return; } const rider = this.fighters[h.rider], same = h.team === f.team; const energy = big ? (same && h.mad <= 0 ? 0 : 45 + 32 * speed) : Math.min(400, 3.3 * speed * speed) * (same ? 0.15 : 1); if (big && same && h.mad <= 0) { f.shake(0.1); return; } this.events.push({ type: 'trample', who: f.id, by: h.rider, pos: vec(pos), hard: Math.min(1, speed / 10) });
     if (!f.able) return; const r = f.rig.parts[part], dir = new Vector3(-Math.sin(h.heading), 0.1, -Math.cos(h.heading)), local = r.toLocal(pos, new Vector3());
     this.blows.push({ att: rider ?? (NOBODY as Fighter), vic: f, part, r, name: big ? 'Elephant' : 'Horse', kind: 'blunt', slice: null, crush: crush(part, f.armour, local, dir.clone().applyQuaternion(r.q.clone().conjugate()), energy / f.gifts.skin), local, speed, energy, edge: 0, pos: pos.clone(), dir, thrown: false, bite: null, why: big ? 'in the way of an elephant' : 'in the way of a horse', sure: true, w: null });
     f.shake(big ? 1.2 : same ? 0.25 : 0.28 + speed * 0.09); f.stun(0.4);
@@ -193,7 +220,7 @@ export class World {
   }
   /** Steel against a horse. */
   private gore(w: Weapon, h: Horse, pos: Vector3, vel: Vector3) {
-    if (h.dead || w.def.shield || w.def.bow) return; const held = w.holder >= 0, att = this.fighters[held ? w.holder : w.thrower]; if (!att || att.id === h.rider || att.mount === h || h.team === att.team) return; if (!(held && (att.phase === 'release' || att.lancing)) && w.flying <= 0) return;
+    if (h.dead || w.def.shield || w.def.bow) return; const held = w.holder >= 0, att = this.fighters[held ? w.holder : w.thrower]; if (!att || att.id === h.rider || att.mount === h || h.team === att.team) return;  if (!(held && (att.phase === 'release' || att.lancing)) && w.flying <= 0) return;
     const key = 'B' + h.id; let done = att.struck; if (!held) { done = this.flown.get(w) ?? new Set(); this.flown.set(w, done); } if (done.has(key)) return; const speed = vel.length(); if (speed < 2.5) return; done.add(key);
     const lance = held && att.lancing, dir = tC.copy(vel).normalize(), tip = Math.abs(dir.dot(tD.set(0, 1, 0).applyQuaternion(w.q))) > 0.7, e = 0.5 * (w.effMass(pos, dir) + (tip ? (lance ? 8 : 2.2) : 0)) * speed * speed * att.might + (tip ? 0 : 14 * att.strength), l = h.body.toLocal(pos, tE), where = h.where(l);
     h.hit(where, e * (w.def.sharp ? (tip ? 1.7 : 1) : 0.8), w.def.sharp ? 1 : 0.1, att.id, pos); if (held) { if (!att.landed) { att.landed = true; att.landedAt = att.phaseT; } if (lance) { att.recover(0.6); att.jar(); } }

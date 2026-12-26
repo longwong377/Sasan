@@ -86,6 +86,7 @@ export type SimEvent =
   | { type: 'hoof'; horse: number; leg: number; pos: Vec; hard: number } | { type: 'beast'; horse: number; by: number; pos: Vec; harm: number; stopped: boolean; dead: boolean }
   | { type: 'bound'; who: number }
   | { type: 'blaze'; what: 'burst' | 'alight' | 'out' | 'toss'; pos: Vec; who: number }
+  | { type: 'wild'; horse: number; what: 'flush' | 'come' | 'roar' | 'bay' | 'maul' | 'bite' | 'set'; pos: Vec; who?: number }
   | { type: 'tusker'; horse: number; what: 'trumpet' | 'mad' | 'tower' | 'trunk' | 'blind' | 'crew' | 'quake' | 'swat'; pos: Vec; who?: number }
   | { type: 'mount'; who: number; up: boolean; thrown: boolean } | { type: 'trample'; who: number; by: number; pos: Vec; hard: number }
   | { type: 'splash'; who: number; pos: Vec; /** Not water. */ hard?: boolean }

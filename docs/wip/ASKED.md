@@ -10,7 +10,7 @@ Updated as things land. "Hole" means it is not there, or not good enough.
 | Take and rule foreign cities, Constantinople | In; Constantinople's last storm and sack are fought on its own square. Ladders or a ram, his choice, at every wall but Damascus; and he can stand on the wall of a besieged town and push the ladders off. Ruling (rule.ts): how they take him, three taxes, four keepers or one of his own people, ten things to build, twenty-odd cases brought to the door, some of which come back; a town rises if it is squeezed |
 | Arabia | In: seven peoples with tents outside nine towns, three talks each, fights by hand, riders who come when sent for, the old house put back at Hira or not, and an ending for having all seven (desert.ts). Towns can be stormed and held as anywhere. Hole: one kind of desert ground to fight on |
 | A sandbox | In: 44 towns, 603 or 632. Seven endings (fates.ts) |
-| Monuments and sites as they stood, to walk about in | In: five and the throne hall (visit.ts), from the town page of the free campaign. Hole: Gor, Bishapur, Dara, Edessa and the rest are only words |
+| Monuments and sites as they stood, to walk about in | In: eight and the throne hall (visit.ts), from the town page of the free campaign; the Great Church is gone into from its own square. Hole: Dara, Edessa and the rest are only words |
 | Music | In, written in code, with six pieces for the parts of the world |
 | Gorgeous, lived in | Hole: people up close, hair, helmets, sharpness in motion |
 | 50 hours and more | Hole until the free campaign is deep |

@@ -50,7 +50,7 @@ const wound = (w: number) => (w > 0.55 ? 'badly hurt' : w > 0.25 ? 'hurt' : 'sor
 const NEED = (s: Saga, n: number) => (s.silver < n ? `You have ${s.silver}.` : '');
 
 /** A painted heading: the ground, and two hosts on it when there are two hosts. */
-const LIKE: Record<string, string> = { ctesiphon: 'yard', tombs: 'valley', grotto: 'garden', lake: 'valley', polis: 'town', gate: 'dara', rampart: 'dara' };
+const LIKE: Record<string, string> = { ctesiphon: 'yard', tombs: 'valley', grotto: 'garden', lake: 'valley', polis: 'town', gate: 'dara', rampart: 'dara', church: 'vault', gor: 'town', cave: 'passage' };
 const banner = (place: string, host = false) => { const b = el('div', 'banner', art(`b_${LIKE[place] ?? place}`)); if (host) b.append(art('b_host')); return b; };
 type Muster = NonNullable<ReturnType<typeof G.warOf>>;
 const goalOf = (w: Muster) => { const chief = w.squads.find((k) => k.team === 1 && k.chief)?.chief; return orderOf(w.goal, chief?.name); };

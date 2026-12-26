@@ -59,7 +59,7 @@ class Trail {
 const BREATH = new THREE.Color(0.62, 0.68, 0.78);
 const FOAM = new THREE.Color(0.75, 0.74, 0.68);
 const CHIP = new THREE.Color(0.34, 0.2, 0.1), LINT = new THREE.Color(0.46, 0.41, 0.33);
-/** Paving, planks and brick floors: nothing thrown stands up in them. */ const PAVED = new Set<string>(['dara', 'bridge', 'vault', 'rampart']);
+/** Paving, planks and brick floors: nothing thrown stands up in them. */ const PAVED = new Set<string>(['dara', 'bridge', 'vault', 'rampart', 'church', 'gor']);
 export class View {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(50, 1, 0.06, 260); readonly renderer: THREE.WebGPURenderer;
   readonly ground = new GroundMap(); place!: Place; /** By number, with gaps where a man has left. */ figures: Figure[] = []; private shown: Figure[] = []; private closet = new Map<Kit, Figure[]>(); private rack = new Map<string, { arm: Arm; trail: Trail }[]>(); crowd: Crowd | null = null; kitOf: (id: number) => Kit = () => this.kits[0];

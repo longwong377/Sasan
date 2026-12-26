@@ -22,6 +22,7 @@ const PLACE: Partial<Record<PlaceId, Partial<Mood>>> = {
   tombs: { contrast: 1.26, clouds: 0.6, cover: 0.48, wind: 5, mist: 0.008, sand: 0.25, birds: 0.9, low: [0.92, 0.97, 1.08], high: [1.07, 1.0, 0.90] },
   grotto: { contrast: 1.2, clouds: 0.5, cover: 0.45, wind: 2.5, mist: 0.014, lie: 1.6, litter: 0.7, leaf: [0.42, 0.34, 0.08], birds: 0.4, low: [0.90, 0.99, 1.08], high: [1.06, 1.0, 0.91] },
   lake: { contrast: 1.3, clouds: 0.65, cover: 0.42, wind: 6, mist: 0.010, lie: 1.2, birds: 0.7, low: [0.90, 0.98, 1.10], high: [1.08, 1.0, 0.89] },
+  church: { clouds: 0, mist: 0.012, lie: 14, wind: 0.4, low: [0.94, 0.96, 1.04], high: [1.06, 1.0, 0.9], bloom: 1.25 }, gor: { contrast: 1.2, clouds: 0.45, cover: 0.4, wind: 4, mist: 0.01, birds: 1, low: [0.92, 0.96, 1.08], high: [1.07, 1.0, 0.91] }, cave: { clouds: 0.4, cover: 0.4, mist: 0.014, lie: 5, wind: 1.4, low: [0.9, 0.95, 1.08], high: [1.08, 1.0, 0.88], bloom: 1.15 },
   polis: { contrast: 1.22, clouds: 0.5, cover: 0.45, wind: 4, mist: 0.012, birds: 1, low: [0.92, 0.97, 1.09], high: [1.07, 1.0, 0.91] },
   shore: { contrast: 1.2, clouds: 0.5, mist: 0.030, lie: 1.6, wind: 3, birds: 0.5, low: [0.92, 1.0, 1.05], high: [1.06, 1.0, 0.90] },
   gate: { contrast: 1.22, clouds: 0.6, cover: 0.48, wind: 6, mist: 0.014, sand: 0.35, birds: 1, pyres: 1, low: [0.94, 0.97, 1.07], high: [1.07, 1.0, 0.90] },
@@ -161,7 +162,7 @@ export class Weather {
   }
   /** The day begins like this. A storm holds off its rain for a while. */
   set(id: PlaceId, k: Sky | undefined, late = 4 + Math.random() * 13) {
-    this.green = id === 'valley' || id === 'garden'; this.want = { ...PLAIN, ...PLACE[id], ...(k ? SKY[k] : {}) }; if (id === 'vault') Object.assign(this.want, { clouds: 0, rain: 0, sand: 0, birds: 0, litter: 0 }); this.now = { ...this.want }; this.t = 0; this.rainAt = k === 'storm' ? late : 0; this.wet = this.want.rain ? (this.rainAt ? 0.5 : 1) : 0; this.blow = this.wet || (this.rainAt ? 0.22 : 0); this.next = 3 + Math.random() * 6; this.bolt = -1; this.angle = Math.random() * 6.283; flash.value = 0; this.put(0);
+    this.green = id === 'valley' || id === 'garden'; this.want = { ...PLAIN, ...PLACE[id], ...(k ? SKY[k] : {}) }; if (id === 'vault' || id === 'church') Object.assign(this.want, { clouds: 0, rain: 0, sand: 0, birds: 0, litter: 0 }); this.now = { ...this.want }; this.t = 0; this.rainAt = k === 'storm' ? late : 0; this.wet = this.want.rain ? (this.rainAt ? 0.5 : 1) : 0; this.blow = this.wet || (this.rainAt ? 0.22 : 0); this.next = 3 + Math.random() * 6; this.bolt = -1; this.angle = Math.random() * 6.283; flash.value = 0; this.put(0);
   }
   private put(dt: number) {
     const m = this.now, B = blown.value as THREE.Vector2, W = way.value as THREE.Vector2; W.set(Math.cos(this.angle), Math.sin(this.angle)); B.addScaledVector(W, m.wind * dt); run.value += m.wind * dt; fell.value.x = (fell.value.x + W.x * m.wind * 0.62 * dt) % 22; fell.value.y = (fell.value.y - 9 * dt) % 12; fell.value.z = (fell.value.z + W.y * m.wind * 0.62 * dt) % 22;

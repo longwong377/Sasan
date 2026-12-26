@@ -195,7 +195,7 @@ If the player wins enough of the great days, the empire survives. Everything aft
 | The sack of a city, and what people do in it | That cities were sacked, and their people killed or carried off, by every side in these wars, is well recorded. Each scene of it here is made up |
 
 
-## The five monuments that can be walked round (wonders.py, visit.ts)
+## The eight monuments that can be walked round (wonders.py, wonders2.py, visit.ts)
 
 Looked up on 26 December 2026; anything not named here was written from general knowledge and should be read by a specialist.
 
@@ -208,6 +208,20 @@ Looked up on 26 December 2026; anything not named here was written from general 
 | The Augustaion, Constantinople | Brick column covered in metal plates, with Justinian in bronze on horseback on top. Estimates of its height differ by 20 m or more ([Wikipedia](https://en.wikipedia.org/wiki/Column_of_Justinian)). The Milion stood beside the square ([Wikipedia](https://en.wikipedia.org/wiki/Milion)) | The width of the square, the houses, the gate, the fountain, the rider's exact form. That Ctesiphon was on the Milion is a joke |
 
 The dress of the women in the streets (a long belted gown and a cloth over head and shoulders) follows the general look of Late Roman and Sasanian pictures; the exact cut is ours. Nobody in a sacked town in this game is a child.
+
+### The three added last: the Great Church, Gor and the cave above Bishapur
+The pages named here could not be opened from where this was written; what follows rests on what the search results quoted of them.
+
+| What is shown | Where it comes from | How sure |
+|---|---|---|
+| Inside the Great Church: a dome over forty windows, remade after it fell in 557/8 and hallowed again on 24 December 562; a silver screen on six pairs of columns; walls of coloured marble | [Columbia](https://projects.mcah.columbia.edu/medieval-architecture/htm/or/ma_or_gloss_essay_paul.htm), [Paul the Silentiary at Fordham](https://sourcebooks.web.fordham.edu/source/paulsilent-hagsoph1.asp), [Liturgical Arts Journal](https://www.liturgicalartsjournal.com/2025/05/paul-silentiarys-description-of-altar.html), [Pallasweb](https://www.pallasweb.com/deesis/sanctuary-of-hagia-sophia.html) | Well attested. Forty thousand pounds of silver is Procopius's number. The proportions are ours, and smaller |
+| 525 clergy, the silver melted for the war, the dome higher by twenty feet than the first, doors of the Ark's wood | General knowledge and pilgrims' stories | Not checked against a page |
+| Gor: a round city about 1,950 m across, cut into twenty, a round inner quarter, wall and ditch | [Ardashir-Khwarrah](https://en.wikipedia.org/wiki/Ardashir-Khwarrah), [CAIS](https://www.cais-soas.com/CAIS/Geography/firuzabad.htm), [Iranica](https://iranicaonline.org/articles/firuzabad) | Good |
+| The tower in the middle of it, over 30 m, with the stair or ramp round the outside | [The Minar](https://en.wikipedia.org/wiki/Minar_(Firuzabad)), [Amusing Planet](https://www.amusingplanet.com/2022/05/the-mysterious-pillar-at-center-of.html) | Only the core stands. The stair is Herzfeld's idea; others say water tower or look-out. The blind arches and the fire on top are ours |
+| The domed hall of dressed stone beside it, Takht-e Neshin | The same | The hall is there; how it looked is a guess |
+| Alexander drowning the older city | Later Persian and Arabic tradition | A story, told as one |
+| The cave: Shapur I, about 6.7 to 7 m, cut from one stalagmite where it stood | [The statue](https://en.wikipedia.org/wiki/Colossal_statue_of_Shapur_I), [Iranica](https://www.iranicaonline.org/articles/shapur-I-ii-great-statue-old/), [SEEIRAN](https://seeiran.ir/en/shapur-cave/), [Livius](https://livius.org/articles/place/bishapur/bishapur-cave) | Good. It stood some 35 m in; ours is nearer the mouth. Crown and hair after his coins. The candles, the offerings and the keeper are ours |
+| It is still standing | Fell later, to an earthquake or to men; the sources differ | A choice |
 
 ## Getting over a wall, and keeping others off it (walls.py, conquest.ts, roam.ts)
 

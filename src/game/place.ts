@@ -13,7 +13,7 @@ import { GroundMap, type Motes } from './gore';
 import { bent, DARK, facing, FRESH, lift, wet } from './materials';
 
 export type Quality = 'high' | 'medium' | 'low';
-export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis' | 'gate' | 'rampart';
+export type PlaceId = 'yard' | 'temple' | 'vault' | 'plain' | 'town' | 'passage' | 'bridge' | 'garden' | 'valley' | 'shore' | 'mill' | 'strait' | 'dara' | 'desert' | 'ctesiphon' | 'tombs' | 'grotto' | 'lake' | 'polis' | 'gate' | 'rampart' | 'church' | 'gor' | 'cave';
 export interface GroundLook { soak: number; snow?: boolean }
 /** Live lamps. `shadow`: this one throws the fighters' shadows. */
 interface Lamp { at: [number, number, number]; tint: number; power: number; reach: number; shadow?: boolean }
@@ -27,12 +27,15 @@ export interface PlaceLook {
 }
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** Open country, where men ride. */
-export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert', 'ctesiphon', 'tombs', 'lake', 'polis', 'gate']);
+export const OPEN = new Set<string>(['plain', 'valley', 'shore', 'strait', 'dara', 'desert', 'ctesiphon', 'tombs', 'lake', 'polis', 'gate', 'gor']);
 export const PLACES: Record<PlaceId, PlaceLook> = {
   ctesiphon: { name: 'The arch of Khosrow at Ctesiphon', exposure: 0.98, fog: [0xd2bd9a, 90, 620], ground: { soak: 0.6 }, dust: C(0.46, 0.39, 0.29), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.86), reach: 57, wide: true, lamps: [], air: 0.45, bloom: 0.17, soft: 1.05, burn: 1.4, fire: 1.5 },
   tombs: { name: 'The cliff of the kings', exposure: 1.0, fog: [0xb9b19f, 80, 640], ground: { soak: 0.88 }, dust: C(0.44, 0.39, 0.30), dusty: 0.2, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 57, wide: true, grass: { n: 9000, low: C(0.20, 0.17, 0.075), high: C(0.52, 0.45, 0.24), h: 0.30 }, lamps: [], air: 0.45, bloom: 0.16, soft: 1.05, burn: 1, fire: 1.5 },
   grotto: { name: 'The grottoes at Taq-e Bostan', exposure: 1.0, fog: [0xb2bfc4, 60, 520], ground: { soak: 0.5 }, dust: C(0.42, 0.40, 0.34), dusty: 0.08, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: [18, 26], wide: true, lamps: [], air: 0.4, bloom: 0.17, soft: 1.12, burn: 1.2, fire: 1.4 },
   lake: { name: 'The lake at Shiz', exposure: 1.0, fog: [0xb8b8b4, 110, 900], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.72, 0.52, 0.06), 16], n: 22000, low: C(0.105, 0.11, 0.036), high: C(0.44, 0.40, 0.165), h: 0.36 }, lamps: [], air: 0.45, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },
+  church: { name: 'The Great Church, within', exposure: 1.02, fog: [0xc9b48a, 46, 330], ground: { soak: 0.5 }, dust: C(0.44, 0.40, 0.33), dusty: 0.05, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.96, 0.88), reach: [29.5, 34], wide: true, lamps: [], air: 0.6, bloom: 0.26, soft: 1.5, burn: 3.2, fire: 1.0 },
+  gor: { name: 'Gor, the round town', exposure: 1.0, fog: [0xb8b3a4, 100, 760], ground: { soak: 0.7 }, dust: C(0.44, 0.39, 0.30), dusty: 0.18, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: 45, wide: true, lamps: [], air: 0.45, bloom: 0.16, soft: 1.05, burn: 1, fire: 1.5 },
+  cave: { name: 'The giant in the cave', exposure: 1.16, fog: [0x8f8d86, 90, 620], ground: { soak: 0.9 }, dust: C(0.40, 0.35, 0.27), dusty: 0.12, mist: C(0.18, 0.01, 0.01), trail: C(1, 0.94, 0.84), reach: [10.4, 25], wide: true, lamps: [], air: 0.5, bloom: 0.2, soft: 1.5, burn: 3.4, fire: 1.3 },
   polis: { name: 'The square before the Great Church', exposure: 0.98, fog: [0xbcb6ac, 90, 640], ground: { soak: 0.55 }, dust: C(0.44, 0.41, 0.36), dusty: 0.1, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.96, 0.88), reach: [46, 48], wide: true, lamps: [], air: 0.45, bloom: 0.17, soft: 1.08, burn: 1, fire: 1.5 },
   valley: { name: 'The high pastures of Azerbaijan', exposure: 1.0, fog: [0xa9bccb, 130, 1000], ground: { soak: 0.85 }, dust: C(0.40, 0.36, 0.25), dusty: 0.14, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.98, 0.92), reach: 57, wide: true, grass: { bloom: [C(0.62, 0.028, 0.012), 20], n: 26000, low: C(0.105, 0.094, 0.034), high: C(0.47, 0.37, 0.165), h: 0.43 }, lamps: [], air: 0.4, bloom: 0.15, soft: 1.05, burn: 1, fire: 1.4 },
   shore: { name: 'The bank of the Euphrates', exposure: 1.02, fog: [0xc3bca6, 90, 900], ground: { soak: 0.7 }, dust: C(0.42, 0.36, 0.27), dusty: 0.12, mist: C(0.2, 0.012, 0.01), trail: C(1, 0.95, 0.86), reach: 57, wide: true, grass: { n: 8200, low: C(0.11, 0.16, 0.05), high: C(0.38, 0.44, 0.17), h: 0.32 }, lamps: [], air: 0.5, bloom: 0.17, soft: 1.05, burn: 1, fire: 1.5 },

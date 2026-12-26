@@ -3,7 +3,7 @@ Usage: build_place.py yard|temple|vault [size of the light picture] [samples]"""
 import os, sys, time
 import bpy, numpy as np
 from numba import njit, prange
-import build as B, dress as W, kit as K, mesh as M, lands, places, sky, walls, wonders
+import build as B, dress as W, kit as K, mesh as M, lands, places, sky, walls, wonders, wonders2
 from noise import fbm
 RAW = os.environ.get('RAW', '/tmp'); T0 = time.time(); say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
 # Every surface: picture, metres it spans, tint, roughness, metal. `over`: what shows where the plaster has fallen.
@@ -25,8 +25,8 @@ MATS = {
 }
 # Small things a long way off share one patch of open daylight instead of each having a place in the light picture.
 MATS.update({'h_' + k: dict(MATS[k], thin=1) for k in ('tent', 'tentr', 'tentb', 'tentr2', 'tentb2', 'hair', 'char', 'clay', 'iron', 'shaft', 'shield', 'wood')})
-WONDERS = ('ctesiphon', 'tombs', 'grotto', 'lake', 'polis'); WALLS = ('gate', 'rampart')
-MATS.update({f'rock{i}': dict(c=f'o_rock{i}', span=7.2, rough=.9) for i in (1, 2, 3, 4, 5)}, kaba=dict(c='o_ashlar', span=3.6, rough=.82, tint=(1.16, 1.12, 1.04)), basalt=dict(flat=(.030, .030, .032), rough=.7), pool=dict(flat=(.016, .046, .042), rough=.06, gloss=1, water=1), lakewater=dict(flat=(.010, .075, .092), rough=.06, gloss=1, water=1), sinter=dict(c='t_plaster', span=3.2, rough=.9, tint=(1.05, .98, .86)), plaza=dict(c='t_flags', span=3.6, rough=.62, tint=(1.18, 1.14, 1.08), floor=1), brickw=dict(c='t_brick', span=1.92, rough=.92, tint=(1.10, .98, .90)), lattice=dict(flat=(.035, .038, .040), rough=.35), bronzed=dict(flat=(.115, .115, .070), rough=.55, metal=.7), wmarble=dict(c='t_wmarble', span=2.4, rough=.34), hewn=dict(c='t_hewn', span=4., rough=.93))
+WONDERS = ('ctesiphon', 'tombs', 'grotto', 'lake', 'polis'); MORE = ('church', 'gor', 'cave');  WALLS = ('gate', 'rampart')
+MATS.update({f'rock{i}': dict(c=f'o_rock{i}', span=7.2, rough=.9) for i in (1, 2, 3, 4, 5)}, kaba=dict(c='o_ashlar', span=3.6, rough=.82, tint=(1.16, 1.12, 1.04)), basalt=dict(flat=(.030, .030, .032), rough=.7), pool=dict(flat=(.016, .046, .042), rough=.06, gloss=1, water=1), lakewater=dict(flat=(.010, .075, .092), rough=.06, gloss=1, water=1), sinter=dict(c='t_plaster', span=3.2, rough=.9, tint=(1.05, .98, .86)), plaza=dict(c='t_flags', span=3.6, rough=.62, tint=(1.18, 1.14, 1.08), floor=1), brickw=dict(c='t_brick', span=1.92, rough=.92, tint=(1.10, .98, .90)), lattice=dict(flat=(.035, .038, .040), rough=.35), bronzed=dict(flat=(.115, .115, .070), rough=.55, metal=.7), wmarble=dict(c='t_wmarble', span=2.4, rough=.34), hewn=dict(c='t_hewn', span=4., rough=.93), giant=dict(c='t_plaster', span=5., tint=(.86, .80, .70), rough=.9), cavern=dict(c='t_rock', span=5., tint=(.70, .60, .48), rough=.95), tessera=dict(flat=(.66, .43, .115), rough=.40, metal=.62), verde=dict(flat=(.050, .105, .075), rough=.2, gloss=1), porph=dict(flat=(.135, .030, .036), rough=.2, gloss=1), silver=dict(flat=(.72, .70, .66), rough=.3, metal=1.), floorw=dict(c='t_wmarble', span=2.4, rough=.16, gloss=1, floor=1))
 def mean(m):
     """Average colour of a surface, for bounced light."""
     d = MATS[m]
@@ -119,14 +119,14 @@ def smooth(img, pos, nrm, ok, texel, rounds):
     for r in range(rounds): o = img.copy(); _smooth(img, pos, nrm, ok, 2 ** r, texel * 2 ** r * 2.6, o); img = o
     return img
 
-DAYLIT = (*WONDERS, *WALLS, 'yard', 'plain', 'passage', 'bridge', 'garden', 'valley', 'shore', 'dara', 'desert')
+DAYLIT = ('gor', *WONDERS, *WALLS, 'yard', 'plain', 'passage', 'bridge', 'garden', 'valley', 'shore', 'dara', 'desert')
 def shine(id, mats, Mt, P, N, uv, size, b, spp, L):
         soft = L.take(True, False, False, {'DIRECT', 'INDIRECT'}, spp); say('sky light'); soft += L.take(False, True, False, {'INDIRECT'}, spp); say('bounced sun'); sun = L.take(False, True, False, {'DIRECT'}, max(4, spp // 6)); say('sun'); burn = L.take(False, False, True, {'DIRECT', 'INDIRECT'}, spp) if L.fires and id not in DAYLIT else np.zeros_like(soft); say('fires'); np.savez(f'{RAW}/bake_{id}_{size}.npz', soft=soft, sun=sun, burn=burn); return soft, sun, burn
 
 CRUMBS = ('town', 'mill')                                              # walls broken brick by brick: thousands of little faces, which must be packed the quick way
 def go(id, size=1024, spp=32):
     if id == 'temple': MATS['ground'] = dict(c='t_snow', span=4., rough=.8, floor=1)
-    b = getattr(places if id in ('yard', 'temple', 'vault') else wonders if id in WONDERS else walls if id in WALLS else lands, id)(); b.cards = getattr(b, 'cards', []); dr = W.dress(id, b); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m in ('frond', 'deadfrond') or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size, id in CRUMBS) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
+    b = getattr(places if id in ('yard', 'temple', 'vault') else wonders if id in WONDERS else wonders2 if id in MORE else walls if id in WALLS else lands, id)(); b.cards = getattr(b, 'cards', []); dr = W.dress(id, b); mats, Mt, P, N, U, D, I = B.finish(b); say(id, len(P), 'triangles in', len(mats), 'surfaces'); lf = np.isin(Mt, [i for i, m in enumerate(mats) if m in ('frond', 'deadfrond') or m.startswith('h_')]); uv = np.empty(P.shape[:2] + (2,)); q = I[~lf]; u_, q = np.unique(q, return_inverse=True); uv[~lf] = layout(P[~lf], D[~lf], q.reshape(-1, 3), 3. / size, id in CRUMBS) * .99 + .01; uv[lf] = np.array([(.001, .001), (.007, .001), (.004, .007)])      # palm leaves share one patch of light
     say('laid out'); from mathutils.bvhtree import BVHTree; fl = np.isin(Mt, [i for i, m in enumerate(mats) if MATS[m].get('floor') or m in ('flags', 'rock', 'steppe2', 'scrub', 'cliff', 'mound', 'spoil', 'stony2', 'sand2')]) & (N[:, :, 1].mean(1) > .3); fi = np.nonzero(fl)[0]; tree = BVHTree.FromPolygons(P[fl].reshape(-1, 3).tolist(), np.arange(fl.sum() * 3).reshape(-1, 3).tolist())
     def hit(x, z): q = tree.ray_cast((x, 90., z), (0, -1, 0)); return q[0][1] if q[0] is not None else 0.
     things = W.place(dr, hit) if dr else None; marks = W.floor(dr, hit) if dr else None; say('dressed with', len(dr.set) if dr else 0, 'things', len(things[2]) if things else 0, 'triangles,', len(marks[5]) if marks else 0, 'on the ground'); L = Light(id, mats, Mt, P, N, uv, size, getattr(b, 'cards', ()), things); [L.fire(f[:3]) for f in getattr(b, 'fires', [])]
