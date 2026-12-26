@@ -45,6 +45,8 @@ export class Game extends Horse {
   constructor(ctx: PhysCtx, n: number, readonly kind: Kind, x: number, z: number, yaw: number, emit: (e: SimEvent) => void) { super(ctx, n, x, z, yaw, { coat: 0, bard: false, tack: false }, emit, BREEDS[kind]); this.nature = NATURE[kind]; this.hand = n % 2 ? 1 : -1; this.harnessed = true; this.to = yaw; this.next = (n % 5) * 0.4; }
   private say(what: Extract<SimEvent, { type: 'wild' }>['what'], who?: number) { this.emit({ type: 'wild', horse: this.id, what, pos: { x: this.p.x, y: this.p.y, z: this.p.z }, who }); }
   get coming() { return this.mood === 'come'; }
+  /** One of its own has bolted. */
+  alarm() { if (this.mood === 'graze' || this.mood === 'look') { this.mood = this.kind === 'lion' ? 'stalk' : 'run'; this.t = 0; this.next = 0.1 + 0.05 * (this.id % 7); } }
   override startle(k: number) { this.toss = Math.min(1, this.toss + k); }
   private turnTo(m: Mood) { if (this.mood === m) return; this.mood = m; this.t = 0; if (m === 'come') this.say('come', this.mind?.f?.id); if (m === 'bay') this.say('bay'); }
 

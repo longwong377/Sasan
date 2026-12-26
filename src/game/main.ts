@@ -1,3 +1,4 @@
+import { HUNTS, total } from './hunt';
 import * as THREE from 'three/webgpu';
 import type { BotName } from '../sim/bout';
 import { WEAPONS, weaponStats } from '../sim/weapons';
@@ -5,7 +6,7 @@ import { Sound } from './audio';
 import { battles, Book, WEAPON_PICKS, type House } from './book';
 import { hero } from './materials';
 import { Eye } from './camera';
-import { planFor, reportOf, single, seasoned } from './campaign';
+import { chase, planFor, reportOf, single, seasoned } from './campaign';
 import { deed, DEEDS, reckon, type Deed, type Tally } from './deeds';
 import { Photo } from './photo';
 import { Hud, row } from './hud';
@@ -180,16 +181,16 @@ function sing(s: Saga) { const n = weekIn(s); if (n === null) return; const w = 
 function settle() {
   const m = match!, s = saga!, o = m.outcome(), foes = G.opponents(s), rep = reportOf(s, facing!, m.world, m.battle, o, m.toll(), m.name), was = s.hero.name, n = s.gone.length; facing = null; if (o.won) G.won(s, foes, rep); else G.fell(s, foes, rep);
   house.best = Math.max(house.best, s.roam ? 0 : s.act, s.stage === 'crowned' ? 4 : 0); house.score = Math.max(house.score, G.score(s)); sing(s); if (s.gone.length > n) { const g = s.gone[s.gone.length - 1]; house.gone = [...house.gone, { name: `${g.name} of ${s.house}`, how: g.how, by: g.by, act: g.act, year: g.year }].slice(-24); } const got = feats({ ...m.feats(), ...ended(s) }); keep();
-  stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3), deeds: got.map((d) => ({ name: d.name, gift: d.gift })) });
+  stop(); const wild = m.battle ? `${rep.felled ? `${rep.felled} fell by your hand. ` : ''}` : ''; book.show(s, { won: o.won, title: o.won ? (o.bag ? (o.how ? 'You come home with ' + o.how : 'You come home') : o.spared && rep.yielded ? 'You let him live' : m.battle ? 'You held the field' : 'You won') : `${was} fell`, text: `${o.how && !(o.bag && o.won) && !(m.battle && o.won) ? cap(o.how) + '. ' : ''}${wild}${o.time > 90 ? `${Math.floor(o.time / 60)} minutes and ${Math.round(o.time % 60)} seconds.` : `${Math.round(o.time)} seconds.`}`, lines: hud.ledger.slice(-3), deeds: got.map((d) => ({ name: d.name, gift: d.gift })) });
 }
 // ---- pages of the menu
-type Page = 'title' | 'arena' | 'more' | 'fight' | 'war' | 'line' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
+type Page = 'title' | 'arena' | 'more' | 'fight' | 'war' | 'line' | 'hunt' | 'hall' | 'sets' | 'keys' | 'houses' | 'credits';
 let page: Page = 'title', from: HTMLElement | null = null;
 /** One page up: some pages lie behind another, and not behind the title. */
-const UP: Partial<Record<Page, Page>> = { fight: 'arena', war: 'arena', line: 'arena', hall: 'more', keys: 'more', sets: 'more', credits: 'more' };
+const UP: Partial<Record<Page, Page>> = { fight: 'arena', war: 'arena', line: 'arena', hunt: 'arena', hall: 'more', keys: 'more', sets: 'more', credits: 'more' };
 function back() { turn(paused || aside ? 'title' : UP[page] ?? 'title'); }
 function turn(p: Page) { if (p !== 'title') from = document.activeElement as HTMLElement; page = p; $('menu').dataset.page = p; $('menu').scrollTop = 0; if (p === 'hall') hall(); if (p === 'keys') { helpNow(); padPage(); } if (p === 'houses') houses(); if (p === 'line') drawLine(); sound.page(); setTimeout(() => (p === 'title' ? from ?? $('road') : document.querySelector<HTMLElement>(`#menu section[data-page=${p}] ${p === 'fight' ? '#go' : p === 'war' ? '#goWar' : p === 'line' && run?.stage === 'ready' ? '#goLine' : 'h2'}`))?.focus({ preventScroll: true }), 60); }
-for (const [b, p] of [['toArena', 'arena'], ['toMore', 'more'], ['toFight', 'fight'], ['toWar', 'war'], ['toLine', 'line'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits'], ['pSets', 'sets'], ['pKeys', 'keys']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', back);
+for (const [b, p] of [['toArena', 'arena'], ['toMore', 'more'], ['toFight', 'fight'], ['toWar', 'war'], ['toLine', 'line'], ['toHunt', 'hunt'], ['toHall', 'hall'], ['toSets', 'sets'], ['toKeys', 'keys'], ['toHouses', 'houses'], ['toCredits', 'credits'], ['pSets', 'sets'], ['pKeys', 'keys']] as const) $(b).addEventListener('click', () => turn(p)); for (const b of document.querySelectorAll('.back')) b.addEventListener('click', back);
 /** Three stories side by side. */
 function houses() {
   aside = false; $('houses').replaceChildren(...SLOTS.map((k, i) => {
@@ -242,7 +243,7 @@ function openMenu(result: boolean) {
   const hold = paused; stop(); paused = hold; $('menu').hidden = false; $('menu').dataset.page = page = 'title'; const r = $('result'); r.hidden = !result;
   if (result && match) {
     const o = match.outcome(), h = document.createElement('h2'), p = document.createElement('p'), ol = document.createElement('ol');
-    h.textContent = o.won ? (o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
+    h.textContent = o.won ? (o.bag ? (total(o.bag) >= o.bag.need ? 'They will talk about it' : 'The light went') : o.yielded ? 'He yielded to you' : match.battle ? 'You held the field' : 'You won') : o.yielded ? 'You could fight no more' : 'You fell'; p.textContent = o.bag && o.won ? `${o.how ? cap(o.how) + ' in' : 'Nothing at all in'} ${Math.round(o.time)} seconds, with ${o.bag.shots} ${o.bag.shots === 1 ? 'arrow' : 'arrows'}.` : `${o.how ? cap(o.how) + '. ' : ''}The last exchanges:`; ol.append(...hud.ledger.slice(-4).map(row)); r.replaceChildren(h, p, ol); for (const d of match.plan.mode === 'fight' ? feats(match.feats()) : []) { const q = document.createElement('p'); q.className = 'deed'; q.textContent = `A deed: ${d.name}. Later houses may begin with this: ${d.gift.toLowerCase()}.`; r.append(q); }
   }
   labels(result); setTimeout(() => $(result ? 'again' : 'road').focus({ preventScroll: true }), 250); // not at once, or the key that closed the bout would also press the button
 }
@@ -263,7 +264,7 @@ function labels(result = false) {
 }
 const start = (p: () => Plan) => { sound.start(); input.capture(); facing = null; paused = false; old = 0; lastPlan = p; return play(p()); };
 $('road').addEventListener('click', () => { sound.start(); if (aside) { reopen(); return; } if (paused) { input.capture(); resume(); if (lesson) $('lesson').hidden = false; return; } facing = null; if (!saga && !house.runs && !store.get('begun')) { herald(1); return; } $('menu').hidden = $('hud').hidden = true; if (saga) book.show(saga, null); else book.found(); });
-$('go').addEventListener('click', () => void start(duel)); $('goWar').addEventListener('click', () => void start(war)); $('drill').addEventListener('click', () => void start(drill)); $('again').addEventListener('click', () => { if (lastPlan) void start(lastPlan).then(() => { if (lastPlan === lessonPlan) teach(); }); }); $('quit').addEventListener('click', () => (aside ? shelve() : quit()));
+$('go').addEventListener('click', () => void start(duel)); $('hunts').append(...HUNTS.map((h) => { const b = document.createElement('button'), q = document.createElement('small'); b.type = 'button'; b.className = 'quiet'; b.textContent = h.title; q.textContent = h.note; b.append(q); b.addEventListener('click', () => void start(() => chase(h.id, seed))); return b; })); $('goWar').addEventListener('click', () => void start(war)); $('drill').addEventListener('click', () => void start(drill)); $('again').addEventListener('click', () => { if (lastPlan) void start(lastPlan).then(() => { if (lastPlan === lessonPlan) teach(); }); }); $('quit').addEventListener('click', () => (aside ? shelve() : quit()));
 $('learn').addEventListener('click', () => void start(lessonPlan).then(teach));
 function teach() {
   $('drills').hidden = $('numbers').hidden = true; $('lesson').hidden = false; lesson = new Lesson(match!, input, $('lesson'), () => sound.page(), () => { store.set('learned', '1'); $('lesson').hidden = true; hud.call('That is all anyone can teach you', 2600); setTimeout(() => { if (match?.dummy && playing) { lesson = null; hud.call('Now a man who means it', 2200); lastPlan = first; void play(first()); } }, 2700); });

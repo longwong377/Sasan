@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Puts the many small files into a few bundles once the build is written. Keep the groups in step with src/game/assets.ts. */
-const GROUPS: Record<string, string[]> = { kit: ['g', 'w', 'man'], ranks: ['c', 'crowd'], horse: ['h'], elephant: ['e'], land: ['t_steppe', 't_earth', 't_rock', 't_snow'], walls: ['t_brick', 't_plaster', 't_flags', 't_rubble'], props: ['o'], stone: ['t'] };
+const GROUPS: Record<string, string[]> = { kit: ['g', 'w', 'man'], ranks: ['c', 'crowd'], horse: ['h'], elephant: ['e'], wild: ['q'], land: ['t_steppe', 't_earth', 't_rock', 't_snow'], walls: ['t_brick', 't_plaster', 't_flags', 't_rubble'], props: ['o'], stone: ['t'] };
 /** The bundle a file belongs to: by its first two words if they are listed, or else by its first. The same rule is in src/game/assets.ts. */
 const homeOf = (f: string) => { const w = f.replace(/\..*$/, '').split('_'), has = (k: string) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(k)); return has(`${w[0]}_${w[1]}`) ?? has(w[0]); };
 function bundle(): Plugin {

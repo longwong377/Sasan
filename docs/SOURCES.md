@@ -223,6 +223,20 @@ The pages named here could not be opened from where this was written; what follo
 | The cave: Shapur I, about 6.7 to 7 m, cut from one stalagmite where it stood | [The statue](https://en.wikipedia.org/wiki/Colossal_statue_of_Shapur_I), [Iranica](https://www.iranicaonline.org/articles/shapur-I-ii-great-statue-old/), [SEEIRAN](https://seeiran.ir/en/shapur-cave/), [Livius](https://livius.org/articles/place/bishapur/bishapur-cave) | Good. It stood some 35 m in; ours is nearer the mouth. Crown and hair after his coins. The candles, the offerings and the keeper are ours |
 | It is still standing | Fell later, to an earthquake or to men; the sources differ | A choice |
 
+## The hunt (hunt.ts, game.ts, beasts.py)
+
+Looked up on 26 December 2026, from what the search results quoted; the pages were not opened.
+
+| What is shown | Where it comes from | How sure |
+|---|---|---|
+| A royal park with wild asses, deer, lions kept for hunting | Theophanes on Dastagird, taken in 628: ostriches, gazelles, wild asses, and in the hunting park lions and tigers ([a translation](https://storiaromanaebizantina.it/the-eastern-roman-conquest-of-dastagerds-royal-palace-according-to-teophanes-628), [Dastagird](https://en.wikipedia.com/wiki/Dastagerd)) | Attested, second hand. The numbers and the game's list are ours |
+| Boar driven out of a marsh by men on elephants, the king shooting, women playing harps, musicians in a boat | The boar hunt at Taq-e Bostan ([Kenyon](https://baly.kenyon.edu/slides/59056), [Kenyon](https://baly.kenyon.edu/slides/59059), [Taq-e Bostan](https://www.wikiwand.com/en/Taq-e_Bostan)); it is given to Khosrow II with the stag hunt ([Livius](https://www.livius.org/articles/misc/sasanian-rock-reliefs/)) | Carved in stone. In the game the elephants and the boat are told, not shown |
+| Nets round the field | General knowledge of the stag hunt panel, where the deer are penned | Not found in the results; to be checked |
+| Bahram V called after the wild ass, foot pinned to ear, lost in a cave after one | The Shahnameh and later Persian poets, from general knowledge | A story, told as one |
+| Paradeisos as a Persian loan word | General knowledge | Safe |
+| Hounds like salukis, lions in Mesopotamia and Khuzestan | General knowledge | Likely. The coats and collars are ours |
+| A spear held still for a boar to run on to | General practice with boar spears | The strength of it is ours |
+
 ## Getting over a wall, and keeping others off it (walls.py, conquest.ts, roam.ts)
 
 Looked up on 26 December 2026.

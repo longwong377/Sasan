@@ -155,7 +155,8 @@ export class World {
   /** Nothing wild moves yet. */ calm = false;
   readonly beasts: Game[] = []; private luck = makeRng(77);
   private ranger(g: Game) {
-    const G = this.shafts.walls; g.live(DT, () => { const out: Near[] = []; for (const f of this.here) if (f.alive && !(f.safe && g.kind === 'hound')) out.push({ x: f.pos.x, z: f.pos.z, d: Math.hypot(f.pos.x - g.p.x, f.pos.z - g.p.z), f }); for (const o of this.beasts) if (o !== g && !o.dead && !o.away && (g.kind === 'hound' ? o.kind !== 'hound' : o.kind === 'hound')) out.push({ x: o.p.x, z: o.p.z, d: Math.hypot(o.p.x - g.p.x, o.p.z - g.p.z), g: o }); return out.sort((a, b) => a.d - b.d); }, G.x, G.z, this.luck, (n) => this.later.push(() => this.maul(g, n)));
+    const G = this.shafts.walls, was = g.mood; g.live(DT, () => { const out: Near[] = []; for (const f of this.here) if (f.alive && !(f.safe && g.kind === 'hound')) out.push({ x: f.pos.x, z: f.pos.z, d: Math.hypot(f.pos.x - g.p.x, f.pos.z - g.p.z), f }); for (const o of this.beasts) if (o !== g && !o.dead && !o.away && (g.kind === 'hound' ? o.kind !== 'hound' : o.kind === 'hound')) out.push({ x: o.p.x, z: o.p.z, d: Math.hypot(o.p.x - g.p.x, o.p.z - g.p.z), g: o }); return out.sort((a, b) => a.d - b.d); }, G.x, G.z, this.luck, (n) => this.later.push(() => this.maul(g, n)));
+    if (was !== 'run' && g.mood === 'run' && g.kind !== 'hound') for (const o of this.beasts) if (o !== g && o.kind === g.kind && Math.hypot(o.p.x - g.p.x, o.p.z - g.p.z) < 16) o.alarm();
   }
   /** Tusks, antlers, claws and teeth. They open a man in the same way that iron does. */
   private maul(g: Game, n: Near) {

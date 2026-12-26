@@ -16,7 +16,7 @@ Updated as things land. "Hole" means it is not there, or not good enough.
 | 50 hours and more | Hole until the free campaign is deep |
 | Heirs, remembered enemies, a fortress | In |
 | Women of the house in the saddle | Hole |
-| Hunting | Hole |
+| Hunting | In: five hunts at 20 towns and on the Quick fight page (hunt.ts): boar, wild ass, stag, lion, and the King's garden with all of them; hounds, nets, daylight that runs out, arrows counted. Hole: played by nobody yet, elephants and the boat of harps only told |
 | Smooth on an ordinary laptop | Settings are in. Hole: never measured on one |
 | Co-op | Later, by agreement |
 | Steam | Needs the user's own account; desktop package is out of date |

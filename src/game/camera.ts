@@ -107,6 +107,7 @@ export class Eye {
   target(w: World) {
     const o = this.at, d = this.fw.subVectors(this.look, this.at).normalize(); let far = d.y < -0.01 ? Math.min(60, -o.y / d.y) : 60;
     for (const f of w.fighters) { if (f.id === 0 || !f.alive) continue; for (const r of f.rig.main) { const t = this.rt.subVectors(r.com, o).dot(d); if (t > 1.2 && t < far && this.rt.lengthSq() - t * t < 0.045) far = t; } }
+    for (const g of w.beasts) { if (g.dead || g.kind === 'hound') continue; const t = this.rt.set(g.p.x, g.p.y, g.p.z).sub(o).dot(d); if (t > 1.2 && t < far && this.rt.lengthSq() - t * t < 0.3) far = t; }
     return { x: o.x + d.x * far, y: o.y + d.y * far, z: o.z + d.z * far };
   }
   private dodge = 0; private turned = 0;

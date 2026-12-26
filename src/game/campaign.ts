@@ -11,6 +11,7 @@ import type { Gifts } from '../sim/fighter';
 import * as G from './saga';
 import { word, type Scene } from './scenes';
 import type { Opponent, Report, Saga } from './saga';
+import { huntOf, rideOut } from './hunt';
 import { WEAPONS } from '../sim/weapons';
 
 /** Weapons a man may keep at his belt on the day, the first he will reach for in front. */
@@ -31,7 +32,8 @@ export function skyOf(q: Scene, s: Saga): Scene['sky'] {
 }
 export function planFor(s: Saga, ride: boolean): Plan {
   const q = G.sceneOf(s), h = s.hero, w = G.warOf(s), foes = G.opponents(s), mates = G.company(s), up = q.ride || ride, horse = h.horse ?? { coat: 0, bard: false }, many = foes.length > 1 || mates.length > 0;
-  const men: Man[] = [{ name: 'you', kit: '', dress: family(h.name, s.house, h.harness, s.livery), ...kitOut(s, up), gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
+  const armed = kitOut(s, up); if (q.hunt) { const own = [armed.weapon, ...armed.spare].filter((k) => k !== 'bow' && k !== 'lance' && k !== 'spear'); armed.weapon = 'bow'; armed.spare = ['spear', ...own.slice(0, 1)]; armed.shield = s.hero.shield ?? undefined; }
+  const men: Man[] = [{ name: 'you', kit: '', dress: family(h.name, s.house, h.harness, s.livery), ...armed, gifts: G.gifts(s), hurt: h.hurt, blood: h.blood, team: 0, mount: up ? { coat: horse.coat, bard: horse.bard } : undefined }];
   const plain = new Set(['levy', 'bully', 'captain', 'arab', 'rebel']);
   const faces = apart(foes);
   foes.forEach((f, i) => men.push({ dress: dressed(f.id, faces[i]), name: foes.length === 1 && plain.has(f.id) ? `the ${f.title.split(' ')[0]}` : f.name, kit: f.kit, weapon: f.weapon, spare: f.spare, shield: f.shield, gifts: f.gifts, might: f.might, hurt: f.hurt, bot: f.bot, style: f.style, pots: f.pots, team: 1, mount: f.mount && { ...f.mount }, ...(many ? { x: (i - (foes.length - 1) / 2) * 2.3, z: -2.6 - 0.5 * (i % 2), yaw: Math.PI } : {}) }));
@@ -40,18 +42,20 @@ export function planFor(s: Saga, ride: boolean): Plan {
   else if (up) { const z = Math.min(26, groundOf(q.place).z - 6); men[0].x = 0; men[0].z = z; men[0].yaw = 0; for (let i = 1; i <= foes.length; i++) { men[i].x = 2 + (i - 1) * 3; men[i].z = -z; men[i].yaw = Math.PI; } }
   else if (many) { men[0].x = mates.length ? -0.2 : 0; men[0].z = 2.4; men[0].yaw = 0; }
   const said = q.says && !w ? `“${word(q.says, s)}”` : w ? q.title : undefined;
-  return { mode: 'fight', touch: q.touch, ...(q.touch ? { ground: up ? { x: 9, z: 40 } : { x: 6.6, z: 6.6 }, sight2: (up ? [9.2, 42] : [6.7, 6.7]) as [number, number] } : {}), place: q.place, sky: q.touch ? q.sky : skyOf(q, s), year: w ? G.fought(q) : G.yearOf(s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, props: w && standsFor(w) ? { list: standsFor(w)! } : undefined, pots: s.pots + ([w?.goal, ...(w?.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'burn') ? 2 : 0), linen: G.dressings(s), battle: w ? { leads: rankOf(s) >= G.LEADS || undefined, goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, perches: w.perches, near: w.near, then: w.then } : undefined };
+  return { mode: 'fight', hunt: q.hunt, touch: q.touch, ...(q.touch ? { ground: up ? { x: 9, z: 40 } : { x: 6.6, z: 6.6 }, sight2: (up ? [9.2, 42] : [6.7, 6.7]) as [number, number] } : {}), place: q.place, sky: q.touch ? q.sky : skyOf(q, s), year: w ? G.fought(q) : G.yearOf(s), away: q.id !== 'queens' || undefined, gap: 4.4, men, opening: said, sight: h.boons.jamshid || undefined, props: w && standsFor(w) ? { list: standsFor(w)! } : undefined, pots: s.pots + ([w?.goal, ...(w?.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'burn') ? 2 : 0), linen: G.dressings(s), battle: w ? { leads: rankOf(s) >= G.LEADS || undefined, goal: w.goal, squads: w.squads, beasts: w.beasts, engines: w.engines, perches: w.perches, near: w.near, then: w.then } : undefined };
 }
 /** What there is to tell when the dust has settled. */
-export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
+export function reportOf(s: Saga, plan: Plan, world: World, battle: Battle | null, o: Outcome & { bag?: Report['hunt'] }, toll: Pick<Report, 'wounds' | 'blood' | 'maimed'>, name: (i: number) => string): Report {
   const foes = G.opponents(s).length, mates = G.company(s), w = G.warOf(s), me = world.fighters[0], man = (k: number) => world.fighters[1 + foes + k], down = (i: number) => !world.fighters[i].alive;
   const felled = (battle?.felled ?? 0) + (battle ? 0 : Array.from({ length: foes }, (_, i) => i + 1).filter(down).length), ride = !!plan.men[0].mount, horse = ride ? world.horses[0] : null;
   return {
-    won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled, theirs: foes ? { ...world.fighters[Math.max(1, Math.min(foes, o.by))]?.wounds } : undefined,
+    hunt: o.bag, won: o.won, yielded: o.yielded && o.won && foes > 0, spared: o.spared, how: o.how, by: o.by >= 1 && o.by <= foes ? o.by - 1 : foes ? 0 : -1, byName: o.won || o.bag ? undefined : name(o.by), byKind: o.won ? undefined : battle?.kind(o.by) ?? undefined, ...toll, felled, theirs: foes ? { ...world.fighters[Math.max(1, Math.min(foes, o.by))]?.wounds } : undefined,
     dead: mates.filter((_, k) => !man(k).alive).map((m) => m.id), sore: mates.filter((_, k) => man(k).alive && !man(k).able).map((m) => m.id), left: w && battle ? w.own.map((q) => battle.left(q.i)) : undefined,
     folk: battle && w?.squads.some((q) => q.kind === 'townsman') ? battle.folk : undefined, lostHorse: ride && !!s.hero.horse && !!horse?.dead, pots: me.pots, linen: me.linen,
   };
 }
+/** A hunt by itself. */
+export function chase(id: string, seed: number): Plan { const s = G.newSaga(seed, 'none'), h = huntOf(id)!; G.roam.setOut(s, 603); s.roam!.at = s.roam!.from = h.towns[0]; s.roam!.hosts = []; s.stage = 'town'; s.hero.shield = 'shield'; s.hero.harness = [...G.FIRST_HARNESS]; s.hero.horse = { coat: 0, bard: false, name: 'Shabdiz' }; rideOut(s); return planFor(s, true); }
 /** A fight from the story by itself, for anyone who wants only that. */
 export function single(id: string, hard: number, seed: number, weapon: string, shield: string): { s: Saga; foes: Opponent[] } {
   const s = G.newSaga(seed, 'burzen', 0, undefined, weapon), q = G.sceneById(id); s.oath = q.when && !q.when({ ...s, oath: 'king' }) ? 'rebel' : 'king'; s.act = q.acts[0] ?? (G.fought(q) < 602 ? 0 : G.fought(q) < 629 ? 1 : G.fought(q) < 633 ? 2 : 3); s.scene = id; s.stage = 'ready'; s.men = {}; s.hero.shield = shield || null; s.hero.harness = [...G.FIRST_HARNESS, 'cuirass', 'vambraces', 'greaves']; if (q.war) s.hero.harness.push('shoulders', 'aventail'); s.hero.spare = weapon === 'sasanian-sword' ? ['mace'] : ['sasanian-sword']; s.pots = s.act ? 2 : 0; s.linen = 3 - hard; s.hero.horse = { coat: 0, bard: true, name: 'Shabdiz' }; return { s, foes: G.opponents(s) };

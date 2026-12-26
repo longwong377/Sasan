@@ -173,6 +173,8 @@ export class Sound {
   whistle(p: P, t: number) { this.thud({ ...p, y: 1 }, 0.2); this.play('falling', p, 0.7, { rate: Math.max(0.5, Math.min(2.5, 2 / Math.max(0.4, t))), vary: 0 }); }
   /** A horse's scream: a high broken note that falls and shakes. */
   neigh(p: P, k: number) { if (this.ctx && this.may(900, 0.8)) this.play(k < 0.4 ? 'snort' : 'neigh', p, 0.25 + 0.75 * k); }
+  /** What the hunted say. `how`: afraid, angry, or struck. */
+  wild(kind: string, p: P, how: 'afraid' | 'angry' | 'struck') { if (!this.ctx) return; const n = { lion: how === 'angry' ? 'lionroar' : 'lioncough', boar: how === 'angry' ? 'grunt' : 'squeal', stag: how === 'afraid' ? 'snort' : 'bellow', gur: how === 'afraid' ? 'snort' : 'heehaw', hound: 'bark' }[kind]; if (n && this.may(kind === 'hound' ? 911 : 910, kind === 'hound' ? 0.35 : 0.5)) this.play(n, p, kind === 'lion' ? 1.2 : kind === 'hound' ? 0.5 : 0.75, { vary: 0.06 }); }
   /** A war horn, or two notes rising for the charge. */
   horn(up: boolean) { const c = this.ctx, p: Seat = { pan: rnd(0.2, 0.5) * (Math.random() < 0.5 ? -1 : 1), near: 0.6, far: 9 }; if (!c) return; /* somebody in your own line has it, never far off */ [0, ...(up ? [0.5] : [])].forEach((d, i) => { const b = this.take('karnay', up && !i ? 1 : 0); if (!b) return; const s = c.createBufferSource(), n = this.chain(p, 1); s.buffer = b; s.playbackRate.value = (up ? [1.78, 2.67] : [1.5])[i]; s.connect(n); s.start(c.currentTime + d); }); }
   /** An ash tree against an oak door. */ ram(p: P) { this.play('crash', p, 1.1, { rate: 0.62 }); this.thud(p, 1.25); this.creak({ ...p, y: 3 }); }

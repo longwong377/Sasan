@@ -18,7 +18,7 @@ async function get(url: string): Promise<Response> {
   for (let k = 0; ; k++) { try { const r = await fetch(url); if (r.ok) return r; if (r.status === 404 || k > 2) throw new Error(`Could not load ${url} (${r.status})`); } catch (e) { if (k > 2 || /\(404\)/.test(String(e))) throw e; } await new Promise((n) => setTimeout(n, 400 * 3 ** k)); }
 }
 /** In the finished build the many small files travel in a few bundles, made by vite.config.ts: a count, an index, then the files end to end. */
-const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', t: 'stone', t_steppe: 'land', t_earth: 'land', t_rock: 'land', t_snow: 'land', t_brick: 'walls', t_plaster: 'walls', t_flags: 'walls', t_rubble: 'walls', o: 'props', crowd: 'ranks' } : {};
+const BUNDLED: Record<string, string> = import.meta.env.PROD ? { g: 'kit', w: 'kit', man: 'kit', c: 'ranks', h: 'horse', e: 'elephant', q: 'wild', t: 'stone', t_steppe: 'land', t_earth: 'land', t_rock: 'land', t_snow: 'land', t_brick: 'walls', t_plaster: 'walls', t_flags: 'walls', t_rubble: 'walls', o: 'props', crowd: 'ranks' } : {};
 type Bundle = { at: Record<string, [number, number]>; data: ArrayBuffer }; const bundles = new Map<string, Promise<Bundle>>();
 const within = (name: string) => { const w = name.split('_'); return BUNDLED[`${w[0]}_${w[1]}`] ?? BUNDLED[w[0]]; };
 async function file(name: string, end: string): Promise<Blob> {
