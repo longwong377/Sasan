@@ -116,6 +116,9 @@ function even(w: War, n: number): War {
 }
 /** Where there is room to walk round it, the Romans meet you with their shields locked. */
 const locks = (w: War, k: Side, narrow: boolean): War => { const q = k === 'roman' && !narrow ? w.squads.find((p) => p.team === 1 && p.kind === FOOT.roman && p.n >= 9) : null; if (q) q.wall = true; return w; };
+export const layOut = (s: Saga, a: Army, shape: Shape, narrow: boolean): War => locks(mass(lay(s, a, shape, narrow), a.side), a.side, narrow);
+/** What each people puts in the field, on foot, close to, and on horses, and how its captains dress. */
+export const UNIFORM = (k: Side) => ({ foot: k === 'turk' ? 'khazaraxe' : FOOT[k], sword: SWORD[k], horse: HORSE[k], kit: KIT[k] });
 const fieldWar = (s: Saga, a: Army, shape: Shape, narrow: boolean): War => locks(even(mass(lay(s, a, shape, narrow), a.side), a.n * (KEEN[a.side] ?? 1)), a.side, narrow);
 /** Some are worth more than their numbers would say, and some less. */
 const KEEN: Partial<Record<Side, number>> = { huns: 1.35, khazar: 1.25, hills: 1.2 };
