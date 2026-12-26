@@ -31,3 +31,10 @@ Round 9 stills: atmosphere 6.5, style 7, characters 5, environments 6, compositi
 - `S=... bash tools/bench/vt3.sh` runs every test file; make `$S/vt` first. The result is in `$S/vt/sum` and ends with `all`.
 - The art forge needs Python 3.13 with bpy 5.3.1, numba 0.68.1, numpy 2.5.5, scipy 1.18.1, pillow 13.0.0. Raw bakes (1.9 GB) were not kept, so `build_place.py --again` needs a full bake first (4-5 minutes a place).
 - Source lines are very long: edit with small scripts that assert one match. Wrong shader node names only fail in a browser.
+
+## 26 December: cities abroad and ranks
+- `src/game/conquest.ts`: cities, storm battles, fates, garrisons, tribute, ranks. Shown by `abroad()` and `spoils()` in book.ts; `invade()` in saga.ts. Saved on the story as `abroad`, `siege`, `rank`. Only in part 2 and only for the king's men.
+- House `none` ("Nobody") in `HOUSES`. The story's texts still speak of a father and letters to him.
+- Games (`games.ts`), lesson pairs (`schools.ts`), nine peoples and parley (`parley.ts`), house stories are all on the page, version 1798251554-3b79.
+- Bench: `npx tsx tools/story.ts 5 swordsman storm:Dara:0`; `HOUSE=none npx tsx tools/story.ts 6 swordsman`.
+- The plan from here: `docs/wip/GREAT-WAR.md`. The free campaign comes first.
