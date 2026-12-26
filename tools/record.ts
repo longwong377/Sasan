@@ -16,8 +16,8 @@ interface Clip { way: Way; name: string; fps: number; loop: boolean; frames: Sho
 type Act = (t: number, a: Fighter, i: Intent, w: World) => void;
 
 async function run(way: Way, secs: number, act: Act, warm = 0.8) {
-  const mounted = way === 'lance' || way === 'saddlebow', kit = way === 'bow' ? 'archer' : way === 'sword' ? 'roman' : mounted ? 'boukellarios' : 'roman', weapon = { spear: 'spear', sword: 'spathion', bow: 'bow', lance: 'lance', saddlebow: 'bow' }[way];
-  const w = await World.create([{ name: 'a', weapon, armour: KITS[kit].pieces.map((p) => p.id), shield: way === 'spear' || way === 'sword' ? 'scutum' : undefined, x: 0, z: 45, yaw: 0, mount: mounted ? { coat: 0, bard: false } : undefined }, { name: 'b', weapon: 'mace', x: 0, z: -52, yaw: Math.PI }], 9, 'plain'), a = w.fighters[0]; a.auto = false; a.tireless = true;
+  const mounted = way === 'lance' || way === 'saddlebow', kit = way === 'bow' ? 'archer' : way === 'sword' ? 'roman' : mounted ? 'boukellarios' : way === 'watch' ? 'archer' : 'roman', weapon = { spear: 'spear', sword: 'spathion', bow: 'bow', lance: 'lance', saddlebow: 'bow', watch: 'mace' }[way];
+  const w = await World.create([{ name: 'a', weapon, armour: KITS[kit].pieces.map((p) => p.id), shield: way === 'spear' || way === 'sword' ? 'scutum' : undefined, x: 0, z: 45, yaw: 0, mount: mounted ? { coat: 0, bard: false } : undefined }, { name: 'b', weapon: 'mace', x: 0, z: -52, yaw: Math.PI }], 9, 'plain'), a = w.fighters[0]; a.auto = false; a.tireless = true; if (way === 'watch' && a.weapon) { w.scrap(a.weapon); a.weapon = null; }
   const fig = new Figure(a, KITS[kit]), /* a crowd keeps its faces still: only the bones before the jaw */ bones = fig.head.body.bones.slice(0, fig.head.body.bones.findIndex((b) => b.name === 'jaw')), inv = fig.head.body.skel.boneInverses, shots: Shot[] = [], m = new M4(), root = new M4(), p = new V(), q = new Q(), s = new V(); let z0 = 0, t0 = 0; const held = [a.weapon, a.shield];
   for (let n = -Math.round(warm * HZ); n < secs * HZ; n++) {
     const i = (a.intent = idleIntent(a.mount?.heading ?? 0)); w.fighters[1].intent = idleIntent(Math.PI); act(n * DT, a, i, w); w.step(); w.drain(); if (n % 4) continue; fig.sync(1, 1 / 60); if (n === 0) { z0 = a.pos.z; t0 = w.time; } if (n < 0 || n % 8) continue;
@@ -41,7 +41,7 @@ function loop(f: Shot[], n: number, lo: number, hi: number): { frames: Shot[]; s
 }
 export async function record() {
   await loadFigures(Object.values(KITS)); const clips: Clip[] = [];
-  const cyc = async (way: Way, name: string, n: number, lo: number, hi: number, act: Act, secs = 4, warm = 1.6) => { const r = await run(way, secs, act, warm), l = loop(r.shots, n, lo, hi); clips.push({ way, name, fps: n / l.secs, loop: true, frames: l.frames, speed: name === 'idle' || name === 'cheer' || name === 'ready' ? 0 : r.speed }); };
+  const cyc = async (way: Way, name: string, n: number, lo: number, hi: number, act: Act, secs = 4, warm = 1.6) => { const r = await run(way, secs, act, warm), l = loop(r.shots, n, lo, hi); clips.push({ way, name, fps: n / l.secs, loop: true, frames: l.frames, speed: name === 'idle' || name === 'cheer' || name === 'ready' || way === 'watch' ? 0 : r.speed }); };
   const once = async (way: Way, name: string, secs: number, fps: number, act: Act, warm = 0.8) => { const r = await run(way, secs, act, warm), n = Math.round(secs * fps); clips.push({ way, name, fps, loop: false, frames: Array.from({ length: n }, (_, k) => between(r.shots, (k / fps) * 30)), speed: 0 }); };
   const kill = (dx: number, dz: number): Act => { let done = false; return (t, a) => { if (t < 0.06 || done) return; done = true; a.rig.parts.chest.impulse(new V(dx * 130, 0, dz * 130)); a.die('x'); }; };
   for (const way of ['spear', 'sword', 'bow'] as Way[]) {
@@ -53,6 +53,7 @@ export async function record() {
     await once(way, 'hit', 0.7, 20, (() => { let d = false; return (t: number, a: Fighter) => { if (t > 0.03 && !d) { d = true; a.rig.parts.chest.impulse(new V(40, 0, 95)); a.stun(0.45); a.shake(0.2); } }; })());
     await once(way, 'die', 2.2, 14, kill(0.2, 1.2)); await once(way, 'die2', 2.2, 14, kill(-0.7, -0.6)); await once(way, 'die3', 2.2, 14, kill(1.1, 0.3));
   }
+  for (const [name, act, n, lo, hi] of [['idle', 'stand', 20, 40, 75], ['fold', 'fold', 20, 40, 75], ['belt', 'belt', 20, 40, 75], ['talk', 'talk', 24, 40, 80], ['clap', 'clap', 14, 12, 30], ['cheer', 'cheer', 14, 14, 40]] as const) await cyc('watch', name, n, lo, hi, (_t, a) => a.as(act), 4, 2);
   for (const way of ['lance', 'saddlebow'] as Way[]) {
     const go = (g: number, level = false): Act => (_t, _a, i) => { i.reins = { go: g, turn: 0 }; i.attack = level; };
     await cyc(way, 'idle', 12, 30, 60, go(0)); await cyc(way, 'walk', 20, 24, 44, go(0.22), 4, 3); await cyc(way, 'run', 16, 11, 22, go(0.8), 3.4, 5); if (way === 'lance') await cyc(way, 'charge', 16, 11, 22, go(0.85, true), 3, 5);

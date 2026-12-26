@@ -2,7 +2,7 @@
 import type { BotName } from './bout';
 
 /** How a man in the crowd moves his arms: which set of recorded movements he uses. */
-export type Way = 'spear' | 'sword' | 'bow' | 'lance' | 'saddlebow';
+export type Way = 'spear' | 'sword' | 'bow' | 'lance' | 'saddlebow' | /** Come to look on, with empty hands. */ 'watch';
 export interface Kind {
   id: string; name: string; kit: string; weapon: string; shield?: string; spare?: string[]; bot: BotName; way: Way; might?: number; /** How much he will stand, 1 for a champion. */ grit?: number;
   /** Blows he can take in the crowd, and how good he is at landing his own. */ hp: number; skill: number;

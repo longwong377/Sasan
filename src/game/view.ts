@@ -1,6 +1,7 @@
 // Draws the world: the place, the fighters, their weapons, and everything that gets knocked loose.
 import * as THREE from 'three/webgpu';
 import { breathe, haze, heavens } from './air';
+import type { Fighter } from '../sim/fighter';
 import { groundOf } from '../sim/grounds';
 import { PLANTED, Standards } from './standards';
 import { hero } from './materials';
@@ -125,6 +126,13 @@ export class View {
   release(i: number) { const f = this.figures[i]; if (!f) return; f.group.removeFromParent(); this.shown.splice(this.shown.indexOf(f), 1); delete this.figures[i]; const l = this.closet.get(f.kit) ?? []; l.push(f); this.closet.set(f.kit, l); }
   private field: THREE.Group | null = null; private colours: Standards | null = null;
   /** Set the ranks out on the field. */
+  /** People round a rope, for a bout that is meant to be looked at. */
+  async watch(me: Fighter, ring: { x: number; z: number; ridden: boolean }) {
+    await loadCrowd(['spearman', 'bowman', 'daylamite', 'khazaraxe', 'arab', 'hillspear']); this.crowd = new Crowd({ men: [], beasts: [], squads: [], me, coat: () => 0 } as unknown as Battle, ring, [], ring); this.crowd.sun = null;
+    const wood = new THREE.MeshStandardNodeMaterial({ color: 0x5a3c20, roughness: 0.8 }), hemp = new THREE.MeshStandardNodeMaterial({ color: 0xb8a070, roughness: 0.95 }), rag = new THREE.MeshStandardNodeMaterial({ color: 0x8a1a16, roughness: 0.9, side: THREE.DoubleSide }), G = this.crowd.group, add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, yaw = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = yaw; o.castShadow = o.receiveShadow = true; G.add(o); };
+    const X = ring.x + 0.45, Z = Math.min(ring.z + 0.45, 18), nx = Math.round(X / 1.3), nz = Math.round(Z / 1.3), post = new THREE.CylinderGeometry(0.035, 0.045, 1.05, 7), sag = (l: number) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-l / 2, 0.93, 0), new THREE.Vector3(0, 0.68, 0), new THREE.Vector3(l / 2, 0.93, 0)), 8, 0.013, 5), rx = sag(2 * X / nx), rz = sag(2 * Z / nz), flag = new THREE.PlaneGeometry(0.10, 0.26);
+    for (const s of [-1, 1]) { for (let i = 0; i <= nz; i++) { const z = -Z + (2 * Z * i) / nz; add(post, wood, s * X, 0.52, z); if (i < nz) { add(rz, hemp, s * X, 0, z + Z / nz, Math.PI / 2); add(flag, rag, s * X, 0.62, z + Z / nz, Math.PI / 2); } } if (!ring.ridden) for (let i = 0; i < nx; i++) { const x = -X + (2 * X * i) / nx; if (i) add(post, wood, x, 0.52, s * Z); add(rx, hemp, x + X / nx, 0, s * Z); add(flag, rag, x + X / nx, 0.62, s * Z); } }
+  }
   async muster(b: Battle, kits: Record<string, Kit>) {
     const kinds = [...new Set(b.men.map((s) => s.k.id))], chiefs = b.squads.filter((q) => q.plan.chief).map((q) => ({ ...q.plan.chief!, kit: q.plan.chief!.kit || KINDS[q.plan.kind].kit })); await loadCrowd(b.beasts.length ? [...new Set([...kinds, 'bowman'])] : kinds); this.crowd = new Crowd(b, groundOf(this.place.id), this.place.onlookers()); await this.load(b); this.place.standIn(true); this.colours?.dispose(); this.colours = new Standards([], b); this.actors.add(this.colours.group); this.crowd.sun = OPEN.has(this.place.id) ? this.place.daylight : null; { const face = (t: number) => { const k = b.men.find((s) => s.team === t && s.k.shield)?.k; return k ? (k.shield === 'scutum' ? 'scutum' : boardOf('shield', kits[k.kit]?.board)) : ''; }, R = this.place.look.reach, [w, d] = typeof R === 'number' ? [R * 0.55, R * 0.55] : [R[0] * 0.85, R[1] * 0.8]; this.field = await aftermath(b.men.length, w, d, face(0), face(1), { ...groundOf(this.place.id), drop: PAVED.has(this.place.id) }); this.actors.add(this.field); } this.crowd.detail = { high: 26, medium: 18, low: 13 }[this.level('crowd')];
     const of = new Map<number, Kit>(); this.kitOf = (i) => of.get(i) ?? this.kits[i % this.kits.length]; b.onJoin = (f, s) => { of.set(f.id, s.chief ? kits[s.squad.plan.chief!.kit || s.k.kit] : mixed(kits[s.k.kit], s.k.id, variant(s.k.id, s.seed))); }; b.onLeave = (f, s) => { const g = this.figures[f.id]; if (g && s.st === 'down') this.crowd!.freeze(s, g); this.release(f.id); };

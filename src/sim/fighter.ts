@@ -24,7 +24,7 @@ const STANCES: Record<string, Stance> = {
 /** What a blow does to the body that takes it, for the moment that it does it. */
 interface Flinch { part: PartName; x: number; z: number; k: number; t: number; dur: number }
 /** What somebody does who is not fighting. */
-export type Mien = 'stand' | 'talk' | 'offer' | 'fold' | 'belt' | 'squat' | 'sit' | 'bow' | 'kneel';
+export type Mien = 'stand' | 'talk' | 'offer' | 'fold' | 'belt' | 'squat' | 'sit' | 'bow' | 'kneel' | 'clap' | 'cheer';
 export type Phase =
   | 'ready' | 'windup' | 'release' | 'recover' | 'stunned' | 'kick' | 'shove' | 'pickup' | 'throw' | 'grab' | 'punch' | 'finish' | 'down' | 'yield' | 'dead' | 'swap';
 
@@ -230,8 +230,10 @@ export class Fighter {
       else if (m.act === 'sit') to.set(s * (lead && m.k > 0.5 ? 0.2 : 0.18), 0.99 + (lead ? 0.05 * Math.max(0, Math.sin(t * 0.5)) : 0), -0.36);
       else if (m.act === 'bow') to.set(lead ? s * -0.04 : s * 0.25, lead ? 1.24 : 0.86, lead ? -0.19 : -0.06);
       else if (m.act === 'kneel') to.set(s * 0.13, 0.86, -0.27);
+      else if (m.act === 'clap') to.set(s * (0.05 + 0.13 * Math.abs(Math.sin(t * 7.5))), 1.24, -0.34);
+      else if (m.act === 'cheer') to.set(s * (0.3 + 0.04 * Math.sin(t * 3)), (lead ? 1.86 : 1.72) + 0.13 * Math.sin(t * 7 + (lead ? 0 : 1.3)), -0.16);
     }
-    const a = m.at[s > 0 ? 0 : 1]; a.lerp(to, 1 - Math.exp(-5 * dt)); out.copy(a);
+    const a = m.at[s > 0 ? 0 : 1]; a.lerp(to, 1 - Math.exp((m.act === 'clap' || m.act === 'cheer' ? -22 : -5) * dt)); out.copy(a);
   }
   readonly tipVel = new Vector3();
   peakTip = 0;

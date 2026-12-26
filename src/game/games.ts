@@ -10,7 +10,7 @@ export const TOUCHES = 5, ENTRY = 15, STAKE = 40;
 /** Who wins it when you do not. He is there every time, and gets older with you. */
 export const VANDOY = 'Vandoy';
 const FIRST = ['roman', 'daylamite', 'arab', 'rebel'], THEN = ['karin', 'nakharar', 'khazar', 'hephthalite', 'guard'];
-export const FIELDS: Scene['place'][] = ['town', 'plain', 'garden', 'plain', 'plain'];
+export const FIELDS: Scene['place'][] = ['desert', 'shore', 'desert', 'shore', 'desert'];
 const met = (s: Saga) => s.flags.filter((f) => f.startsWith('games:won')).length, lost = (s: Saga) => s.flags.filter((f) => f.startsWith('games:lost')).length;
 export const gamesOpen = (s: Saga) => s.stage === 'market' && !s.flags.includes('games:' + s.act);
 export function enter(s: Saga, bet: boolean): boolean {
@@ -27,7 +27,7 @@ const CHAMPION = (s: Saga) => (met(s) ? `Vandoy, of the House of Mihran. ${met(s
 const LAND: [string, string] = ['He takes his helmet off, shakes your hand, and tells the crowd that the sun had been in his eyes. It is a cloudy day. They love him for it.', 'He sits down on the grass and laughs until somebody brings him water. “What was that?” he asks. “Do that again, slowly.”'];
 export function gamesScene(s: Saga): Scene {
   const G = s.games!, [id, name] = G.men[G.n], ride = G.n === 1 && !!s.hero.horse;
-  return { id: 'games', acts: [], row: 'duel', title: ['The games: the first bout', ride ? 'The games: on horseback' : 'The games: the second bout', 'The games: the last bout'][G.n], place: ride ? 'plain' : FIELDS[s.act] ?? 'plain', men: [id], names: [name], ride, touch: ride ? 3 : TOUCHES,
+  return { id: 'games', acts: [], row: 'duel', title: ['The games: the first bout', ride ? 'The games: on horseback' : 'The games: the second bout', 'The games: the last bout'][G.n], place: ride ? 'desert' : FIELDS[s.act] ?? 'desert', sky: G.n === 2 ? 'dusk' : undefined, men: [id], names: [name], ride, touch: ride ? 3 : TOUCHES,
     text: `${G.last ? G.last + ' ' : ''}${G.n === 2 ? CHAMPION(s) : OPEN[G.n]}${ride ? ' The second bout is ridden, because it always has been, and it goes to three touches, because the horses get bored.' : ''}`, says: ['Mind the chickpeas.', 'Shall we give them something to look at?', 'After you.'][G.n], pay: 0, fame: [2, 4, 12][G.n], settled: true,
     after: `${met(s) ? 'They give you the cup, and it is the same cup. Your own name is on it already, spelt a different way.' : 'They give you the cup. It has a pheasant on it, and nineteen names, and seventeen of them are Vandoy.'} He comes over and looks at it with you. “I will tell you what it is good for,” he says. “It holds exactly enough pears.”` };
 }
