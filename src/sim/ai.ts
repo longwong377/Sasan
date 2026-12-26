@@ -141,7 +141,10 @@ export class Swordsman implements Mind {
     const fear = foe.gifts.dread; if (me.blood < 0.3 * fear || me.vit.shock > 1 / fear || (me.lameLegs && me.armDamage() >= 1)) { if (this.begs < 0) this.begs = this.rng() < s.yields * fear ? 1 : 0; if (this.begs === 1) { i.yield = true; return i; } }
     if (me.prey?.foe === foe && foe.phase === 'stunned' && me.phase === 'ready' && s.finish >= 0.7 && (foe.blood < 0.55 || foe.vit.shock > 0.6 || foe.lameLegs > 0) && this.rng() < 0.012 * s.finish) { i.finish = true; return i; }
     if (me.heldBy && this.rng() < 0.012 + 0.02 * s.wary) { i.shove = true; return i; }
+    if (me.holding && me.browT > 0) { i.shove = this.rng() < 0.05; return i; }
+    if (me.holding && me.pair('hand_brow', 'hand_door')) { i.attack = this.rng() < 0.03; return i; }
     if (me.holding) { if (this.rng() < 0.012) { if (this.rng() < 0.55) i.kick = true; else i.attack = true; } return i; }
+    if (me.hookT > 0.25 && me.phase === 'recover' && d < 1.6) { i.shove = this.rng() < 0.04; return i; }
     // On fire: throw yourself about until it is out. In someone else's fire: get out of it.
     if (me.aflame > 0.4) { if (this.rng() < 0.03) { i.dodge = true; i.moveX = this.rng() < 0.5 ? 1 : -1; } else { i.moveZ = -0.4; i.moveX = this.circle; } i.crouch = me.aflame > 2; return i; }
     if (me.heat > 0.08) { i.moveZ = -1; i.moveX = this.circle; i.run = true; return i; }
@@ -233,7 +236,7 @@ export class Swordsman implements Mind {
         this.duck = { until: this.t + 0.5, low: flat && !low, lean: flat ? 0 : 0.9, jump: low && !me.lameLegs };
       }
       this.answer = {
-        gx: 0, gy: 0, dodge: !this.keen && ((see.thrust && this.rng() < 0.6) || (reads && this.rng() < 0.12)), none: !reads && wild < 0.45, until: this.t + 6,
+        gx: 0, gy: 0, dodge: !this.keen && ((see.thrust && this.rng() < 0.6) || (reads && this.rng() < (me.pair('hand_step', 'hand_back') ? 0.4 : 0.12))), none: !reads && wild < 0.45, until: this.t + 6,
       };
       if (!reads) { this.answer.gx = this.noise(1.6); this.answer.gy = this.noise(1.6); }
       else this.answer.gx = NaN;
@@ -243,12 +246,13 @@ export class Swordsman implements Mind {
     if (me.riposteT <= 0) this.felt = false;
     if (this.felt && this.goes && me.phase === 'ready' && d < reach + 0.35 && !this.plan) { this.answer = null; this.choose(see, false); this.plan!.commit = true; if (this.blind > 0.4) this.plan!.snap = true; /* straight back into the middle of the flailing */ }
     if (this.plan?.commit) this.answer = null;
+    const by = me.pair('hand_step', 'hand_back'); if (by && me.slipT > 0 && me.slipT < 0.58 && d < 1.45 && me.phase === 'ready' && (see.phase === 'windup' || see.phase === 'release' || see.phase === 'recover')) { this.answer = null; i.shove = this.rng() < 0.06; return i; }
     if (this.answer) {
       const over = this.t > this.answer.until || ((see.phase !== 'windup' && see.phase !== 'release') || see.swing !== this.threat);
       if (over) { this.answer = null; if (me.riposteT <= 0) this.cool = Math.max(this.cool, 0.15); }
       else if (!this.answer.none) {
         if (me.phase === 'windup') i.guard = true; // give up our own attack to live
-        if (this.answer.dodge && see.t > 0.12) { i.dodge = true; i.moveX = see.thrust ? this.circle : 0; i.moveZ = see.thrust ? 0 : -1; if (d > foeReach + 0.15) return i; }
+        if (this.answer.dodge && see.t > 0.12) { i.dodge = true; i.moveX = see.thrust || by ? this.circle : 0; i.moveZ = see.thrust || by ? 0 : -1; if (d > foeReach + 0.15) return i; }
         i.guard = true;
         if (Number.isNaN(this.answer.gx)) {
           const slop = s.slop * (1 - 0.7 * this.blind); i.guardX = see.thrust ? 0.1 : see.dx + this.wob(1) * slop; i.guardY = see.thrust ? -0.1 : -see.dy + this.wob(2) * slop;
@@ -269,7 +273,8 @@ export class Swordsman implements Mind {
       const open = (see.phase === 'recover' && see.t < 0.14) || see.phase === 'stunned';
       // Do not start a slow attack into a quick one: wait until they have settled. Beginners do not know this.
       const settled = see.phase === 'ready' && see.t > 0.12 + s.punish * 0.25;
-      if (open && !(busy && s.punish < 0.5) && d < reach + 0.5 && this.rng() < s.punish * (waits ? 0.006 : 0.05)) { this.choose(see, false); this.plan!.commit = see.phase === 'stunned' && see.t < 0.3; }
+      if (!busy && see.phase === 'ready' && d > reach + 1.3 && d < reach + 4 && me.stamina > 0.6 && !me.lameLegs && !foe.mount && me.pair('axe_run', 'axe_sky') && this.rng() < 0.02) { this.choose(see, false); Object.assign(this.plan!, { dx: this.circle, dy: -0.5, run: true, low: false, slip: false, hold: 0, commit: true }); }
+      else if (open && !(busy && s.punish < 0.5) && d < reach + 0.5 && this.rng() < s.punish * (waits ? 0.006 : 0.05)) { this.choose(see, false); this.plan!.commit = see.phase === 'stunned' && see.t < 0.3; }
       else if (!loaded && (this.cool <= 0 || steps) && (!busy || steps) && !(me.style.arts?.length && this.artT <= 0 && this.artT > -1.2) && (!waits || d < reach - 0.35) && (settled || this.cool < -2.5) && me.stamina > 0.3 && d < reach + 0.35) this.choose(see, this.rng() < s.feint);
     }
 
@@ -278,7 +283,7 @@ export class Swordsman implements Mind {
     if (this.circleT <= 0) {
       this.circleT = 0.9 + this.rng() * 2.2;
       if (this.rng() < 0.55) this.circle = -this.circle;
-      this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0);
+      this.want = reach + 0.25 + this.rng() * 0.45 + (me.stamina < 0.35 ? 0.7 : 0) + (mates.length ? 0.35 : 0) + (me.pair('axe_run', 'axe_sky') && this.rng() < 0.35 ? 1.6 : 0); // room for a run
     }
     const hug = this.manner === 'wrestler' && !this.plan && !waits && !foe.mount && me.stamina > 0.3 && this.kickCd <= 0.5; const target = hug ? 1.05 : this.plan ? reach - 0.06 : waits ? reach + 1.3 + (me.id % 3) * 0.2 : this.cool < 0.35 && me.stamina > 0.35 ? reach + 0.05 : this.want;
     const err = d - target;
@@ -303,7 +308,7 @@ export class Swordsman implements Mind {
     if (this.plan) {
       const p = this.plan; this.planT += dt; if (p.low) i.crouch = true;
       if (me.phase === 'ready' && p.slip) { p.slip = false; i.dodge = true; i.moveX = this.circle; i.moveZ = 0; return i; }
-      if (me.phase === 'ready' && p.run) { if (d > reach + 0.15 && this.planT < 1.6) { i.moveZ = 1; i.moveX = 0; i.run = true; i.dirX = p.dx; i.dirY = p.dy; return i; } p.run = false; i.moveZ = 1; i.run = true; }
+      if (me.phase === 'ready' && p.run) { if (d > reach + (me.ran > 0.285 && me.pair('axe_run', 'axe_sky') ? 1.1 : 0.15) && this.planT < 1.6) { i.moveZ = 1; i.moveX = 0; i.run = true; i.dirX = p.dx; i.dirY = p.dy; return i; } p.run = false; i.moveZ = 1; i.run = true; }
       if (p.back && me.phase === 'ready') i.moveZ = -0.7;
       i.dirX = p.dx; i.dirY = p.dy;
       if (me.phase === 'windup') {
@@ -314,7 +319,7 @@ export class Swordsman implements Mind {
         }
         i.quick = p.snap ? 0.8 : undefined; const ready = me.phaseT > me.windupTime + p.hold;
         // Wait for range rather than swinging at air, but not forever.
-        const hold = !ready || (d > reach + 0.02 && me.phaseT < 1.1);
+        if (me.made.has('run') && d > reach - 0.15 && d < reach + 1.1 && me.phaseT > me.windupTime * 0.3 && me.pair('axe_run', 'axe_sky')) { i.jump = true; i.moveZ = 1; } const hold = !ready || (d > reach + 0.02 && me.phaseT < 1.1);
         if (p.thrust) i.thrust = hold; else i.attack = hold;
       } else if (me.phase === 'release') {
         if (s.turnIn && !p.thrust) i.yaw = face - p.dx * 0.35 * s.turnIn;
@@ -324,7 +329,7 @@ export class Swordsman implements Mind {
       } else if (me.phase !== 'recover') this.plan = null;
       if (this.plan && (me.phase === 'recover' || this.planT > 3)) {
         // Where one cut ends the next one begins.
-        const more = !p.thrust && me.riposteT <= 0 && this.chain < 2 && me.stamina > 0.35 && see.phase !== 'windup' && this.rng() < s.combo;
+        const more = !p.thrust && me.riposteT <= 0 && this.chain < 2 && me.stamina > 0.35 && see.phase !== 'windup' && this.rng() < Math.max(s.combo, me.millT > 0 || (me.stopT > 0 && me.pair('mace_bell', 'mace_boards')) ? 0.3 + 0.5 * s.punish : 0);
         if (more) { this.chain++; this.planT = 0; this.plan = { ...p, dx: -p.dx || (this.rng() < 0.5 ? 1 : -1), dy: this.rng() < 0.5 ? p.dy : -0.3, hold: 0, feint: false, commit: true, y: 1.1 + this.rng() * 0.45 }; }
         else { this.chain = 0; this.plan = null; this.cool = s.tempo * (0.5 + this.rng()) * (me.worn > 0.4 && this.manner === 'rash' ? 0.6 : 1); }
       }
@@ -397,10 +402,11 @@ export class Swordsman implements Mind {
   private school(see: Seen) {
     const me = this.self, foe = this.other, p = this.plan; if (!me?.gifts.way || !foe || !p || me.mount || !me.weapon) return; if (this.rng() > 0.25 + 0.45 * this.skill.eye) return;
     const d = gap(me, foe), reach = 0.52 + me.weapon.def.length, shut = see.guard || !!foe.shield, side = this.rng() < 0.5 ? -1 : 1, cut = (dx: number, dy: number, y = p.y) => { p.thrust = false; p.dx = dx; p.dy = dy; p.y = y; }, point = () => { if (me.weapon!.def.canThrust) p.thrust = true; p.feint = false; };
+    if (me.eyesT > 0) { cut(side, 0.1, 0.4); return; } if (me.tideT > 0) { cut(side, -0.2); return; } if (me.riposteT > 0 && me.pair('sword_slide', 'sword_slip') && !me.lameLegs && this.rng() < 0.8) { point(); p.slip = true; return; }
     if (me.riposteT > 0) { if (this.knows('sword_slide')) point(); else if (this.knows('spear_butt')) cut(side, 0); return; }
     const lot: (() => void)[] = [], may = (id: string, on: boolean, f: () => void) => { if (on && this.knows(id)) lot.push(f); }, calm = see.phase === 'ready', far = d > reach + 0.6;
-    may('mace_boards', shut && calm, () => { cut(side, -0.3, 1.3); p.hold = 0.45; }); may('mace_roof', shut, () => cut(0, -1, 1.6)); may('axe_beard', shut, () => cut(side * 0.8, 0.5, 1.2)); may('spear_keep', shut, point);
-    may('axe_run', shut && far && !me.lameLegs, () => { cut(side, -0.3); p.run = true; }); may('spear_gate', shut && far && !me.lameLegs, () => { point(); p.run = true; }); may('spear_eyes', shut && calm, () => { cut(side, -0.3); p.feint = true; });
+    may('mace_boards', shut && calm, () => { cut(side, -0.3, 1.3); p.hold = 0.45; }); may('mace_roof', shut, () => cut(0, -1, 1.6)); may('axe_beard', shut, () => cut(side * 0.8, 0.5, 1.2)); may('spear_keep', shut, () => { point(); p.back = me.pair('spear_keep', 'spear_road'); }); may('sword_leave', d < reach && me.pair('sword_leave', 'sword_third'), () => { cut(side, -0.3); p.back = true; });
+    may('axe_run', (shut || me.pair('axe_run', 'axe_sky')) && far && !me.lameLegs, () => { cut(side, -0.3); p.run = true; }); may('spear_gate', shut && far && !me.lameLegs, () => { point(); p.run = true; }); may('spear_eyes', shut && calm, () => { cut(side, -0.3); p.feint = true; });
     may('sword_lie', calm, () => { cut(side, -0.3); p.feint = true; p.hold = 0; }); may('sword_half', !shut && calm, () => { point(); p.hold = 0.45; }); may('sword_slip', d < reach + 0.4 && !me.lameLegs && me.stamina > 0.5, () => { p.slip = true; });
     may('mace_helm', !shut, () => cut(side * 0.75, -0.65, 1.62)); may('mace_knee', !shut, () => { cut(side, 0.1, 0.5); p.low = true; }); may('axe_rim', true, () => { p.low = true; }); may('axe_wood', !shut, () => cut(side, 0, 0.55)); may('spear_reap', !shut, () => cut(side, 0.1, 0.4)); may('spear_road', d < reach, () => { point(); p.back = true; });
     if (lot.length) lot[Math.floor(this.rng() * lot.length)]();

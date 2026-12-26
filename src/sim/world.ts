@@ -413,7 +413,7 @@ export class World {
     def.stamina -= ((def.guarding ? 0.015 : 0.03) + force * 0.0045) * (s.def.shield!.r > 0.35 ? 1.9 : 1) /* and they are heavy to hold up */ / def.grit; let weak = att.breaks || force * (1.25 - 0.75 * def.stamina) > 10.5 * def.grit; const held = weak && def.holds(); if (held) weak = false; def.shake(held ? 0.06 : att.breaks ? 0.5 : weak ? 0.2 : 0.03); if (fresh && !weak) def.fresh();
     this.events.push({ type: 'clash', a: att.id, b: def.id, defender: def.id, speed, energy, pos: vec(t.pos), heavy: energy > 60, result: weak ? 'weak' : fresh ? 'perfect' : 'shield', wood: true });
     if (weak) { def.stun((att.breaks ? 0.55 : 0.22) / def.grit); att.recover(0.4); } else { def.riposteT = fresh ? 0.8 : 0.45; def.sharpen = fresh ? 0.48 : 0.66; if (fresh) att.wide = 0.62; att.recover(fresh ? 0.85 : 0.56); att.shake(fresh ? 0.14 : 0.05); att.stamina -= 0.04; this.stopped(att, def); }
-    s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5) * (energy > 60 ? 1.35 : 1); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }
+    s.boards -= ((energy + 26) / def.grit) * (w.def.single ? 2.6 : w.def.sharp ? 1 : 1.5) * (energy > 60 ? 1.35 : 1) * (!weak && att.made.has('stopped') && att.pair('mace_bell', 'mace_boards') ? 3 : 1); if (s.broken) { def.shed(); this.events.push({ type: 'split', who: def.id, pos: vec(s.com) }); def.stun(0.2); }
   }
 
   private clash(t: Touch, a: Fighter, b: Fighter) {
@@ -473,7 +473,7 @@ export class World {
   private land(b: Blow) {
     b.vic.lastBy = b.att.id ?? -1;
     if (b.att.phase === 'windup' && b.att.weapon?.def.couch && b.w === b.att.weapon) { // the lance has gone home
-      const a = b.att, w = b.w; if (b.energy >= 150) { a.drop(); w.snapped = true; b.bite = null; this.events.push({ type: 'splinter', who: a.id, pos: vec(b.pos) }); } else if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); b.vic.shake(0.85);
+      const a = b.att, w = b.w; if (b.energy >= 150) { a.drop(); w.snapped = true; b.bite = null; this.events.push({ type: 'splinter', who: a.id, pos: vec(b.pos) }); } else if (b.slice && b.slice.depth > 0.1) { a.drop(); w.lodge(b.r); b.bite = null; } a.recover(0.5); a.through(); b.vic.shake(0.85);
     }
     const { att, vic, part, r, slice: s } = b, live = r.chunk === 0;
     const cut = !!s && s.depth > 0.004, sever = cut && s!.severs && !vic.safe;
@@ -600,23 +600,25 @@ export class World {
         const seen = tA.copy(f.pos).sub(o.pos).setY(0).normalize().dot(tC.set(-Math.sin(o.heading), 0, -Math.cos(o.heading))) > 0.3; if (seen && (o.firm > 0 || f.stamina < 0.1) && o.phase !== 'down') { f.stun(0.3); f.stamina -= 0.05; continue; } o.firm = 2;
         f.holding = o; o.heldBy = f; f.holdT = 0; o.guarding = false; o.stun(0.3); f.made.clear(); f.profit('grab', o, saw); this.events.push({ type: 'grab', who: f.id, foe: o.id, on: true });
       } else if ((phase === 'kick' && phaseT > 0.25) || (phase === 'shove' && phaseT > (f.tackle ? 0.1 : 0.14))) {
-        const shove = phase === 'shove', o = this.before(f, shove ? (f.tackle ? 1.05 : 1.25) : 1.42, 0.65, !shove);
+        const shove = phase === 'shove', o = this.before(f, shove ? (f.tackle ? 1.05 : f.slipT > 0 && f.pair('hand_step', 'hand_back') ? 1.5 : 1.25) : 1.42, 0.65, !shove);
         if (f.tackle && !o && phaseT < 0.5) continue; // still running at him
         const looks = o ? tA.copy(f.pos).sub(o.pos).setY(0).normalize().dot(tC.set(-Math.sin(o.heading), 0, -Math.cos(o.heading))) : 0, aware = looks > 0.25, braced = !!o && shove && !(f.tackle && f.way('bahram')) && aware && o.phase === 'ready' && (o.crouch > 0.5 || o.guarding) && f.holding !== o;
         f.kickDone = true; this.events.push({ type: 'kick', who: f.id, landed: !!o, shove, braced, tackle: f.tackle, foe: o?.id });
         const ans = f.riposteT > 0; if (!o) { f.shake(shove ? 0.06 : 0.18); f.stamina -= 0.03; continue; }
-        const to = tA.copy(o.pos).sub(f.pos).setY(0).normalize();
+        const to = tA.copy(o.pos).sub(f.pos).setY(0).normalize(), aside = shove && !f.tackle && f.slipT > 0 && (o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover') && f.pair('hand_step', 'hand_back');
+        if (aside) to.multiplyScalar(0.45).add(tB.set(-Math.sin(o.heading), 0, -Math.cos(o.heading))).normalize(); // the way he was going anyway
         if (o.phase === 'down') { // the boot, on a man who is down
           const h = o.rig.parts.head, c = o.rig.parts.chest, near = o.rig.has('head') && h.p.distanceTo(f.pos) < c.p.distanceTo(f.pos) + 0.1 ? h : c; this.fist(f, o, near, near.toLocal(tC.copy(near.p).setY(near.p.y + 0.1), new Vector3()), new Vector3(0, -1, 0), 34 * f.strength * f.might, 'Boot'); continue;
         }
-        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware || f.way('tahmuras') > 0), j = (f.way('tahmuras') > 0 && f.way('bahram') > 0 ? 1.35 : 1) * (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
+        const open = o.phase === 'windup' || o.phase === 'release' || o.phase === 'recover' || o.stamina < 0.15, thrown = f.holding === o && (o.worn > 0.4 || o.balance < 0.6 || !aware || f.browT > 0 || f.way('tahmuras') > 0), j = (f.way('tahmuras') > 0 && f.way('bahram') > 0 ? 1.35 : 1) * (f.tackle ? 230 : shove ? 125 : 105) * f.gifts.grip * (braced ? 0.45 : 1), firm = (o.firm > 0 ? 0.42 : 1) * (0.35 + 0.65 * Math.min(1, f.stamina / 0.3));
         o.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.75 : 0.35))); o.rig.parts.pelvis.impulse(tC.copy(to).multiplyScalar(j * (shove ? 0.25 : 0.65)));
         if (f.heldBy === o) o.letGo();
         if (braced) { // set for it: whoever ran in is the one who staggers
           o.stamina -= 0.05; o.shake(f.tackle ? 0.2 : 0.07); f.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(f.tackle ? -190 : -70)); f.shake(f.tackle ? 0.42 : 0.1); f.stun(f.tackle ? 0.8 : 0.3); f.firm = 0; o.riposteT = Math.max(o.riposteT, f.tackle ? 0.8 : 0.35); o.sharpen = 0.62; o.firm = 1.5; continue;
         }
         const saw = f.sees(o), broke = !shove && o.guarding && !o.steady; if (!o.steady) o.guarding = false; o.stamina -= 0.08;
-        if (thrown) { f.letGo(); o.rig.parts.chest.impulse(tC.set(to.x * 40, 30, to.z * 40)); o.shake(2); continue; } // swept off his feet
+        const lent = (id: string) => this.events.push({ type: 'boon', who: f.id, id }); if (aside) { o.shake(0.7); lent('hand_step+hand_back'); }
+        if (thrown) { const hurled = f.browT > 0; f.browT = 0; f.letGo(); if (hurled) this.bowl(f, o, to); o.rig.parts.chest.impulse(tC.set(to.x * 40, 30, to.z * 40)); o.shake(2); continue; } // swept off his feet
         const hard = f.tackle ? (!aware ? 1.1 : open ? 0.8 : 0.5) * (1 - 0.4 * o.crouch) : shove ? (open ? 0.42 : !aware ? 0.5 : 0.22) : open ? 0.5 : 0.28;
         const spent = f.stamina < 0.08; o.shake(hard * firm * f.gifts.grip); if (spent) f.stun(0.45); /* nothing left behind it */ else if (o.firm <= 0 || f.tackle || !aware || broke) o.stun(((f.tackle ? 0.5 : shove ? (open ? 0.46 : 0.3) : broke ? 0.62 : 0.42) + (shove && f.shield ? 0.12 : 0)) * (o.firm > 0 ? 0.5 : 1)); o.firm = 2.4;
         if (broke) { o.wide = 0.85; f.riposteT = 0.6; f.sharpen = 0.68; } if (f.tackle) f.shake(0.15); else { f.made.clear(); if (ans) f.made.add('answer'); f.profit(shove ? 'shove' : 'kick', o, saw); }
@@ -629,6 +631,11 @@ export class World {
       s.mPoint1 = new J.RVec3(-hand.comL.x, -0.155 - hand.comL.y, -hand.comL.z); s.mPoint2 = new J.RVec3(0.05 - ch.comL.x, 0.12 - ch.comL.y, -0.13 - ch.comL.z); s.mMinDistance = 0; s.mMaxDistance = 0.12;
       const c = s.Create(hand.body, ch.body); this.ctx.system.AddConstraint(c); this.ties.set(f, c); J.destroy(s);
     }
+  }
+  /** Thrown with a will, a man is as good as a log: he goes on, and those behind him go too. */
+  private bowl(f: Fighter, o: Fighter, to: Vector3) {
+    this.events.push({ type: 'boon', who: f.id, id: 'hand_brow+hand_door' }); for (const n of ['chest', 'pelvis'] as const) o.rig.parts[n].impulse(tC.copy(to).multiplyScalar(80));
+    for (const q of this.here) { if (q === f || q === o || !q.able || q.mount) continue; const x = q.pos.x - o.pos.x, z = q.pos.z - o.pos.z, d = Math.hypot(x, z) || 1; if (d > 1.9 || (x * to.x + z * to.z) / d < 0.6) continue; q.rig.parts.chest.impulse(tC.copy(to).multiplyScalar(90)); q.shake(1.1); }
   }
   private fist(f: Fighter, o: Fighter, r: Rigid, at: Vector3, d: Vector3, E: number, name: string) {
     const ld = d.clone().applyQuaternion(tq.copy(r.q).conjugate()), pos = r.toWorld(at, new Vector3()), part = r.part!;
