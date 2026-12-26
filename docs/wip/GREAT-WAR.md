@@ -15,4 +15,4 @@ The user's wish (paraphrased): start as a nobody, lead men, rise through the ran
 6. **More ways to end a fight:** finishing moves by weapon and by wound, on foot, ground and horse.
 7. Faces, beards and hair up close; sharpness while the camera moves (see judge-scores.md, round 10).
 
-A sack is shown by its aftermath, not as a game of killing people who cannot fight back.
+A sack is played: the captain is in the street, and kills, spares or holds his men back, and it is counted. Everybody there is an adult.

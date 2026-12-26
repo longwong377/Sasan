@@ -183,3 +183,14 @@ If the player wins enough of the great days, the empire survives. Everything aft
 - **The armies that walk about the country** (`front.ts`): the towns are real, and so are the enemies of each period. Every captain, every march and every one of these battles is invented. None of the captains bears the name of a commander of those wars on purpose.
 - **The six schools of fighting** (`schools.ts`): no fighting manual of the Sasanians survives. The lessons are guesswork, made from what the weapons do.
 - **A child given for a killing** (`rivals.ts`): the scene in which a killer sends his own child to the house of the dead is invented for the game, not taken from a Sasanian law book.
+
+## The open country (realms.ts, roam.ts)
+
+| What | Standing |
+|---|---|
+| Whose each of the 44 towns was in 603 and in 632 | From the general histories of the Roman and Persian wars. The edges are uncertain: Herat, Derbent, Yemen and Hajar in 632 are our reading, and "the tribes of the desert" is one side only for the sake of the game |
+| What stands in each town (the arch at Ctesiphon, the round town of Gor, the bridge and dam at Shushtar, the Gorgan wall, Barznish's inscriptions at Derbent, Khawarnaq, Ghumdan, the cistern of Dara, the pools of Edessa, Basil's hospital, the Pharos, Nawbahar at Bactra, the idol fair of Bukhara, the trench at Najran) | Known from ruins or from writers, some of them much later. The architect of Khawarnaq, the lions of Ghumdan and Zenobia's saying about Marid are old stories, not records |
+| Prices, garrisons, distances by road, how fast an army walks, all captains, jobs, robbers | Made up |
+| Months: Frawardin to Spandarmad, thirty days each, and five days over | The Zoroastrian calendar. That the year begins in spring is a simplification: by 603 it had slipped to June |
+| The sack of a city, and what people do in it | That cities were sacked, and their people killed or carried off, by every side in these wars, is well recorded. Each scene of it here is made up |
+
