@@ -180,7 +180,7 @@ export class Match {
     if (who === 0) { this.end(false, cause, begs, w.fighters[0]); if (!this.demo) hud.call(begs ? 'You can fight no more' : 'You are dead', 4200, begs ? '' : this.death(cause)); return; }
     if (this.battle && who >= this.plan.men.length) { const s = this.battle.soldier(w.fighters[who]); if (s?.chief) hud.call(`${cap(this.name(who))} is down`, 2600); if (this.me.foe?.id === who) this.me.foe = null; return; }
     if (w.fighters[who].team === this.me.team && !this.demo) { hud.call(`${cap(this.name(who))} is down`, 1800); return; }
-    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slowly(0.2, 0.75, 0.16); } } }
+    const left = w.enemies(w.fighters[0]).filter((o) => o.able && !o.dying); if (this.demo ? true : !left.length) { this.end(true, cause, begs, w.fighters[who]); if (!this.demo) { if (begs) hud.call('He begs for mercy', 9000, `Strike to end him, or press ${this.t.input.pad.live ? 'A' : 'Enter'} to let him live. Dead, he leaves you his purse and his armour, and people talk. Alive, he keeps his coat, and shows you what he was doing`); else { hud.call(`${cap(this.name(who))} is dead`, 3800, cap(cause)); this.slowly(0.2, 0.75, 0.16); } } }
     else if (!this.demo) { hud.call(left.length === 1 ? 'One left' : `${left.length} left`, 1500); if (this.me.foe?.id === who) this.me.foe = left[0]; }
   }
   /** What this fight adds to the deeds. */
