@@ -6,7 +6,7 @@ Updated as things land. "Hole" means it is not there, or not good enough.
 | Physics melee, wounds, severing, guts | In, with fourteen ways to finish a man. Hole: none of them seen in slow play on a real machine |
 | Kill, spare or be stopped by nobody in a sacked city | In: men and women, adults only. Faces of the women are poor very close up |
 | Start as nobody | In (house `none`); he has an old captain and no father |
-| Rise to Eran-spahbed | In as seven names and men. Hole: commanding armies |
+| Rise to Eran-spahbed | In. From sardar the whole line obeys, by arm, with a place to stand, locked shields and a reserve; from marzban he raises armies and sends them about the map; from spahbed the King's go where he writes. Hole: nobody has played it for long |
 | Take and rule foreign cities, Constantinople | In; Constantinople's last storm and sack are fought on its own square. Ladders or a ram, his choice, at every wall but Damascus; and he can stand on the wall of a besieged town and push the ladders off. Hole: ruling is thin |
 | Arabia | Hole: a few battles only |
 | A sandbox | In: 44 towns, 603 or 632. Seven endings (fates.ts) |

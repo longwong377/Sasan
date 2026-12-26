@@ -14,7 +14,7 @@ import { type Lesson, LESSONS, lessonOf, pairWith, type School, schoolOf } from 
 import { AWAY, mayStay, SHAME } from './away';
 import { armyOf, FEED, bled, broken, fieldScene, type Front, type Side, lostTowns, march, muster, relieve, taxes } from './front';
 import { season, tilled } from './estate';
-import { type Folk, advance, decide, type Fate, FATES, type Held, MARCH, cityOf, promote, steps, type Siege, stormScene, tribute, within } from './conquest';
+import { type Folk, advance, decide, type Fate, FATES, type Held, MARCH, cityOf, promote, rankOf, steps, type Siege, stormScene, tribute, within } from './conquest';
 import * as W from './roam';
 import { boutLost, boutWon, type Games, gamesScene } from './games';
 import { FRIENDS, tie } from './parley';
@@ -226,10 +226,14 @@ export function support(s: Saga): Help[] {
 }
 const warFrom = (s: Saga) => (sceneOf(s).war!(s).from.z ?? 16) + 5;
 /** The battle, with your own men standing behind you. `own` are the places of your own squads in the list. */
+/** From sardar up the whole line listens to him, and from marzban up there is a reserve: the horse that a warden is owed, and whoever of his own there was no room for. */
+export const LEADS = 3, KEEPS = 4;
+export const heldBack = (s: Saga): { kind: string; n: number } | null => { const r = rankOf(s); if (r < KEEPS) return null; const over = Object.values(s.men).reduce((a, n) => a + Math.max(0, n - 24), 0); return { kind: 'savar', n: Math.min(20, 4 + 2 * (r - KEEPS) + Math.round(over / 4)) }; };
 export function warOf(s: Saga): (War & { own: { i: number; kind: string }[] }) | null {
   if (!s.scene) return null; const q = sceneOf(s); if (!q.war) return null; const Z = groundOf(q.place).z - 4; const w = q.war(s), own: { i: number; kind: string }[] = [], tight = (w.from.wide ?? 99) < 9, scale = 1 + 0.12 * s.cycle; let z = w.from.z + (tight ? 7 : 3), side = 0;
   const aid = support(s), share = aid.reduce((a, q) => a * (q.share ?? 1), 1), squads = [...w.squads.map((p) => (p.team === 1 && !p.chief ? { ...p, n: Math.round(p.n * scale * share) } : { ...p })), ...aid.flatMap((q) => q.squads ?? []).map((q) => ({ ...q }))];
   for (const [kind, n] of Object.entries(s.men)) { if (n <= 0) continue; const k = kind === 'savar', far = kind === 'bowman'; own.push({ i: squads.length, kind }); const x = tight ? 0 : far ? -9 : k ? 24 : side++ % 2 ? 13 : -13; squads.push({ team: 0, kind, n: Math.min(n, tight ? 10 : 24), x, z: Math.min(Z, tight ? (z += 3) : w.from.z + (far ? 11 : 4)), wide: tight ? w.from.wide : undefined, yours: true }); }
+  /* A general keeps somebody back. */ const keep = heldBack(s); if (keep && !tight) squads.push({ team: 0, ...keep, x: side % 2 ? -10 : 10, z: Z, call: true }); else if (keep) squads.push({ team: 0, kind: 'spearman', n: Math.min(8, keep.n), x: 0, z: Z, wide: w.from.wide, call: true });
   const beasts = [...(w.beasts ?? [])]; if (s.flags.includes('elephant') && !tight && !q.ride && !beasts.some((b) => b.team === 0)) beasts.push({ team: 0, x: -9, z: w.from.z - 1 });
   // A line with nobody in particular in front of it may have somebody in front of it after all.
   const r = s.side ? undefined : s.rivals[0]; for (const p of squads) if (p.chief && /^The /.test(p.chief.name ?? '') && leads(r, p.chief.kit)) p.chief = { ...p.chief, name: r!.name, weapon: r!.weapon };

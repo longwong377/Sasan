@@ -46,3 +46,4 @@ Round 9 stills: atmosphere 6.5, style 7, characters 5, environments 6, compositi
 - After changing kinds or kits: `npx tsx tools/kinds.ts`, then `crowd.py <kind>`.
 - Sieges: `atWall()`, `ladders()`, `ram()` in conquest.ts, `outside()`, `defend()`, `onWall()` in roam.ts; goals `ram` and `topple` in aims.ts; climbers and the bowmen on towers in battle.ts (`climb`, `perches`); places `gate` and `rampart` in tools/forge/walls.py, on the numbers in grounds.ts; what moves is `works()` in view.ts. Tests: test/walls.test.ts.
 - Light: a sheet seen from behind is turned round by three itself. Never multiply by faceDirection again; wind the mesh the way its normals point instead.
+- Command: `command(shout, arm, at)`, `obeys`, `arms`, `reserve` in battle.ts; `heldBack`, `LEADS`, `KEEPS` in saga.ts; `whom`, `order` in match.ts; keys 5 to 8. Armies by letter: `raiseHost`, `mayLead`, `send`, `station_` in roam.ts; shown in roads.ts. Tests: test/command.test.ts.

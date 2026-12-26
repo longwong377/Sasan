@@ -148,6 +148,7 @@ export class View {
     if ([b.plan.goal, ...(b.plan.then ?? []).map((q) => q.goal)].some((g) => g?.kind === 'ram')) { this.wagon = await make([['ram', 0, 0, Math.PI]]); this.wagon.visible = false; E.beam = await make([['beam', 0, 0, Math.PI]]); E.beam.visible = false; }
   }
   /** Told by the battle. */ breach() { this.engine.open = 0; this.dust({ x: 0, y: 1, z: -32 }, 40, 3); } pushed(x: number, z: number) { for (const l of this.engine.ladders) if (Math.hypot(l.x - x, l.z - z) < 1) l.gone = 1e-3; }
+  /** Where he pointed. */ mark(x: number, z: number) { this.dust({ x, y: 0.1, z }, 26, 1.7); }
   struck(x: number, z: number) { this.dust({ x, y: 1.4, z }, 12, 1.4); }
   private swing(dt: number) {
     const E = this.engine, c = this.crowd?.b.aim?.goal.kind === 'ram' ? this.crowd.b.aim.cart : this.crowd?.b.ram, b = E.beam, W = this.wagon;

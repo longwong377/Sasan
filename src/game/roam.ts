@@ -12,7 +12,7 @@ import { type Scene, SCENES, TALES, type War } from './scenes';
 import { far, next, POWERS, type Power, spot, TOWNS, townOf, type Town, type Ware, WARES, way } from './realms';
 
 export type Kind = 'army' | 'band' | 'caravan';
-export interface Host { id: number; kind: Kind; side: Power; captain: string; n: number; /** The town behind it, and the one before it. */ at: string; to: string | null; /** Kilometres done. */ k: number; goal: string | null; /** Days before a wall. */ sat: number }
+export interface Host { id: number; kind: Kind; side: Power; captain: string; n: number; /** The town behind it, and the one before it. */ at: string; to: string | null; /** Kilometres done. */ k: number; goal: string | null; /** Days before a wall. */ sat: number; /** He raised it, and it goes where he says. */ yours?: boolean; /** The King’s, going where he was told by letter. */ told?: boolean }
 export interface Hold { own: Power; men: number; /** Somebody took it, and how he behaved. */ by?: string; fate?: Fate; /** Not to be asked again until this day. */ quiet?: number }
 export type JobKind = 'letter' | 'guard' | 'band' | 'champion';
 export interface Job { id: string; kind: JobKind; from: string; to: string; by: number; pay: number; /** Whom it is about. */ host?: number; foe?: string; name?: string }
@@ -23,7 +23,7 @@ export interface Roam { start: 603 | 632; day: number; at: string | null; from: 
 const from = <T,>(a: readonly T[], g: Rng): T => a[Math.floor(g() * a.length)], cap = (t: string) => t[0].toUpperCase() + t.slice(1), many = (n: number, one: string, more = one + 's') => `${n === 1 ? 'one' : n} ${n === 1 ? one : more}`;
 const rng = (s: Saga, salt: number) => makeRng(s.seed * 41 + s.roam!.day * 977 + salt * 131 + 7), hash = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7);
 const NAMES: Record<Power | 'bandits', string[]> = {
-  persia: ['Zadesprat', 'Mihr-Adur', 'Shahran', 'Yalan', 'Varaz-Mihr', 'Gushnasp of Rayy', 'Ardavan'], roman: ['Theodore the Thracian', 'Markianos', 'Leontios of Side', 'George of the Taurus', 'Anastasios the younger', 'Paulos of Melitene'], turk: ['Bagha Tarkhan', 'Chorpan', 'Inal', 'Arslan the Grey', 'Kul-chor'], huns: ['Mehama', 'Zhulad', 'Katulf', 'Toramay', 'Gatfar'], khazar: ['Bulan the tall', 'Chat', 'Yazir', 'Tarmach', 'Barjik'], arab: ['Ghurab', 'Kulayb of the wells', 'Mutlaq', 'Musafir', 'Sakhr the tall', 'Layth of the salt road'], you: ['Your captain'],
+  persia: ['Zadesprat', 'Mihr-Adur', 'Shahran', 'Yalan', 'Varaz-Mihr', 'Gushnasp of Rayy', 'Ardavan'], roman: ['Theodore the Thracian', 'Markianos', 'Leontios of Side', 'George of the Taurus', 'Anastasios the younger', 'Paulos of Melitene'], turk: ['Bagha Tarkhan', 'Chorpan', 'Inal', 'Arslan the Grey', 'Kul-chor'], huns: ['Mehama', 'Zhulad', 'Katulf', 'Toramay', 'Gatfar'], khazar: ['Bulan the tall', 'Chat', 'Yazir', 'Tarmach', 'Barjik'], arab: ['Ghurab', 'Kulayb of the wells', 'Mutlaq', 'Musafir', 'Sakhr the tall', 'Layth of the salt road'], you: ['Narseh Left-Hand', 'Ohrmazd of the mill', 'Dinag’s eldest', 'Pusai the Careful', 'Vahram Long-Nose', 'old Farrokh', 'the other Bahram'],
   bandits: ['Kerdir No-Nose', 'the Weaver', 'Long Pabag', 'Uncle Shirin', 'the Deacon', 'Mazdak the Small', 'Half-Moon', 'the Widow’s Son', 'Old Goat', 'Bakhtyar of the ditch', 'Sahak the Priest', 'Two Coats'],
 };
 export const RANK_MEN = [8, 16, 26, 42, 60, 90, 140];
@@ -31,6 +31,9 @@ export const RANK_MEN = [8, 16, 26, 42, 60, 90, 140];
 export const most = (s: Saga) => RANK_MEN[rankOf(s)];
 const SIDE: Record<Power | 'bandits', Side> = { persia: 'rebel', you: 'rebel', bandits: 'rebel', roman: 'roman', turk: 'turk', huns: 'huns', khazar: 'khazar', arab: 'arab' };
 const FIGHTS = (a: Power, b: Power, start: number): boolean => a !== b && a !== 'you' && b !== 'you' && (a === 'persia' || b === 'persia' || (start === 632 && (a === 'arab' ? b === 'roman' : b === 'arab' && a === 'roman')));
+/** An army under his own flag has whatever quarrel he has given it. */
+const quarrel = (s: Saga, h: Host, p: Power) => { const r = s.roam!; return FIGHTS(h.side, p, r.start) || (h.side === 'you' && !!h.yours && p !== 'you' && r.towns[h.at].own === p && h.goal === h.at); };
+const clash = (s: Saga, a: Host, b: Host) => FIGHTS(a.side, b.side, s.roam!.start) || (a.side !== b.side && ((!!a.yours && (quarrel(s, a, b.side) || hates(s, b.side) || (b.goal === b.at && s.roam!.towns[b.at].own === a.side))) || (!!b.yours && (quarrel(s, b, a.side) || hates(s, a.side) || (a.goal === a.at && s.roam!.towns[a.at].own === b.side)))));
 export const tieTo = (s: Saga, p: Power) => s.roam!.ties[p] ?? 0;
 export const crossed = (s: Saga, p: Power, by: number) => { if (p !== 'you') s.roam!.ties[p] = Math.max(-9, Math.min(9, tieTo(s, p) + by)); };
 /** Who will not have him in the town, and comes at him on the road. */
@@ -72,20 +75,20 @@ function world(s: Saga) {
   const r = s.roam!, g = rng(s, 1);
   for (const h of [...r.hosts]) {
     if (!r.hosts.includes(h)) continue;
-    if (h.to) { h.k += h.kind === 'army' ? 24 : h.kind === 'caravan' ? 28 : 5; if (h.kind === 'band') { if (g() < 0.02) h.n++; if (h.k > far(h.at, h.to) * 0.8) { [h.at, h.to] = [h.to, h.at]; h.k = far(h.at, h.to) * 0.2; } continue; } if (h.k >= far(h.at, h.to)) { h.at = h.to; h.to = null; h.k = 0; h.sat = 0; if (h.kind === 'caravan') { if (g() < 0.25) gone(s, h); else h.to = from(next(h.at), g); } } continue; }
-    if (h.kind !== 'army') continue; const t = r.towns[h.at]; h.sat++;
-    const other = r.hosts.find((q) => q !== h && q.kind === 'army' && q.at === h.at && !q.to && FIGHTS(h.side, q.side, r.start)); if (other) { const [w, l] = h.n * (0.8 + 0.4 * g()) >= other.n * (0.8 + 0.4 * g()) ? [h, other] : [other, h]; w.n = Math.max(10, w.n - Math.round(l.n * 0.45)); gone(s, l); say(s, `${w.captain} has beaten ${l.captain} in front of ${h.at}.`); continue; }
-    if (t.own === h.side || !(FIGHTS(h.side, t.own, r.start) || t.own === 'you')) { /* home, or nothing to do here */ if (h.sat > 6) { const to = next(h.at).find((n) => FIGHTS(h.side, r.towns[n].own, r.start)); if (to && h.n > 16) { h.to = h.goal = to; h.sat = 0; } else gone(s, h); } continue; }
+    if (h.to) { h.k += h.kind === 'army' ? 24 : h.kind === 'caravan' ? 28 : 5; if (h.kind === 'band') { if (g() < 0.02) h.n++; if (h.k > far(h.at, h.to) * 0.8) { [h.at, h.to] = [h.to, h.at]; h.k = far(h.at, h.to) * 0.2; } continue; } if (h.k >= far(h.at, h.to)) { h.at = h.to; h.to = null; h.k = 0; h.sat = 0; if ((h.yours || h.told) && h.goal && h.goal !== h.at) { h.to = way(h.at, h.goal)[0] ?? null; } if (h.kind === 'caravan') { if (g() < 0.25) gone(s, h); else h.to = from(next(h.at), g); } } continue; }
+    if (h.kind !== 'army') continue; const t = r.towns[h.at]; h.sat++; if (h.told && h.goal === h.at) delete h.told;
+    const other = r.hosts.find((q) => q !== h && q.kind === 'army' && q.at === h.at && !q.to && clash(s, h, q)); if (other) { const [w, l] = h.n * (0.8 + 0.4 * g()) >= other.n * (0.8 + 0.4 * g()) ? [h, other] : [other, h]; w.n = Math.max(10, w.n - Math.round(l.n * 0.45)); gone(s, l); say(s, `${w.captain} has beaten ${l.captain} in front of ${h.at}.`); continue; }
+    if (t.own === h.side || !(quarrel(s, h, t.own) || (t.own === 'you' && !h.yours))) { /* home, or nothing to do here */ if (h.yours) { h.goal = h.at; continue; } if (h.sat > 6) { const to = next(h.at).find((n) => FIGHTS(h.side, r.towns[n].own, r.start)); if (to && h.n > 16) { h.to = h.goal = to; h.sat = 0; } else gone(s, h); } continue; }
     if (h.sat === 1) say(s, `${h.captain} is before the walls of ${h.at}.`); if (h.sat % 5) continue; t.men -= 1 + Math.round(h.n / 20); h.n -= 1 + (g() < 0.35 + t.men / 60 ? 1 : 0); if (h.n < 9) { say(s, `${h.captain} has given up on ${h.at}, and gone home.`); gone(s, h); continue; }
-    if (t.men <= 0) { const was = t.by && r.sworn; r.towns[h.at] = { own: h.side, men: Math.max(8, Math.round(h.n * 0.4)) }; h.n = Math.round(h.n * 0.7); h.sat = 3; say(s, `${h.at} has fallen to ${h.captain}.${was || t.own === 'you' ? ' It was yours.' : ''}`); }
+    if (t.men <= 0) { const was = t.by && r.sworn; r.towns[h.at] = { own: h.side, men: Math.max(8, Math.round(h.n * 0.4)), ...(h.yours ? { by: s.hero.name, fate: 'ransom' as Fate } : {}) }; h.n = Math.round(h.n * 0.7); h.sat = 3; if (h.yours) { crossed(s, t.own, -2); s.fame += 4; } say(s, `${h.at} has fallen to ${h.captain}.${h.yours ? ' It is yours. He has sent you the key, and it is very heavy.' : was || t.own === 'you' ? ' It was yours.' : ''}`); }
   }
   for (const t of TOWNS) { const q = r.towns[t.name]; if (r.day % 6 === hash(t.name) % 6 && q.men < t.men && !r.hosts.some((h) => h.kind === 'army' && h.at === t.name && !h.to && h.side !== q.own)) q.men++; }
-  for (const p of ['persia', 'roman', 'turk', 'huns', 'khazar', 'arab'] as Power[]) if (r.day > 2 && g() < (p === 'persia' || p === 'roman' || (p === 'arab' && r.start === 632) ? 0.05 : 0.012) * Math.min(1.3, breadth(s, p)) && r.hosts.filter((h) => h.kind === 'army' && h.side === p).length < ARMIES(p, r.start)) raise(s, p, g);
+  for (const p of ['persia', 'roman', 'turk', 'huns', 'khazar', 'arab'] as Power[]) if (r.day > 2 && g() < (p === 'persia' || p === 'roman' || (p === 'arab' && r.start === 632) ? 0.05 : 0.012) * Math.min(1.3, breadth(s, p)) && r.hosts.filter((h) => h.kind === 'army' && !h.yours && h.side === p).length < ARMIES(p, r.start)) raise(s, p, g);
   /* A people is not gone because its towns are. */ for (const p of ['persia', 'roman', 'turk', 'huns', 'khazar', 'arab'] as Power[]) if (!ownedBy(s, p) && g() < 0.012) { const t = from(TOWNS.filter((q) => q.own[r.start === 603 ? 0 : 1] === p), g); if (r.at !== t.name && r.towns[t.name].own !== 'you') { r.towns[t.name] = { own: p, men: t.men }; say(s, `${t.name} shut its gates one morning with the governor on the outside. It belongs to ${POWERS[p][0]} again.`); } }
   if (r.hosts.filter((h) => h.kind === 'band').length < 14 && g() < 0.2) band(s, g); if (r.hosts.filter((h) => h.kind === 'caravan').length < 8 && g() < 0.2) trade(s, g);
   /* A town that was sacked remembers it. */ for (const [n, t] of Object.entries(r.towns)) if ((t.own === 'you' || t.by) && t.men < 6 && g() < (t.fate === 'sacked' ? 0.03 : t.fate === 'ransom' ? 0.012 : 0.004)) { const was = townOf(n)!.own[r.start === 603 ? 0 : 1]; r.towns[n] = { own: was, men: Math.round(townOf(n)!.men * 0.5) }; say(s, `${n} has risen, and put your people out of the gate${t.fate === 'sacked' ? '. Not all of them could walk' : ', with their hats on'}.`); }
 }
-export const wages = (s: Saga) => Math.round(Object.entries(s.men).reduce((a, [k, n]) => a + n * (KINDS[k]?.mount ? 1.4 : k === 'guard' ? 1 : 0.5), 0));
+export const wages = (s: Saga) => Math.round(s.roam!.hosts.reduce((a, h) => a + (h.yours ? h.n * 0.4 : 0), 0) + Object.entries(s.men).reduce((a, [k, n]) => a + n * (KINDS[k]?.mount ? 1.4 : k === 'guard' ? 1 : 0.5), 0));
 export const taxes = (s: Saga) => mine(s).reduce((a, n) => a + townOf(n)!.rich * (s.roam!.towns[n].fate === 'sacked' ? 0.3 : s.roam!.towns[n].fate === 'ransom' ? 0.8 : 1.1), 0);
 /** A day of his own: wounds, wages, and a child that comes when it comes. */
 function own(s: Saga) {
@@ -100,7 +103,7 @@ export function ride(s: Saga, to: string): boolean { const r = s.roam!; if (s.st
 /** One day on the road. The page turns by itself when something is in the way. */
 export function day(s: Saga) {
   const r = s.roam!; if (s.stage !== 'roam' || !r.to) return; r.day++; world(s); own(s); const was = r.k; r.k += fast(s); const l = far(r.from, r.to);
-  const near = r.hosts.filter((h) => h.to && ((h.at === r.from && h.to === r.to && h.k >= was - 20 && h.k <= r.k + 20) || (h.at === r.to && h.to === r.from && l - h.k >= was - 20 && l - h.k <= r.k + 20))).sort((a, b) => Number(hates(s, pow(b))) - Number(hates(s, pow(a))))[0], g = rng(s, 5);
+  const near = r.hosts.filter((h) => !h.yours && h.to && ((h.at === r.from && h.to === r.to && h.k >= was - 20 && h.k <= r.k + 20) || (h.at === r.to && h.to === r.from && l - h.k >= was - 20 && l - h.k <= r.k + 20))).sort((a, b) => Number(hates(s, pow(b))) - Number(hates(s, pow(a))))[0], g = rng(s, 5);
   if (near && r.day >= r.calm && (near.kind !== 'caravan' || g() < 0.5) && (near.kind !== 'army' || hates(s, near.side) || g() < 0.4)) { r.k = Math.min(r.k, l - 1); found(s, near); return; }
   const gd = r.jobs.find((j) => j.kind === 'guard'); if (gd && r.k > l * 0.45 && was <= l * 0.45 && r.day >= r.calm && !r.done.includes(gd.id + ':met') && g() < 0.75) { r.done.push(gd.id + ':met'); r.meet = guard(s, gd, g); s.stage = 'meet'; return; }
   if (r.k >= l) { arrive(s); return; }
@@ -148,6 +151,17 @@ export function talk(s: Saga, how: 'pay' | 'slip' | 'awe' | 'news' | 'join' | 'p
   if (ok) { s.fame++; if (h && m.kind === 'band') { if (g() < 0.4 && Object.values(s.men).reduce((a, n) => a + n, 0) + 4 <= most(s)) { const n = Math.min(4, h.n); s.men.spearman = (s.men.spearman ?? 0) + n; h.n -= n; if (h.n < 3) gone(s, h); on(s, `${cap(m.captain)} thought about it, and ${many(n, 'of his men has', 'of his men have')} come along with you. He looked lonely.`); return; } } on(s, `${cap(m.captain)} looked at you, and at your people, and remembered that he was expected somewhere.`); return; }
   m.text = `${cap(m.captain)} listens to all of it. He has his head on one side. “No,” he says.`;
 }
+/** Armies of his own: from marzban up, raised in a town of his, one for a warden, two for a general, three for the general of all of it. */
+export const armies = (s: Saga) => s.roam!.hosts.filter((h) => h.yours);
+export const mayRaise = (s: Saga) => Math.max(0, rankOf(s) - 3);
+export const muster = (s: Saga) => ({ n: 18 + 5 * rankOf(s), cost: 4 * (18 + 5 * rankOf(s)) });
+export const raiseBar = (s: Saga): string => { const r = s.roam!, m = muster(s); return !r.at || !mine(s).includes(r.at) ? 'far' : rankOf(s) < 4 ? 'They answer to a marzban, or better' : armies(s).length >= mayRaise(s) ? 'You have as many armies as you can write letters to' : r.towns[r.at].fate === 'sacked' ? 'Nobody from here will march for you' : s.silver < m.cost ? 'Not enough silver' : ''; };
+export function raiseHost(s: Saga): boolean { const r = s.roam!; if (s.stage !== 'town' || raiseBar(s)) return false; const m = muster(s), used = r.hosts.map((h) => h.captain), left = NAMES.you.filter((n) => !used.includes(n)); s.silver -= m.cost; r.hosts.push({ id: r.next++, kind: 'army', side: r.sworn ? 'persia' : 'you', captain: from(left.length ? left : NAMES.you, rng(s, 31)), n: m.n, at: r.at!, to: null, k: 0, goal: r.at, sat: 0, yours: true }); return true; }
+/** Whom he can send: his own, and, once he is a general and the King's man, the King's as well: those near him, and, for the general of all Iran, all of them. */
+export const mayLead = (s: Saga, h: Host): boolean => { const r = s.roam!; if (h.kind !== 'army') return false; if (h.yours) return true; if (!r.sworn || h.side !== 'persia' || rankOf(s) < 5) return false; const a = h.to ?? h.at, b = r.at ?? r.from; return rankOf(s) > 5 || a === b || way(b, a).length < 5; };
+export function send(s: Saga, id: number, to: string): boolean { const r = s.roam!, h = r.hosts.find((q) => q.id === id); if (!h || !mayLead(s, h) || !townOf(to) || (h.at === to && !h.to)) return false; h.goal = to; h.sat = 0; if (!h.yours) h.told = true; if (!h.to) { h.to = way(h.at, to)[0] ?? null; h.k = 0; } else if (h.to !== to) { /* the letter finds him on the road; he goes on to the next town, or turns round */ const on = way(h.to, to).length, back = h.at === to ? 0 : way(h.at, to).length; if (back < on) { const l = far(h.at, h.to); [h.at, h.to] = [h.to, h.at]; h.k = l - h.k; } } return !!h.to; }
+/** Off the road and on to the wall. */
+export function station_(s: Saga, id: number) { const r = s.roam!, h = r.hosts.find((q) => q.id === id); if (!h?.yours || h.to || h.at !== r.at || !mine(s).includes(h.at)) return; r.towns[h.at].men += h.n; gone(s, h); }
 /** The army outside, if there is one, and if it is anybody's business to stop it. */
 export const outside = (s: Saga): Host | undefined => { const r = s.roam!, n = r.at; if (!n) return undefined; const own = r.towns[n].own; if (hates(s, own) && !mine(s).includes(n)) return undefined; return r.hosts.filter((h) => h.kind === 'army' && h.at === n && !h.to && h.side !== own && (FIGHTS(h.side, own, r.start) || own === 'you')).sort((a, b) => b.n - a.n)[0]; };
 export function defend(s: Saga) {
@@ -183,7 +197,7 @@ export function honest(s: Saga, w: War): War {
 }
 const headless = (s: Saga) => !Object.keys(s.men).length;
 /** Those who are sitting in front of it already, and would be glad of you. */
-export const besiegers = (s: Saga, town: string) => { const r = s.roam!; return r.hosts.filter((h) => h.kind === 'army' && h.at === town && !h.to && h.side !== r.towns[town].own && FIGHTS(h.side, r.towns[town].own, r.start) && !hates(s, h.side)); };
+export const besiegers = (s: Saga, town: string) => { const r = s.roam!; return r.hosts.filter((h) => h.kind === 'army' && h.at === town && !h.to && h.side !== r.towns[town].own && (!!h.yours || FIGHTS(h.side, r.towns[town].own, r.start) && !hates(s, h.side))); };
 
 // ------------------------------------------------------------------ afterwards
 export function beatenThem(s: Saga, felled: number): string { const r = s.roam!, m = r.meet; void felled; if (!m) return ''; const h = r.hosts.find((q) => q.id === m.host), out: string[] = []; r.calm = r.day + 2;
@@ -228,7 +242,7 @@ export function rest(s: Saga) { const r = s.roam!; if (s.stage !== 'town' || s.s
 /** There is a good deal to look at, and nobody hurries you. */
 export function look(s: Saga): boolean { const r = s.roam!; if (!r.at || r.seen.includes(r.at)) return false; r.seen.push(r.at); s.fame += 1; if (r.seen.length % 5 === 0) { s.silver += 10; say(s, `You have seen ${r.seen.length} of the ${TOWNS.length} places worth seeing. A man gives you ten silver to write to his cousin what they were like.`); } return true; }
 export const swear = (s: Saga): string => { const r = s.roam!; return r.sworn ? 'done' : r.towns[r.at!]?.own !== 'persia' ? 'far' : rankOf(s) < 1 ? 'nobody' : tieTo(s, 'persia') <= -3 ? 'angry' : ''; };
-export function kneel(s: Saga) { const r = s.roam!; if (s.stage !== 'town' || swear(s)) return; r.sworn = true; s.oath = 'king'; crossed(s, 'persia', 2); for (const t of Object.values(r.towns)) if (t.own === 'you') { t.own = 'persia'; t.by ??= s.hero.name; } s.men.spearman = (s.men.spearman ?? 0) + 4; say(s, 'You have put your hands between the governor’s hands. They were damp. You are the King’s man now, and so are your enemies’ enemies, more or less.'); }
+export function kneel(s: Saga) { const r = s.roam!; if (s.stage !== 'town' || swear(s)) return; r.sworn = true; s.oath = 'king'; crossed(s, 'persia', 2); for (const t of Object.values(r.towns)) if (t.own === 'you') { t.own = 'persia'; t.by ??= s.hero.name; } for (const h of r.hosts) if (h.yours) h.side = 'persia'; s.men.spearman = (s.men.spearman ?? 0) + 4; say(s, 'You have put your hands between the governor’s hands. They were damp. You are the King’s man now, and so are your enemies’ enemies, more or less.'); }
 export const WED = 60;
 export const canWed = (s: Saga) => !s.roam!.child && s.heirs < 4 && s.silver >= WED && rankOf(s) > 0 && s.vow !== 'last';
 export function wed(s: Saga) { const r = s.roam!; if (s.stage !== 'town' || !canWed(s)) return; s.silver -= WED; r.child = r.day + 280; r.day += 7; const first = !s.flags.includes('wed'); if (first) s.flags.push('wed'); s.fame += 2; say(s, first ? 'You are married. There were seven days of it. She has looked through your accounts, and laughed, and is going to see to them.' : 'You were at home for a week. Nobody there has any opinion of your fame at all.'); }
